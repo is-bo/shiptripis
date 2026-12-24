@@ -620,6 +620,14 @@ for (const lang of ['fr', 'en', 'ar']) {
     }
     if (!rtl) { let blue = 0; for (let x = 2; x < W; x += 4) for (let y = 2, off = L.wide ? 0 : 376; y < H; y += 4) { const Y = y - off; if (Y > 0 && Y < L.H && !(x > P.x && x < P.x + P.w && Y > P.y && Y < P.y + P.h) && ((x - R.cx) ** 2 + (Y - R.cy) ** 2 < R.r ** 2 || (L.deep && Y > R.cy))) blue += 16; } share[`${W}x${H}`] = Math.round(100 * blue / W / Math.max(H, L.wide ? L.H : 0)); } }
   ok(`${sizes.length} windows, both directions: ` + (bad.slice(0, 6).join(' | ') || 'everything in its own place'), !bad.length); ok('on a computer never over a third', Object.values(share).every(v => v <= 33)); }
+// Flags: every country has its own, under the headline and beside each name, and they follow the trip.
+for (const W of [390, 1366]) { const q = start({ W, H: 650, calm: true }), art = e => e.querySelector('.flag')?.innerHTML; q.run(40);
+  const flags = Object.fromEntries(q.all('.lands button').map(e => [e.getAttribute('data-land'), art(e)])), all = Object.values(flags), row = q.all('.flags .flag').map(e => e.innerHTML);
+  ok(`${W} px: ${row.length} flags under the headline, one for each country`, all.every(Boolean) && new Set(all).size === Object.keys(h.LANDS).length && [...row].sort().join() === [...all].sort().join());
+  go(q, 'lisbon', 'riyadh');
+  ok('  the trip’s two flags follow it', ['.town', '.pick', '.at'].every(s => art(q.one(s + '-from')) === flags.pt && art(q.one(s + '-to')) === flags.sa));
+  q.click(q.one(W === 390 ? '.town-from' : '.trip')); q.run(40);
+  ok('  and each country on the Earth has its own', q.all('.names .land').length === all.length && q.all('.names .land').every(e => art(e) === flags[e.getAttribute('data-to')])); }
 // Names on the turned Earth: none on another, none off it, all in reach of a finger, in every window and language.
 { const bad = []; let count = 0, near = 1e9, gaps = {};
   for (const [W, H] of [[320, 568], [390, 664], [430, 932], [768, 1024], [844, 390], [1024, 768], [1366, 650], [2560, 1300]]) for (const lang of ['fr', 'en', 'ar']) {

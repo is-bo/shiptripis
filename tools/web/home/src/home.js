@@ -71,6 +71,7 @@
   // (HOME, in this order), names come from there on both sides and for the traveler. Between two others,
   // each end has its own, and the traveler is from the Gulf or from the western one. A person belongs to a place: swapping the trip swaps sender and recipient.
   var HOME = ['dz', 'ma', 'tn', 'tr', 'pt', 'cn'], ORDER = Object.keys(LANDS);
+  var FLAGS = 'dz fr es de gb pt be nl it ch ma tn tr ae qa sa cn ca us'.split(' '); // their order under the headline
   function people(from, to) {
     var a = CITIES[from].land, b = CITIES[to].land;
     function rank(land) { var i = HOME.indexOf(land); return i >= 0 ? i : /sa|qa|ae/.test(land) ? 8 : 9; }
@@ -115,7 +116,7 @@
     var all = {
       from: a[lang], to: b[lang], of_from: of(a[lang]), of_air: of(air), air: air,
       land_from: LANDS[a.land][lang], land_to: LANDS[b.land][lang],
-      flag_from: ICONS['flag_' + a.land] || '', flag_to: ICONS['flag_' + b.land] || '', mark_from: ICONS['flag_' + a.land] || ICONS.pin, mark_to: ICONS['flag_' + b.land] || ICONS.pin,
+      flag_from: ICONS['flag_' + a.land], flag_to: ICONS['flag_' + b.land],
       asks: who.from[2] ? 'تطلب' : 'يطلب', name: name(who.by), recipient: name(who.to), sender: name(who.from), older_name: name(who.older),
       initial: name(who.by).charAt(0), sender_initial: name(who.from).charAt(0), arrow: ICONS.arrow,
       what: w.things[trip.what], icon: ICONS[trip.what], kg: weight(trip.kg, lang),
@@ -739,9 +740,10 @@
     write(E.parts.sky1.plane, '<path d="' + (f.road ? CAR : PLANE) + '"/>');
     ['from', 'to'].forEach(function (end) {
       var city = CITIES[trip[end]], place = E.ends[end], choice = E.picks[end];
+      write(one('i', place), ICONS['flag_' + city.land]);
       if (write(one('span', place), (city.long && city.long[lang]) || city[lang])) { place.wide = 0; fitName(end); }
-      write(E.at[end], city[lang]);
-      write(one('b', choice), city[lang]); write(one('i', choice), LANDS[city.land][lang]);
+      write(E.at[end], ICONS['flag_' + city.land] + city[lang]);
+      write(one('b', choice), city[lang]); write(one('i', choice), ICONS['flag_' + city.land] + LANDS[city.land][lang]);
       choice.setAttribute('aria-pressed', String(state.end === end && state.view !== 'trip'));
     });
     lands();
@@ -902,7 +904,7 @@
     else { E.names.removeAttribute('role'); E.names.removeAttribute('aria-label'); }
     list.forEach(function (key) {
       var land = state.view === 'lands', place = (land ? LANDS : CITIES)[key], el = document.createElement(state.view === 'land' ? 'button' : 'span');
-      el.className = land ? 'name land' : 'name'; el.innerHTML = place[lang];
+      el.className = land ? 'name land' : 'name'; el.innerHTML = (land ? ICONS['flag_' + key] : '') + place[lang];
       el.setAttribute(land ? 'data-to' : 'data-city', key);
       if (state.view === 'land') { el.setAttribute('type', 'button'); el.setAttribute('role', 'radio'); } else el.setAttribute('aria-hidden', 'true');
       var o = { el: el, key: key, land: land, v: unit(place.lat, place.lon), move: new Move(0).to(1, 260, now + (still() ? 0 : 260)), ox: null, oy: null };
@@ -1741,6 +1743,8 @@
     all('.scene').forEach(function (el) { var name = el.id.slice(2); E.scene[name] = el; one('.say', el).scene = name; });
     E.screens.forEach(function (el) { el.shows = el.getAttribute('data-s'); E.screen[el.shows] = el; glass.appendChild(el); });
     [['way', '.way'], ['ends', '.spots'], ['box', '.lane'], ['fly', '.fly'], ['trail', '.trail'], ['craft', '.jet']].forEach(function (p) { E.flight[p[0]] = one(p[1], E.flight); });
+    one('.flags').innerHTML = FLAGS.map(function (land) { return ICONS['flag_' + land]; }).join('');
+    E.lands.forEach(function (el) { el.innerHTML = ICONS['flag_' + el.getAttribute('data-land')] + el.innerHTML; });
     E.place.className = 'place'; E.film.appendChild(E.place); // where the phone stands, for the browser to watch
     E.words = all('.scenes [data-t], .screen [data-t]'); E.photos = all('[data-photo]'); E.heads = all('.heads .t30');
     [E.sky, E.phone].forEach(function (el) { el.addEventListener('click', function () { /* Safari on a phone sends taps on a plain box only when it listens itself */ }); });
