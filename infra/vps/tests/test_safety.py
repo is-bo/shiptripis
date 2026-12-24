@@ -118,7 +118,7 @@ class ReleaseRecoveryTests(unittest.TestCase):
             self.calls.append((list(args), dict(kwargs.get("env", {}))))
             if (fail_ready and "up" in args and "app" in args) or fails(args):
                 raise subprocess.CalledProcessError(1, args)
-            if "exec" in args and args[-1] == "health" and failures[0]:
+            if "exec" in args and "health" in args and failures[0]:
                 failures[0] -= 1
                 raise subprocess.CalledProcessError(1, args)
             return subprocess.CompletedProcess(args, 0)
@@ -299,7 +299,7 @@ class ReleaseRecoveryTests(unittest.TestCase):
     def health_runs(self):
         return [args for args, env in self.calls if "exec" in args and args[-1] == "health"]
 
-    def run_with_clock(self, health_failures, arguments=("start",)):
+    def run_with_clock(self, health_failures, arguments=("start",), **options):
         # Fake clock: sleeping advances it, so the 30 second deadline costs no real time.
         now = [1000.0]
         sleeps = []
@@ -307,9 +307,20 @@ class ReleaseRecoveryTests(unittest.TestCase):
                                 sleep=lambda seconds: (sleeps.append(seconds), now.__setitem__(0, now[0] + seconds)))
         with patch.object(cli, "time", clock):
             try:
-                self.execute(list(arguments), health_failures=health_failures)
+                self.execute(list(arguments), health_failures=health_failures, **options)
             finally:
                 self.sleeps = sleeps
+
+    def test_a_container_that_only_seems_to_start_never_gets_the_traffic(self):
+        with self.assertRaisesRegex(ValueError, "still serves"):
+            self.run_with_clock(10 ** 6, self.DEPLOY)
+        self.assertNotIn("to stand-in", self.steps())
+        self.assertFalse((self.state / "deployment-pending.json").exists())
+        self.calls.clear()
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.run_with_clock(0, self.DEPLOY, fails=lambda args: args[-1] == "health")
+        self.assertEqual(self.steps()[-2:], ["to stand-in", "start app"])
+        self.assertTrue((self.state / "deployment-pending.json").exists())
 
     def test_ready_passes_health_on_the_first_try_without_waiting(self):
         self.run_with_clock(health_failures=0)

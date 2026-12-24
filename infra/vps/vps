@@ -281,12 +281,26 @@ def operate(resources: ExitStack) -> None:
         except subprocess.CalledProcessError:
             raise ValueError("the running edge refuses this Caddyfile: deploy with --maintenance") from None
 
+    def healthy(service: str, *options) -> None:
+        """Ask the application itself: `up --wait` can succeed on a container that is restarting."""
+        # A cold worker answers its first /readyz in about 2 s, the probe's own limit.
+        deadline = time.monotonic() + 30
+        while True:
+            try:
+                dc("exec", "-T", service, "python", "/opt/vps/runtime.py", "health", *options)
+                return
+            except subprocess.CalledProcessError:
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(2)
+
     def replace_running_app(mark_pending) -> None:
         """Put the target release in place of the running one while the edge keeps
         answering. The stand-in runs no finance loop: two releases never do."""
         mark_pending()  # Before the stand-in exists: an interrupted deploy needs `rollback`.
         try:
             dc("up", "-d", "--no-deps", "--no-build", "--wait", "--wait-timeout", "180", "app-next")
+            healthy("app-next", "--without-jobs")
         except subprocess.CalledProcessError:
             dc("rm", "--stop", "--force", "app-next")
             pending_file.unlink()
@@ -294,22 +308,14 @@ def operate(resources: ExitStack) -> None:
         edge("touch", "stand-in")
         drain("app")
         dc("up", "-d", "--no-deps", "--no-build", "--wait", "--wait-timeout", "180", "app")
+        healthy("app")
         edge("rm", "stand-in")
         drain("app-next")
         dc("rm", "--stop", "--force", "app-next")
 
     def ready():
         dc("up", "-d", "--no-build", "--wait", "--wait-timeout", "180", "app", "caddy")
-        # A cold worker answers its first /readyz in about 2 s, the probe's own limit.
-        deadline = time.monotonic() + 30
-        while True:
-            try:
-                dc("exec", "-T", "app", "python", "/opt/vps/runtime.py", "health")
-                return
-            except subprocess.CalledProcessError:
-                if time.monotonic() >= deadline:
-                    raise
-                time.sleep(2)
+        healthy("app")
 
     if command == "validate":
         dc("config", "--quiet")
