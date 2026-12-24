@@ -84,14 +84,14 @@ export class Node {
   // Sizes stand in for the browser's own: near enough to place things, not to judge them.
   get offsetWidth() { Node.spy?.('read', this, 'offsetWidth'); if (this.tagName === 'b' && this.parent?.classList.contains('stop')) return typed(this.textContent, 15 * Math.max(1, (parseFloat(this.closest('html').styles['--k']) || 1) * .9 + .1));
     const c = this.classList, text = this.textContent;
-    if (c.contains('town')) return typed(this.querySelector('span').textContent, 15.5) + 31;
-    if (c.contains('name')) return typed(text, c.contains('land') ? 15.5 : this.tagName === 'button' ? 17 : 16) + (c.contains('on') ? 20 : 6);
-    if ('data-land' in this.attrs) return typed(text, this.closest('html').classList.contains('rows') ? 15 : 15.5) + (this.closest('html').classList.contains('rows') ? 12 : 16);
+    if (c.contains('town')) return typed(this.querySelector('span').textContent, 15.5) + 31 + 27; // 27: the flag before the name
+    if (c.contains('name')) return typed(text, c.contains('land') ? 15.5 : this.tagName === 'button' ? 17 : 16) + (c.contains('on') ? 20 : c.contains('land') ? 6 + 27 : 6);
+    if ('data-land' in this.attrs) return typed(text, this.closest('html').classList.contains('rows') ? 15 : 15.5) + (this.closest('html').classList.contains('rows') ? 12 : 16) + 27;
     return text.length * 8 + 10; }
   get offsetHeight() {
     Node.spy?.('read', this, 'offsetHeight');
     if (this.classList.contains('fit')) return Node.size.fit;
-    if (this.classList.contains('earth')) return Node.earth ?? Math.round(Node.size.fit < 500 ? 215 : Node.size.fit - Math.min(116, Math.max(74, Node.size.fit * .135)) - Math.min(62, Math.max(33, Node.size.W * .112)) * 2.1 - 37 - Math.min(32, Math.max(16, Node.size.fit * .036)) - 56); // what the words leave
+    if (this.classList.contains('earth')) return Node.earth ?? Math.round(Node.size.fit < 500 ? 215 : Node.size.fit - Math.min(116, Math.max(74, Node.size.fit * .135)) - Math.min(62, Math.max(33, Node.size.W * .112)) * 2.1 - 37 - 14 - 43 - Math.min(32, Math.max(16, Node.size.fit * .036)) - 56); // what the words leave
     if (!this.classList.contains('lands')) return 32;
     const root = this.closest('html'); if (!root.classList.contains('rows')) return 44; // one row to push along, or as many as it takes
     const room = parseFloat(root.styles['--room']) + 20; let rows = 1, x = 0;
@@ -104,7 +104,7 @@ export class Node {
   get scrollWidth() { return typed(this.textContent, this.fontSize) - 8; }
   get clientWidth() {
     const root = this.closest('html');
-    if (this.parent?.classList.contains('town')) return Node.size.W - 183;
+    if (this.parent?.classList.contains('town')) return Node.size.W - 183 - 43;
     return this.classList.contains('lands') && root.classList.contains('wide') ? parseFloat(root.styles['--room']) + 16 : Node.size.W;
   }
   scrollTo(o) { this.scrollLeft = Math.max(0, o.left); }
