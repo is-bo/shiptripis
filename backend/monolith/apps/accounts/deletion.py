@@ -229,11 +229,14 @@ def is_banned_email(email: str, *, now=None) -> bool:
     from apps.finance.sensitive_data import banned_email_fingerprint
 
     cutoff = (now or timezone.now()) - BANNED_EMAIL_BLOCK_DURATION
-    return AccountDeletionRequest.objects.filter(
-        status=AccountDeletionRequest.Status.COMPLETED,
-        banned_email_hash=banned_email_fingerprint(normalized),
-        completed_at__gte=cutoff,
-    ).exists()
+    blocked = AccountDeletionRequest.objects.filter(
+        status=AccountDeletionRequest.Status.COMPLETED, completed_at__gte=cutoff
+    ).exclude(banned_email_hash="")
+    # Sign-up needs the payout keys only once an address is really blocked.
+    return (
+        blocked.exists()
+        and blocked.filter(banned_email_hash=banned_email_fingerprint(normalized)).exists()
+    )
 
 
 def _has_payment_history(user) -> bool:
