@@ -12,7 +12,7 @@
   <div class="fit"></div>
   <div class="hello">
     <h1>{{title_now}}</h1>
-    <p class="line">{{line_now}}</p>
+    <div class="about"><p class="line">{{line_now}}</p><div class="flags" aria-hidden="true"></div></div>
     <div class="plain">{{t:p:example}}</div>
     <div class="ways">
       <div class="which" role="group" aria-label="{{side}}">
@@ -38,9 +38,9 @@
       <div class="flight" aria-hidden="true"><svg class="way"></svg><div class="lane"><div class="fly"><svg class="trail"></svg><svg class="jet" viewBox="0 0 24 24"></svg></div></div><svg class="spots"></svg></div>
       <span class="at at-from" aria-hidden="true">{{first_from}}</span><span class="at at-to" aria-hidden="true">{{first_to}}</span>
     </div>
-    <button class="town town-from" type="button"><small>{{from}}</small> <span>{{first_from}}</span></button>
+    <button class="town town-from" type="button"><small>{{from}}</small> <i></i><span>{{first_from}}</span></button>
     <button class="swap" type="button" aria-label="{{swap}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 8h15M19.5 8l-3.6-3.6M19.5 8l-3.6 3.6M19.5 16h-15M4.5 16l3.6-3.6M4.5 16l3.6 3.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    <button class="town town-to" type="button"><small>{{to}}</small> <span>{{first_to}}</span></button>
+    <button class="town town-to" type="button"><small>{{to}}</small> <i></i><span>{{first_to}}</span></button>
     <div class="open">
     <canvas class="back2" aria-hidden="true"></canvas>
     <canvas class="dots" aria-hidden="true"></canvas>

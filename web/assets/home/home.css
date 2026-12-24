@@ -125,6 +125,11 @@ html:not(.js) .scene h2 { font-size: 30px; }
 .js .town { display: flex; align-items: center; position: absolute; z-index: 3; top: 0; left: 0; height: 32px; padding: 0 12px; border: 0; border-radius: 16px; background: #fff; color: var(--ink); font-size: 15.5px; font-weight: 600; line-height: 32px; white-space: nowrap; box-shadow: 0 1px 4px rgba(4, 45, 73, .22); cursor: pointer; will-change: transform, opacity; touch-action: pan-y pinch-zoom; }
 .town::before { content: ""; position: absolute; inset: -7px -3px; }
 .town::after { content: ""; width: 7px; height: 7px; margin: -4px 0 0; margin-inline-start: 8px; border: solid var(--blue); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.flag { width: calc(var(--u)*20); height: calc(var(--u)*14); border-radius: calc(var(--u)*3); overflow: hidden; box-shadow: 0 0 0 1px rgba(14, 31, 44, .16); }
+:is(.lands, .names, .at, .town, .pick) .flag { display: inline-block; flex: none; width: 20px; height: 14px; margin-inline-end: 7px; border-radius: 3px; vertical-align: -1.5px; }
+.flags { display: none; }
+.js .flags { display: grid; grid-template-columns: repeat(10, minmax(0, 24px)); gap: 9px 8px; }
+.flags .flag { width: 100%; height: auto; aspect-ratio: 10 / 7; border-radius: 3px; }
 .js .picker { display: block; position: absolute; z-index: 4; inset: 0; pointer-events: none; will-change: opacity; }
 .picker > * { pointer-events: auto; }
 .ends { position: absolute; top: var(--bar, 6px); left: var(--left, 12px); display: flex; align-items: center; gap: 8px; width: var(--room, 300px); height: 48px; }
@@ -132,7 +137,7 @@ html:not(.js) .scene h2 { font-size: 30px; }
 .pick small, .pick b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pick small { font-size: 12.5px; line-height: 16px; color: var(--text); }
 .pick i { font-style: normal; }
-.pick i::before { content: "· "; }
+.pick .flag { width: 17px; height: 12px; margin-inline: 3px 5px; }
 .pick b { font-size: 17px; font-weight: 600; line-height: 21px; }
 [lang=ar] .pick b { line-height: 24px; }
 .pick[aria-pressed=true] { background: var(--navy); color: #fff; }
@@ -141,7 +146,7 @@ html:not(.js) .scene h2 { font-size: 30px; }
 .js .ends .swap:hover { background: #E4EAEE; }
 .lands { position: absolute; top: var(--rows, 60px); left: 0; right: 0; display: flex; height: 44px; padding-inline: 8px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 22px, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(90deg, transparent, #000 22px, #000 calc(100% - 22px), transparent); }
 .lands::-webkit-scrollbar { display: none; }
-.lands button { position: relative; flex: none; height: 44px; padding: 0 12px; border: 0; background: none; color: var(--text); font-size: 15.5px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.lands button { display: flex; align-items: center; position: relative; flex: none; height: 44px; padding: 0 12px; border: 0; background: none; color: var(--text); font-size: 15.5px; font-weight: 500; white-space: nowrap; cursor: pointer; }
 .lands bdi { position: relative; }
 .lands button:hover { color: var(--navy); }
 .lands [aria-checked=true] { color: var(--navy); font-weight: 700; }
@@ -209,7 +214,6 @@ html:not(.js) .scene h2 { font-size: 30px; }
 .bar > i { display: flex; align-items: center; gap: calc(var(--u)*5); }
 .bar > i b { position: relative; width: calc(var(--u)*23); height: calc(var(--u)*12); border: calc(var(--u)*1.3) solid currentColor; border-radius: calc(var(--u)*4); }
 .bar > i b::after { content: ""; position: absolute; inset: calc(var(--u)*1.6) calc(var(--u)*4) calc(var(--u)*1.6) calc(var(--u)*1.6); border-radius: calc(var(--u)*1.6); background: currentColor; }
-.flag { width: calc(var(--u)*20); height: calc(var(--u)*14); border-radius: calc(var(--u)*3); overflow: hidden; box-shadow: 0 0 0 1px rgba(14, 31, 44, .16); }
 .kind { display: grid; place-items: center; background: #ECE7DF; }
 .who { flex: none; display: grid; place-items: center; width: calc(var(--u)*40); height: calc(var(--u)*40); border-radius: 50%; font: 600 calc(var(--u)*16)/1 var(--title); }
 .who.mint { position: relative; background: #D6E8E2; }
@@ -456,6 +460,7 @@ html:not(.js) .scene h2 { font-size: 30px; }
 .hand h1 { padding-inline: var(--gutter); font-size: clamp(33px, 11.2vw, 62px); }
 [lang=ar].hand h1 { font-size: clamp(32px, 10.6vw, 62px); }
 .hand .line { margin-top: 12px; padding-inline: var(--gutter); font-size: 18px; }
+.hand .flags { margin: 14px var(--gutter) 0; }
 .hand .ways, .hand .trip, .hand .plain { display: none; }
 .hand .how { align-self: flex-start; min-height: 56px; margin: clamp(16px, 3.6svh, 32px) var(--gutter) 0; padding-inline: 26px; font-size: 17px; }
 .hand .earth { display: block; position: relative; flex: 1; min-height: 0; margin-bottom: -1px; overflow: hidden; pointer-events: none; }
@@ -497,6 +502,7 @@ html:not(.js) .scene h2 { font-size: 30px; }
 .hand .town small { display: block; flex: none; width: 58px; color: var(--text); font-size: 17px; font-weight: 400; }
 .hand .town span { overflow: hidden; padding-block: 4px; font: 600 clamp(26px, 8.2vw, 36px)/1.2 var(--title); letter-spacing: -.02em; text-overflow: ellipsis; }
 [lang=ar] .town span { letter-spacing: 0; }
+.hand .town .flag { display: block; width: 32px; height: 22.4px; margin-inline-end: 11px; border-radius: 4.5px; }
 .hand .town-from { padding-inline-end: 60px; }
 .hand .town-to { padding-inline-end: 60px; }
 .hand .town::after { flex: none; width: 9px; height: 9px; margin-inline-start: 14px; }
@@ -531,6 +537,9 @@ html:not(.js) .scene h2 { font-size: 30px; }
 @media (max-width: 379px) { .hand .ends { gap: 4px; } .hand .pick { padding-inline: 11px; } .hand .pick b { font-size: 16px; } }
 @media (max-width: 359px) {
 .logo img { width: 96px; }
+.hand .pick { padding-inline: 8px; }
+.hand .pick small { font-size: 13px; }
+.pick .flag { width: 14px; height: 10px; margin-inline: 1px 3px; }
 }
 @media (min-width: 600px) { :root { --gutter: 32px; } }
 .hand .stop b { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
@@ -545,7 +554,11 @@ html:not(.js) .scene h2 { font-size: 30px; }
 .wide .hello { position: absolute; z-index: 3; top: var(--pad); inset-inline-start: var(--gutter); padding: 0; }
 .wide h1 { font-size: var(--em); max-width: 9.4em; }
 [lang=ar].wide h1 { max-width: 6.4em; font-size: calc(var(--em) * .88); }
-.wide .line { margin-top: 8px; font-size: 18px; line-height: 27px; }
+.wide .line { flex: none; margin-top: 0; font-size: 18px; line-height: 27px; }
+.wide .about { display: flex; align-items: center; gap: 16px; width: var(--room); margin-top: 8px; }
+.wide .flags { flex: 0 1 230px; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px 5px; }
+.beside .flags { flex-basis: 456px; grid-template-columns: repeat(19, minmax(0, 1fr)); }
+.slim .flags { display: none; }
 .wide .ways { margin-top: clamp(14px, 2.6svh, 30px); }
 .wide .trip { display: grid; padding-inline: 19px; }
 .wide .which span { padding-inline: 16px; }
@@ -559,7 +572,7 @@ html:not(.js) .scene h2 { font-size: 30px; }
 [lang=ar].wide .sum { gap: 3px; }
 .wide .stop b { bottom: 37px; }
 .slim .stop:not(.on) b { width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
-.wide .say { top: calc(var(--pad) + 54px); inset-inline: auto calc(var(--gone) + 34px); width: 186px; text-align: end; }
+.wide .say { top: calc(var(--pad) + 45px); inset-inline: auto calc(var(--gone) + 34px); width: 186px; text-align: end; }
 .wide .say h2 { font-size: 22px; line-height: 1.18; white-space: normal; }
 .wide .play { top: calc(var(--pad) + 4px); inset-inline-end: calc(var(--gone) + 30px); }
 .slim .say { top: calc(var(--pad) - 2px); width: 160px; }

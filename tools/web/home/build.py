@@ -66,8 +66,8 @@ def icon(name, size, color='ink', *extra):
     return f'<svg class="{cls}" viewBox="0 0 24 24" aria-hidden="true">{inner.replace(chr(39), chr(34))}</svg>'
 
 
-def flag(code):  # Portugal and Saudi Arabia can't be drawn faithfully this small: their names stand alone, as in the app
-    return f'<svg class="flag" viewBox="0 0 20 14" aria-hidden="true">{FLAGS[code]}</svg>' if code in FLAGS else ''
+def flag(code):  # Portugal's and Saudi Arabia's are drawn from the flag-icons set (web/assets/home/flags-license.txt)
+    return f'<svg class="flag" viewBox="0 0 20 14" aria-hidden="true">{FLAGS[code]}</svg>'
 
 
 def path(name):
@@ -79,7 +79,7 @@ def script():
     text = read(SRC / 'home.js')
     icons = {name: icon(wears, 28, 'cur') for name, wears in WEARS.items()}
     icons |= {'held': icon('shield', 17, 'green', 'green'), 'done': icon('check', 17, 'green')}
-    icons |= {f'flag_{c}': flag(c) for c in FLAGS} | {'arrow': icon('arrow', 17, 'cur', 'flip', 'arr'), 'pin': icon('pin', 26, 'ink')}
+    icons |= {f'flag_{c}': flag(c) for c in FLAGS} | {'arrow': icon('arrow', 17, 'cur', 'flip', 'arr')}
     icons |= {'chip_air': icon('plane', 16, 'green'), 'line_air': icon('plane', 21, 'ink', 'turn'), 'head_air': icon('takeoff', 22, 'yellow', 'flip'),
               'chip_road': icon('car', 16, 'green'), 'line_road': icon('car', 21, 'ink'), 'head_road': icon('car', 22, 'yellow')}
     for name, value, empty in (('cities', CITIES, '{}'), ('lands', LANDS, '{}'), ('trips', TRIPS, '[]'), ('words', WORDS, '{}'), ('icons', icons, '{}')):
