@@ -25,9 +25,9 @@ from apps.accounts.permissions import TermsAcceptedToWrite
 from apps.admin_panel.permissions import CanViewMatches
 from apps.admin_panel.staff_api import StaffAPIView
 from apps.finance.services import FundingRefused, PostingPaymentMissing, posting_payment_economics
-from apps.core.business_settings import NoActiveBusinessSettings
+from apps.core.business_settings import NoActiveBusinessSettings, get_active_business_settings
 from apps.core.phase4_policy import InvalidPhase4Policy
-from apps.core.marketplace_policy import InvalidMarketplacePolicy
+from apps.core.marketplace_policy import InvalidMarketplacePolicy, MarketplacePolicy
 from apps.deals.serializers import DealSerializer
 from apps.parcels.models import DeliveryRequest
 from apps.trips.lifecycle import discoverable
@@ -41,7 +41,7 @@ from .discovery import (
 )
 from .find_travelers import find_travelers, request_ineligibility
 from .models import Offer
-from .policy import InvalidPhase2Policy
+from .policy import InvalidPhase2Policy, Phase2Policy
 from .pricing import PricingError
 from .serializers import (
     CandidateExplanationQuerySerializer,
@@ -271,7 +271,9 @@ class FindTravelersV1View(APIView):
                 pk=query["parcel_id"],
                 user=request.user,
             )
-            policy = phase2_policy()
+            settings = get_active_business_settings()
+            policy = Phase2Policy.from_settings(settings)
+            discovery = MarketplacePolicy.from_settings(settings).discovery
             # An ineligible request never runs a scan. Discovery would evaluate
             # every candidate only to reject all of them on the same gate.
             if request_ineligibility(delivery_request) is None:
@@ -285,6 +287,7 @@ class FindTravelersV1View(APIView):
             OfferAuthorizationError,
             NoActiveBusinessSettings,
             InvalidPhase2Policy,
+            InvalidMarketplacePolicy,
             PricingError,
         ) as exc:
             return _domain_error_response(exc)
@@ -292,6 +295,7 @@ class FindTravelersV1View(APIView):
         page, block = find_travelers(
             delivery_request=delivery_request,
             candidates=candidates,
+            alerts_enabled=discovery.trip_fit_alerts_enabled,
             sort=query["sort"],
             # `result_limit` bounds the authoritative result set, so it is also
             # the largest page that could ever be whole.

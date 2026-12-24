@@ -54,7 +54,6 @@ from django.db.models import Count, F, Q
 from django.utils import timezone
 
 from apps.accounts.photos import public_photo
-from apps.core.marketplace_policy import marketplace_policy
 from apps.core.models import BusinessSettingsVersion
 from apps.core.prepared import prepared_read
 from apps.deals.models import Deal
@@ -786,7 +785,9 @@ def candidate_payload(
 # ---------------------------------------------------------------------------
 
 
-def request_block(delivery_request: DeliveryRequest, *, pricing: dict | None) -> dict:
+def request_block(
+    delivery_request: DeliveryRequest, *, pricing: dict | None, alerts_enabled: bool
+) -> dict:
     """The Sender's own request, sent once per page instead of once per row.
 
     The retired `compatible-journeys` endpoint repeated this block on every
@@ -818,7 +819,7 @@ def request_block(delivery_request: DeliveryRequest, *, pricing: dict | None) ->
         # "Tell me if someone fits". Null while those alerts are switched off.
         "traveler_alerts": (
             delivery_request.traveler_alerts
-            if marketplace_policy().discovery.trip_fit_alerts_enabled
+            if alerts_enabled
             else None
         ),
         # The Sender's own posted economics. Present for the propose sheet, not
@@ -864,6 +865,7 @@ def find_travelers(
     *,
     delivery_request: DeliveryRequest,
     candidates: list[CandidateEvaluation],
+    alerts_enabled: bool,
     sort: str = SORT_BEST_MATCH,
     limit: int = DEFAULT_PAGE_SIZE,
     offset: int = 0,
@@ -915,6 +917,7 @@ def find_travelers(
             # is about their own parcel and may be returned.
             include_recommendation=True,
         ),
+        alerts_enabled=alerts_enabled,
     )
 
     # Best match is the order they came in, so only the page's rows are built.

@@ -525,6 +525,7 @@ def rating_state(
     deal: Deal,
     viewer_id: int,
     at: datetime | None = None,
+    policy: RatingPolicy | None = None,
 ) -> dict:
     """What one viewer may know about this Deal's ratings.
 
@@ -539,7 +540,7 @@ def rating_state(
     """
 
     at = at or timezone.now()
-    policy = phase4_policy().ratings
+    policy = policy or phase4_policy().ratings
     rows = list(deal.ratings.all())
     by_role = {row.rater_role: row for row in rows}
 

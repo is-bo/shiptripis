@@ -26,7 +26,9 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from apps.accounts.photos import public_photo
+from apps.core.business_settings import business_settings_in
 from apps.core.languages import CommunicationLanguage
+from apps.core.phase4_policy import Phase4Policy
 from apps.discovery.profiles import is_visible, profiles_enabled_in
 from apps.locations.city_names import request_city, request_country_code
 from apps.locations.models import attach_served_mappings
@@ -594,7 +596,11 @@ class DealSerializer(serializers.ModelSerializer):
     def get_ratings(self, deal: Deal) -> dict:
         from apps.ratings.services import rating_state
 
-        return rating_state(deal=deal, viewer_id=self._viewer_id())
+        return rating_state(
+            deal=deal,
+            viewer_id=self._viewer_id(),
+            policy=Phase4Policy.from_settings(business_settings_in(self.context)).ratings,
+        )
 
     def get_cancellation(self, deal: Deal) -> dict:
         """Whether a cancel button should exist, without pricing it.
