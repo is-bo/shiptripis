@@ -18,6 +18,7 @@ start: they are history. Open one of these only when the task needs it, and only
 - `docs/SHIPTRIP_V1_SPEC.md`: the V1 specification.
 - `docs/WASSLA_DISCOVERY_PRO_SPEC.md`: the owner-approved addendum. It overrides the V1 specification
   for the topics it covers; its later sections override its earlier ones where they say so.
+- `docs/OPEN_ITEMS.md`: the next release, what is still open, known limits and developer traps.
 
 Authority, highest first: the owner's latest instruction, the addendum, the V1 specification, then
 code, comments and older documents. Older documents record what was built; they never replace a
