@@ -1397,6 +1397,129 @@ void main() {
       expect((sent.body['legs'] as List), hasLength(1));
     });
 
+    for (final (kinds, closed) in [
+      (['departed'], 1),
+      (['departed', 'arrived'], 2),
+      // Arrived without a departure report closes both, as on the server.
+      (['arrived'], 2),
+    ]) {
+      testWidgets('reported ${kinds.join(' and ')}: those times are closed', (
+        tester,
+      ) async {
+        final backend = backend0()
+          ..on(
+            'GET',
+            '/api/journeys/9/progress',
+            FakeResponse(200, {
+              'journey_id': 9,
+              'status': 'active',
+              'legs': [
+                {
+                  'leg_id': 100,
+                  'position': 0,
+                  'mode': 'DRIVE',
+                  'reports': [
+                    for (final (index, kind) in kinds.indexed)
+                      {
+                        'id': index + 1,
+                        'kind': kind,
+                        'reported_at': '2026-12-02T10:05:00Z',
+                      },
+                  ],
+                },
+              ],
+            }),
+          );
+        await pumpDiscovery(
+          tester,
+          const ChangeTimesScreen(journeyId: 9),
+          backend,
+          device: _tall,
+        );
+        final l = _l(tester);
+        expect(find.byIcon(Icons.check_rounded), findsNWidgets(closed));
+        expect(
+          find.byIcon(Icons.edit_calendar_outlined),
+          findsNWidgets(2 - closed),
+        );
+        await tester.tap(find.text(l.scheduleDeparture));
+        await tester.pumpAndSettle();
+        expect(find.byType(DatePickerDialog), findsNothing);
+        if (closed == 1) {
+          expect(
+            find.byWidgetPredicate(
+              (w) =>
+                  w is Semantics &&
+                  (w.properties.label ?? '').startsWith(
+                    '${l.scheduleDeparture}, ${l.progressStepDriveDeparted}, ',
+                  ),
+            ),
+            findsOneWidget,
+          );
+          await pickNextDay(tester, l.scheduleArrival);
+          expect(find.byType(DatePickerDialog), findsNothing);
+        }
+      });
+    }
+
+    testWidgets('a leg that left meanwhile drops the pick and closes', (
+      tester,
+    ) async {
+      var left = false;
+      final backend = backend0()
+        ..handle(
+          'GET',
+          '/api/journeys/9/progress',
+          (_) => FakeResponse(200, {
+            'journey_id': 9,
+            'status': 'active',
+            'legs': [
+              {
+                'leg_id': 100,
+                'position': 0,
+                'mode': 'DRIVE',
+                'reports': [
+                  if (left)
+                    {
+                      'id': 1,
+                      'kind': 'departed',
+                      'reported_at': '2026-12-02T10:05:00Z',
+                    },
+                ],
+              },
+            ],
+          }),
+        )
+        ..on(
+          'POST',
+          '/api/journeys/9/schedule-changes/preview',
+          const FakeResponse(409, {
+            'code': 'leg_already_departed',
+            'detail': 'departed',
+          }),
+        );
+      await pumpDiscovery(
+        tester,
+        const ChangeTimesScreen(journeyId: 9),
+        backend,
+        device: _tall,
+      );
+      final l = _l(tester);
+      await pickNextDay(tester, l.scheduleDeparture);
+      left = true;
+      await tester.tap(find.text(l.scheduleReviewAction));
+      await tester.pumpAndSettle();
+      expect(find.text(l.scheduleErrorLegDeparted), findsOneWidget);
+      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+      // Nothing is left to review, so the refused time cannot be sent again.
+      await tester.tap(find.text(l.scheduleReviewAction));
+      await tester.pumpAndSettle();
+      expect(
+        backend.to('POST', '/api/journeys/9/schedule-changes/preview'),
+        hasLength(1),
+      );
+    });
+
     testWidgets('a change that applies at once says so', (tester) async {
       final backend = backend0()
         ..on(

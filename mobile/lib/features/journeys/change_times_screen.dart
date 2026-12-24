@@ -367,7 +367,7 @@ class _LegEditor extends StatelessWidget {
     final c = context.colors;
 
     Widget row(
-      String title,
+      String label,
       DateTime? value,
       VoidCallback onPick, {
       required ProgressKind kind,
@@ -375,15 +375,18 @@ class _LegEditor extends StatelessWidget {
     }) {
       final done = _isDone(progress, leg, kind);
       final onTap = done ? null : onPick;
-      final label = _report(progress, leg, kind) == null
-          ? title
-          : '$title · ${progressStepLabel(l, leg.mode, kind)}';
       final shown = value == null
           ? '—'
           : LocaleFormats.dateTime(locale, value, zone: zone);
       return Semantics(
         button: !done,
-        label: '$label, $shown',
+        // The tick, in words.
+        label: [
+          label,
+          if (_report(progress, leg, kind) != null)
+            progressStepLabel(l, leg.mode, kind),
+          shown,
+        ].join(', '),
         onTap: onTap,
         child: ExcludeSemantics(
           child: InkWell(
