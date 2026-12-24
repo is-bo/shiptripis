@@ -22,8 +22,8 @@
   <meta property="og:site_name" content="Wassla">
   <link rel="preload" href="/assets/home/fonts/elmessiri.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/home/fonts/notosansarabic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/home/home.css?v=7cf989b1ed">
-  <script src="/assets/home/home.js?v=da643e1a54"></script>
+  <link rel="stylesheet" href="/assets/home/home.css?v=fd8891937e">
+  <script src="/assets/home/home.js?v=c6df4fc538"></script>
 </head>
 <body>
 <a class="skip" href="#main">انتقل إلى المحتوى</a>
@@ -42,7 +42,7 @@
   <div class="fit"></div>
   <div class="hello">
     <h1>أرسل طردك مع مسافر</h1>
-    <p class="line">يسافر أصلًا، بين 19 دولة.</p>
+    <div class="about"><p class="line">يسافر أصلًا، بين 19 دولة.</p><div class="flags" aria-hidden="true"></div></div>
     <div class="plain"><p data-t="{what}، {kg}، من {from} إلى {to}. تدفع {pay} ويحصل المسافر على {get}.">قميصان، 1,5 كغ، من إسطنبول إلى الجزائر العاصمة. تدفع <bdi dir="ltr">30,00 €</bdi> ويحصل المسافر على <bdi dir="ltr">24,00 €</bdi>.</p></div>
     <div class="ways">
       <div class="which" role="group" aria-label="ترسل أو تسافر">
@@ -68,9 +68,9 @@
       <div class="flight" aria-hidden="true"><svg class="way"></svg><div class="lane"><div class="fly"><svg class="trail"></svg><svg class="jet" viewBox="0 0 24 24"></svg></div></div><svg class="spots"></svg></div>
       <span class="at at-from" aria-hidden="true">إسطنبول</span><span class="at at-to" aria-hidden="true">الجزائر العاصمة</span>
     </div>
-    <button class="town town-from" type="button"><small>من</small> <span>إسطنبول</span></button>
+    <button class="town town-from" type="button"><small>من</small> <i></i><span>إسطنبول</span></button>
     <button class="swap" type="button" aria-label="اعكس الاتجاه"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 8h15M19.5 8l-3.6-3.6M19.5 8l-3.6 3.6M19.5 16h-15M4.5 16l3.6-3.6M4.5 16l3.6 3.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    <button class="town town-to" type="button"><small>إلى</small> <span>الجزائر العاصمة</span></button>
+    <button class="town town-to" type="button"><small>إلى</small> <i></i><span>الجزائر العاصمة</span></button>
     <div class="open">
     <canvas class="back2" aria-hidden="true"></canvas>
     <canvas class="dots" aria-hidden="true"></canvas>
@@ -116,8 +116,8 @@
   <div class="c-top"><svg class="ic i24 back" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0E1F2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg></div>
   <div class="deal"><div><b class="t24" data-t="{what}">قميصان</b><small data-t="{kg}">1,5 كغ</small></div><div><strong>ستحصل على</strong><b data-t="{get}"><bdi dir="ltr">24,00 €</bdi></b></div></div>
   <div class="card lines" data-part="asked">
-    <div><span class="mark" data-t="{mark_from}"><svg class="flag" viewBox="0 0 20 14" aria-hidden="true"><path fill="#E30A17" d="M0 0h20v14h-20z"/><circle cx="7" cy="7" r="3.5" fill="#fff"/><circle cx="7.88" cy="7" r="2.8" fill="#E30A17"/><path fill="#fff" d="M9.74 7L10.95 6.61L10.95 5.34L11.7 6.36L12.91 5.97L12.16 7L12.91 8.03L11.7 7.64L10.95 8.66L10.95 7.39z"/></svg></span><div><strong data-t="الاستلام في {from}">الاستلام في إسطنبول</strong></div></div>
-    <div><span class="mark" data-t="{mark_to}"><svg class="flag" viewBox="0 0 20 14" aria-hidden="true"><path fill="#fff" d="M0 0h20v14h-20z"/><path fill="#0B6B3A" d="M0 0h10v14h-10z"/><path fill="#D21034" d="M12.1 9.9a3.5 3.5 0 1 1 0-5.8 2.9 2.9 0 1 0 0 5.8zM9.5 7L10.74 6.6L10.74 5.29L11.51 6.35L12.76 5.94L11.99 7L12.76 8.06L11.51 7.65L10.74 8.71L10.74 7.4z"/></svg></span><div><strong data-t="التسليم في {to}">التسليم في الجزائر العاصمة</strong></div></div>
+    <div><span class="mark" data-t="{flag_from}"><svg class="flag" viewBox="0 0 20 14" aria-hidden="true"><path fill="#E30A17" d="M0 0h20v14h-20z"/><circle cx="7" cy="7" r="3.5" fill="#fff"/><circle cx="7.88" cy="7" r="2.8" fill="#E30A17"/><path fill="#fff" d="M9.74 7L10.95 6.61L10.95 5.34L11.7 6.36L12.91 5.97L12.16 7L12.91 8.03L11.7 7.64L10.95 8.66L10.95 7.39z"/></svg></span><div><strong data-t="الاستلام في {from}">الاستلام في إسطنبول</strong></div></div>
+    <div><span class="mark" data-t="{flag_to}"><svg class="flag" viewBox="0 0 20 14" aria-hidden="true"><path fill="#fff" d="M0 0h20v14h-20z"/><path fill="#0B6B3A" d="M0 0h10v14h-10z"/><path fill="#D21034" d="M12.1 9.9a3.5 3.5 0 1 1 0-5.8 2.9 2.9 0 1 0 0 5.8zM9.5 7L10.74 6.6L10.74 5.29L11.51 6.35L12.76 5.94L11.99 7L12.76 8.06L11.51 7.65L10.74 8.71L10.74 7.4z"/></svg></span><div><strong data-t="التسليم في {to}">التسليم في الجزائر العاصمة</strong></div></div>
     <div><span class="who mint"><span data-t="{sender_initial}">ك</span></span><div><strong data-t="{asks} منك {sender} حمل هذا الطرد">يطلب منك كرم حمل هذا الطرد</strong><small>المبلغ مدفوع</small></div></div>
   </div>
   <p class="hint"><svg class="ic i20" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#525E69" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.7"/><path d="M12 7.2V12l3.3 2"/></g></svg><span>يُدفع لك بعد التسليم بـ48 ساعة. يمكنك المراسلة بعد القبول.</span></p>

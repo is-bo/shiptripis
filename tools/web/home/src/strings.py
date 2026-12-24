@@ -93,7 +93,7 @@ T = {
         'صفحات المنتج والصفحات القانونية مسوّدات بانتظار المراجعة القانونية الفرنسية والأوروبية والجزائرية. والصفحات القانونية منشورة بالإنجليزية في الوقت الحالي.'),
 
     # The app's words, inside the phone -------------------------------------------------
-    'what_t': ('{what}',) * 3, 'kg_t': ('{kg}',) * 3, 'initial_t': ('{initial}',) * 3, 'sender_first': ('{sender_initial}',) * 3, 'mark_from': ('{mark_from}',) * 3, 'mark_to': ('{mark_to}',) * 3, 'name_t': ('{name}',) * 3, 'get_t': ('{get}',) * 3, 'sender_t': ('{sender}',) * 3,
+    'what_t': ('{what}',) * 3, 'kg_t': ('{kg}',) * 3, 'initial_t': ('{initial}',) * 3, 'sender_first': ('{sender_initial}',) * 3, 'mark_from': ('{flag_from}',) * 3, 'mark_to': ('{flag_to}',) * 3, 'name_t': ('{name}',) * 3, 'get_t': ('{get}',) * 3, 'sender_t': ('{sender}',) * 3,
     'way_only_t': ('{from}{arrow}{to}',) * 3,
     'way_kg_t': ('{from}{arrow}{to} · {kg}',) * 3,
     'pay_t': ('{pay}',) * 3, 'older_t': ('{older}',) * 3,
