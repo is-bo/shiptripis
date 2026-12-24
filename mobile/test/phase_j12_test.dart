@@ -13,6 +13,7 @@ import 'package:shiptrip/core/env/app_config.dart';
 import 'package:shiptrip/core/live/live_updates.dart';
 import 'package:shiptrip/design/components/feedback.dart';
 import 'package:shiptrip/design/components/route.dart';
+import 'package:shiptrip/design/components/status.dart' show StatusTone;
 import 'package:shiptrip/domain/discovery.dart';
 import 'package:shiptrip/domain/transport_mode.dart';
 import 'package:shiptrip/features/profile/payout_methods_screen.dart';
@@ -462,6 +463,38 @@ void main() {
       final l = await L.delegate.load(const Locale('en'));
       expect(l.stateTimeoutBody, contains('try again'));
       expect(l.stateTimeoutBody, contains('Nothing was lost'));
+    });
+
+    testWidgets('maintenance 503 shows calm retryable copy in en, fr and ar', (
+      tester,
+    ) async {
+      for (final code in ['en', 'fr', 'ar']) {
+        final locale = Locale(code);
+        late FailureCopy copy;
+        await pumpApp(
+          tester,
+          Builder(
+            builder: (context) {
+              copy = describeFailure(
+                context,
+                ApiException(
+                  kind: ApiFailureKind.server,
+                  code: ApiErrorCode.maintenance,
+                  statusCode: 503,
+                ),
+              );
+              return const SizedBox.shrink();
+            },
+          ),
+          locale: locale,
+        );
+        final l = await L.delegate.load(locale);
+        expect(copy.title, l.stateMaintenanceTitle);
+        expect(copy.body, l.stateMaintenanceBody);
+        expect(copy.tone, StatusTone.waiting);
+        expect(copy.icon, Icons.build_circle_outlined);
+        expect(copy.canRetry, isTrue);
+      }
     });
   });
 

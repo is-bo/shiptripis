@@ -191,6 +191,13 @@ class LEn extends L {
       'This isn\'t your fault. Try again in a moment.';
 
   @override
+  String get stateMaintenanceTitle => 'Wassla is being updated';
+
+  @override
+  String get stateMaintenanceBody =>
+      'It will be back in a few minutes. Nothing was lost: try again shortly.';
+
+  @override
   String get stateNotFoundTitle => 'Not found';
 
   @override
