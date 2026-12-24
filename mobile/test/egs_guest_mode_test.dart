@@ -1580,6 +1580,44 @@ void main() {
     });
   });
 
+  group('How Wassla works for a member', () {
+    for (final (locale, l) in [('en', _en), ('ar', _ar)]) {
+      testWidgets('offers no account and closes, in $locale', (tester) async {
+        final container = await _boot(
+          tester,
+          _Server(),
+          member: true,
+          store: _Store(locale: locale),
+          size: const Size(360, 740),
+        );
+        final router = _router(container);
+        router.push('/how-it-works');
+        await _settle(tester);
+        expect(find.text(l.actionSkip), findsNothing);
+        await tester.tap(find.byType(PageCloseButton));
+        await _settle(tester);
+        expect(find.byType(BenefitsScreen), findsNothing);
+
+        router.push('/how-it-works');
+        await _settle(tester);
+        for (var i = 0; i < 2; i++) {
+          await tester.tap(find.byKey(const ValueKey('story-next')));
+          await _settle(tester);
+        }
+        expect(find.text(l.onboardingGetStarted), findsNothing);
+        expect(_button(l.actionDone), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.tap(_button(l.actionDone));
+        await _settle(tester);
+        expect(find.byType(BenefitsScreen), findsNothing);
+        expect(find.byType(AccountGateScreen), findsNothing);
+        expect(_at(container).path, '/home');
+
+        await _shutdown(tester);
+      });
+    }
+  });
+
   group('session expiry', () {
     // S-4: the member's screens end with the sign-in, public ones too; the
     // guest's tree starts on Home.
