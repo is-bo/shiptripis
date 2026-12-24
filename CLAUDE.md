@@ -5,85 +5,73 @@ parcel travels with a traveler who is already making the trip. Since 2026-11-13 
 delivery**: urgent parcels, mostly on flights and drives made the same day. "Same day" is the target,
 not a rule the app enforces.
 
-These rules hold for any agent working here (Claude Code, Codex or another). `AGENTS.md` points to
-this file. There is no longer a split between a frontend owner and a backend owner: since 2026-11-11
-the owner assigns all work, backend included, to whichever agent runs the task.
+These rules hold for every agent working here, whatever the tool.
 
 **Ismail is the owner.** Whoever runs a session acts for him. Product decisions, money rules, scope,
 and deploying stay his.
 
-## Read first
+## Where to look
 
-1. `HANDOFF.md`: where the work stands, what is next, the owner's decisions and the open items.
-2. `docs/WASSLA_L_SERIES_PROGRESS.md`: the live board and every finished package's handoff notes.
-3. For the topic you touch:
-   - `docs/SHIPTRIP_V1_SPEC.md`, the V1 specification;
-   - `docs/WASSLA_DISCOVERY_PRO_SPEC.md`, the owner-approved addendum, which overrides the V1
-     specification for the topics it covers;
-   - `docs/WASSLA_DISCOVERY_PRO_PLAN.md`, the work packages, their order, model and effort, the rules
-     every package follows (section 1) and the decisions (section 5).
+Start from the task, then the code. Do not read handoffs, boards, plans or phase documents at the
+start: they are history. Open one of these only when the task needs it, and only the part it needs:
+
+- `docs/SHIPTRIP_V1_SPEC.md`: the V1 specification.
+- `docs/WASSLA_DISCOVERY_PRO_SPEC.md`: the owner-approved addendum. It overrides the V1 specification
+  for the topics it covers; its later sections override its earlier ones where they say so.
 
 Authority, highest first: the owner's latest instruction, the addendum, the V1 specification, then
-code, comments and older documents. `docs/IMPLEMENTATION_STATUS.md` and the `docs/PHASE_*.md` files
-record what was built. They never replace a specification.
+code, comments and older documents. Older documents record what was built; they never replace a
+specification.
 
 ## Hard rules
 
 - **Never deploy** without Ismail's explicit approval.
-- Work goes to `main` (the working branch since 2026-11-16; the old `main` is kept as `main-old`):
-  one package or task per branch, one pull request into `main`. Only docs-only board and plan commits go to it
-  directly.
+- Work goes to `main`: one package or task per branch, one pull request into `main`.
 - **Merge only when every CI check is green, "Schema drift" included,** and the gate review is
-  recorded on the pull request (plan 1.6).
+  recorded on the pull request ("How work is done", step 5).
 - Never skip, delete or weaken a test to get green. A test that encoded a rule the specification has
   since changed is rewritten to the new rule, and the pull request says which and why.
-- **Use the model and effort the plan gives for each package, exactly** (plan 1.2 and section 3). For
-  new work the same rule decides: the strongest model for anything that touches matching, money,
-  codes or staff authority; the lighter model for the rest; never low effort.
 - **Parked scope is not built.** Professional transporters, the manifest dashboard, custody history
   and courier handoff are parked for a later subdomain. Do not start them and do not leave hooks for
   them. Their complete plan is `docs/parked/WASSLA_PROFESSIONAL_AND_COURIER_PLAN.md`.
-- **There are no real users and the app has never been in production.** Spend nothing on legacy data,
+- **The app is not public yet and has no real users.** Spend nothing on legacy data,
   backward compatibility with old clients, tombstone routes or data-migration notes. One caution
   stays: a table or column is dropped only in a cleanup task Ismail has approved, never inside a
   feature.
 - Do not fake payment, verification, delivery or payout success in the client. The server decides.
-- When a rule cannot be built as written, or a change would alter a money, code or matching result,
-  stop and ask instead of guessing (plan 1.7).
+- Stop and ask Ismail instead of guessing when a rule cannot be built as written, when a change would
+  alter a money, code or matching result, when a migration would drop or rewrite data, or when a
+  product question is open.
 - Wording with Ismail: the requirements document of 11 November 2026 is "the cahier des charges".
   Do not use the word "partner".
 
-## Models: who leads, who builds, who reviews
-
-Ismail's rule since 2026-12-01, for every code change, however small:
-
-- **One lead per task: Claude Opus at extra-high effort, on Ismail's PC** (Remote Control, repository
-  at `D:\Code\Shiptrip`). It investigates, decides the design, splits the work, reviews every change,
-  runs the gate and merges. It writes code itself only when that is cheaper or safer than briefing a
-  worker. Product, money, code-rule and matching questions go to Ismail before building (plan 1.7).
-- **DeepSeek V4.1 Flash (Max), connected in Claude Code on the same PC, does most of the coding** to
-  save Claude usage. The lead may run several DeepSeek workers at once, each in its own git worktree,
-  on parts that do not touch the same files. A worker's code is a draft until the lead has read it.
-- **No external reviewer.** Astra and Codex are no longer used (Ismail, 2026-12-01). The second pass
-  on races, authorization, idempotency and money is the lead's own, written on the pull request.
-- If DeepSeek credit runs out, the lead asks Ismail which work continues on a Claude Sonnet builder.
-
 ## How work is done
 
-1. Read the board. Take the next package or the task Ismail gave. Tasks run in parallel only when
-   they touch different areas, each in its own worktree and branch.
-2. Branch from the tip of `main`. Build that package and nothing else.
-3. Run every check of plan 1.4 that applies. The whole suites, not only the new tests.
-4. Write `docs/PHASE_<id>_<NAME>.md`, add a dated entry at the top of
-   `docs/IMPLEMENTATION_STATUS.md`, and fill in the package's handoff block on the board.
-5. Open the pull request into `main` early, so CI runs while local tests run, and list each "Done
-   when" line with its evidence. Watch CI yourself (`gh pr checks --watch`) and fix failures; never
-   wait for Ismail to report CI.
-6. Gate review (plan 1.6), recorded on the pull request: every "Done when" line, nothing outside the
-   package's scope, a second independent pass on races, authorization, idempotency and money for
-   packages on the strongest model (by the lead, see "Models" above), and screenshots in English and
-   Arabic at 360 px for every new screen.
-7. Merge when all checks are green. Then update the board in a docs-only commit.
+Any model may write the code. **Claude Opus reviews everything another model wrote**, every changed
+line, changes to existing tests included. Until then that code is a draft and is not merged.
+
+1. Branch from the tip of `main`. Build the task and nothing else. Tasks run in parallel only when they
+   touch different areas, each in its own worktree and branch.
+2. Open the pull request early, so CI runs while local tests run.
+3. Run the checks for what changed, the whole suites, not only the new tests:
+   - Python, in `backend/monolith`: `ruff check .`, `python manage.py makemigrations --check --dry-run`,
+     `python -m pytest -q --ds=config.settings.dev` (needs PostgreSQL and Redis);
+   - a migration, in `backend`: `task check-drift`;
+   - Go, or a Redis channel, in `backend/services`: `gofmt -l .`, `go build ./...`, `go vet ./...`,
+     `go test -race -count=1 ./...`;
+   - Dart or texts, in `mobile`: `flutter gen-l10n`,
+     `dart format --output=none --set-exit-if-changed lib test`, `flutter analyze --fatal-infos`,
+     `flutter test`.
+4. The pull request description is the record: what changed, why, which tests changed and why. Write no
+   phase document or status entry. Update a document only when it describes how something works today
+   and that has changed.
+5. Gate review, by Opus, recorded on the pull request: every requirement of the task with its
+   evidence; nothing outside its scope; for matching, money, codes, sign-in or staff authority, a
+   second independent pass on races, authorization, idempotency and money; for every new screen,
+   screenshots in English and Arabic at 360 px, with the keyboard open where there is a form.
+6. Watch CI yourself and fix failures; never wait for Ismail to report it. On a PC use
+   `gh pr checks --watch`; in a cloud session that command is refused, so subscribe to the pull
+   request's activity instead. Merge when every check is green.
 
 ## Quality bar
 
@@ -94,10 +82,9 @@ that already has a home.
 
 ## Working style: ponytail
 
-Ismail's rule since 2026-11-27: every agent works in "ponytail" mode, always, on every task. It is
-the lazy senior developer's rule set of github.com/DietrichGebert/ponytail (MIT), copied here at
-version 5.3.3 (commit `ebd8654`) so nothing changes under us. It is never updated from the author's
-repository; a new version is a reviewed pull request. Level: `full`.
+Every agent works in "ponytail" mode, always, on every task, at level `full`. The rules are here in
+full, so the `/ponytail` skill does not need loading. Source and version:
+`.claude/skills/PONYTAIL_SOURCE.md`.
 
 The best code is the code never written. Solve the whole problem with the least new code. End every
 reply with one or two lines: what you skipped or did not check, and any risk Ismail must know.
@@ -139,15 +126,12 @@ accessibility, anything the owner asked for.
 
 - In money, payout, codes, sign-in, staff authority, matching and location code there is no
   `shortcut:`. Those areas get the complete solution, the server-side check and the audit row.
-- Test tables stay complete: every case the plan or the specification lists is tested, and "one
+- Test tables stay complete: every case the task or the specification lists is tested, and "one
   small test" is the floor, never the ceiling.
-- The quality bar above and the parked-scope rule still decide what "smallest" means: a package
-  removes what it replaces, and leaves no hook for parked scope.
-- The gate review still checks every "Done when" line. Fewer lines is not a reason to skip one.
+- The quality bar, the parked-scope rule and the gate review apply in full. Fewer lines is never a
+  reason to skip a requirement.
 
-Tools. The skills `/ponytail`, `/ponytail-review`, `/ponytail-audit` and `/ponytail-debt` are
-checked into `.claude/skills/`. Use `/ponytail-review` as a first pass before the gate review (it
-does not replace it). The ponytail plugin's hooks, its cost board and its webhook are not used.
+Use `/ponytail-review` as a first pass before the gate review; it does not replace it.
 
 ## Product invariants
 
