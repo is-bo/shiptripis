@@ -234,16 +234,14 @@ def operate(resources: ExitStack) -> None:
     def captured(*items) -> str:
         return subprocess.check_output([*compose, *items], env=env, text=True)
 
-    def edge(upstream: str = "app", maintenance_page: str = "off") -> None:
-        """Move every new request without closing the listener. A request in
-        progress finishes where it is; live connections close and reconnect."""
-        with (HERE / "Caddyfile").open("rb") as caddyfile:
-            # Read here: the container's mount still shows the file it started with.
-            dc("exec", "-T", "-e", f"APP_UPSTREAM={upstream}", "-e", f"MAINTENANCE={maintenance_page}",
-               "caddy", "caddy", "reload", "--config", "-", "--adapter", "caddyfile", stdin=caddyfile)
+    def edge(change: str, flag: str) -> None:
+        """`touch` or `rm` a file the edge looks for at each request (Caddyfile):
+        `stand-in` sends them to app-next, `maintenance` answers for the application."""
+        dc("exec", "-T", "caddy", change, f"/tmp/{flag}")
 
     def drain(service: str) -> None:
-        """Wait until the edge has no request in progress on `service`."""
+        """Wait until the edge has no request in progress on `service`. Its live
+        connections do not count: they close when it stops, and the app reconnects."""
         deadline = time.monotonic() + DRAIN_SECONDS
         while time.monotonic() < deadline:
             upstreams = json.loads(captured("exec", "-T", "caddy", "wget", "-Y", "off", "-q", "-O", "-",
@@ -265,7 +263,10 @@ def operate(resources: ExitStack) -> None:
         if available < STAND_IN_MEMORY_BYTES:
             raise ValueError("not enough free memory for a second application container: deploy with --maintenance")
         try:
-            edge()
+            # Read here: the container's mount still shows the file it started with.
+            # Does nothing when the running edge has this configuration already.
+            with (HERE / "Caddyfile").open("rb") as caddyfile:
+                dc("exec", "-T", "caddy", "caddy", "reload", "--config", "-", "--adapter", "caddyfile", stdin=caddyfile)
         except subprocess.CalledProcessError:
             raise ValueError("the running edge refuses this Caddyfile: deploy with --maintenance") from None
         if migrations:
@@ -284,10 +285,10 @@ def operate(resources: ExitStack) -> None:
             dc("rm", "--stop", "--force", "app-next")
             pending_file.unlink()
             raise ValueError("the new release did not become healthy; the running one still serves") from None
-        edge("app-next")
+        edge("touch", "stand-in")
         drain("app")
         dc("up", "-d", "--no-deps", "--no-build", "--wait", "--wait-timeout", "180", "app")
-        edge()
+        edge("rm", "stand-in")
         drain("app-next")
         dc("rm", "--stop", "--force", "app-next")
 
@@ -406,7 +407,7 @@ def operate(resources: ExitStack) -> None:
             mark_pending()
             # Recreated, so that it runs this checkout's configuration.
             dc("up", "-d", "--no-deps", "--force-recreate", "--wait", "caddy")
-            edge(maintenance_page="on")
+            edge("touch", "maintenance")
             drain("app")
             dc("stop", "app", "app-next")
             backup_now()
@@ -421,7 +422,7 @@ def operate(resources: ExitStack) -> None:
             replace_running_app(mark_pending)
         else:
             ready()
-            edge()
+            edge("rm", "maintenance")
             dc("rm", "--stop", "--force", "app-next")
         temporary = state_file.with_suffix(".tmp")
         temporary.write_text(json.dumps({"current": target, "previous": previous}))

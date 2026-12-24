@@ -11,7 +11,9 @@ import http.client
 import json
 import os
 import re
+from pathlib import Path
 import shutil
+import subprocess
 import unittest
 
 from test_proxy_logs import HERE, _Caddy, _free_port
@@ -87,43 +89,67 @@ class EdgeLimitTests(unittest.TestCase):
     os.environ.get("CADDY_BIN") or shutil.which("caddy") or shutil.which("docker"),
     "needs a caddy binary or Docker",
 )
-class MaintenanceTests(unittest.TestCase):
-    def test_every_request_is_told_that_wassla_is_being_updated(self):
-        port = _free_port()
-        with _Caddy(
+class DeployFlagTests(unittest.TestCase):
+    """The files `vps deploy` creates in the edge's container."""
+
+    def edge(self, flag):
+        self.port = _free_port()
+        caddy = _Caddy(
             HERE / "Caddyfile",
             {
-                "SITE_ADDRESS": f"http://:{port}",
+                "SITE_ADDRESS": f"http://:{self.port}",
                 "TLS_DIRECTIVE": "",
                 "ACME_EMAIL": "owner@example.invalid",
-                "ADMIN_CIDRS": "127.0.0.1/32",
+                "ADMIN_CIDRS": "192.0.2.1/32",
                 "WEBSOCKET_ORIGINS": "https://localhost",
-                "MAINTENANCE": "on",
             },
-            port,
+            self.port,
+        )
+        self.addCleanup(caddy.__exit__, None, None, None)
+        caddy.__enter__()
+        if caddy.binary:
+            self.addCleanup(Path("/tmp", flag).unlink)
+            Path("/tmp", flag).touch()
+        else:
+            subprocess.run(["docker", "exec", caddy.name, "touch", f"/tmp/{flag}"], check=True)
+
+    def answer(self, method, path, accept="*/*", **headers):
+        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=15)
+        self.addCleanup(connection.close)
+        connection.request(method, path, headers={"Accept": accept, **headers})
+        response = connection.getresponse()
+        return response, response.read().decode()
+
+    def test_maintenance_tells_every_request_that_wassla_is_being_updated(self):
+        self.edge("maintenance")
+        for method, path, accept in (
+            ("GET", "/api/me", "application/json"),
+            ("POST", "/api/payments/webhooks/stripe", "*/*"),
+            ("GET", "/readyz", "*/*"),
+            ("GET", "/admin/", "text/html"),
+            ("GET", "/", "text/html,application/xhtml+xml"),
         ):
-            for method, path, accept in (
-                ("GET", "/api/me", "application/json"),
-                ("POST", "/api/payments/webhooks/stripe", "*/*"),
-                ("GET", "/readyz", "*/*"),
-                ("GET", "/admin/", "text/html"),
-                ("GET", "/", "text/html,application/xhtml+xml"),
-            ):
-                with self.subTest(path=path):
-                    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=15)
-                    self.addCleanup(connection.close)
-                    connection.request(method, path, headers={"Accept": accept})
-                    response = connection.getresponse()
-                    body = response.read().decode()
-                    self.assertEqual(response.status, 503)
-                    self.assertEqual(response.headers["Retry-After"], "120")
-                    self.assertIn("no-store", response.headers["Cache-Control"])
-                    if "text/html" in accept:
-                        self.assertIn("text/html", response.headers["Content-Type"])
-                        for text in ("being updated", "mise à jour", "يجري تحديث"):
-                            self.assertIn(text, body)
-                    else:
-                        self.assertEqual(json.loads(body)["code"], "maintenance")
+            with self.subTest(path=path):
+                response, body = self.answer(method, path, accept)
+                self.assertEqual(response.status, 503)
+                self.assertEqual(response.headers["Retry-After"], "120")
+                self.assertIn("no-store", response.headers["Cache-Control"])
+                if "text/html" in accept:
+                    self.assertIn("text/html", response.headers["Content-Type"])
+                    for text in ("being updated", "mise à jour", "يجري تحديث"):
+                        self.assertIn(text, body)
+                else:
+                    self.assertEqual(json.loads(body)["code"], "maintenance")
+
+    def test_the_stand_in_is_behind_the_same_refusals(self):
+        self.edge("stand-in")
+        for path, status in (
+            ("/admin/", 403), ("/api/admin/health/deep", 403), ("/debug/vars", 404), ("/metrics", 404),
+            ("/x/..%2fadmin/", 400), ("/api/me", 502), ("/ws/chat", 502),
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(self.answer("GET", path)[0].status, status)
+        self.assertEqual(self.answer("GET", "/ws/chat", Origin="https://attacker.invalid")[0].status, 403)
 
 
 class ComposeLimitTests(unittest.TestCase):

@@ -176,8 +176,10 @@ class ReleaseRecoveryTests(unittest.TestCase):
         steps = []
         for args, _env in self.calls:
             text = " ".join(args)
-            for name, mark in (("maintenance on", "MAINTENANCE=on"), ("to stand-in", "APP_UPSTREAM=app-next"),
-                               ("to app", "APP_UPSTREAM=app -e MAINTENANCE=off"), ("backup", "-T backup backup"),
+            for name, mark in (("edge configuration", "caddy reload"),
+                               ("maintenance on", "touch /tmp/maintenance"), ("maintenance off", "rm /tmp/maintenance"),
+                               ("to stand-in", "touch /tmp/stand-in"), ("to app", "rm /tmp/stand-in"),
+                               ("backup", "-T backup backup"),
                                ("migrate", "maintenance migrate"), ("import", "import_geography"), ("stop", " stop app app-next"),
                                ("start stand-in", "180 app-next"), ("start app", "180 app"), ("remove stand-in", "--force app-next")):
                 if mark in text and not (name == "start app" and "180 app-next" in text):
@@ -192,7 +194,7 @@ class ReleaseRecoveryTests(unittest.TestCase):
     def test_deploy_moves_traffic_to_a_stand_in_and_never_stops_serving(self):
         self.execute(self.DEPLOY)
         self.assertEqual(self.steps(), [
-            "to app", "backup", "migrate", "start stand-in", "to stand-in", "start app", "to app", "remove stand-in", "import"])
+            "edge configuration", "backup", "migrate", "start stand-in", "to stand-in", "start app", "to app", "remove stand-in", "import"])
         self.assertTrue(all(env["RELEASE_ID"] == self.new["RELEASE_ID"] for args, env in self.calls if "up" in args))
         self.assertEqual(self.current(), self.new)
         self.assertFalse((self.state / "deployment-pending.json").exists())
@@ -216,7 +218,7 @@ class ReleaseRecoveryTests(unittest.TestCase):
                 self.calls.clear()
                 with self.assertRaisesRegex(ValueError, f"{reason}.*--maintenance"):
                     self.execute(self.DEPLOY, **options)
-                self.assertLessEqual(set(self.steps()), {"to app"})
+                self.assertLessEqual(set(self.steps()), {"edge configuration"})
                 self.assertFalse((self.state / "deployment-pending.json").exists())
 
     def test_a_failure_before_the_switch_leaves_the_running_release_serving(self):
@@ -242,12 +244,12 @@ class ReleaseRecoveryTests(unittest.TestCase):
     def test_maintenance_deploy_says_so_before_it_stops_the_application(self):
         self.execute([*self.DEPLOY, "--maintenance"])
         self.assertEqual(self.steps(), [
-            "maintenance on", "stop", "backup", "migrate", "start app", "to app", "remove stand-in", "import"])
+            "maintenance on", "stop", "backup", "migrate", "start app", "maintenance off", "remove stand-in", "import"])
 
     def test_rollback_moves_traffic_without_a_new_backup(self):
         self.execute(["rollback", "--schema-compatibility-reviewed"])
         self.assertEqual(self.steps(), [
-            "to app", "migrate", "start stand-in", "to stand-in", "start app", "to app", "remove stand-in"])
+            "edge configuration", "migrate", "start stand-in", "to stand-in", "start app", "to app", "remove stand-in"])
         self.assertEqual(self.current()["RELEASE_ID"], "c" * 40)
 
     def test_an_unfinished_rollback_is_finished_by_the_next_one(self):

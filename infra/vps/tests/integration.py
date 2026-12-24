@@ -297,15 +297,19 @@ print(json.dumps(statuses))
             "from apps.accounts.models import SignInSession, User; "
             "user = User.objects.create_user('edge-probe', 'edge-probe@example.test'); "
             "print(user.pk, SignInSession.objects.create(user=user).pk.hex)").split()
-        token = jwt.encode({"user_id": user_id, "sid": sign_in, "typ": "access", "role": "sender", "exp": int(time.time()) + 60}, payload["JWT_HS256_SECRET"], algorithm="HS256")
         context = ssl.create_default_context(cafile=str(ca))
+
+        def live_connection(path):
+            token = jwt.encode({"user_id": user_id, "sid": sign_in, "typ": "access", "role": "sender", "exp": int(time.time()) + 60}, payload["JWT_HS256_SECRET"], algorithm="HS256")
+            connection = context.wrap_socket(socket.create_connection(("127.0.0.1", 18443), timeout=10), server_hostname="localhost")
+            frame = f"GET {path} HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer {token}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nOrigin: https://localhost\r\n\r\n"
+            connection.sendall(frame.encode())
+            response = connection.recv(8192)
+            assert b"101 Switching Protocols" in response, response[:100]
+            return connection
+
         for path in ("/ws/chat", "/ws/notifications"):
-            with socket.create_connection(("127.0.0.1", 18443), timeout=10) as raw:
-                with context.wrap_socket(raw, server_hostname="localhost") as connection:
-                    frame = f"GET {path} HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer {token}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nOrigin: https://localhost\r\n\r\n"
-                    connection.sendall(frame.encode())
-                    response = connection.recv(8192)
-                    assert b"101 Switching Protocols" in response, response[:100]
+            live_connection(path).close()
         passed.append("Trusted local TLS, public/legal/API/KYC/Admin routes, browser-origin refusal and both WebSocket upgrades")
         # A failed child must take down the entire unit; no hidden missing workers.
         app_id = captured("ps", "-q", "app")
@@ -439,8 +443,16 @@ else: raise RuntimeError('email worker not found')
         latest = sorted(path.stem for path in (REPO / "backend/monolith/apps/core/migrations").glob("0*.py"))[-1]
         additive = release("b", f"COPY next {core_migrations}/9998_next.py", next=migration(
             "migrations.CreateModel('Rolling', [('id', models.BigAutoField(primary_key=True))])", latest))
+        live = [live_connection(path) for path in ("/ws/chat", "/ws/notifications")]
+        started = time.monotonic()
         with Traffic(ca) as traffic:
             vps("deploy", *additive)
+        assert time.monotonic() - started < cli.DRAIN_SECONDS, "a live connection must not hold the deploy"
+        for connection in live:
+            while connection.recv(8192):  # Until the stopped container closes it.
+                pass
+            connection.close()
+            live_connection("/ws/chat").close()
         assert not traffic.failures(), traffic.answers
         assert traffic.answers[200] > 100
         assert serving() == additive[1]
