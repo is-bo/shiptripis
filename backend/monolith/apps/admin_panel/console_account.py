@@ -242,10 +242,14 @@ def account_delete(request, pk: int):
             else:
                 messages.warning(
                     request,
-                    "The account is being deleted and is limited at once. Still open: "
-                    + ", ".join(map(blocker_words, kept))
-                    + ". It deletes itself within an hour of the last one finishing, and the "
-                    "person gets an email when it is done. Answer their email to tell them."
+                    "The account is being deleted and is limited at once. "
+                    + (
+                        "Still open: " + ", ".join(map(blocker_words, kept))
+                        + ". It deletes itself within an hour of the last one finishing"
+                        if kept
+                        else "Nothing is open: it deletes itself within an hour"
+                    )
+                    + ", and the person gets an email when it is done. Answer their email to tell them."
                     + (f" {APPLE_NOTE}" if apple else ""),
                 )
             return redirect(back)

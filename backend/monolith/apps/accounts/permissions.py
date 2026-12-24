@@ -9,6 +9,7 @@ setup. Reads stay open; nothing else is gated.
 
 from __future__ import annotations
 
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import SAFE_METHODS, BasePermission
 
 from .terms import TERMS_REQUIRED, has_accepted
@@ -22,6 +23,12 @@ ACCOUNT_DELETION_RESTRICTED_MESSAGE = {
     "code": ACCOUNT_DELETION_RESTRICTED,
     "detail": "This account is being deleted and cannot start new activity.",
 }
+
+
+def leaving_refusal() -> PermissionDenied:
+    """The one refusal a leaving member gets from code that raises instead of a permission class."""
+
+    return PermissionDenied(detail=ACCOUNT_DELETION_RESTRICTED_MESSAGE)
 
 
 class EmailVerifiedToWrite(BasePermission):

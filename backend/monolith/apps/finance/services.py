@@ -1736,11 +1736,9 @@ def checkout_gate(facts: CheckoutFacts) -> CheckoutDecision:
         if guest:
             refusal: Exception = GuestLinkInvalid("This payment link is not valid.")
         else:
-            from rest_framework.exceptions import PermissionDenied
+            from apps.accounts.permissions import leaving_refusal
 
-            from apps.accounts.permissions import ACCOUNT_DELETION_RESTRICTED_MESSAGE
-
-            refusal = PermissionDenied(detail=ACCOUNT_DELETION_RESTRICTED_MESSAGE)
+            refusal = leaving_refusal()
         return CheckoutDecision("inactive", refusal=refusal)
     if facts.provider is not None and facts.provider not in facts.available:
         return CheckoutDecision(

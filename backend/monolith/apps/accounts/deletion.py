@@ -27,7 +27,7 @@ payments, refunds, payouts and their payout details, ID check decisions,
 reviews, problem reports, disputes and chat history. They keep pointing at the
 emptied account row, which is why deletion empties the row rather than
 removing it (every such reference is `PROTECT`). When the erased member ever
-paid or was paid (a succeeded payment, a refund, or a payout), their full name
+paid or was paid (a succeeded payment, a refund, or a paid payout), their full name
 is sealed on the completed deletion request (`retained_name_sealed`) and read
 only by Finance on the person's Payments tab through an audited reveal.
 
@@ -210,11 +210,9 @@ def refuse_leaving(user_id: int):
 
     member = lock_member(user_id)
     if member is not None and member.deletion_confirmed_at is not None:
-        from rest_framework.exceptions import PermissionDenied
+        from .permissions import leaving_refusal
 
-        from .permissions import ACCOUNT_DELETION_RESTRICTED_MESSAGE
-
-        raise PermissionDenied(detail=ACCOUNT_DELETION_RESTRICTED_MESSAGE)
+        raise leaving_refusal()
     return member
 
 
@@ -249,7 +247,7 @@ def _has_payment_history(user) -> bool:
         or PaymentRefund.objects.filter(
             Q(order__owner=user) | Q(attempt__payer=user)
         ).exists()
-        or Payout.objects.filter(traveler=user).exists()
+        or Payout.objects.filter(traveler=user, status=Payout.Status.PAID).exists()
     )
 
 
@@ -428,7 +426,10 @@ def confirm_leaving(
             request.apple_token_sealed = _seal_apple(request.reference, apple_token)
             fields.append("apple_token_sealed")
         request.save(update_fields=fields)
-    _hide_member(user, now=now)
+    # Every public surface already hides a leaving member; under a preservation
+    # order nothing is removed until erasure.
+    if BLOCKER_PRESERVATION not in codes:
+        _hide_member(user, now=now)
     return request
 
 

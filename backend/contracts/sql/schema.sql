@@ -2,10 +2,10 @@
 -- PostgreSQL database dump
 --
 
-\restrict BMZtEWL2iLpJ7OCcjpfnbgAY6xqwKka5kIZabovmtafVdw6kKnnSF2oaNvi6dd2
+\restrict MbUzU09D7PZPLpj8PupOJM8lHn03LrjbdY9hZ1xXsAPS4bL8cxRtmmdBj0gnjbT
 
--- Dumped from database version 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)
--- Dumped by pg_dump version 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)
+-- Dumped from database version 16.2
+-- Dumped by pg_dump version 16.13
 
 SET statement_timeout = 0;
 SET lock_timeout = 0;
@@ -244,9 +244,9 @@ CREATE TABLE public.accounts_deletion_request (
     updated_at timestamp with time zone NOT NULL,
     completed_at timestamp with time zone,
     user_id bigint NOT NULL,
-    apple_token_sealed text NOT NULL,
-    banned_email_hash character varying(64) NOT NULL,
-    retained_name_sealed text NOT NULL,
+    apple_token_sealed text DEFAULT ''::text NOT NULL,
+    banned_email_hash character varying(64) DEFAULT ''::character varying NOT NULL,
+    retained_name_sealed text DEFAULT ''::text NOT NULL,
     CONSTRAINT accounts_deletion_request_completed_at CHECK ((((completed_at IS NULL) AND ((status)::text = 'open'::text)) OR ((completed_at IS NOT NULL) AND ((status)::text = 'completed'::text))))
 );
 
@@ -13455,5 +13455,5 @@ ALTER TABLE ONLY public.trips_journey
 -- PostgreSQL database dump complete
 --
 
-\unrestrict BMZtEWL2iLpJ7OCcjpfnbgAY6xqwKka5kIZabovmtafVdw6kKnnSF2oaNvi6dd2
+\unrestrict MbUzU09D7PZPLpj8PupOJM8lHn03LrjbdY9hZ1xXsAPS4bL8cxRtmmdBj0gnjbT
 

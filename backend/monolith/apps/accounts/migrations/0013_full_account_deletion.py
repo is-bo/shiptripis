@@ -13,17 +13,19 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="accountdeletionrequest",
             name="apple_token_sealed",
-            field=models.TextField(blank=True, default=""),
+            field=models.TextField(blank=True, db_default="", default=""),
         ),
         migrations.AddField(
             model_name="accountdeletionrequest",
             name="banned_email_hash",
-            field=models.CharField(blank=True, db_index=True, default="", max_length=64),
+            field=models.CharField(
+                blank=True, db_default="", db_index=True, default="", max_length=64
+            ),
         ),
         migrations.AddField(
             model_name="accountdeletionrequest",
             name="retained_name_sealed",
-            field=models.TextField(blank=True, default=""),
+            field=models.TextField(blank=True, db_default="", default=""),
         ),
         migrations.AddField(
             model_name="user",

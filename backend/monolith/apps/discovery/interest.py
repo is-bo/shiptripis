@@ -99,11 +99,9 @@ def register_interest(*, traveler, request_id: int, journey_id: int):
         locked_traveler = locked_users.get(traveler.pk)
         locked_sender = locked_users.get(delivery_request.sender_id)
         if locked_traveler is not None and locked_traveler.deletion_confirmed_at is not None:
-            from rest_framework.exceptions import PermissionDenied
+            from apps.accounts.permissions import leaving_refusal
 
-            from apps.accounts.permissions import ACCOUNT_DELETION_RESTRICTED_MESSAGE
-
-            raise PermissionDenied(detail=ACCOUNT_DELETION_RESTRICTED_MESSAGE)
+            raise leaving_refusal()
         if (
             locked_sender is None
             or not locked_sender.is_active
