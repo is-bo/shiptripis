@@ -650,8 +650,10 @@ def evaluate_compatibility(
         (
             delivery_request.sender.is_active,
             not delivery_request.sender.is_banned,
+            delivery_request.sender.deletion_confirmed_at is None,
             journey.traveler.is_active,
             not journey.traveler.is_banned,
+            journey.traveler.deletion_confirmed_at is None,
             delivery_request.sender_id != journey.traveler_id,
         )
     )

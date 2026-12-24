@@ -60,6 +60,16 @@ def on_hold(user_id):
     ).exists()
 
 
+def open_provider_disputes(attempts):
+    # A signed provider dispute can arrive before its source FK is populated.
+    charges = attempts.filter(
+        provider=OuterRef("provider"), provider_mode=OuterRef("provider_mode")
+    ).exclude(provider_charge_id="").values("provider_charge_id")
+    return ProviderDispute.objects.filter(
+        Q(source_attempt__in=attempts) | Q(source_charge_id__in=charges)
+    ).exclude(status__in=ProviderDispute.CLOSED_STATUSES).exists()
+
+
 def _card_evidence_needed(attempts, now):
     # Both checkout rails take cards. A refund never shortens the chargeback window.
     cards = attempts.filter(provider__in=(PaymentProvider.STRIPE, PaymentProvider.CHARGILY))
@@ -67,14 +77,7 @@ def _card_evidence_needed(attempts, now):
         succeeded_at__lte=now - timedelta(days=180)
     ).exists():
         return True
-
-    # A signed provider dispute can arrive before its source FK is populated.
-    charges = cards.filter(
-        provider=OuterRef("provider"), provider_mode=OuterRef("provider_mode")
-    ).exclude(provider_charge_id="").values("provider_charge_id")
-    return ProviderDispute.objects.filter(
-        Q(source_attempt__in=cards) | Q(source_charge_id__in=charges)
-    ).exclude(status__in=ProviderDispute.CLOSED_STATUSES).exists()
+    return open_provider_disputes(cards)
 
 
 def _holding(holds, cutoff):
@@ -87,7 +90,7 @@ def _holding(holds, cutoff):
     ).exists()
 
 
-def _unsettled_bank_payouts(payouts, cutoff):
+def unsettled_bank_payouts(payouts, cutoff=None):
     from apps.finance.payout_reconciliation import settled_bank_allocations
 
     settled = settled_bank_allocations(cutoff)
@@ -141,7 +144,7 @@ def payments_due(orders, *, cutoff, payouts=None, now=None):
         if payouts.exclude(
             status__in=(Payout.Status.PAID, Payout.Status.CANCELLED),
             updated_at__lte=cutoff,
-        ).exists() or _unsettled_bank_payouts(payouts, cutoff):
+        ).exists() or unsettled_bank_payouts(payouts, cutoff):
             return False
         holds |= Q(payout__in=payouts) | Q(
             account_id__in=payouts.values("stripe_account_id")

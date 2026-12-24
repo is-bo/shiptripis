@@ -6,35 +6,31 @@ this file replaces are in git: `git show b27245ef:docs/<file>`.
 
 Every server or build step below needs Ismail's explicit approval.
 
-## The next release
+## After the release of 24 December 2026
 
-The live server runs release `20269959` (#221). Follow the [deployment runbook](DEPLOYMENT_RUNBOOK.md) and the
-[server instructions](../infra/vps/README.md); these points are particular to this release.
+The live server runs release `22974394` (#285), with app 1.0.6 (build 7). For the next one, follow the
+[deployment runbook](DEPLOYMENT_RUNBOOK.md) and the [server instructions](../infra/vps/README.md). The next Android build
+number is 8 or higher.
 
-1. **The app and the server go out together.** The new server refuses parcel posting from app 1.0.5 (build 6), and
-   Home's hints changed shape. It goes with app 1.0.6 (build 7).
-2. Plan 10 to 15 minutes of downtime: the place import grows from 91,890 to 106,743 places, about 7 minutes.
-3. In Stripe Connect, allow Belgium, the Netherlands, Italy and Switzerland and check Portugal, the United Kingdom,
-   the United States and Canada. Add the same countries to `STRIPE_CONNECT_ALLOWED_COUNTRIES`, then make one test
-   onboarding per country, Switzerland with an account in francs.
-4. Before `vps validate`, check `EMAIL_ENABLED`, `FCM_ENABLED`, `FRONTEND_BASE_URL`, `ADMIN_CIDRS`, the private proof
-   bucket, `PAYOUT_PROFILES_ENABLED` with its keys, and `FINANCE_DASHBOARD_ENABLED`. The last one is off by default
-   and most finance pages answer 404 without it.
-5. Rehearse the migrations on a restored copy, then the old image against the new schema.
-6. The `infra/vps/vps` script and the image go together: the hourly cleanup replaced a command the old script calls.
-7. Reinstall `infra/vps/docker-firewall.sh` on the server and restart `wacla-docker-firewall.service`, or the limits
-   per address (500 connections) do not apply.
-8. Check that the storage rule deletes hidden versions after 7 days, that nightly backups run and that
-   `BACKUP_KEEP_MONTHLY` is 3.
-9. After the start, compare `vps monitor` and `docker stats` with the caps in `compose.yml`. They add up to 7.5 GB of
-   the server's 8, and 8.25 GB during the nightly backup; the proxy may now use 1.5 GB. If the application comes near
-   3 GB, lower `WEB_CONCURRENCY` to 2.
-10. Check 19 countries, 106,743 places, a photo upload, the live chat, a staff password reset, a staff email, a push,
-    a paid Boost, a parcel approval and a refusal with its full refund.
-11. Once the new app is out, staff switch on **Requires staff approval** for Medicine: Business settings, Parcel
-    catalogue, Edit. Chargily stays off and manual euro payouts stay on.
-12. The minimum app version: publish the build first, wait until Google Play serves it to everyone, then set the
-    number. Too high a number locks every member out. Builds 1 to 6 do not have this check.
+1. In Stripe Connect, allow Belgium, the Netherlands, Italy and Switzerland and check Portugal, the United Kingdom,
+   the United States and Canada. Then add the four new ones to `STRIPE_CONNECT_ALLOWED_COUNTRIES` on the server, restart
+   the app and make one test onboarding per country, Switzerland with an account in francs. Releases before `22974394`
+   refuse to start with these four, so take them out before going back to one.
+2. Check with app 1.0.6 on a phone: a photo upload, the live chat for more than 5 minutes, a push, a paid Boost, a parcel
+   approval and a refusal with its full refund. On the console: a staff password reset and a staff email.
+3. Once testers have the new app, staff switch on **Requires staff approval** for Medicine: Business settings, Parcel
+   catalogue, Edit. Chargily stays off and manual euro payouts stay on.
+4. The minimum app version is 0. Publish the build first, wait until Google Play serves it to everyone, then set the
+   number. Too high a number locks every member out. Builds 1 to 6 do not have this check.
+5. From 31 December, check that hidden file versions older than 7 days are really gone from storage.
+
+For the next deploy:
+- A changed place list takes about 17 minutes to import on the server (6 in a cloud session), all of it downtime.
+- The monitor runs every minute: stop `wacla-monitor.timer` before a planned stop and start it again afterwards, or an alert
+  email goes out.
+- The container memory caps add up to 7.5 GB of the server's 8, and 8.25 GB during the nightly backup. If the application
+  comes near 3 GB, lower `WEB_CONCURRENCY` to 2.
+- The outside uptime check on GitHub starts 3 to 21 hours apart, so a short outage can pass unseen.
 
 ## Before the public launch
 
@@ -46,8 +42,10 @@ The live server runs release `20269959` (#221). Follow the [deployment runbook](
 - Remove the demo data. Give the application a database role that does not own the schema. Set recovery targets, and
   keep test tools out of the production image.
 - After `bootstrap_super_admin`, remove `SHIPTRIP_SUPER_ADMIN_PASSWORD` from the environment.
-- Legal: operator details on the Terms and Privacy pages, the privacy page in French and Arabic, how long payment
-  records, chats and ID files are kept, and the rules for China and the Gulf.
+- Legal: operator details on the Terms and Privacy pages, the privacy page in French and Arabic, the Algerian data
+  protection declaration, the EU platform tax report question (DAC7: ask an accountant, Stripe does not take the duty
+  over), and the rules for China and the Gulf. Payment records are kept ten years (published on the site); erasing
+  records older than ten years is needed from 2036.
 - Google Play's Data safety form must mention the optional profile photo.
 - Replace "Coming soon" on the home page with the store links.
 - Never tried on a real device: the iPhone code (reminder buttons included), the Android reminder buttons, Google
@@ -59,8 +57,6 @@ The live server runs release `20269959` (#221). Follow the [deployment runbook](
 
 ## Waiting for Ismail
 
-- Staged account deletion: the [design](parked/STAGED_ACCOUNT_DELETION.md) waits for a legal answer on what must be
-  kept. Today an account is deleted only when nothing is open on it.
 - May staff open a dispute? Must different people check, approve and send a payout once the team is larger?
 - Sea legs are built and off. The legal position and the crossings were not checked.
 - Should a drive into Switzerland show a customs warning?
