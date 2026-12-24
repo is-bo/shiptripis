@@ -768,7 +768,7 @@ def finance_rows(request):
 
     _guard(request)
     params = scope_params(request)
-    # The "Behind a figure" tab names no figure: it opens on what is owed.
+    # The "Line by line" tab names no figure: it opens on what is owed.
     metric = params["metric"] = params.get("metric") or "traveler_outstanding"
     dashboard = reverse("admin_console:finance-dashboard")
     back_url = f"{dashboard}?{_query(params, metric='', page='')}"
