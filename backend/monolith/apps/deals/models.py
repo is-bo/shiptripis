@@ -541,6 +541,25 @@ class DealEvent(models.Model):
             "schedule_change_withdrawn",
             "New times withdrawn",
         )
+        # --- A different parcel at pickup (never a status) ---
+        PICKUP_DIFFERENCE_DECLARED = (
+            "pickup_difference_declared",
+            "Traveler took a different parcel",
+        )
+        PICKUP_DIFFERENCE_CONFIRMED = (
+            "pickup_difference_confirmed",
+            "Sender confirmed the different parcel",
+        )
+        PICKUP_DIFFERENCE_DECLINED = (
+            "pickup_difference_declined",
+            "Sender did not confirm the different parcel",
+        )
+        PICKUP_DIFFERENCE_WITHDRAWN = (
+            "pickup_difference_withdrawn",
+            "Different parcel withdrawn",
+        )
+        # Staff saw that the refused parcel was not the one posted.
+        REFUSAL_RECORDED = "refusal_recorded", "Refused parcel was different"
 
     deal = models.ForeignKey(Deal, on_delete=models.PROTECT, related_name="events")
     kind = models.CharField(max_length=32, choices=Kind.choices)

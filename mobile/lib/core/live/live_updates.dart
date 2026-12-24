@@ -317,6 +317,7 @@ Set<LiveResource> resourcesForLiveEvent(
     'payment.refunded',
     'handover.delivery_code_available',
     'handover.delivery_confirmed',
+    'handover.pickup_difference',
     'kyc.status_changed',
     'leg_proof.status_changed',
     'deal.updated',

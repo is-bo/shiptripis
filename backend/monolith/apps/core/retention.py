@@ -34,6 +34,7 @@ from apps.core.storage import storage_for, store_for_bucket
 from apps.deals.models import Deal
 from apps.disputes.models import Dispute, DisputeEvidence
 from apps.kyc.models import KycSubmission
+from apps.handover.models import PickupDifference
 from apps.problems.models import ShipmentProblem
 from apps.trips.models import JourneyLegProof
 
@@ -84,6 +85,9 @@ def _purge_batch(now, limit):
                 closed_at__lte=case_cutoff,
                 photo_deleted_at__isnull=True,
             ).exclude(photo_key=""),
+            PickupDifference.objects.filter(
+                created_at__lte=case_cutoff, photo_deleted_at__isnull=True
+            ),
         ])
     sources.extend(_due_parcel_files(model, now, held, case_cutoff) for model in _FILE_OWNER)
 
@@ -182,15 +186,23 @@ def _purge_parcel_file(model, pk, cutoff, now):
     return True
 
 
+#: Files that belong to a delivery's case, and how a deal reaches them.
+_CASE_LINK = {
+    DisputeEvidence: "disputes__evidence__pk",
+    ShipmentProblem: "problems__pk",
+    PickupDifference: "pickup_differences__pk",
+}
+
+
 @transaction.atomic
 def _purge_candidate(queryset, pk, cutoff, now):
     """Return None for a protected or missing row, otherwise the deletion result."""
     model = queryset.model
     if model in _FILE_OWNER:
         return _purge_parcel_file(model, pk, cutoff, now)
-    if model in (DisputeEvidence, ShipmentProblem):
-        link = Q(disputes__evidence__pk=pk) if model is DisputeEvidence else Q(problems__pk=pk)
-        deal = Deal.objects.select_for_update(no_key=True, of=("self",)).filter(link).first()
+    link = _CASE_LINK.get(model)
+    if link:
+        deal = Deal.objects.select_for_update(no_key=True, of=("self",)).filter(**{link: pk}).first()
         if not deal or not deal_due(deal, cutoff=cutoff, now=now):
             return None
     row = queryset.select_for_update(of=("self",)).filter(pk=pk).first()
@@ -220,8 +232,8 @@ def _purge_row(row, store, keys, now) -> bool:
 
     if not _delete_files(row, store, keys):
         return False
-    if isinstance(row, ShipmentProblem):
-        ShipmentProblem.objects.filter(pk=row.pk).update(photo_deleted_at=now)
+    if isinstance(row, (ShipmentProblem, PickupDifference)):
+        type(row).objects.filter(pk=row.pk).update(photo_deleted_at=now)
     else:
         type(row).objects.filter(pk=row.pk).update(media_deleted_at=now)
     return True

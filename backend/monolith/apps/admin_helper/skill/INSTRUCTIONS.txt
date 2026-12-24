@@ -786,7 +786,8 @@ Home > "Add a journey" (or Deliveries > "Post a trip"). Screen "Add a journey".
 - If the traveler changed the times and the sender declined, the cancellation is counted against the traveler, not the sender.
 
 ## How does a user report a problem or a no-show?
-- Choose "Report a problem" on the delivery screen. At pickup the traveler can refuse a parcel and must explain why. The other person is told and staff review the refusal. Reporting leaves the delivery and money unchanged.
+- Choose "Report a problem" on the delivery screen. The other person is told. Reporting leaves the delivery and money unchanged.
+- At pickup the traveler compares the parcel with the photo. If it is different they refuse it (a reason, a photo for staff) or take it anyway (a new photo, what changed, an agreement), and then the sender must confirm the new photo before the pickup code works. See problems-and-disputes.md.
 - During carriage and through the remaining dispute window, report loss, theft, seizure, delay, damage or non-delivery. A sender may add a parcel value claim except for delay. See problems-and-disputes.md for the separate dispute process.
 - No-show buttons ("The sender did not come" shown to the traveler, "The traveler did not come" to the sender) only appear from the agreed pickup time until pickup is confirmed, on a funded deal without a staff decision. Before that time: "This can't be reported right now. The pickup time may not have come yet, or the parcel may already be collected." The other side sees "The traveler says you did not come" with "Reply in chat". "Wassla staff will look at it. Nothing is cancelled or refunded yet."
 - Reports progress from Sent or With Wassla staff to Being looked at and Closed. Refusals, incidents, damage, mismatches and no-shows go immediately to staff.
@@ -1461,7 +1462,7 @@ A traveler may re-time legs of an active journey. A parcel is "affected" if on t
 
 ## What are no-show reports and what does staff do?
 - Reporting (parties): the person left waiting reports. A traveler reports `sender_unavailable` ("The sender did not come"); a sender reports `traveler_no_show` ("The traveler did not come"). Allowed only from the agreed pickup time until pickup is confirmed, on a funded, active deal with no no-show already recorded. Refusal `no_show_report_not_allowed` with reason: `deal_not_funded`, `deal_not_active`, `pickup_time_unknown`, `pickup_time_not_reached` (with when), `pickup_already_confirmed`, `no_show_already_recorded`. Wrong person: "Only the person who was left waiting can report this."
-- Either party may report delivery problems. The traveler can refuse the parcel before pickup. Parcel incidents can be reported during carriage and while the dispute window remains open after delivery. Reports have no financial effect. See problems-and-disputes.md for parcel value claims, evidence and timing.
+- Either party may report delivery problems. The traveler can refuse the parcel before pickup. Parcel incidents can be reported during carriage and while the dispute window remains open after delivery. Reports have no financial effect by themselves; staff may accept a refusal, which ends the delivery. See problems-and-disputes.md for refusals, parcel value claims, evidence and timing.
 - Staff: Console, Support > Problems list shows the reports; a no-show report has a "Record a no-show" link to Operations > Deliveries > (delivery) > no-show page. Needs the "record no-show" permission. Staff choose the party (sender or traveler) and add a note (max 255).
 - Traveler no-show: sender refunded in full, deal `refunded` (or `cancelled` if nothing was collected), request cancelled, space freed, reason `traveler_no_show`. Sender no-show: by default the same money as a late sender cancellation (25% of the base reward to the traveler, Wassla keeps its base fee, the rest back to the sender), deal `partially_refunded` (`refunded` if nothing was kept, `cancelled` if nothing was collected), request cancelled, space freed, reason `sender_no_show`; staff may override with a full refund or record only. Not allowed after pickup, or if a no-show was already recorded (the second call returns the first).
 
@@ -1810,7 +1811,7 @@ New deal funding waits for payout profiles and the traveler's explicit currency 
 
 ## Who can request a refund and for what reasons?
 - Only staff with capability `issue_refunds` (Finance and Super Admin) can request a refund by hand: Finance > Payments, open a succeeded payment, "Request refund". Form: "Refund amount (€)" (min 0.01), "Reason", plus the tick-box "I understand the provider may receive this refund request immediately." Only Administrative refund (`admin`) is offered for a standalone request. Each request has its own identifier. Staff can only refund uncommitted money here. For money already backing a delivery, use cancellation or dispute resolution. Users cannot request refunds themselves; refunds also start automatically from the platform.
-- Reasons: Request expired unmatched (`deposit_expiry`), Sender cancelled before acceptance (`sender_cancelled`), Payment could not be applied (`unapplied_payment`), Unused part of a posting payment returned (`deposit_unused`; the automatic refund of the part of a posting payment its deal did not need), Deal cancelled before funding (`deal_cancelled`), Administrative refund (`admin`), Deal cancelled after funding (`deal_cancelled_funded`), Dispute resolution (`dispute_resolution`), Verified no-show (`no_show`).
+- Reasons: Request expired unmatched (`deposit_expiry`), Sender cancelled before acceptance (`sender_cancelled`), Payment could not be applied (`unapplied_payment`), Unused part of a posting payment returned (`deposit_unused`; the automatic refund of the part of a posting payment its deal did not need), Deal cancelled before funding (`deal_cancelled`), Administrative refund (`admin`), Deal cancelled after funding (`deal_cancelled_funded`), Dispute resolution (`dispute_resolution`), Verified no-show (`no_show`), Refused parcel was different (`parcel_refused`).
 - Only a `succeeded` payment that an order took can be refunded ("Only a succeeded attempt can be refunded.").
 - Partial refunds are allowed. Total refunds on one payment can never exceed what it captured: "A refund cannot exceed the captured amount." Money already reserved for a traveler payout cannot also be refunded: "This capture is reserved for a Traveler payout and cannot also fund a refund of this size."
 - Asking twice for the same payment and reason returns the existing refund (no double refund).
@@ -2327,10 +2328,10 @@ Related files: money.md (payout protection, how payouts are released, refunds), 
 ## Who can report a problem, and when?
 - Only the sender or the traveler of that delivery. Anyone else gets "No such delivery." (404, `not_a_party`).
 - General reports run from funding through carriage. The server records the time and stage of each report.
-- Only the traveler can refuse a parcel on a funded delivery before pickup. A refusal needs a reason and goes to staff. It leaves the delivery and codes unchanged. The existing cancellation quote and no-show process remain separate.
+- Only the traveler can refuse a parcel on a funded delivery before pickup. A refusal needs a reason and goes to staff. By itself it leaves the delivery and codes unchanged; staff may then decide that the parcel was different (see below).
 - After pickup, either party may report loss, theft, seizure, delay, non-delivery or damage. An open dispute does not block incident reports. After delivery these reports remain available until the protection deadline, even after a dispute decision.
 - Only the sender may include a parcel value claim. Enter a positive euro amount for loss, theft, seizure, damage or non-delivery. The service stores integer cents. The other member does not see the amount or outcome. Review of the delivery fee still requires the existing dispute process.
-- Both people and staff can read the note. It is optional except for pickup refusal and can contain up to 1,000 characters.
+- Both people and staff can read the note. It is optional, except for a pickup refusal with the reason "Other", and can contain up to 1,000 characters.
 - Each person can have one live report per delivery and kind. A retry returns that report. A different refusal reason or claim amount on a retry is rejected.
 - The other person gets a live notification ("A problem was reported on a delivery").
 - A reporter can attach one private photo to a refusal, incident, damage or mismatch report. Staff access is audited.
@@ -2370,6 +2371,20 @@ Related files: money.md (payout protection, how payouts are released, refunds), 
 - Both are audited and add an entry to the delivery timeline.
 - A staff role without `manage_disputes` is refused: "Your staff role cannot handle problem reports."
 - A no-show report on the detail page carries a "Record a no-show" link (needs `record_no_show`) with the party pre-selected.
+
+## The traveler refused the parcel at pickup. What do staff do, and what happens to the money?
+- The traveler picks a reason (`refusal_reason`: `another_item`, `too_big`, `forbidden`, `cannot_inspect`, `other`), may add a note (required for `other`; the sender reads both) and a photo that only staff see. The report goes straight to staff. The delivery stays open: the sender can bring the right parcel, and the same pickup code works.
+- On the report's console page, open the private photo and compare it with the photo of the posted parcel. If it was a different parcel, use the panel "Was it a different parcel?": it shows the amounts first, needs a reason and a tick, and the button is "The parcel was different". Capabilities: `manage_disputes`, `view_evidence` and `record_no_show` (trust, super admin; ops cannot open the photo, so they cannot decide on it). The helper never does it.
+- The money settles like a late sender cancellation, however early it is: 25% of the base reward to the traveler (capped at 15 euros), Wassla keeps its base fee, the rest goes back to the sender. The delivery is cancelled with the reason `refused_different_parcel`, space is released, codes stop working, both people get an email and a push, and the report closes with a link to the audit row (`deal.refusal_proven`).
+- It is not possible without a photo (`refusal_photo_missing`), once the parcel was collected or the delivery ended (`refusal_delivery_moved_on`), or after the traveler agreed to take the parcel after all (`refusal_taken_back`).
+- If the photo does not show a different parcel, close the report. Nothing moves.
+- If the traveler cancels before staff decide, the sender gets a full refund and the traveler is not paid.
+
+## The traveler took a parcel that is not the one posted. How does that work?
+- At pickup the traveler can take a different parcel anyway: a new photo, what changed (packaging, number of items, weight, another item) and the agreement "I looked inside. I agree to carry this parcel as it is in my photo, and I'm responsible for it until it's delivered."
+- The sender must answer "Is this your parcel?". Until then the pickup code is neither shown nor accepted (`pickup_difference_waiting`). After yes, the pickup code works and the new photo is the one that counts. After no, the traveler can refuse the parcel or take the posted one.
+- Not possible (`pickup_difference_not_allowed`) for an item staff must approve first, an item not accepted at the destination, or a parcel more than 1 kg heavier than posted. The price never changes.
+- Staff see it on the delivery page and the dispute page ("A different parcel at pickup"), with every time. Opening the photo needs `view_evidence` and is audited.
 
 ## How does staff record a no-show, and what happens to the money?
 - Console page: the delivery's "Record a no-show" page (`marketplace/deals/<id>/no-show/`). Capability: `record_no_show` (ops, trust, super admin).

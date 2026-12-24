@@ -16,6 +16,10 @@ from .views import (
     HandoverPickupCodeRotateView,
     HandoverPickupSubmitView,
     HandoverStateView,
+    PickupDifferenceAnswerView,
+    PickupDifferencePhotoView,
+    PickupDifferenceView,
+    PickupDifferenceWithdrawView,
 )
 
 urlpatterns = [
@@ -53,5 +57,25 @@ urlpatterns = [
         "deals/<int:pk>/handover/delivery",
         HandoverDeliverySubmitView.as_view(),
         name="handover-delivery-submit",
+    ),
+    path(
+        "deals/<int:pk>/handover/difference",
+        PickupDifferenceView.as_view(),
+        name="handover-difference",
+    ),
+    path(
+        "deals/<int:pk>/handover/difference/<int:difference_id>/answer",
+        PickupDifferenceAnswerView.as_view(),
+        name="handover-difference-answer",
+    ),
+    path(
+        "deals/<int:pk>/handover/difference/<int:difference_id>/withdraw",
+        PickupDifferenceWithdrawView.as_view(),
+        name="handover-difference-withdraw",
+    ),
+    path(
+        "deals/<int:pk>/handover/difference/<int:difference_id>/photo",
+        PickupDifferencePhotoView.as_view(),
+        name="handover-difference-photo",
     ),
 ]

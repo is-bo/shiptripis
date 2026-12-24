@@ -359,7 +359,7 @@ TASKS: tuple[Task, ...] = (
         ),
         permission=("view_disputes",),
         route="admin_console:disputes",
-        covers=("disputes", "dispute-detail", "dispute-evidence", "dispute-proof"),
+        covers=("disputes", "dispute-detail", "dispute-evidence", "dispute-proof", "deal-pickup-photo"),
     ),
     Task(
         code="handle_problem",
@@ -369,7 +369,8 @@ TASKS: tuple[Task, ...] = (
             "Open Support, then Problems. The reports waiting for staff are first.",
             "Open a report and read it in the reporter's words.",
             "Press I am looking into it with a short reason so the people know staff are on it.",
-            "When it is settled, press Close the report with a reason. Money moves only through a dispute, a cancellation or a no-show.",
+            "On a refusal at pickup, open the private photo and compare it with the posted one. If the parcel was different, press The parcel was different: the delivery ends and the traveler is compensated.",
+            "When it is settled, press Close the report with a reason. Closing by itself never moves money.",
         ),
         permission=("view_disputes",),
         route="admin_console:problems",

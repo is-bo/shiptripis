@@ -493,6 +493,16 @@ _COPY: dict[str, dict[str, tuple[str, str]]] = {
         "وصل طردك إلى {city} مع {who}",
         _FOLLOW,
     ),
+    "handover.pickup_difference": _say(
+        "Is this your parcel?",
+        "Est-ce bien votre colis ?",
+        "هل هذا طردك؟",
+        _then(
+            "{who} took a new photo of it. Look and answer.",
+            "{who} en a pris une nouvelle photo. Regardez et répondez.",
+            "صورة جديدة له من {who}. اطّلع عليها وأجب.",
+        ),
+    ),
     "deal.problem_reported": _say(
         "{who} reported a problem",
         "{who} a signalé un problème",

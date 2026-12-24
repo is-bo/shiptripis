@@ -2925,16 +2925,12 @@
   "problemKindRecipientUnavailable": "The recipient is not available",
   "problemKindParcelMismatch": "The parcel is not what was described",
   "problemKindParcelDamaged": "The parcel is damaged",
-  "problemRefuseAction": "Refuse parcel",
   "problemKindPickupRefused": "Parcel refused at pickup",
   "problemKindParcelLost": "The parcel is lost",
   "problemKindParcelStolen": "The parcel was stolen",
   "problemKindParcelSeized": "The parcel was seized",
   "problemKindParcelDelayed": "The parcel is late",
   "problemKindNotDelivered": "The parcel was not delivered",
-  "problemRefuseReason": "Why are you refusing the parcel?",
-  "problemRefuseBody": "Leave the parcel with the sender. Do not enter the pickup code. This report does not cancel the delivery or change refunds or payouts.",
-  "problemRefuseNext": "To cancel, check the amounts in the delivery’s cancellation screen first. If the sender did not come, use the no-show option instead.",
   "problemClaimLabel": "Parcel value claim (optional)",
   "problemClaimHelp": "Only you and Wassla staff can see this claim. It does not guarantee compensation.",
   "problemClaimInvalid": "Enter a positive amount in euros with up to two decimal places.",
@@ -5838,5 +5834,361 @@
       }
     }
   },
-  "nameReserved": "This name can't be used. Please use your own name."
+  "nameReserved": "This name can't be used. Please use your own name.",
+  "nextActionCheckNewPhoto": "Check the new photo",
+  "situationNewPhoto": "A new photo was taken",
+  "situationNewPhotoNamed": "{name} took a new photo",
+  "@situationNewPhotoNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "differentParcelSheetTitle": "It’s different. What do you want to do?",
+  "differentParcelTakeTitle": "Take it anyway",
+  "differentParcelTakeSubtitle": "New photo, then {name} confirms",
+  "@differentParcelTakeSubtitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "differentParcelRefuseTitle": "Refuse it",
+  "differentParcelRefuseSubtitle": "Leave the parcel with {name}",
+  "@differentParcelRefuseSubtitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "differentParcelWarning": "Never take something forbidden, or a parcel you can’t open and look inside.",
+  "takeDifferentTitle": "What are you taking?",
+  "takeDifferentTakePhoto": "Take a photo",
+  "takeDifferentRetakePhoto": "Tap to retake photo",
+  "takeDifferentYourPhotoAt": "Your photo, {time}",
+  "@takeDifferentYourPhotoAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "takeDifferentWhatsDifferent": "What’s different?",
+  "takeDifferentChipPackaging": "Packaging",
+  "takeDifferentChipItems": "Number of items",
+  "takeDifferentChipWeight": "Weight",
+  "takeDifferentChipAnotherItem": "Another item",
+  "takeDifferentItemsLabel": "Items",
+  "takeDifferentWeightLabel": "Weight",
+  "takeDifferentCategoryLabel": "Kind of item",
+  "takeDifferentCategoryPlaceholder": "Choose what kind of item it is",
+  "takeDifferentAgreeLead": "I looked inside. I agree to carry this parcel as it is in my photo, and ",
+  "takeDifferentAgreeBold": "I’m responsible for it until it’s delivered",
+  "takeDifferentAgreeEnd": ".",
+  "takeDifferentSubmit": "Ask {name} to confirm",
+  "@takeDifferentSubmit": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "takeDifferentMissingPhoto": "Take a photo of the parcel first.",
+  "takeDifferentMissingChange": "Select at least one thing that’s different.",
+  "takeDifferentMissingItems": "Enter the number of items (1 to 999).",
+  "takeDifferentMissingWeight": "Enter the parcel’s weight.",
+  "takeDifferentMissingCategory": "Choose what kind of item it is.",
+  "takeDifferentMissingAgree": "Tick the box to agree before sending.",
+  "takeDifferentErrorInvalid": "Check what you entered and try again.",
+  "takeDifferentErrorPhotoTooLarge": "That photo is too large. Take it again and try once more.",
+  "takeDifferentErrorPhotoUnavailable": "Photos could not be saved right now. Try again in a moment.",
+  "cannotTakeTitle": "You can’t take this one",
+  "cannotTakeNeedsApproval": "This kind of item needs a check by Wassla before it travels. Leave it with {name}.",
+  "@cannotTakeNeedsApproval": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cannotTakeUnavailable": "This kind of item is not allowed on this delivery. Leave it with {name}.",
+  "@cannotTakeUnavailable": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cannotTakeTooHeavy": "This parcel is heavier than the {max} limit for this delivery. Leave it with {name}.",
+  "@cannotTakeTooHeavy": {
+    "placeholders": {
+      "max": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cannotTakeTooHeavyGeneric": "This parcel is too heavy for this delivery. Leave it with {name}.",
+  "@cannotTakeTooHeavyGeneric": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cannotTakeListTitle": "You can’t take",
+  "cannotTakeRuleForbidden": "Forbidden items",
+  "cannotTakeRuleApproval": "Items Wassla must approve first",
+  "cannotTakeRuleWeight": "More than 1 kg heavier than posted",
+  "cannotTakeRefuseAction": "Refuse the parcel",
+  "waitingForPerson": "Waiting for {name}",
+  "@waitingForPerson": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingForPersonBody": "{name} is checking your photo on their phone. The code page opens by itself.",
+  "@waitingForPersonBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingCodeLockedNote": "The pickup code doesn’t work until {name} says yes. Don’t leave with the parcel yet.",
+  "@waitingCodeLockedNote": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingRefuseInstead": "Refuse it instead",
+  "differenceDeclinedNotice": "{name} said this is not their parcel. Refuse it, or take a new photo.",
+  "@differenceDeclinedNotice": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "confirmDifferenceTitle": "Is this your parcel?",
+  "confirmDifferenceSubtitle": "{name} says it’s not the one in your photo, but will take it.",
+  "@confirmDifferenceSubtitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "confirmDifferenceYourPhoto": "Your photo",
+  "confirmDifferencePackagingChanged": "Changed",
+  "confirmDifferenceItemLabel": "Item",
+  "confirmDifferencePriceLabel": "Price",
+  "confirmDifferencePriceNoChange": "No change",
+  "differenceChangedA11y": "{label}: was {before}, now {after}",
+  "@differenceChangedA11y": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "before": {
+        "type": "String"
+      },
+      "after": {
+        "type": "String"
+      }
+    }
+  },
+  "confirmDifferenceCounts": "From now on, {name}’s photo is the one that counts.",
+  "@confirmDifferenceCounts": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "confirmDifferenceYes": "Yes, show the pickup code",
+  "confirmDifferenceNo": "No, that’s wrong",
+  "confirmDifferenceWaitPhoto": "Wait for the new photo to load before confirming.",
+  "confirmDifferenceClosedRefresh": "This changed meanwhile. Look at the latest state.",
+  "confirmDifferenceDeclinedTitle": "{name} has been told",
+  "@confirmDifferenceDeclinedTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "confirmDifferenceDeclinedBody": "Bring the parcel in your photo so the pickup code works, or cancel the delivery.",
+  "takenAsDifferentTitle": "Taken as different",
+  "takenAsDifferentRowSubtitle": "See both photos and what changed",
+  "takenAsDifferentBefore": "Before",
+  "takenAsDifferentAfter": "{name}, {time}",
+  "@takenAsDifferentAfter": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "takenAsDifferentYouShort": "You",
+  "takenAsDifferentTravelerAgreed": "{name} took a new photo and agreed to carry it and be responsible",
+  "@takenAsDifferentTravelerAgreed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "takenAsDifferentYouAgreed": "You took a new photo and agreed to carry it and be responsible",
+  "takenAsDifferentSenderConfirmed": "{name} confirmed it’s their parcel",
+  "@takenAsDifferentSenderConfirmed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "takenAsDifferentYouConfirmed": "You confirmed it’s your parcel",
+  "takenAsDifferentPickupEntered": "Pickup code entered",
+  "takenAsDifferentStaffNote": "Wassla staff see both photos and these times if there is a dispute.",
+  "photoNoLongerKept": "This photo is no longer kept",
+  "refuseParcelTitle": "Refuse the parcel",
+  "refuseParcelSubtitle": "Leave it with {name}. Don’t type the pickup code.",
+  "@refuseParcelSubtitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "refuseParcelWhy": "Why?",
+  "refusalReasonAnotherItem": "It’s another item",
+  "refusalReasonTooBig": "Too big or heavy",
+  "refusalReasonForbidden": "Forbidden",
+  "refusalReasonCannotInspect": "I can’t look inside",
+  "refusalReasonOther": "Other",
+  "refuseParcelPhotoLabel": "Photo of the parcel",
+  "refuseParcelPhotoCaption": "Only Wassla staff see it. It shows them that the parcel was different.",
+  "refuseParcelNoPhotoNote": "Wassla can only pay you for coming if your photo shows the parcel was different.",
+  "refuseParcelNoteOptional": "Add a note (optional)",
+  "refuseParcelNoteRequired": "Add a note",
+  "refuseParcelNoteHint": "{name} can read it too.",
+  "@refuseParcelNoteHint": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "refuseParcelPickReason": "Choose a reason first.",
+  "refuseParcelOtherNeedsNote": "Write a short note explaining why.",
+  "refuseParcelContinueWithoutPhoto": "Continue without photo",
+  "refusedTravelerTitle": "You refused the parcel",
+  "refusedTravelerSubtitle": "{name} and Wassla have been told. The delivery is still open and nobody has been refunded.",
+  "@refusedTravelerSubtitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "refusedTravelerBringsTitle": "{name} brings the right parcel",
+  "@refusedTravelerBringsTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "refusedTravelerBringsBody": "Check it again. The same pickup code works.",
+  "refusedTravelerWasslaTitle": "Wassla checks your photo",
+  "refusedTravelerWasslaBody": "If the parcel was different, the delivery is cancelled and you get {amount} for coming.",
+  "@refusedTravelerWasslaBody": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "refusedTravelerNoPhotoTitle": "No photo was sent",
+  "refusedTravelerNoPhotoBody": "Add a photo so Wassla can check it. Without one, you cannot be paid for coming.",
+  "refusedAddPhotoAction": "Add a photo",
+  "refusedTravelerCancelTitle": "Or you cancel",
+  "refusedTravelerCancelFullRefund": "{name} gets a full refund and you are not paid. It is better to wait for Wassla’s check.",
+  "@refusedTravelerCancelFullRefund": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "refusedTravelerCancelGeneric": "Check the cancellation details before cancelling.",
+  "refusedSenderTitle": "{name} refused the parcel",
+  "@refusedSenderTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "refusedSenderSubtitleWithReason": "Reason: {reason, select, another_item{it’s another item} too_big{it’s too big or heavy} forbidden{it’s forbidden} cannot_inspect{it wasn’t possible to look inside} other{see the note below}}. You keep the parcel, and nothing has been refunded yet.",
+  "@refusedSenderSubtitleWithReason": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "refusedSenderSubtitle": "You keep the parcel, and nothing has been refunded yet.",
+  "refusedSenderNoteFrom": "Note from {name}",
+  "@refusedSenderNoteFrom": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "refusedSenderBringTitle": "Bring the parcel in your photo",
+  "refusedSenderBringBody": "{name} checks it again. Your pickup code still works.",
+  "@refusedSenderBringBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "refusedSenderCancelTitle": "Or cancel",
+  "refusedMoneyYouPaid": "You paid",
+  "refusedMoneyToTraveler": "To {name}, for coming",
+  "@refusedMoneyToTraveler": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "refusedMoneyWasslaFee": "Wassla’s fee",
+  "refusedMoneyBackToYou": "Back to you",
+  "refusedMessagePerson": "Message {name}",
+  "@refusedMessagePerson": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "refusedCancelDelivery": "Cancel the delivery",
+  "refusedSeeWhatHappensNext": "See what happens next"
 }

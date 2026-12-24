@@ -784,6 +784,7 @@ class AppCheckTile extends StatelessWidget {
     required this.value,
     required this.onChanged,
     required this.title,
+    this.titleSpan,
     this.subtitle,
     this.errorText,
     this.linkLabel,
@@ -794,6 +795,10 @@ class AppCheckTile extends StatelessWidget {
   final bool value;
   final ValueChanged<bool>? onChanged;
   final String title;
+
+  /// Optional rich version of [title] (e.g. a bold closing clause). [title]
+  /// remains the accessible label announced to screen readers.
+  final InlineSpan? titleSpan;
   final String? subtitle;
   final String? errorText;
   final String? linkLabel;
@@ -834,7 +839,10 @@ class AppCheckTile extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(title, style: text.bodyMedium),
+                      if (titleSpan != null)
+                        Text.rich(titleSpan!, style: text.bodyMedium)
+                      else
+                        Text(title, style: text.bodyMedium),
                       if (subtitle != null)
                         Padding(
                           padding: const EdgeInsets.only(top: AppSpace.xs),

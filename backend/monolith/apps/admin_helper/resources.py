@@ -378,6 +378,18 @@ def _deal_fields(deal, ctx: Context) -> dict:
         "delivered_at": _iso(deal.delivery_confirmed_at),
         "protection_ends_at": _iso(deal.protection_ends_at),
         "no_show": deal.no_show_party or None,
+        "different_parcels_at_pickup": [
+            {
+                "status": row.get_status_display(),
+                "packaging_changed": row.packaging_changed,
+                "items": row.items,
+                "weight_kg": str(row.weight_kg) if row.weight_kg else None,
+                "other_item": row.category_labels.get("en"),
+                "declared_at": _iso(row.created_at),
+                "answered_at": _iso(row.closed_at),
+            }
+            for row in deal.pickup_differences.order_by("pk")
+        ],
         "disputes": [
             ctx.link("dispute", dispute.pk, dispute.get_status_display())
             for dispute in deal.disputes.order_by("pk")
@@ -723,6 +735,7 @@ def _problem_fields(problem, ctx: Context) -> dict:
     return {
         "tracking_number": tracking.for_deal(problem.deal),
         "kind": problem.get_kind_display(),
+        "refusal_reason": problem.get_refusal_reason_display() or None,
         **_status(problem),
         "reported_by": problem.get_reporter_role_display(),
         "reporter": ctx.person(problem.reported_by),
@@ -736,6 +749,11 @@ def _problem_next(problem) -> str:
         ShipmentProblem.Status.ACKNOWLEDGED,
     ):
         return "Someone says the other person did not come. Open it, check, then record the no-show or close it."
+    if problem.kind == ShipmentProblem.Kind.PICKUP_REFUSED and problem.status != ShipmentProblem.Status.CLOSED:
+        return (
+            "The traveler refused the parcel. Open it and compare the private photo with the posted "
+            "one: press The parcel was different to end the delivery and compensate the traveler, or close it."
+        )
     if problem.status == ShipmentProblem.Status.ESCALATED:
         return "Nobody has looked at it yet. Open it and acknowledge it."
     if problem.status == ShipmentProblem.Status.ACKNOWLEDGED:

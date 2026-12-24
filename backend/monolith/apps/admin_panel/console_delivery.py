@@ -2,14 +2,21 @@
 
 from __future__ import annotations
 
+from django.http import HttpResponseRedirect
+from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 
 from apps.core.admin_display import format_eur
 from apps.core.templatetags.console import parcel_icon, when
 from apps.deals.models import Deal
 from apps.disputes.models import Dispute
+from apps.handover.differences import staff_photo_url
+from apps.handover.models import PickupDifference
+from apps.handover.services import HandoverError
 from apps.problems.models import ShipmentProblem
+from apps.problems.photos import STORAGE_ERRORS
 
 from .console_presenters import build_table, journey_route_nodes, lead_cell, state_look, text_cell
 from .console_records import item, next_step, person_item, record_item
@@ -110,6 +117,34 @@ def next_action(request, deal, *, disputes, problems, no_show: bool) -> dict:
         "Delivered": "The parcel was delivered.",
     }
     return next_step("done", "Nothing to do now", waiting_for[deal.stage], waiting=True)
+
+
+def pickup_differences(request, deal) -> dict:
+    """The different parcels offered at pickup, for the delivery and dispute pages."""
+
+    return {
+        "pickup_differences": list(deal.pickup_differences.all()),
+        "may_open_pickup_photo": request.user.pk not in (deal.sender_id, deal.traveler_id)
+        and has_admin_permission(request.user, "view_evidence"),
+    }
+
+
+@require_POST
+def pickup_photo(request, pk: int, difference_id: int):
+    """`view_evidence` at the URL, POST only: the traveler's new photo, audited."""
+
+    from .console_views import _operation_error
+
+    get_object_or_404(PickupDifference, pk=difference_id, deal_id=pk)
+    try:
+        url = staff_photo_url(difference_id=difference_id, actor=request.user)
+    except (HandoverError, *STORAGE_ERRORS) as exc:
+        _operation_error(request, "Opening the pickup photo", exc)
+        return redirect("admin_console:deal-detail", pk=pk)
+    response = HttpResponseRedirect(url)
+    response["Cache-Control"] = "no-store"
+    response["Referrer-Policy"] = "no-referrer"
+    return response
 
 
 def linked_records(request, deal, finance: dict) -> list[dict]:

@@ -87,6 +87,61 @@ enum ProblemStatus {
   bool get isLive => this != closed;
 }
 
+enum RefusalReason {
+  anotherItem,
+  tooBig,
+  forbidden,
+  cannotInspect,
+  other;
+
+  static RefusalReason? parse(Object? raw) => switch (readString(raw)) {
+    'another_item' => anotherItem,
+    'too_big' => tooBig,
+    'forbidden' => forbidden,
+    'cannot_inspect' => cannotInspect,
+    'other' => other,
+    _ => null,
+  };
+
+  String get wire => switch (this) {
+    anotherItem => 'another_item',
+    tooBig => 'too_big',
+    forbidden => 'forbidden',
+    cannotInspect => 'cannot_inspect',
+    other => 'other',
+  };
+}
+
+/// What happens financially if Wassla staff agree a refused parcel was
+/// different from what was posted. The traveler receives only their own
+/// compensation; the sender receives the full split.
+class RefusalSettlement {
+  const RefusalSettlement({
+    this.collected,
+    this.travelerCompensation,
+    this.platformFee,
+    this.senderRefund,
+  });
+
+  static RefusalSettlement? maybe(Object? raw) {
+    final json = readObject(raw);
+    if (json == null) return null;
+    return RefusalSettlement(
+      collected: Money.eurCentsOrNull(json['collected_eur_cents']),
+      travelerCompensation: Money.eurCentsOrNull(
+        json['traveler_compensation_eur_cents'],
+      ),
+      platformFee: Money.eurCentsOrNull(json['platform_fee_eur_cents']),
+      senderRefund: Money.eurCentsOrNull(json['sender_refund_eur_cents']),
+    );
+  }
+
+  final Money? collected;
+  final Money? travelerCompensation;
+  final Money? platformFee;
+  final Money? senderRefund;
+}
+
 class ShipmentProblem {
   const ShipmentProblem({
     required this.id,
@@ -94,6 +149,7 @@ class ShipmentProblem {
     required this.status,
     required this.reportedByMe,
     required this.note,
+    this.refusalReason,
     this.stage,
     this.claim,
     this.claimOutcome,
@@ -114,6 +170,7 @@ class ShipmentProblem {
       status: ProblemStatus.parse(json['status']),
       reportedByMe: readBool(json['reported_by_me']),
       note: readText(json['note']),
+      refusalReason: RefusalReason.parse(json['refusal_reason']),
       stage: readString(json['stage']),
       claim: readBool(json['reported_by_me'])
           ? Money.eurCentsOrNull(json['claim_eur_cents'])
@@ -134,6 +191,7 @@ class ShipmentProblem {
 
   /// Shown to both people.
   final String note;
+  final RefusalReason? refusalReason;
   final String? stage;
   final Money? claim;
   final String? claimOutcome;
@@ -169,6 +227,7 @@ class DealProblems {
     required this.claimableKinds,
     required this.photoKinds,
     required this.reports,
+    this.refusalSettlement,
     this.noShowAvailableAt,
   });
 
@@ -183,6 +242,7 @@ class DealProblems {
     reportableKinds: _kinds(json['reportable_kinds']),
     claimableKinds: _kinds(json['claimable_kinds']),
     photoKinds: _kinds(json['photo_kinds']),
+    refusalSettlement: RefusalSettlement.maybe(json['refusal_settlement']),
     reports: readObjectList(
       json['results'],
     ).map(ShipmentProblem.maybe).nonNulls.toList(growable: false),
@@ -214,6 +274,17 @@ class DealProblems {
   ];
 
   final List<ShipmentProblem> reports;
+  final RefusalSettlement? refusalSettlement;
+
+  /// A live refusal at pickup on this delivery, if any.
+  ShipmentProblem? get liveRefusal {
+    for (final report in reports) {
+      if (report.kind == ProblemKind.pickupRefused && report.status.isLive) {
+        return report;
+      }
+    }
+    return null;
+  }
 
   /// A live report of the no-show kind made by this viewer.
   ShipmentProblem? get myNoShowReport {

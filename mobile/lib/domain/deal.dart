@@ -621,6 +621,8 @@ class DealAttentionFlags {
     this.canSubmitPickupCode = false,
     this.canRevealDeliveryCode = false,
     this.canSubmitDeliveryCode = false,
+    this.canDeclareDifference = false,
+    this.canAnswerDifference = false,
     this.canRate = false,
   });
 
@@ -631,6 +633,8 @@ class DealAttentionFlags {
       canSubmitPickupCode: readBool(raw['can_submit_pickup_code']),
       canRevealDeliveryCode: readBool(raw['can_reveal_delivery_code']),
       canSubmitDeliveryCode: readBool(raw['can_submit_delivery_code']),
+      canDeclareDifference: readBool(raw['can_declare_difference']),
+      canAnswerDifference: readBool(raw['can_answer_difference']),
       canRate: readBool(raw['can_rate']),
     );
   }
@@ -639,7 +643,15 @@ class DealAttentionFlags {
   final bool canSubmitPickupCode;
   final bool canRevealDeliveryCode;
   final bool canSubmitDeliveryCode;
+  final bool canDeclareDifference;
+  final bool canAnswerDifference;
   final bool canRate;
+
+  bool get canActOnPickup =>
+      canRevealPickupCode ||
+      canSubmitPickupCode ||
+      canDeclareDifference ||
+      canAnswerDifference;
 }
 
 /// The other party on a Deal projection, as a list row or the detail names them.

@@ -122,6 +122,7 @@ class EverySentenceTests(WordingWorld, TestCase):
             "handover.delivery_code_available": (sender, ids),
             "handover.delivery_confirmed:sender": (sender, ids),
             "handover.delivery_confirmed:traveler": (traveler, ids),
+            "handover.pickup_difference": (sender, ids),
             "match.completed": (traveler, ids),
             "deal.updated": (sender, ids),
             "deal.cancelled": (sender, ids),

@@ -325,7 +325,8 @@ QUERY_CEILINGS = {
     "traveler.offers_matches": 12,
     # Measured 16, the K4 sender-side ceiling exactly; the traveler view adds
     # payout and leg reads. Headroom here, recorded as a K7 observation.
-    "traveler.deal_detail": 20,
+    # +1: the different parcel taken at pickup.
+    "traveler.deal_detail": 21,
     "traveler.earnings_history": 12,
     "traveler.payout_detail": 10,
     # F1's empty profile uses one method query in a four-statement snapshot.

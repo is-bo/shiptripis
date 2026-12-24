@@ -75,17 +75,15 @@ var _wipes = 0;
 
 const _wiped = HttpException('The photos were wiped meanwhile.');
 
-/// Parcel photo [mediaId], or its [small] copy: from this phone when it is
-/// here, otherwise from the signed address [url] fetches. The bytes are kept
-/// under the photo's id only, never the address.
-Future<File> parcelPhotoFile(
-  int mediaId, {
-  required bool small,
+/// A private photo cached under [key]: from this phone when it is here,
+/// otherwise fetched from the signed address [url] returns. The bytes are kept
+/// under [key] only, never the address.
+Future<File> cachedPrivatePhotoFile(
+  String key, {
   required Future<String> Function() url,
 }) async {
   final wipes = _wipes;
   final cache = CachedNetworkImageProvider.defaultCacheManager;
-  final key = 'parcel:$mediaId${small ? ':small' : ''}';
   final kept = await cache.getFileFromCache(key);
   if (kept != null) return kept.file;
   final address = await url();
@@ -96,6 +94,16 @@ Future<File> parcelPhotoFile(
       .map((answer) => (answer as FileInfo).file)
       .first;
 }
+
+/// Parcel photo [mediaId], or its [small] copy: from this phone when it is
+/// here, otherwise from the signed address [url] fetches. The bytes are kept
+/// under the photo's id only, never the address.
+Future<File> parcelPhotoFile(
+  int mediaId, {
+  required bool small,
+  required Future<String> Function() url,
+}) =>
+    cachedPrivatePhotoFile('parcel:$mediaId${small ? ':small' : ''}', url: url);
 
 /// Clears cached profile, parcel and chat photos on disk and in memory (sign-out).
 Future<void> clearPhotoCache() async {

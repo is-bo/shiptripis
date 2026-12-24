@@ -806,6 +806,10 @@ String? pushLocation(Map<String, String> data) {
       queryParameters: {'focus': '$requestId', 'journey': '$journeyId'},
     ).toString();
   }
+  if (channel == 'handover.pickup_difference') {
+    final dealId = positive('deal_id');
+    if (dealId != null) return '/deals/$dealId/pickup';
+  }
   if (channel == 'journey.schedule_change_proposed') {
     // A sender is asked: straight to the answer. The traveler's copy of the
     // channel carries no delivery and opens their journey.

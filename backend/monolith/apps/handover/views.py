@@ -7,6 +7,10 @@
     POST /api/deals/<id>/handover/delivery-code/rotate  sender rotate delivery code
     POST /api/deals/<id>/handover/pickup                traveler submit pickup code
     POST /api/deals/<id>/handover/delivery              traveler submit delivery code
+    POST /api/deals/<id>/handover/difference            traveler takes a different parcel
+    POST /api/deals/<id>/handover/difference/<n>/answer    sender says yes or no
+    POST /api/deals/<id>/handover/difference/<n>/withdraw  traveler takes it back
+    GET  /api/deals/<id>/handover/difference/<n>/photo     its photo, both parties
 
 Object-level authorization is enforced against Deal membership: non-parties are
 returned 404 to avoid leaking Deal existence. Domain authorization (sender-only
@@ -20,6 +24,7 @@ import logging
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework import status as http
+from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -31,15 +36,22 @@ from apps.core.phase4_policy import InvalidPhase4Policy
 from apps.deals.lifecycle import DealLifecycleError
 from apps.deals.models import Deal
 
-from .models import DealHandoverCode
+from apps.problems.photos import STORAGE_ERRORS, clean_photo, storage_unavailable
+from apps.problems.services import ProblemError
+
+from . import differences
+from .models import DealHandoverCode, PickupDifference
 from .serializers import (
+    DifferenceAnswerSerializer,
     HandoverSubmitSerializer,
+    PickupDifferenceSerializer,
     RevealedCodeSerializer,
     SubmissionResultSerializer,
 )
 from .services import (
     HandoverError,
     NotAuthorized,
+    difference_row,
     handover_state,
     reveal_code,
     rotate_code,
@@ -73,6 +85,12 @@ def _handover_error_response(exc: Exception) -> Response:
             status_code = http.HTTP_400_BAD_REQUEST
         elif exc.code == "handover_rate_limited":
             status_code = http.HTTP_429_TOO_MANY_REQUESTS
+        elif exc.code == "pickup_difference_invalid":
+            status_code = http.HTTP_400_BAD_REQUEST
+        elif exc.code == "pickup_difference_not_found":
+            status_code = http.HTTP_404_NOT_FOUND
+        elif exc.code == "media_expired":
+            status_code = http.HTTP_410_GONE
         else:
             status_code = http.HTTP_409_CONFLICT
     elif isinstance(exc, DealLifecycleError):
@@ -281,3 +299,108 @@ class HandoverDeliverySubmitView(APIView):
         except MAPPED_FAILURES as exc:
             return _handover_error_response(exc)
         return Response(SubmissionResultSerializer(result).data)
+
+
+class PickupDifferenceView(APIView):
+    """The traveler takes a parcel that is not the one posted.
+
+    One multipart request carries the photo, what changed and the agreement, so
+    all three have one server time. Repeating it returns the same row.
+    """
+
+    permission_classes = (IsAuthenticated,)
+    parser_classes = (MultiPartParser,)
+    throttle_classes = (ScopedRateThrottle,)
+    throttle_scope = "dispute_evidence"
+
+    def post(self, request: Request, pk: int) -> Response:
+        _party_deal(request.user.id, pk)
+        serializer = PickupDifferenceSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        said = serializer.validated_data
+        try:
+            row, created = differences.declare(
+                deal_id=pk,
+                actor_id=request.user.id,
+                changes=differences.Changes(
+                    packaging_changed=said["packaging"],
+                    items=said["items"],
+                    weight_kg=said["weight_kg"],
+                    category=said["category"],
+                    subcategory=said["subcategory"],
+                ),
+                photo=clean_photo(request.FILES),
+            )
+        except ProblemError as exc:
+            return Response(exc.as_payload(), status=exc.http_status)
+        except STORAGE_ERRORS:
+            return Response(storage_unavailable().as_payload(), status=503)
+        except MAPPED_FAILURES as exc:
+            return _handover_error_response(exc)
+        return Response(
+            {"difference": difference_row(row)},
+            status=http.HTTP_201_CREATED if created else http.HTTP_200_OK,
+        )
+
+
+class PickupDifferenceAnswerView(APIView):
+    """The sender says whether the parcel in the new photo is theirs."""
+
+    permission_classes = (IsAuthenticated,)
+
+    def post(self, request: Request, pk: int, difference_id: int) -> Response:
+        _party_deal(request.user.id, pk)
+        serializer = DifferenceAnswerSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            row = differences.answer(
+                deal_id=pk,
+                difference_id=difference_id,
+                actor_id=request.user.id,
+                confirm=serializer.validated_data["confirm"],
+            )
+        except MAPPED_FAILURES as exc:
+            return _handover_error_response(exc)
+        return Response({"difference": difference_row(row)})
+
+
+class PickupDifferenceWithdrawView(APIView):
+    """The traveler no longer takes the different parcel."""
+
+    permission_classes = (IsAuthenticated,)
+
+    def post(self, request: Request, pk: int, difference_id: int) -> Response:
+        _party_deal(request.user.id, pk)
+        try:
+            row = differences.withdraw(
+                deal_id=pk, difference_id=difference_id, actor_id=request.user.id
+            )
+        except MAPPED_FAILURES as exc:
+            return _handover_error_response(exc)
+        return Response({"difference": difference_row(row)})
+
+
+class PickupDifferencePhotoView(APIView):
+    """A short-lived link to the new photo, for the two parties only."""
+
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request: Request, pk: int, difference_id: int) -> Response:
+        deal = _party_deal(request.user.id, pk)
+        row = get_object_or_404(
+            PickupDifference.objects.exclude(
+                status=PickupDifference.Status.WITHDRAWN
+            ),
+            pk=difference_id,
+            deal_id=deal.pk,
+        )
+        row.deal = deal
+        try:
+            url, expires_in = differences.photo_url(row)
+        except STORAGE_ERRORS:
+            return Response(storage_unavailable().as_payload(), status=503)
+        except MAPPED_FAILURES as exc:
+            return _handover_error_response(exc)
+        response = Response({"url": url, "expires_in": expires_in})
+        response["Cache-Control"] = "private, no-store"
+        return response

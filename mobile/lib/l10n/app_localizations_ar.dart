@@ -5388,9 +5388,6 @@ class LAr extends L {
   String get problemKindParcelDamaged => 'الطرد تالف';
 
   @override
-  String get problemRefuseAction => 'رفض الطرد';
-
-  @override
   String get problemKindPickupRefused => 'رُفض الطرد عند الاستلام';
 
   @override
@@ -5407,17 +5404,6 @@ class LAr extends L {
 
   @override
   String get problemKindNotDelivered => 'لم يُسلَّم الطرد';
-
-  @override
-  String get problemRefuseReason => 'لماذا ترفض استلام الطرد؟';
-
-  @override
-  String get problemRefuseBody =>
-      'اترك الطرد مع المرسل ولا تُدخل رمز الاستلام. لا يلغي هذا البلاغ التوصيل ولا يغيّر المبالغ المستردّة أو الأرباح.';
-
-  @override
-  String get problemRefuseNext =>
-      'للإلغاء، راجع المبالغ أولًا في شاشة إلغاء التوصيل. إذا لم يحضر المرسل، استخدم خيار الإبلاغ عن غيابه.';
 
   @override
   String get problemClaimLabel => 'قيمة المطالبة عن الطرد (اختياري)';
@@ -9775,4 +9761,450 @@ class LAr extends L {
 
   @override
   String get nameReserved => 'لا يمكن استخدام هذا الاسم. استخدم اسمك الخاص.';
+
+  @override
+  String get nextActionCheckNewPhoto => 'التحقق من الصورة الجديدة';
+
+  @override
+  String get situationNewPhoto => 'توجد صورة جديدة للطرد';
+
+  @override
+  String situationNewPhotoNamed(String name) {
+    return 'صورة جديدة من $name';
+  }
+
+  @override
+  String get differentParcelSheetTitle => 'الطرد مختلف. ماذا تريد أن تفعل؟';
+
+  @override
+  String get differentParcelTakeTitle => 'أخذه رغم ذلك';
+
+  @override
+  String differentParcelTakeSubtitle(String name) {
+    return 'صورة جديدة، ثم تأكيد من $name';
+  }
+
+  @override
+  String get differentParcelRefuseTitle => 'رفض الطرد';
+
+  @override
+  String differentParcelRefuseSubtitle(String name) {
+    return 'اترك الطرد لدى $name';
+  }
+
+  @override
+  String get differentParcelWarning =>
+      'لا تأخذ أبدًا شيئًا ممنوعًا، ولا طردًا لا يمكنك فتحه ومعاينة ما بداخله.';
+
+  @override
+  String get takeDifferentTitle => 'ماذا ستأخذ؟';
+
+  @override
+  String get takeDifferentTakePhoto => 'التقاط صورة';
+
+  @override
+  String get takeDifferentRetakePhoto => 'اضغط لإعادة التقاط الصورة';
+
+  @override
+  String takeDifferentYourPhotoAt(String time) {
+    return 'صورتك، $time';
+  }
+
+  @override
+  String get takeDifferentWhatsDifferent => 'ما المختلف؟';
+
+  @override
+  String get takeDifferentChipPackaging => 'التغليف';
+
+  @override
+  String get takeDifferentChipItems => 'عدد القطع';
+
+  @override
+  String get takeDifferentChipWeight => 'الوزن';
+
+  @override
+  String get takeDifferentChipAnotherItem => 'غرض آخر';
+
+  @override
+  String get takeDifferentItemsLabel => 'القطع';
+
+  @override
+  String get takeDifferentWeightLabel => 'الوزن';
+
+  @override
+  String get takeDifferentCategoryLabel => 'نوع الغرض';
+
+  @override
+  String get takeDifferentCategoryPlaceholder => 'اختر نوع الغرض';
+
+  @override
+  String get takeDifferentAgreeLead =>
+      'عاينت ما بداخل الطرد. أوافق على نقل هذا الطرد كما يظهر في صورتي، ';
+
+  @override
+  String get takeDifferentAgreeBold => 'وأنا مسؤول عنه حتى تسليمه';
+
+  @override
+  String get takeDifferentAgreeEnd => '.';
+
+  @override
+  String takeDifferentSubmit(String name) {
+    return 'طلب التأكيد من $name';
+  }
+
+  @override
+  String get takeDifferentMissingPhoto => 'التقط صورة للطرد أولًا.';
+
+  @override
+  String get takeDifferentMissingChange => 'اختر اختلافًا واحدًا على الأقل.';
+
+  @override
+  String get takeDifferentMissingItems => 'أدخل عدد القطع (من 1 إلى 999).';
+
+  @override
+  String get takeDifferentMissingWeight => 'أدخل وزن الطرد.';
+
+  @override
+  String get takeDifferentMissingCategory => 'اختر نوع الغرض.';
+
+  @override
+  String get takeDifferentMissingAgree => 'فعّل مربع الموافقة قبل الإرسال.';
+
+  @override
+  String get takeDifferentErrorInvalid => 'تحقّق مما أدخلته ثم حاول مجددًا.';
+
+  @override
+  String get takeDifferentErrorPhotoTooLarge =>
+      'حجم الصورة كبير جدًا. التقطها مجددًا وحاول مرة أخرى.';
+
+  @override
+  String get takeDifferentErrorPhotoUnavailable =>
+      'تعذّر حفظ الصورة الآن. حاول مجددًا بعد قليل.';
+
+  @override
+  String get cannotTakeTitle => 'لا يمكنك أخذ هذا الطرد';
+
+  @override
+  String cannotTakeNeedsApproval(String name) {
+    return 'هذا النوع من الأغراض يحتاج إلى موافقة Wassla قبل السفر. اتركه لدى $name.';
+  }
+
+  @override
+  String cannotTakeUnavailable(String name) {
+    return 'هذا النوع من الأغراض غير مسموح به في هذا التوصيل. اتركه لدى $name.';
+  }
+
+  @override
+  String cannotTakeTooHeavy(String max, String name) {
+    return 'وزن هذا الطرد يتجاوز الحد المسموح به ($max) لهذا التوصيل. اتركه لدى $name.';
+  }
+
+  @override
+  String cannotTakeTooHeavyGeneric(String name) {
+    return 'هذا الطرد أثقل من المسموح به لهذا التوصيل. اتركه لدى $name.';
+  }
+
+  @override
+  String get cannotTakeListTitle => 'لا يمكنك أخذ';
+
+  @override
+  String get cannotTakeRuleForbidden => 'الأغراض الممنوعة';
+
+  @override
+  String get cannotTakeRuleApproval =>
+      'الأغراض التي تتطلب موافقة Wassla مسبقًا';
+
+  @override
+  String get cannotTakeRuleWeight => 'أثقل بأكثر من 1 كغ من الوزن المعلن';
+
+  @override
+  String get cannotTakeRefuseAction => 'رفض الطرد';
+
+  @override
+  String waitingForPerson(String name) {
+    return 'بانتظار $name';
+  }
+
+  @override
+  String waitingForPersonBody(String name) {
+    return 'جاري التحقق من صورتك على هاتف $name. ستفتح صفحة الرمز تلقائيًا.';
+  }
+
+  @override
+  String waitingCodeLockedNote(String name) {
+    return 'لا يعمل رمز الاستلام قبل موافقة $name. لا تغادر مع الطرد بعد.';
+  }
+
+  @override
+  String get waitingRefuseInstead => 'رفض الطرد بدلًا من ذلك';
+
+  @override
+  String differenceDeclinedNotice(String name) {
+    return 'لم يتم التأكيد من $name: هذا ليس الطرد المطلوب. يمكنك رفضه أو التقاط صورة جديدة.';
+  }
+
+  @override
+  String get confirmDifferenceTitle => 'هل هذا طردك؟';
+
+  @override
+  String confirmDifferenceSubtitle(String name) {
+    return 'إشعار من $name: الطرد يختلف عن صورتك، مع الاستعداد لنقله.';
+  }
+
+  @override
+  String get confirmDifferenceYourPhoto => 'صورتك';
+
+  @override
+  String get confirmDifferencePackagingChanged => 'تغيّر';
+
+  @override
+  String get confirmDifferenceItemLabel => 'الغرض';
+
+  @override
+  String get confirmDifferencePriceLabel => 'السعر';
+
+  @override
+  String get confirmDifferencePriceNoChange => 'بدون تغيير';
+
+  @override
+  String differenceChangedA11y(String label, String before, String after) {
+    return '$label: كان $before، والآن $after';
+  }
+
+  @override
+  String confirmDifferenceCounts(String name) {
+    return 'من الآن فصاعدًا، صورة $name هي المعتمدة.';
+  }
+
+  @override
+  String get confirmDifferenceYes => 'نعم، عرض رمز الاستلام';
+
+  @override
+  String get confirmDifferenceNo => 'لا، هذا غير صحيح';
+
+  @override
+  String get confirmDifferenceWaitPhoto =>
+      'انتظر تحميل الصورة الجديدة قبل التأكيد.';
+
+  @override
+  String get confirmDifferenceClosedRefresh =>
+      'تغيّرت الحالة في الأثناء. إليك الوضع الحالي.';
+
+  @override
+  String confirmDifferenceDeclinedTitle(String name) {
+    return 'تم إبلاغ $name';
+  }
+
+  @override
+  String get confirmDifferenceDeclinedBody =>
+      'أحضِر الطرد الموجود في صورتك ليعمل رمز الاستلام، أو ألغِ التوصيل.';
+
+  @override
+  String get takenAsDifferentTitle => 'أُخذ كطرد مختلف';
+
+  @override
+  String get takenAsDifferentRowSubtitle => 'عرض الصورتين وما تغيّر';
+
+  @override
+  String get takenAsDifferentBefore => 'قبل';
+
+  @override
+  String takenAsDifferentAfter(String name, String time) {
+    return '$name، $time';
+  }
+
+  @override
+  String get takenAsDifferentYouShort => 'أنت';
+
+  @override
+  String takenAsDifferentTravelerAgreed(String name) {
+    return 'التقاط صورة جديدة وموافقة $name على نقل الطرد وتحمّل مسؤوليته';
+  }
+
+  @override
+  String get takenAsDifferentYouAgreed =>
+      'التقطت صورة جديدة ووافقت على نقل الطرد وتحمّل مسؤوليته';
+
+  @override
+  String takenAsDifferentSenderConfirmed(String name) {
+    return 'تأكيد $name لصحة الطرد';
+  }
+
+  @override
+  String get takenAsDifferentYouConfirmed => 'أكدت أن هذا طردك';
+
+  @override
+  String get takenAsDifferentPickupEntered => 'إدخال رمز الاستلام';
+
+  @override
+  String get takenAsDifferentStaffNote =>
+      'يطلع فريق Wassla على الصورتين وهذه الأوقات في حال حدوث نزاع.';
+
+  @override
+  String get photoNoLongerKept => 'لم تعد هذه الصورة محفوظة';
+
+  @override
+  String get refuseParcelTitle => 'رفض الطرد';
+
+  @override
+  String refuseParcelSubtitle(String name) {
+    return 'اتركه لدى $name. لا تُدخل رمز الاستلام.';
+  }
+
+  @override
+  String get refuseParcelWhy => 'لماذا؟';
+
+  @override
+  String get refusalReasonAnotherItem => 'غرض مختلف';
+
+  @override
+  String get refusalReasonTooBig => 'كبير جدًا أو ثقيل';
+
+  @override
+  String get refusalReasonForbidden => 'ممنوع';
+
+  @override
+  String get refusalReasonCannotInspect => 'لا يمكنني معاينة ما بداخله';
+
+  @override
+  String get refusalReasonOther => 'سبب آخر';
+
+  @override
+  String get refuseParcelPhotoLabel => 'صورة الطرد';
+
+  @override
+  String get refuseParcelPhotoCaption =>
+      'يطلع عليها فريق Wassla فقط، لإثبات أن الطرد كان مختلفًا.';
+
+  @override
+  String get refuseParcelNoPhotoNote =>
+      'لا يمكن لـ Wassla تعويضك عن الحضور إلا إذا أثبتت صورتك أن الطرد كان مختلفًا.';
+
+  @override
+  String get refuseParcelNoteOptional => 'إضافة ملاحظة (اختياري)';
+
+  @override
+  String get refuseParcelNoteRequired => 'إضافة ملاحظة';
+
+  @override
+  String refuseParcelNoteHint(String name) {
+    return 'يمكن لـ $name قراءتها أيضًا.';
+  }
+
+  @override
+  String get refuseParcelPickReason => 'اختر سببًا أولًا.';
+
+  @override
+  String get refuseParcelOtherNeedsNote => 'اكتب ملاحظة قصيرة توضح السبب.';
+
+  @override
+  String get refuseParcelContinueWithoutPhoto => 'المتابعة بدون صورة';
+
+  @override
+  String get refusedTravelerTitle => 'رفضت الطرد';
+
+  @override
+  String refusedTravelerSubtitle(String name) {
+    return 'تم إبلاغ $name وWassla. التوصيل ما زال مفتوحًا ولم يُسترد أي مبلغ.';
+  }
+
+  @override
+  String refusedTravelerBringsTitle(String name) {
+    return 'إحضار الطرد الصحيح من $name';
+  }
+
+  @override
+  String get refusedTravelerBringsBody =>
+      'افحصه مجددًا. نفس رمز الاستلام يعمل.';
+
+  @override
+  String get refusedTravelerWasslaTitle => 'تراجع Wassla صورتك';
+
+  @override
+  String refusedTravelerWasslaBody(String amount) {
+    return 'إذا ثبت أن الطرد مختلف، يُلغى التوصيل وتحصل على $amount مقابل الحضور.';
+  }
+
+  @override
+  String get refusedTravelerNoPhotoTitle => 'لم تُرسل صورة';
+
+  @override
+  String get refusedTravelerNoPhotoBody =>
+      'أضف صورة ليتمكن فريق Wassla من مراجعتها. بدون صورة لا يمكن تعويضك عن الحضور.';
+
+  @override
+  String get refusedAddPhotoAction => 'إضافة صورة';
+
+  @override
+  String get refusedTravelerCancelTitle => 'أو تلغي التوصيل';
+
+  @override
+  String refusedTravelerCancelFullRefund(String name) {
+    return 'استرداد كامل المبلغ لـ $name ولا تحصل على تعويض. من الأفضل انتظار مراجعة Wassla.';
+  }
+
+  @override
+  String get refusedTravelerCancelGeneric =>
+      'راجع تفاصيل الإلغاء قبل المتابعة.';
+
+  @override
+  String refusedSenderTitle(String name) {
+    return 'رفض $name الطرد';
+  }
+
+  @override
+  String refusedSenderSubtitleWithReason(String reason) {
+    String _temp0 = intl.Intl.selectLogic(reason, {
+      'another_item': 'غرض مختلف',
+      'too_big': 'كبير جدًا أو ثقيل',
+      'forbidden': 'غرض ممنوع',
+      'cannot_inspect': 'تعذّرت معاينة ما بداخله',
+      'other': 'انظر الملاحظة أدناه',
+    });
+    return 'السبب: $_temp0. يبقى الطرد لديك ولم يُسترد أي مبلغ بعد.';
+  }
+
+  @override
+  String get refusedSenderSubtitle => 'يبقى الطرد لديك ولم يُسترد أي مبلغ بعد.';
+
+  @override
+  String refusedSenderNoteFrom(String name) {
+    return 'ملاحظة من $name';
+  }
+
+  @override
+  String get refusedSenderBringTitle => 'أحضِر الطرد الموجود في صورتك';
+
+  @override
+  String refusedSenderBringBody(String name) {
+    return 'تتم إعادة الفحص لدى $name. رمز الاستلام ما زال يعمل.';
+  }
+
+  @override
+  String get refusedSenderCancelTitle => 'أو الإلغاء';
+
+  @override
+  String get refusedMoneyYouPaid => 'ما دفعته';
+
+  @override
+  String refusedMoneyToTraveler(String name) {
+    return 'لـ $name مقابل الحضور';
+  }
+
+  @override
+  String get refusedMoneyWasslaFee => 'رسوم Wassla';
+
+  @override
+  String get refusedMoneyBackToYou => 'يُعاد إليك';
+
+  @override
+  String refusedMessagePerson(String name) {
+    return 'مراسلة $name';
+  }
+
+  @override
+  String get refusedCancelDelivery => 'إلغاء التوصيل';
+
+  @override
+  String get refusedSeeWhatHappensNext => 'معرفة الخطوة التالية';
 }

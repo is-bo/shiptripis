@@ -859,3 +859,22 @@ a negotiated price, a counter-offer, a raise, a traveler's listed price or a dep
   payment, every paid Boost and all fees. After 7 days without a choice the same refund starts
   automatically. Money already returned or reserved for refund is counted only once.
 - **No cash option** (Ismail, 2026-12-16 19:17).
+
+## 31. A different parcel at pickup (Ismail, 2026-12-24)
+
+When the parcel is not the one in the sender's photo, the traveler refuses it or takes it anyway.
+
+- **Take it anyway.** The traveler takes a new photo, says what changed (packaging, number of items,
+  weight, another item) and agrees: "I looked inside. I agree to carry this parcel as it is in my
+  photo, and I'm responsible for it until it's delivered." The sender must then confirm the new photo
+  on their phone; until they do, the pickup code is neither shown nor accepted. From then on the new
+  photo is the one that counts. Both photos, the agreement and the times are kept for a dispute.
+- The price does not change.
+- **It can only be refused** when it is forbidden, when Wassla must approve that kind of item first, or
+  when it is more than 1 kg heavier than posted.
+- **Refuse it.** The traveler gives a reason and a photo that only staff see. The delivery stays open:
+  the sender can bring the right parcel, and the same pickup code works.
+- **A proven refusal.** When staff see in the photo that the parcel was not the one posted, the
+  delivery ends with the money of a late sender cancellation, however early it is: 25% of the base
+  reward to the traveler (at most €15), Wassla keeps its fee, the sender gets the rest. If the
+  traveler cancels first, the sender gets a full refund and the traveler is not paid.

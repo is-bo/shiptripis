@@ -27,6 +27,7 @@ import '../core/live/live_updates.dart';
 import '../core/media/avatar_cache.dart';
 import '../core/session/session.dart';
 import '../data/repositories.dart';
+import '../domain/cancellation.dart';
 import '../domain/chat.dart';
 import '../domain/deal.dart';
 import '../domain/delivery_request.dart';
@@ -196,6 +197,48 @@ final parcelPhotoProvider = Provider.autoDispose
         _parcelPhotoQuery((session: session, photo: photo)),
       );
     });
+
+/// The traveler's photo for a different parcel at pickup, cached on disk by
+/// difference id and cleared on sign-out like parcel photos.
+typedef DifferencePhotoRef = ({int dealId, int differenceId});
+
+final _differencePhotoQuery = FutureProvider.autoDispose
+    .family<File, ({AccountSession session, DifferencePhotoRef photo})>((
+      ref,
+      key,
+    ) async {
+      final repo = ref.watch(handoverRepositoryProvider);
+      final cancelToken = cancelOnDispose(ref);
+      final (:dealId, :differenceId) = key.photo;
+      final file = await cachedPrivatePhotoFile(
+        'difference:$differenceId',
+        url: () => repo.differencePhotoUrl(
+          dealId: dealId,
+          differenceId: differenceId,
+          cancelToken: cancelToken,
+        ),
+      );
+      if (!ref.mounted || ref.read(accountSessionProvider) != key.session) {
+        throw const _StaleSessionRead();
+      }
+      return file;
+    }, retry: (_, _) => null);
+final differencePhotoProvider = Provider.autoDispose
+    .family<AsyncValue<File>, DifferencePhotoRef>((ref, photo) {
+      final session = ref.watch(accountSessionProvider);
+      if (session == null) return const AsyncLoading<File>();
+      return _projectLiveQuery(
+        ref,
+        _differencePhotoQuery((session: session, photo: photo)),
+      );
+    });
+
+/// What cancelling one delivery would cost right now, from the server.
+final dealCancellationQuoteProvider = FutureProvider.autoDispose
+    .family<CancellationQuote, int>((ref, dealId) async {
+      final repo = ref.watch(dealRepositoryProvider);
+      return repo.cancellationQuote(dealId, cancelToken: cancelOnDispose(ref));
+    }, retry: (_, _) => null);
 
 final _postingPaymentQuery = FutureProvider.autoDispose
     .family<PostingPaymentState, _AccountArgument<int>>((ref, key) async {
@@ -1073,6 +1116,9 @@ enum AttentionReason {
   /// The sender still has to record who receives the parcel.
   recipientRequired,
 
+  /// The sender may confirm or decline a different parcel photo at pickup.
+  answerPickupDifference,
+
   /// The sender may reveal a code for the traveller to be given.
   revealPickupCode,
 
@@ -1130,6 +1176,7 @@ int _attentionUrgency(AttentionReason reason) => switch (reason) {
   AttentionReason.postingPayment ||
   AttentionReason.fundingRequired => 0,
   AttentionReason.recipientRequired ||
+  AttentionReason.answerPickupDifference ||
   AttentionReason.revealPickupCode ||
   AttentionReason.submitPickupCode ||
   AttentionReason.revealDeliveryCode ||
@@ -1198,9 +1245,12 @@ final attentionProvider = Provider.autoDispose<List<AttentionItem>>((ref) {
       continue;
     }
 
+    final flags = deal.attention;
+
     if (isSender &&
         deal.status == DealStatus.funded &&
-        !(deal.recipient?.recorded ?? false)) {
+        !(deal.recipient?.recorded ?? false) &&
+        !(flags?.canActOnPickup ?? false)) {
       items.add(
         AttentionItem(
           reason: AttentionReason.recipientRequired,
@@ -1212,12 +1262,13 @@ final attentionProvider = Provider.autoDispose<List<AttentionItem>>((ref) {
       continue;
     }
 
-    final flags = deal.attention;
     if (flags == null) continue;
     final handoverReason = flags.canRevealDeliveryCode
         ? AttentionReason.revealDeliveryCode
         : flags.canSubmitDeliveryCode
         ? AttentionReason.submitDeliveryCode
+        : flags.canAnswerDifference
+        ? AttentionReason.answerPickupDifference
         : flags.canSubmitPickupCode
         ? AttentionReason.submitPickupCode
         : flags.canRevealPickupCode
@@ -1465,6 +1516,7 @@ void refreshVolatileState(WidgetRef ref) {
     ..invalidate(dealHistoryProvider)
     ..invalidate(completedDealsCountProvider)
     ..invalidate(dealDetailProvider)
+    ..invalidate(dealCancellationQuoteProvider)
     ..invalidate(dealProblemsProvider)
     ..invalidate(dealScheduleChangeProvider)
     ..invalidate(journeyScheduleChangesProvider)

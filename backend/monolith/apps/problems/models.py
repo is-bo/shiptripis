@@ -2,9 +2,9 @@
 
 A problem is a party's statement that something went wrong with a delivery.
 It is recorded, the other party is told, and the serious kinds go straight to
-staff. It never changes the deal: no status, no column, no money. The existing
-dispute, cancellation and no-show actions remain the only paths with money
-consequences (plan 1.5 rule 3).
+staff. It never changes the deal: no status, no column, no money. Disputes,
+cancellations and staff decisions (a no-show, a proven refusal) are the only
+paths with money consequences (plan 1.5 rule 3).
 """
 
 from __future__ import annotations
@@ -29,6 +29,13 @@ class ShipmentProblem(models.Model):
         PARCEL_DAMAGED = "parcel_damaged", "Parcel damaged"
         TRIP_DISRUPTED = "trip_disrupted", "Trip cancelled or delayed"
         CUSTOMS_DELAY = "customs_delay", "Customs delay"
+        OTHER = "other", "Other"
+
+    class RefusalReason(models.TextChoices):
+        ANOTHER_ITEM = "another_item", "It is another item"
+        TOO_BIG = "too_big", "Too big or too heavy"
+        FORBIDDEN = "forbidden", "Something forbidden"
+        CANNOT_INSPECT = "cannot_inspect", "The traveler could not look inside"
         OTHER = "other", "Other"
 
     class Stage(models.TextChoices):
@@ -82,6 +89,10 @@ class ShipmentProblem(models.Model):
     photo_sha256 = models.CharField(max_length=64, blank=True, default="")
     photo_attached_at = models.DateTimeField(null=True, blank=True)
     photo_deleted_at = models.DateTimeField(null=True, blank=True)
+    #: Why the traveler refused the parcel at pickup. Both parties read it.
+    refusal_reason = models.CharField(
+        max_length=16, choices=RefusalReason.choices, blank=True, default="", db_default=""
+    )
     #: The reporter's own words. Both parties of the deal and staff read it.
     note = models.TextField(blank=True, default="", max_length=1000)
     status = models.CharField(
@@ -107,8 +118,8 @@ class ShipmentProblem(models.Model):
     )
     closed_at = models.DateTimeField(null=True, blank=True)
     closed_reason = models.CharField(max_length=500, blank=True, default="")
-    #: Set when the report was closed by recording a no-show: the audit row of
-    #: that decision.
+    #: Set when the report was closed by a decision that ended the delivery (a
+    #: no-show, a proven refusal): the audit row of that decision.
     closed_by_audit = models.ForeignKey(
         "admin_panel.AdminAuditLog",
         on_delete=models.PROTECT,
@@ -140,8 +151,16 @@ class ShipmentProblem(models.Model):
             ),
             models.CheckConstraint(
                 condition=~Q(kind="pickup_refused")
-                | (Q(reporter_role="traveler", stage="before_pickup") & ~Q(note="")),
+                | (
+                    Q(reporter_role="traveler", stage="before_pickup")
+                    # "Other", or no reason at all, has to say it in the note.
+                    & (~Q(refusal_reason__in=("", "other")) | ~Q(note=""))
+                ),
                 name="problems_refusal_at_pickup",
+            ),
+            models.CheckConstraint(
+                condition=Q(kind="pickup_refused") | Q(refusal_reason=""),
+                name="problems_reason_only_on_refusal",
             ),
             # One live report per person, deal and kind. This is the spec's
             # "one open no-show report per person per delivery" (each person

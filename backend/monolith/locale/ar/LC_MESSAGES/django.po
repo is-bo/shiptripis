@@ -538,6 +538,9 @@ msgstr "ألغى المسافر التوصيل"
 msgid "cancelled after the traveler changed the times"
 msgstr "أُلغيت بعد أن غيّر المسافر المواعيد"
 
+msgid "the parcel at pickup was not the one posted"
+msgstr "الطرد عند الاستلام لم يكن الطرد المنشور"
+
 msgid "cancelled by an administrator"
 msgstr "ألغى أحد المسؤولين التوصيل"
 

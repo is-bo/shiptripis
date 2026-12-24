@@ -5,7 +5,8 @@ kinds first. Staff acknowledge a report or close it, each with a reason that
 is audited and stays internal. A no-show report carries a "Record a no-show"
 link to the deal's no-show page with the party pre-selected; recording it is
 the existing money rule, and closes the report with a reference to the audit
-row. The rules live in `apps.problems.services` and
+row. On a refusal at pickup, staff who saw in the photo that the parcel was a
+different one say so here, and the delivery ends. The rules live in `apps.problems.services` and
 `apps.admin_panel.services.record_deal_no_show`; these views collect reasons.
 """
 
@@ -21,7 +22,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.core.templatetags.console import parcel_icon
-from apps.deals.cancellation import CancellationError
+from apps.deals.cancellation import CancellationError, refusal_settlement
 from apps.deals.models import Deal
 from apps.disputes.models import Dispute
 from apps.finance.models import Payout
@@ -36,7 +37,9 @@ from apps.problems.services import (
     close_problem,
     no_show_window,
     photo_url,
+    prove_refusal,
     record_no_show_link_party,
+    refusal_undecidable,
 )
 
 from .console_account import preservation_panel
@@ -107,6 +110,12 @@ class ClaimCloseForm(ProblemReasonForm):
             (ShipmentProblem.ClaimOutcome.DECLINED, "Decline the claim"),
         ),
         help_text="Neither choice authorizes compensation or changes the delivery fee.",
+    )
+
+
+class ProveRefusalForm(ProblemReasonForm):
+    confirm = forms.BooleanField(
+        label="I compared the photos. The parcel was not the one posted."
     )
 
 
@@ -336,10 +345,14 @@ def problem_detail(request, pk: int):
     close_form = close_form_class(
         request.POST if action == "close" else None, prefix="close"
     )
+    may_prove = may_view_photo and has_admin_permission(request.user, "record_no_show")
+    prove_form = ProveRefusalForm(
+        request.POST if action == "prove_refusal" else None, prefix="prove"
+    )
     if action:
-        if action not in ("acknowledge", "close", "view_photo"):
+        if action not in ("acknowledge", "close", "view_photo", "prove_refusal"):
             raise Http404
-        if not may_manage:
+        if not may_manage or (action == "prove_refusal" and not may_prove):
             raise PermissionDenied
         if action == "view_photo":
             if not may_view_photo:
@@ -354,20 +367,23 @@ def problem_detail(request, pk: int):
             response["Cache-Control"] = "no-store"
             response["Referrer-Policy"] = "no-referrer"
             return response
-        form = acknowledge_form if action == "acknowledge" else close_form
+        form, change, done = {
+            "acknowledge": (acknowledge_form, acknowledge_problem, "The problem is acknowledged."),
+            "close": (close_form, close_problem, "The problem is closed. The delivery is unchanged."),
+            "prove_refusal": (
+                prove_form, prove_refusal,
+                "The refusal is accepted: the delivery is over and the report is closed. "
+                "Check the refund and the payout.",
+            ),
+        }[action]
         if form.is_valid():
-            change = acknowledge_problem if action == "acknowledge" else close_problem
+            values = {name: value for name, value in form.cleaned_data.items() if name != "confirm"}
             try:
-                change(problem_id=problem.pk, actor=request.user, **form.cleaned_data)
-            except ProblemError as exc:
+                change(problem_id=problem.pk, actor=request.user, **values)
+            except (ProblemError, CancellationError) as exc:
                 _operation_error(request, "Updating the problem", exc)
             else:
-                messages.success(
-                    request,
-                    "The problem is acknowledged."
-                    if action == "acknowledge"
-                    else "The problem is closed. The delivery is unchanged.",
-                )
+                messages.success(request, done)
                 return admin_redirect(request, "admin_console:problem-detail",
                                       route_kwargs={"pk": problem.pk}, preserve_query=PROBLEM_QUEUE_QUERY)
     audits = []
@@ -382,6 +398,8 @@ def problem_detail(request, pk: int):
     payout = getattr(deal, "payout", None)
     words, tone, drawing = STATES[problem.status]
     link = None if own_case else _no_show_link(problem, user=request.user, request=request)
+    is_refusal = live and may_prove and problem.kind == ShipmentProblem.Kind.PICKUP_REFUSED
+    blocked = refusal_undecidable(problem) if is_refusal else None
     return _render(
         request,
         "admin/console/problem_detail.html",
@@ -402,6 +420,11 @@ def problem_detail(request, pk: int):
             "can_view_photo": may_view_photo and problem.has_photo,
             "can_acknowledge": may_manage and acknowledgeable(problem),
             "can_close": may_manage and live,
+            "refusal_blocked": blocked[1] if blocked else "",
+            "refusal_split": refusal_settlement(deal) if is_refusal and not blocked else None,
+            "prove_form": prove_form,
+            "parcel_url": reverse("admin_console:request-detail", args=(deal.delivery_request_id,))
+            if has_admin_permission(request.user, "view_requests") else "",
             "acknowledge_form": acknowledge_form,
             "close_form": close_form,
             "no_show_link": link,
@@ -538,7 +561,7 @@ def _handling(problem, audits) -> list[dict]:
         rows.append({
             "at": problem.closed_at,
             "title": f"Closed by {display_name(problem.closed_by)}",
-            "text": f"No-show recorded, audit {problem.closed_by_audit_id}"
+            "text": f"{'Refusal accepted' if problem.kind == ShipmentProblem.Kind.PICKUP_REFUSED else 'No-show recorded'}, audit {problem.closed_by_audit_id}"
             if problem.closed_by_audit_id else "",
             "note": problem.closed_reason,
         })

@@ -79,6 +79,7 @@ _PUSH_SPECS: dict[str, tuple[str, str]] = {
     channels.MATCH_COMPLETED: ("essential", "deliveries"),
     channels.HANDOVER_DELIVERY_CODE_AVAILABLE: ("essential", "deliveries"),
     channels.HANDOVER_DELIVERY_CONFIRMED: ("essential", "deliveries"),
+    channels.HANDOVER_PICKUP_DIFFERENCE: ("essential", "deliveries"),
     channels.KYC_STATUS_CHANGED: ("essential", "account"),
     channels.LEG_PROOF_STATUS_CHANGED: ("essential", "account"),
     channels.DEAL_PROGRESS_REPORTED: ("essential", "deliveries"),
