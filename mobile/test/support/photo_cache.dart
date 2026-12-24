@@ -106,6 +106,12 @@ class FakePhotoCache extends Fake implements BaseCacheManager {
     emptyCacheCalls++;
   }
 
+  @override
+  Future<FileInfo?> getFileFromCache(
+    String key, {
+    bool ignoreMemCache = false,
+  }) async => null;
+
   late final File _file = () {
     final dir = Directory.systemTemp.createTempSync('shiptrip-photo-cache');
     return File('${dir.path}${Platform.pathSeparator}photo.png')

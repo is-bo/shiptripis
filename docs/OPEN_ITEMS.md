@@ -2,7 +2,7 @@
 
 What is still to do, still undecided or easy to get wrong, and written nowhere else. Checked against the code on
 24 December 2026. Remove a line when it is done; do not add history here. The older plans, phase notes and handoffs
-this file replaces are in git: `git show e5dafd1:docs/<file>`.
+this file replaces are in git: `git show b27245ef:docs/<file>`.
 
 Every server or build step below needs Ismail's explicit approval.
 
@@ -23,11 +23,12 @@ The live server runs release `20269959` (#221). Follow the [deployment runbook](
 5. Rehearse the migrations on a restored copy, then the old image against the new schema.
 6. The `infra/vps/vps` script and the image go together: the hourly cleanup replaced a command the old script calls.
 7. Reinstall `infra/vps/docker-firewall.sh` on the server and restart `wacla-docker-firewall.service`, or the limits
-   per address do not apply.
+   per address (500 connections) do not apply.
 8. Check that the storage rule deletes hidden versions after 7 days, that nightly backups run and that
    `BACKUP_KEEP_MONTHLY` is 3.
-9. After the start, compare `vps monitor` and `docker stats` with the caps in `compose.yml`. If the application comes
-   near 3 GB, lower `WEB_CONCURRENCY` to 2.
+9. After the start, compare `vps monitor` and `docker stats` with the caps in `compose.yml`. They add up to 7.5 GB of
+   the server's 8, and 8.25 GB during the nightly backup; the proxy may now use 1.5 GB. If the application comes near
+   3 GB, lower `WEB_CONCURRENCY` to 2.
 10. Check 19 countries, 106,743 places, a photo upload, the live chat, a staff password reset, a staff email, a push,
     a paid Boost, a parcel approval and a refusal with its full refund.
 11. Once the new app is out, staff switch on **Requires staff approval** for Medicine: Business settings, Parcel
@@ -96,6 +97,8 @@ The live server runs release `20269959` (#221). Follow the [deployment runbook](
 - Expired email and reset codes and expired staff sessions are not deleted.
 - An event sent while a Go service reconnects to Redis reaches the phone at its next refresh, not live.
 - An email is retried for about 20 minutes, then waits for staff.
+- In the stress test, answers slow down at around 1,000 people tapping in the same minute; nothing fails. The next step
+  is more processor cores.
 - No route or distance provider is configured for production.
 
 ## Decisions

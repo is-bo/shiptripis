@@ -849,14 +849,16 @@ class RequestRepository {
   /// The bucket is private and its object keys never leave the server, so
   /// this is the only route to the bytes. The URL expires in minutes, which
   /// is why it is fetched when the image is about to be shown rather than
-  /// cached alongside the request.
+  /// cached alongside the request. [small] asks for the copy lists draw.
   Future<String> photoUrl({
     required int requestId,
     required int mediaId,
+    bool small = false,
     CancelToken? cancelToken,
   }) async {
     final body = await _api.getObject(
       '/api/parcels/$requestId/media/$mediaId/url',
+      query: small ? const {'size': 'small'} : null,
       cancelToken: cancelToken,
     );
     return (body['url'] as String?) ?? '';

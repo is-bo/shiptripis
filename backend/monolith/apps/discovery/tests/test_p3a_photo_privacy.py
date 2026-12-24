@@ -106,7 +106,6 @@ class PhotoPrivacyWalkTests(DiscoveryWorld, TestCase):
         yield "find travelers", self.get(
             self.sender, "matches-find-travelers-v1", parcel_id=self.request.pk
         )
-        yield "matches for you", self.get(self.sender, "discovery-matches", role="sender")
         match_id = self.proposal.match_id
         for party in (self.sender, self.traveler):
             yield f"proposal for {party.pk}", self.get(party, "matches-detail", match_id)
@@ -156,8 +155,6 @@ class PhotoPrivacyWalkTests(DiscoveryWorld, TestCase):
         found = self.get(self.sender, "matches-find-travelers-v1", parcel_id=self.request.pk)
         self.assertPhotoOf(found["results"][0]["traveler"]["photo"], self.traveler)
         self.assertNotIn("avatar_url", json.dumps(found))
-        matches = self.get(self.sender, "discovery-matches", role="sender")
-        self.assertPhotoOf(matches["groups"][0]["results"][0]["traveler"]["photo"], self.traveler)
         for party in (self.sender, self.traveler):
             proposal = self.get(party, "matches-detail", self.proposal.match_id)
             self.assertPhotoOf(proposal["sender_photo"], self.sender)

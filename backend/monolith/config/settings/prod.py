@@ -193,6 +193,13 @@ CACHES["routing"] = {  # noqa: F405
     "KEY_PREFIX": "shiptrip-routing",
     "OPTIONS": {"socket_connect_timeout": 1, "socket_timeout": 1},
 }
+# In the worker's own memory, never in Redis: anyone can search without an
+# account, and here a flood of odd searches only pushes out older answers.
+CACHES["catalogue"] = {  # noqa: F405
+    "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+    "LOCATION": "shiptrip-catalogue",
+    "OPTIONS": {"MAX_ENTRIES": 500},
+}
 
 if dsn := env.str("SENTRY_DSN", default=""):
     sentry_sdk.init(

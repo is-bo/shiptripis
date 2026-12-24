@@ -96,6 +96,29 @@ void main() {
     expect(backend.to('POST', '/api/auth/refresh'), hasLength(1));
   });
 
+  test('two sockets asking for a newer bearer renew it once', () async {
+    final rotated = fakeToken('sid-a', 'rotated');
+    final backend = FakeBackend()
+      ..on('POST', '/api/auth/sign-out', const FakeResponse(205))
+      ..on('POST', '/api/auth/refresh', FakeResponse(200, {'access': rotated}));
+    final core = backend.session;
+    await core.load();
+    final api = apiClientFor(backend);
+    addTearDown(() => api.raw.close(force: true));
+    final used = api.bearer!;
+
+    expect(await Future.wait([api.bearerAfter(used), api.bearerAfter(used)]), [
+      rotated,
+      rotated,
+    ]);
+    expect(await api.bearerAfter(used), rotated);
+    expect(backend.to('POST', '/api/auth/refresh'), hasLength(1));
+
+    await _signOutThenIn(core);
+    expect(await api.bearerAfter(rotated), isNull);
+    expect(backend.to('POST', '/api/auth/refresh'), hasLength(1));
+  });
+
   test('an old 401 is never replayed with the next sign-in\'s token', () async {
     final staleResponse = Completer<FakeResponse>();
     final backend = FakeBackend()

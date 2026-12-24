@@ -202,7 +202,7 @@ class NearbyAirportSearchTests(APITestCase):
             longitude="3.050000",
         )
 
-        with self.assertNumQueries(6):
+        with self.assertNumQueries(5):
             results = self._search("DZ", "Nearbyville")
         airport = next(row for row in results if row["iata_code"] == "ALG")
 

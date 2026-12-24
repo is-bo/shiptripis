@@ -2,8 +2,8 @@
    line and the phone, and home.js places what moves in it. Without a script the page is a plain
    sequence of the app's screens. */
 
-@font-face { font-family: Fraunces; src: url(/assets/fonts/fraunces.woff2) format("woff2"); font-weight: 600; font-display: swap; }
-@font-face { font-family: "DM Sans"; src: url(/assets/fonts/dmsans.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: Fraunces; src: url(/assets/home/fonts/fraunces.woff2) format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "DM Sans"; src: url(/assets/home/fonts/dmsans.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }
 @font-face { font-family: "El Messiri"; src: url(/assets/home/fonts/elmessiri.woff2) format("woff2"); font-weight: 600; font-display: swap; }
 @font-face { font-family: "Noto Sans Arabic"; src: url(/assets/home/fonts/notosansarabic.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }
 

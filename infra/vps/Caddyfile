@@ -6,6 +6,9 @@
 			read_header 30s
 			# As long as the app keeps sending a photo (`sendTimeout`).
 			read_body 5m
+			# Longer than the app keeps an unused connection (1 minute), so
+			# only a phone that vanished is cut.
+			idle 75s
 		}
 	}
 	# No access logs, but the error logger still records the request of a
@@ -77,6 +80,8 @@
 	reverse_proxy app:8080 {
 		# A slowly sent body waits here, not on an application thread.
 		request_buffers 1MB
+		# Each live connection holds two of these; 32 KB by default.
+		stream_buffer_size 4KB
 		# Set this from the actual transport; never trust client-supplied XFP.
 		header_up X-Forwarded-Proto {scheme}
 		header_up X-Forwarded-Host {host}

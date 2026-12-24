@@ -48,6 +48,7 @@ class DealHandoverCodeAdmin(_ReadOnlyAdmin):
         "used_at",
         "created_at",
     )
+    list_select_related = ("deal", "issued_to", "used_by")
     list_filter = ("kind", "status", "created_at")
     search_fields = ("deal__id", "issued_to__email", "used_by__email")
     date_hierarchy = "created_at"
@@ -83,6 +84,7 @@ class HandoverAttemptAdmin(_ReadOnlyAdmin):
         "result",
         "created_at",
     )
+    list_select_related = ("deal", "code", "actor")
     list_filter = ("kind", "result", "created_at")
     search_fields = ("deal__id", "actor__email")
     date_hierarchy = "created_at"
@@ -107,6 +109,7 @@ class HandoverCodeAccessAdmin(_ReadOnlyAdmin):
         "actor",
         "created_at",
     )
+    list_select_related = ("deal", "code", "actor")
     list_filter = ("purpose", "created_at")
     search_fields = ("deal__id", "actor__email")
     date_hierarchy = "created_at"

@@ -44,6 +44,13 @@
 	request_body @bounded_body {
 		max_size 12MB
 	}
+	# The app's answers are text: 5 to 40 times smaller on the wire. Sign-in,
+	# staff and guest payment carry secrets and are never compressed.
+	@app_answers {
+		path /api/*
+		not path /api/auth/* /api/admin/* /api/payments/guest/*
+	}
+	encode @app_answers gzip
 	header {
 		X-Content-Type-Options "nosniff"
 		# Defer to a page that sets its own policy (capability pages send no-referrer).
@@ -65,12 +72,16 @@
 
 	@chat path /ws/chat /ws/chat/*
 	handle @chat {
-		reverse_proxy 127.0.0.1:8081
+		reverse_proxy 127.0.0.1:8081 {
+			stream_buffer_size 4KB
+		}
 	}
 
 	@notif path /ws/notifications /ws/notifications/*
 	handle @notif {
-		reverse_proxy 127.0.0.1:8082
+		reverse_proxy 127.0.0.1:8082 {
+			stream_buffer_size 4KB
+		}
 	}
 
 	@kyc path /kyc/* /api/kyc/*
@@ -92,7 +103,16 @@
 	@public path / /index.html /en/* /fr/* /ar/* /assets/* /terms /terms/ /terms.html /privacy /privacy/ /privacy.html /prohibited-items /prohibited-items/ /prohibited-items.html /support /support/ /support.html /delete-account /delete-account/ /delete-account.html /robots.txt /sitemap.xml /favicon.ico
 	handle @public {
 		header Content-Security-Policy "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'"
-		header Cache-Control "public, max-age=300"
+		header ?Cache-Control "public, max-age=300"
+		# Fonts are kept 30 days: give a changed one a new name.
+		@still path /assets/fonts/* /assets/home/fonts/*
+		header @still Cache-Control "public, max-age=2592000"
+		# The home page names its script and styles by their content.
+		@named {
+			path /assets/home/home.css /assets/home/home.js
+			query v=*
+		}
+		header @named Cache-Control "public, max-age=31536000, immutable"
 		root * /web
 		rewrite /terms /terms.html
 		rewrite /terms/ /terms.html

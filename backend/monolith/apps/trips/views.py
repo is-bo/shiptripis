@@ -21,14 +21,10 @@ from __future__ import annotations
 import logging
 
 from django.db import IntegrityError, transaction
-from django.db.models import (
-    Exists,
-    OuterRef,
-    Prefetch,
-    Q,
-)
+from django.db.models import Exists, OuterRef, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -40,6 +36,7 @@ from rest_framework.views import APIView
 from apps.accounts.blocks import not_blocked_with
 from apps.accounts.permissions import TermsAcceptedToWrite
 from apps.core.pagination import paginated_array_response
+from apps.core.prepared import attach_children, prepared_read
 from apps.core.storage import (
     ImageRejected,
     ext_for_content_type,
@@ -50,12 +47,15 @@ from apps.core.storage import (
     storage_for,
 )
 from apps.core.throttles import GuestRateThrottle
-from apps.locations.models import AirportLocalityMapping
+from apps.locations.models import attach_places
 
+from .lifecycle import discoverable, with_lifecycle
 from .models import (
     Journey,
     JourneyLeg,
+    JourneyLegProgress,
     JourneyLegProof,
+    JourneyStopDetail,
 )
 from .serializers import (
     JourneyCreateSerializer,
@@ -105,69 +105,99 @@ MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 logger = logging.getLogger("apps.trips")
 
 
-def _journey_queryset(
-    *, include_proofs: bool = True, include_live_progress: bool = False
-):
-    active_mapping = AirportLocalityMapping.objects.filter(
-        active=True,
-        is_primary=True,
-        relationship_type=AirportLocalityMapping.RelationshipType.SERVED,
-        locality__active=True,
-    ).select_related("locality", "locality__parent")
-    proof_queryset = JourneyLegProof.objects.select_related("leg__journey").order_by(
-        "-created_at"
-    )
-    leg_prefetches = [
-        Prefetch(
-            "origin_place__airport_mappings",
-            queryset=active_mapping,
-            to_attr="_active_matching_mappings",
-        ),
-        Prefetch(
-            "destination_place__airport_mappings",
-            queryset=active_mapping,
-            to_attr="_active_matching_mappings",
-        ),
-    ]
-    if include_proofs:
-        leg_prefetches.insert(0, Prefetch("proofs", queryset=proof_queryset))
-    if include_live_progress:
-        leg_prefetches.append("progress_reports")
-    approved_proof = JourneyLegProof.objects.filter(
-        leg_id=OuterRef("pk"), status=JourneyLegProof.Status.APPROVED
-    )
-    leg_queryset = (
-        JourneyLeg.objects.select_related(
-            "journey", "origin", "destination", "origin_place", "destination_place"
-        )
-        .annotate(
-            has_approved_proof_value=Exists(approved_proof),
-            proof_state_value=proof_state_annotation(),
-        )
-        .prefetch_related(*leg_prefetches)
-        .order_by("position")
-    )
-    return Journey.objects.select_related(
+@prepared_read
+def _journey_rows(*, pk, viewer_id, statuses, include_open, at):
+    """The viewer's trips, and with `include_open` the trips open to members."""
+
+    visible = Q(traveler_id=viewer_id)
+    if include_open:
+        visible |= Q(
+            status__in=[Journey.Status.ACTIVE, Journey.Status.IN_PROGRESS]
+        ) & not_blocked_with(viewer_id, "traveler_id")
+    queryset = with_lifecycle(Journey.objects.filter(visible), at=at)
+    if pk is not None:
+        queryset = queryset.filter(pk=pk)
+    if statuses is not None:
+        queryset = queryset.filter(lifecycle_status__in=statuses)
+    # Journey's default ordering has no tie-break, so two journeys created in
+    # the same instant could swap between pages.
+    return queryset.select_related(
         "traveler",
         "traveler__profile_photo",
         "start_location",
         "destination_location",
-        "start_place",
-        "destination_place",
-    ).prefetch_related(
-        Prefetch("legs", queryset=leg_queryset),
-        "stop_details",
-        Prefetch(
-            "start_place__airport_mappings",
-            queryset=active_mapping,
-            to_attr="_active_matching_mappings",
-        ),
-        Prefetch(
-            "destination_place__airport_mappings",
-            queryset=active_mapping,
-            to_attr="_active_matching_mappings",
-        ),
+    ).order_by("-created_at", "-pk")
+
+
+@prepared_read
+def _leg_rows(journey_ids):
+    approved_proof = JourneyLegProof.objects.filter(
+        leg_id=OuterRef("pk"), status=JourneyLegProof.Status.APPROVED
     )
+    return (
+        JourneyLeg.objects.filter(journey_id__in=journey_ids)
+        .select_related("origin", "destination")
+        .annotate(
+            has_approved_proof_value=Exists(approved_proof),
+            proof_state_value=proof_state_annotation(),
+        )
+        .order_by("position")
+    )
+
+
+@prepared_read
+def _proof_rows(leg_ids):
+    return JourneyLegProof.objects.filter(leg_id__in=leg_ids).order_by("-created_at")
+
+
+@prepared_read
+def _progress_rows(leg_ids):
+    return JourneyLegProgress.objects.filter(leg_id__in=leg_ids)
+
+
+@prepared_read
+def _stop_rows(journey_ids):
+    return JourneyStopDetail.objects.filter(journey_id__in=journey_ids)
+
+
+def _attach_trip_parts(
+    journeys: list[Journey], *, with_proofs: bool = True, with_progress: bool = False
+) -> None:
+    """What the trip serializers read of each row, one read per kind."""
+
+    if not journeys:
+        return
+    ids = [journey.pk for journey in journeys]
+    legs = list(_leg_rows(journey_ids=ids))
+    attach_children(journeys, "legs", legs)
+    attach_children(journeys, "stop_details", _stop_rows(journey_ids=ids))
+    leg_ids = [leg.pk for leg in legs]
+    if with_proofs:
+        attach_children(legs, "proofs", _proof_rows(leg_ids=leg_ids) if legs else [])
+    if with_progress:
+        attach_children(
+            legs, "progress_reports", _progress_rows(leg_ids=leg_ids) if legs else []
+        )
+    attach_places(
+        (journeys, "start_place", "destination_place"),
+        (legs, "origin_place", "destination_place"),
+    )
+
+
+def _journey_or_404(pk: int, viewer, *, include_open: bool = False) -> Journey:
+    """The viewer's own trip, or with `include_open` one open to members."""
+
+    journeys = _journey_rows(
+        pk=pk,
+        viewer_id=viewer.pk,
+        statuses=None,
+        include_open=include_open,
+        at=timezone.now(),
+    )[:1]
+    if not journeys:
+        raise Http404("No Journey matches the given query.")
+    _attach_trip_parts(journeys)
+    return journeys[0]
 
 
 class JourneyListCreateView(APIView):
@@ -182,29 +212,29 @@ class JourneyListCreateView(APIView):
         return super().get_throttles()
 
     def get(self, request: Request) -> Response:
-        from .lifecycle import with_lifecycle
-        queryset = with_lifecycle(
-            _journey_queryset(
-                include_proofs=False, include_live_progress=True
-            ).filter(traveler=request.user)
-        )
         status_filter = request.query_params.get("status")
-        if status_filter:
-            allowed_statuses = {choice for choice, _ in Journey.Status.choices}
-            if status_filter not in allowed_statuses:
-                return Response(
-                    {"detail": "Unknown journey status."},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-            queryset = queryset.filter(lifecycle_status=status_filter)
+        if status_filter and status_filter not in Journey.Status.values:
+            return Response(
+                {"detail": "Unknown journey status."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        def serialize(journeys):
+            _attach_trip_parts(journeys, with_proofs=False, with_progress=True)
+            return JourneyListSerializer(
+                journeys, many=True, context={"request": request}
+            ).data
+
         return paginated_array_response(
             request,
-            # Journey's default ordering has no tie-break, so two journeys
-            # created in the same instant could swap between pages.
-            queryset.order_by("-created_at", "-pk"),
-            serialize=lambda rows: JourneyListSerializer(
-                rows, many=True, context={"request": request}
-            ).data,
+            _journey_rows(
+                pk=None,
+                viewer_id=request.user.pk,
+                statuses=[status_filter] if status_filter else None,
+                include_open=False,
+                at=timezone.now(),
+            ),
+            serialize=serialize,
         )
 
     def post(self, request: Request) -> Response:
@@ -214,7 +244,7 @@ class JourneyListCreateView(APIView):
         )
         serializer.is_valid(raise_exception=True)
         journey = serializer.save()
-        journey = _journey_queryset().get(pk=journey.pk)
+        journey = _journey_or_404(journey.pk, request.user)
         return Response(
             JourneySerializer(journey, context={"request": request}).data,
             status=status.HTTP_201_CREATED,
@@ -228,18 +258,8 @@ class JourneyDetailView(APIView):
         # Draft and verification details belong to their traveler. Active
         # journeys are discoverable to authenticated marketplace users, with
         # coarse Location serialization and private proof fields redacted.
-        from .lifecycle import with_lifecycle
-
-        journey = get_object_or_404(
-            with_lifecycle(_journey_queryset()).filter(
-                Q(traveler=request.user)
-                | Q(status__in=[Journey.Status.ACTIVE, Journey.Status.IN_PROGRESS])
-                & not_blocked_with(request.user.pk, "traveler_id")
-            ),
-            pk=pk,
-        )
+        journey = _journey_or_404(pk, request.user, include_open=True)
         if journey.traveler_id != request.user.id:
-            from .lifecycle import discoverable
             if not discoverable(Journey.objects.filter(pk=journey.pk)).exists():
                 raise Http404("Journey is not currently matchable.")
             try:
@@ -304,7 +324,7 @@ class JourneyDetailView(APIView):
                 ),
             )
         change = serializer.route_change
-        fresh = _journey_queryset().get(pk=journey.pk)
+        fresh = _journey_or_404(journey.pk, request.user)
         return Response(
             {
                 **JourneySerializer(
@@ -346,7 +366,7 @@ class JourneyPublishView(APIView):
                 {"code": exc.code, "detail": exc.message},
                 status=response_status,
             )
-        journey = _journey_queryset().get(pk=journey.pk)
+        journey = _journey_or_404(journey.pk, request.user)
         return Response(JourneySerializer(journey, context={"request": request}).data)
 
 
@@ -367,7 +387,7 @@ class JourneyCancelView(APIView):
                 {"code": exc.code, "detail": exc.message},
                 status=response_status,
             )
-        journey = _journey_queryset().get(pk=result.journey.pk)
+        journey = _journey_or_404(result.journey.pk, request.user)
         return Response(
             {
                 "journey": JourneySerializer(
@@ -399,7 +419,7 @@ class _JourneyPauseView(APIView):
                     else status.HTTP_409_CONFLICT
                 ),
             )
-        journey = _journey_queryset().get(pk=journey.pk)
+        journey = _journey_or_404(journey.pk, request.user)
         return Response(JourneySerializer(journey, context={"request": request}).data)
 
 

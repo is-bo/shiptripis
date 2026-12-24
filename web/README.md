@@ -52,9 +52,13 @@ python tools/web/build_fonts.py
 
 It reads the variable fonts out of `mobile/assets/fonts/`, pins the axes the site does not use and
 subsets each face to its range. In `web/assets/fonts/`: Fraunces 66 KiB, DM Sans 36 KiB and Noto Sans
-Arabic 154 KiB, shared with the hosted payment pages. In `web/assets/home/fonts/`, for the Arabic home
-page alone: El Messiri 8 KiB and a smaller Noto Sans Arabic with its figures, 18 KiB. Requires
-`fonttools` and `brotli`.
+Arabic 154 KiB, shared with the hosted payment pages. In `web/assets/home/fonts/`, for the home page
+alone, cut to its weights and letters: Fraunces 25 KiB, DM Sans 17 KiB, El Messiri 8 KiB and Noto Sans
+Arabic with its figures 18 KiB. `home/build.py` stops when a word uses a letter they do not have; add it
+to `HOME_LATIN` or `HOME_ARABIC`. Requires `fonttools` and `brotli`.
+
+Fonts are kept 30 days by the browser: give a changed one a new name. `home.css` and `home.js` are kept a
+year under an address that names their content (`?v=`), which `home/build.py` writes.
 
 `tools/check_static_web.py` fails the build if the stylesheet asks for a face
 that is not there, references anything external, uses `@import` or a `data:`

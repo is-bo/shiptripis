@@ -21,9 +21,11 @@
 library;
 
 import 'dart:async';
+import 'dart:io' show HttpClient;
 import 'dart:math';
 
 import 'package:dio/dio.dart';
+import 'package:dio/io.dart';
 
 import '../env/app_config.dart';
 import '../session/session_core.dart';
@@ -46,7 +48,7 @@ class ApiClient {
     void Function()? onTermsRequired,
   }) : _session = session,
        _sid = sid,
-       _dio = dio ?? Dio(),
+       _dio = dio ?? _keptAlive(),
        _acceptLanguage = acceptLanguage ?? _english,
        _onTermsRequired = onTermsRequired {
     _dio.options = _dio.options.copyWith(
@@ -67,16 +69,25 @@ class ApiClient {
       // failure in `_send` instead.
       validateStatus: (s) => s != null && s < 500,
     );
-    _dio.interceptors.add(
-      _AuthInterceptor(_dio, _session, sid, _acceptLanguage),
-    );
+    _dio.interceptors.add(_auth);
   }
 
   static String _english() => 'en';
 
+  /// Dio drops an idle connection after 3 seconds, so nearly every screen paid
+  /// two extra round trips to connect again. The server keeps one 75 seconds.
+  /// No limit on their number: Dio counts the wait for a free connection as a
+  /// failure to connect, so a write behind slow reads would be refused.
+  static Dio _keptAlive() => Dio()
+    ..httpClientAdapter = IOHttpClientAdapter(
+      createHttpClient: () =>
+          HttpClient()..idleTimeout = const Duration(minutes: 1),
+    );
+
   final Dio _dio;
   final SessionCore _session;
   final String? _sid;
+  late final _auth = _AuthInterceptor(_dio, _session, _sid, _acceptLanguage);
 
   /// The language the app is showing, read at send time so a switch applies
   /// to the next request.
@@ -90,6 +101,16 @@ class ApiClient {
   /// The bearer of this client's sign-in, while it is current: for the
   /// sockets, which do not go through Dio.
   String? get bearer => _sid == null ? null : _session.accessFor(_sid);
+
+  /// A bearer newer than [used]: the current one when another request renewed
+  /// it already, else a renewed one. Null once the sign-in has ended.
+  Future<String?> bearerAfter(String used) async {
+    final sid = _sid;
+    if (sid != null && _session.accessFor(sid) == used) {
+      await _auth._refreshOnce(sid, _session.current!.refresh);
+    }
+    return bearer;
+  }
 
   /// Shared reads in flight, by write epoch, path and query.
   final Map<String, _SharedRead> _sharedReads = {};

@@ -43,7 +43,8 @@ access to the deal, chat, or dispute.
 ## The two jobs
 
 **Sender:** create a delivery request → pay its fixed price in full to publish →
-see compatible travelers → propose the parcel → a traveler accepts → give the pickup code at handover → wait out the protection window → rate.
+see compatible travelers → propose the parcel → a traveler accepts → give
+the pickup code at handover → wait out the protection window → rate.
 
 **Traveler:** pass KYC → build a journey from ordered legs → prove flight legs
 → see compatible requests → accept or decline → collect with the

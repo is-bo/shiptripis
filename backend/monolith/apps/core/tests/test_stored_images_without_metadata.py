@@ -121,10 +121,12 @@ class StoredImagesWithoutMetadataTests(AcceptanceWorld, TestCase):
     def _post(self, client, url, data, put_target):
         with patch(put_target) as put:
             response = client.post(url, data, format="multipart")
-        stored = put.call_args.kwargs["body"] if put.called else None
-        if stored is not None:
-            assert put.call_args.kwargs["content_type"] == "image/jpeg"
-            assert put.call_args.kwargs["key"].endswith(".jpg")
+        # A parcel's item photo also stores its small copy, held to the same rule.
+        for call in put.call_args_list:
+            assert call.kwargs["content_type"] == "image/jpeg"
+            assert call.kwargs["key"].endswith(".jpg")
+            assert metadata_left(call.kwargs["body"]) == []
+        stored = put.call_args_list[0].kwargs["body"] if put.called else None
         return response, stored
 
     def stage_parcel_photo(self, body, content_type):

@@ -80,6 +80,9 @@ Only the three `discovery` keys are read in L2A. The rest are read by the packag
 
 ### `GET /api/discovery/matches?role=sender|traveler`
 
+Since 2026-12-23 a group carries `"fits"` (0 to 3, the count) in place of `"results"`: no screen shows
+the rows any more, and ranking 200 trips for a number was Home's heaviest read.
+
 Fan-in over the existing engines. It does not evaluate compatibility itself.
 
 - `sender`: the caller's open schema-3 delivery requests (not past their deadline), newest first, at

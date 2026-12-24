@@ -20,6 +20,8 @@ PostgreSQL named by the usual ``POSTGRES_*`` variables.
 
 from __future__ import annotations
 
+import base64
+import json
 import os
 import sys
 from pathlib import Path
@@ -71,6 +73,12 @@ for _key, _value in {
     "S3_SECRET_KEY": "loadtest",
     # Seeded tokens must outlive a long soak; production keeps 300 s.
     "JWT_ACCESS_TTL_SECONDS": "86400",
+    # The seeded travelers are paid by (simulated) Stripe; no key is configured.
+    "PAYOUT_PROFILES_ENABLED": "true",
+    "STRIPE_CONNECT_ALLOWED_COUNTRIES": "FR",
+    "PAYOUT_DATA_KEYRING": json.dumps({"k1": base64.b64encode(b"e" * 32).decode()}),
+    "PAYOUT_DATA_ACTIVE_KEY_ID": "k1",
+    "PAYOUT_ACCOUNT_FINGERPRINT_KEY": base64.b64encode(b"f" * 32).decode(),
     "DJANGO_DEBUG": "false",
     "DJANGO_ALLOWED_HOSTS": "127.0.0.1,localhost",
 }.items():
@@ -102,6 +110,11 @@ if os.environ.get("LOADTEST_REDIS_URL"):
             "LOCATION": REDIS_URL,
             "KEY_PREFIX": "shiptrip-routing",
             "OPTIONS": {"socket_connect_timeout": 1, "socket_timeout": 1},
+        },
+        "catalogue": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "shiptrip-catalogue",
+            "OPTIONS": {"MAX_ENTRIES": 500},
         },
     }
 

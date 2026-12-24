@@ -11,6 +11,7 @@ without a script. Needs Python and node, no package. The server only serves the 
 
 from __future__ import annotations
 
+import hashlib
 import html
 import json
 import math
@@ -22,8 +23,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 SRC = Path(__file__).resolve().parent / 'src'
 WEB = ROOT / 'web'
-sys.path.insert(0, str(SRC))
+sys.path[:0] = [str(SRC), str(ROOT / 'tools/web')]
 sys.dont_write_bytecode = True
+from build_fonts import HOME_ARABIC, HOME_LATIN  # noqa: E402
 from strings import LANGS, T, WORDS  # noqa: E402
 
 
@@ -82,6 +84,8 @@ def script():
               'chip_road': icon('car', 16, 'green'), 'line_road': icon('car', 21, 'ink'), 'head_road': icon('car', 22, 'yellow')}
     for name, value, empty in (('cities', CITIES, '{}'), ('lands', LANDS, '{}'), ('trips', TRIPS, '[]'), ('words', WORDS, '{}'), ('icons', icons, '{}')):
         text = text.replace(f'/*{{{{{name}}}}}*/{empty}', json.dumps(value, ensure_ascii=False, separators=(',', ':')))
+    # A visitor does not download the comments and the indentation.
+    text = re.sub(r'(?m)^\s*//.*\n|^[ \t]+|\s+// [^\'"\n]*$', '', text)
     return text.replace('/*{{land}}*/', LAND).replace('/*{{plane}}*/', path('plane')).replace('/*{{car}}*/', path('car'))
 
 
@@ -197,7 +201,7 @@ def body(lang):
 
 def static(lang):
     alternates = '\n'.join(f'  <link rel="alternate" hreflang="{c}" href="/{c}/">' for c in LANGS)
-    faces = ['home/fonts/elmessiri', 'home/fonts/notosansarabic'] if lang == 'ar' else ['fonts/fraunces', 'fonts/dmsans']
+    faces = ['home/fonts/elmessiri', 'home/fonts/notosansarabic'] if lang == 'ar' else ['home/fonts/fraunces', 'home/fonts/dmsans']
     preload = '\n'.join(f'  <link rel="preload" href="/assets/{f}.woff2" as="font" type="font/woff2" crossorigin>' for f in faces)
     title, about = word('title', lang), word('description', lang)
     return f'''<!doctype html>
@@ -221,8 +225,8 @@ def static(lang):
   <meta property="og:locale" content="{lang}">
   <meta property="og:site_name" content="Wassla">
 {preload}
-  <link rel="stylesheet" href="/assets/home/home.css">
-  <script src="/assets/home/home.js"></script>
+  <link rel="stylesheet" href="{versioned('home.css', css())}">
+  <script src="{versioned('home.js', script())}"></script>
 </head>
 <body>
 {body(lang)}
@@ -231,11 +235,26 @@ def static(lang):
 '''
 
 
+def versioned(name, text):
+    """A browser keeps this address for a year (gateway.Caddyfile); another text has another address."""
+    return f'/assets/home/{name}?v={hashlib.sha256(text.encode()).hexdigest()[:10]}'
+
+
+def check_letters(files):
+    """Every character of the pages must be in the fonts cut for them."""
+    ranges = [r[2:].split('-') for r in f'{HOME_LATIN},{HOME_ARABIC}'.split(',')]
+    has = {chr(c) for r in ranges for c in range(int(r[0], 16), int(r[-1], 16) + 1)} | set('\n\u200e\u200f')
+    missing = set(html.unescape(''.join(files.values()))) - has
+    if missing:
+        sys.exit(f'Not in HOME_LATIN or HOME_ARABIC of tools/web/build_fonts.py: {sorted(missing)}')
+
+
 def css():
     text = read(SRC / 'home.css')
     # `12u` is 12 of the phone's own pixels: the app is drawn on a 360-wide screen.
     text = re.sub(r'(?<![\w.#])(-?\d*\.?\d+)u\b', r'calc(var(--u)*\1)', text)
     sizes = sorted({int(n) for n in re.findall(r'\{\{ic:\w+:(\d+)', PAGE + ''.join(PARTS.values()))} | {15, 16, 17, 20, 21, 22, 26, 28})  # and those home.js sets
+    text = re.sub(r'\s*\n\s*', '\n', re.sub(r'/\*.*?\*/', '', text, flags=re.S)).lstrip()
     return ''.join(f'.i{n}{{width:calc(var(--u)*{n});height:calc(var(--u)*{n})}}' for n in sizes) + '\n' + text
 
 
@@ -243,6 +262,7 @@ def main():
     SAID.update(ask_script())
     files = {f'{lang}/index.html': static(lang) for lang in LANGS}
     files |= {'index.html': files['en/index.html'], 'assets/home/home.css': css(), 'assets/home/home.js': script()}
+    check_letters(files)
     if '--check' in sys.argv:
         old = [name for name, text in files.items() if not (WEB / name).is_file() or read(WEB / name) != text]
         if old:

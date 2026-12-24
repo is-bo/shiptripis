@@ -46,17 +46,17 @@ class _ParcelPhotoHeadState extends ConsumerState<ParcelPhotoHead> {
     final c = context.colors;
     final photoRef = widget.mediaId == null
         ? null
-        : (requestId: widget.requestId, mediaId: widget.mediaId!);
+        : (requestId: widget.requestId, mediaId: widget.mediaId!, small: false);
     final photo = photoRef == null
         ? null
-        : ref.watch(parcelPhotoUrlProvider(photoRef));
-    final url = photo?.value;
+        : ref.watch(parcelPhotoProvider(photoRef));
+    final file = photo?.value;
     final failure = !widget.showFailure
         ? const SizedBox.shrink()
         : _PhotoFailure(
             onRetry: () {
               if (photoRef != null) {
-                ref.invalidate(parcelPhotoUrlProvider(photoRef));
+                ref.invalidate(parcelPhotoProvider(photoRef));
               }
               setState(() => _attempt++);
             },
@@ -67,10 +67,10 @@ class _ParcelPhotoHeadState extends ConsumerState<ParcelPhotoHead> {
         fit: StackFit.expand,
         children: [
           ColoredBox(color: c.surfaceSunken),
-          if (url != null)
-            Image.network(
-              url,
-              key: ValueKey('$url:$_attempt'),
+          if (file != null)
+            Image.file(
+              file,
+              key: ValueKey('${file.path}:$_attempt'),
               fit: BoxFit.cover,
               cacheWidth: decodeWidthFor(
                 context,

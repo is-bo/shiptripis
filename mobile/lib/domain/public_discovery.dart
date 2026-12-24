@@ -20,7 +20,6 @@ library;
 import '../core/money/money.dart';
 import 'canonical_place.dart';
 import 'delivery_request.dart' show ItemCategory, itemCategoryWire;
-import 'discovery.dart';
 import 'find_travelers.dart';
 import 'json.dart';
 import 'person_photo.dart';
@@ -482,7 +481,8 @@ enum MatchesState {
 
 /// One item of mine (a request or a journey) and the counterparts that fit it.
 abstract interface class MatchGroup {
-  bool get hasResults;
+  /// How many fit, up to three; [moreAvailable] says there are others.
+  int get fits;
   bool get moreAvailable;
 }
 
@@ -490,7 +490,7 @@ abstract interface class MatchGroup {
 class SenderMatchGroup implements MatchGroup {
   const SenderMatchGroup({
     required this.requestId,
-    required this.results,
+    required this.fits,
     required this.moreAvailable,
     this.pickup,
     this.delivery,
@@ -504,9 +504,7 @@ class SenderMatchGroup implements MatchGroup {
       pickup: PlaceRef.maybe(request['pickup']),
       delivery: PlaceRef.maybe(request['delivery']),
       deadlineAt: readDate(request['deadline_at']),
-      results: readObjectList(
-        json['results'],
-      ).map(TravelerCandidate.fromJson).toList(growable: false),
+      fits: readInt(json['fits']) ?? 0,
       moreAvailable: readBool(json['more_available']),
     );
   }
@@ -516,20 +514,17 @@ class SenderMatchGroup implements MatchGroup {
   final PlaceRef? delivery;
   final DateTime? deadlineAt;
 
-  /// Exactly the first rows of Find Travelers for this request.
-  final List<TravelerCandidate> results;
+  @override
+  final int fits;
   @override
   final bool moreAvailable;
-
-  @override
-  bool get hasResults => results.isNotEmpty;
 }
 
 /// A traveler's journey and the requests that really fit it.
 class TravelerMatchGroup implements MatchGroup {
   const TravelerMatchGroup({
     required this.journeyId,
-    required this.results,
+    required this.fits,
     required this.moreAvailable,
     this.origin,
     this.destination,
@@ -543,9 +538,7 @@ class TravelerMatchGroup implements MatchGroup {
       origin: PlaceRef.maybe(journey['origin']),
       destination: PlaceRef.maybe(journey['destination']),
       nextDepartureAt: readDate(journey['next_departure_at']),
-      results: readObjectList(
-        json['results'],
-      ).map(DiscoveryCandidate.fromJson).toList(growable: false),
+      fits: readInt(json['fits']) ?? 0,
       moreAvailable: readBool(json['more_available']),
     );
   }
@@ -555,14 +548,10 @@ class TravelerMatchGroup implements MatchGroup {
   final PlaceRef? destination;
   final DateTime? nextDepartureAt;
 
-  /// The first rows of the journey's compatible requests, in their public
-  /// shape. There is no recommendation on them, by design.
-  final List<DiscoveryCandidate> results;
+  @override
+  final int fits;
   @override
   final bool moreAvailable;
-
-  @override
-  bool get hasResults => results.isNotEmpty;
 }
 
 class MatchesForYou<G extends MatchGroup> {
@@ -571,10 +560,10 @@ class MatchesForYou<G extends MatchGroup> {
   final MatchesState state;
   final List<G> groups;
 
-  /// Groups that have at least one result. Home shows only these; an item with
-  /// nothing compatible yet is not padded out with filler.
-  List<G> get withResults =>
-      groups.where((group) => group.hasResults).toList(growable: false);
+  /// Groups with at least one fit; an item with nothing compatible yet is not
+  /// padded out with filler.
+  List<G> get withFits =>
+      groups.where((group) => group.fits > 0).toList(growable: false);
 }
 
 // ---------------------------------------------------------------------------

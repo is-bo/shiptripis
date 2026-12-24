@@ -531,9 +531,15 @@ class PushCoordinator extends Notifier<PushRuntimeState>
     );
   }
 
-  Future<String?> _socketAccessToken({required bool refresh}) async {
+  Future<String?> _socketAccessToken({
+    required bool refresh,
+    String? expiring,
+  }) async {
     final session = ref.read(sessionProvider);
     if (session is! SessionSignedIn) return null;
+    if (expiring != null) {
+      return ref.read(apiClientProvider).bearerAfter(expiring);
+    }
     // A normal authenticated read of the account enters the same 401 and
     // single-flight refresh as every screen. It refreshes an expired access
     // token and ends a sign-in the server refused instead of looping a

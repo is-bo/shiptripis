@@ -25,6 +25,7 @@ import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/fake_api.dart';
 import 'support/harness.dart';
+import 'support/photo_cache.dart';
 import 'support/trip_page.dart';
 
 // ---------------------------------------------------------------------------
@@ -357,6 +358,8 @@ void main() {
     testWidgets('the request item photo decodes at its drawn width', (
       tester,
     ) async {
+      final cache = installPhotoCache(PhotoCacheBehavior.serve);
+      addTearDown(() => installPhotoCache(PhotoCacheBehavior.stall));
       final backend = FakeBackend()
         ..on(
           'GET',
@@ -394,7 +397,7 @@ void main() {
         (w) =>
             w is Image &&
             w.image is ResizeImage &&
-            (w.image as ResizeImage).imageProvider is NetworkImage,
+            (w.image as ResizeImage).imageProvider is FileImage,
       );
       void decodesAsDrawn(Finder photo) {
         expect(photo, findsOneWidget);
@@ -422,6 +425,7 @@ void main() {
             .first,
       );
       decodesAsDrawn(photo);
+      expect(cache.keys, ['parcel:501:small', 'parcel:501']);
     });
   });
 }

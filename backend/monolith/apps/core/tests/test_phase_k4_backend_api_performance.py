@@ -200,7 +200,9 @@ class K4ReadPathBudgets(CanonicalOfferFixture, TestCase):
             "journey_detail": 14,
             "request_list": 8,
             "request_detail": 8,
-            "find_travelers": 10,
+            # The cities' airports are read ahead of the search, which then compares
+            # ids; candidates are ranked by id in one read and loaded in the next.
+            "find_travelers": 12,
         }
         for name, ceiling in ceilings.items():
             self.assertLessEqual(profile[name]["queries"], ceiling, (name, profile[name]))

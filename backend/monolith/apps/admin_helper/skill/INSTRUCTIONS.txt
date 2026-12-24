@@ -2122,7 +2122,7 @@ Stripe disbursement (the bank leg of a Stripe payout): `planned`, `committed`, `
 - Repository layout: `backend/monolith` (Django), `backend/services` (Go), `mobile` (Flutter app), `web` (static landing site), `docs`, `infra`.
 - Django monolith: the brain. Holds all rules, money, deals, admin console and the AI helper API. Source of truth is PostgreSQL.
 - Go services: three small helpers (notifications, chat, KYC), plus an email worker. They listen to events Django publishes through Redis; if they are down, Django still works.
-- Flutter app: iOS and Android, three languages. Main tabs: Home, Deliveries, Chat, Profile. Notifications live in the header bell. Travelers see My Trips and Carrying inside Deliveries.
+- Flutter app: iOS and Android, three languages. Main tabs: Home, My parcels, My trips, Messages. Profile and notifications live in the header. My trips also holds the parcels a traveler carries.
 - Landing site: static pages (home, terms, privacy, prohibited items, support) in en, fr, ar.
 - Admin console: Django pages organized into Overview, People, Operations, Support, Trust & safety, Finance and Administration. Staff see destinations and search results allowed by their role. See admin-console.md for tabs, return links and access boundaries.
 
@@ -3366,7 +3366,7 @@ Check in order:
 - The sender always proposes first.
 
 ## What does a traveler see for matching requests?
-- Home "Matches" tier shows, for the sender, up to 3 of their open requests each with up to 3 best trips; for the traveler, up to 3 of their next journeys each with up to 3 best requests. States: `results`, `none`, `no_active_items`.
+- The "Matches" tier counts, for the sender, how many trips fit each of up to 3 of their open requests; for the traveler, how many requests fit each of up to 3 of their next journeys. The count stops at 3 "and more"; the rows are on Find Travelers and on the trip's own screen. Partial matches count. States: `results`, `none`, `no_active_items`.
 - Traveler matching scans open, untargeted-or-targeted-at-them requests whose pickup city is in a country where the journey boards and whose delivery city is in a country where it arrives, with a deadline and weight set, no active deal, sender active and not banned. Partial matches are listed there too, after direct fits and labelled.
 - A trip card shows the space left as `free_weight_kg`: the smallest free weight on the legs still ahead, in whole kilos rounded down (0 means under 1 kg). The app reads "14 kg left"; 0 reads "Less than 1 kg left".
 

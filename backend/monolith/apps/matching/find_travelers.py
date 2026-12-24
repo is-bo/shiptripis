@@ -55,6 +55,7 @@ from django.utils import timezone
 
 from apps.accounts.photos import public_photo
 from apps.core.models import BusinessSettingsVersion
+from apps.core.prepared import prepared_read
 from apps.deals.models import Deal
 from apps.finance.services import posting_settings_version
 from apps.locations.city_names import card_place, city_name
@@ -269,6 +270,21 @@ def _empty_trust() -> dict:
 TRUST_AS_TRAVELER = "traveler"
 
 
+@prepared_read
+def _completed_deliveries(*, user_ids, as_traveler_only):
+    """Completed Deals counted per person: one row for each side they were on."""
+
+    completed = Deal.objects.filter(status=Deal.Status.COMPLETED)
+    parties = ("traveler_id",) if as_traveler_only else ("traveler_id", "sender_id")
+    first, *others = (
+        completed.filter(**{f"{party}__in": user_ids})
+        .values(user_id=F(party))
+        .annotate(delivered=Count("id"))
+        for party in parties
+    )
+    return first.union(*others, all=True)
+
+
 def trust_signals(
     user_ids: list[int], *, at: datetime, side: str | None
 ) -> dict[int, dict]:
@@ -297,15 +313,9 @@ def trust_signals(
     # Completed delivery history, and only that. A published Journey, a sent
     # offer and a matched request are all things that have not happened yet.
     deliveries: dict[int, int] = {}
-    completed = Deal.objects.filter(status=Deal.Status.COMPLETED)
-    parties = ("traveler_id",) if side == TRUST_AS_TRAVELER else ("traveler_id", "sender_id")
-    per_side = [
-        completed.filter(**{f"{party}__in": user_ids})
-        .values(user_id=F(party))
-        .annotate(delivered=Count("id"))
-        for party in parties
-    ]
-    for row in per_side[0].union(*per_side[1:], all=True):
+    for row in _completed_deliveries(
+        user_ids=user_ids, as_traveler_only=side == TRUST_AS_TRAVELER
+    ):
         deliveries[row["user_id"]] = (
             deliveries.get(row["user_id"], 0) + row["delivered"]
         )
@@ -896,51 +906,51 @@ def find_travelers(
     }
     direct_total = len(direct_journeys)
 
-    projections: list[tuple[CandidateEvaluation, dict, dict | None]] = []
-    for evaluation in candidates:
-        compatibility = public_compatibility_payload(evaluation.compatibility.as_dict())
-        assert compatibility is not None
-        pricing = public_pricing_payload(
-            evaluation.pricing.as_dict() if evaluation.pricing else None,
+    # Weight figures are a property of the parcel, identical on every row, so
+    # the first candidate's quote is as good as any for the shared block.
+    quote = candidates[0].pricing if candidates else None
+    block = request_block(
+        delivery_request,
+        pricing=public_pricing_payload(
+            quote.as_dict() if quote else None,
             # The caller owns the request, so the detour-bearing recommendation
             # is about their own parcel and may be returned.
             include_recommendation=True,
-        )
-        projections.append((evaluation, compatibility, pricing))
-
-    # Weight figures are a property of the parcel, identical on every row, so
-    # the first candidate's quote is as good as any for the shared block.
-    block = request_block(
-        delivery_request, pricing=projections[0][2] if projections else None
+        ),
     )
 
+    # Best match is the order they came in, so only the page's rows are built.
+    page = slice(offset, offset + limit)
+    shown = candidates if sort == SORT_SOONEST_DEPARTURE else candidates[page]
     traveler_ids = list(
         dict.fromkeys(
-            evaluation.journey.traveler_id for evaluation, _, _ in projections
+            evaluation.journey.traveler_id for evaluation in shown
         )
     )
     signals = trust_signals(traveler_ids, at=at, side=TRUST_AS_TRAVELER)
     negotiations = _negotiations(
         delivery_request=delivery_request,
-        journey_ids=[evaluation.journey.pk for evaluation, _, _ in projections],
+        journey_ids=[evaluation.journey.pk for evaluation in shown],
         at=at,
     )
 
     paid_settings = (
         posting_settings_version(delivery_request)
-        if any(evaluation.compatibility.route_difference for evaluation in candidates)
+        if any(evaluation.compatibility.route_difference for evaluation in shown)
         else None
     )
     rows = [
         candidate_payload(
             evaluation,
             trust=signals.get(evaluation.journey.traveler_id) or _empty_trust(),
-            public_compatibility=compatibility,
+            public_compatibility=public_compatibility_payload(
+                evaluation.compatibility.as_dict()
+            ),
             negotiation=negotiations.get(evaluation.journey.pk),
             paid_settings=paid_settings,
             at=at,
         )
-        for evaluation, compatibility, _pricing in projections
+        for evaluation in shown
     ]
 
     if sort == SORT_SOONEST_DEPARTURE:
@@ -957,9 +967,9 @@ def find_travelers(
                 row["journey_id"],
             )
         )
+        rows = rows[page]
 
-    total = len(rows)
-    window = tuple(rows[offset : offset + limit])
+    total = len(candidates)
     return (
         FindTravelersPage(
             state=STATE_RESULTS if total else STATE_NO_CANDIDATES,
@@ -970,7 +980,7 @@ def find_travelers(
             offset=offset,
             total=total,
             direct_total=direct_total,
-            results=window,
+            results=tuple(rows),
         ),
         block,
     )

@@ -55,6 +55,7 @@ class AdminAuditLogAdmin(admin.ModelAdmin):
         "reason",
         "reference",
     )
+    list_select_related = ("actor",)
     list_filter = ("action", "target_type")
     search_fields = ("action", "target_id", "actor__email", "reason", "reference")
     readonly_fields = (

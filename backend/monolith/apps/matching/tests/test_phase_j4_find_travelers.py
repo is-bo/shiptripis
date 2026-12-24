@@ -1210,7 +1210,9 @@ class ReadCostTests(FindTravelersFixture, TestCase):
 
         self.assertEqual(one_queries, ten_queries)
         self.assertEqual(ten_queries, forty_queries)
-        self.assertLessEqual(forty_queries, 10, forty_queries)
+        # One of them reads the two cities' airports ahead of the search, which
+        # Postgres then answers from the few trips that touch them.
+        self.assertLessEqual(forty_queries, 11, forty_queries)
 
         # J1.2 measured the scan itself at five queries. J4 is that plus the
         # two grouped trust aggregates, and O2 adds one negotiation read

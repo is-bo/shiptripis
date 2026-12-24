@@ -742,7 +742,7 @@ class _LookAround extends ConsumerWidget {
     // A guest has nothing for others to fit.
     final guest = ref.watch(isGuestProvider);
     bool fits(MatchesForYou<MatchGroup>? matches) =>
-        matches?.withResults.isNotEmpty ?? false;
+        matches?.withFits.isNotEmpty ?? false;
     final travelersFit =
         !guest && fits(ref.watch(senderMatchesProvider).ofCurrentAccount.value);
     final parcelsFit =

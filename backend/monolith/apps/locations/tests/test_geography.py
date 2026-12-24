@@ -305,7 +305,7 @@ class GeographySearchApiTests(APITestCase):
         ``None`` and a parent with no recorded tier serves an empty string.
         """
 
-        with self.assertNumQueries(3):
+        with self.assertNumQueries(2):
             response = APIClient().get(
                 reverse("geography-places"),
                 {"country": "DZ", "place_type": "locality", "q": "jijel"},

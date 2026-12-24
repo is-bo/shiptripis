@@ -39,10 +39,16 @@ def discoverable(queryset, *, at=None):
 
     A paused journey is not discoverable (spec 5.7), whoever paused it; this
     is the one filter every scan, listing and the Matches tier shares.
+
+    It reads the stored status, not `lifecycle_status`: with a departure still
+    ahead the two agree on this answer. Such a leg is unfinished (the database
+    refuses an arrival before the departure), so the trip is neither expired nor
+    completed. Postgres can estimate a stored column, and with an estimate it
+    joins the scan once instead of rereading every member for every trip.
     """
 
     return with_lifecycle(queryset, at=at).filter(
-        lifecycle_status__in=[Journey.Status.ACTIVE, Journey.Status.IN_PROGRESS],
+        status__in=[Journey.Status.ACTIVE, Journey.Status.IN_PROGRESS],
         remaining_inventory=True,
         paused_at__isnull=True,
     )
