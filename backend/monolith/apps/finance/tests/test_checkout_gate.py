@@ -115,7 +115,7 @@ class CheckoutGateTableTests(StatesAndEvents):
                     result["Cache-Control"].split(", ")
                 )
                 assert (
-                    "already been completed"
+                    "This is already paid"
                     in self.client.get(path, {"lang": "en"}).content.decode()
                 )
                 assert (

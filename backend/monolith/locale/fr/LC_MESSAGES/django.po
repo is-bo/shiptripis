@@ -22,8 +22,8 @@ msgstr "Bonjour %(recipient_name)s,"
 msgid "Your Wassla delivery code"
 msgstr "Votre code de livraison Wassla"
 
-msgid "Keep this code private until the parcel is in your hands."
-msgstr "Gardez ce code privé jusqu'à ce que le colis soit entre vos mains."
+msgid "Give it to the traveler when you meet, to get your parcel."
+msgstr "Donnez-le au voyageur quand vous le rencontrez, pour recevoir votre colis."
 
 msgid "Delivery"
 msgstr "Livraison"
@@ -31,8 +31,8 @@ msgstr "Livraison"
 msgid "Your parcel is on its way"
 msgstr "Votre colis est en route"
 
-msgid "Never share this code by phone, message or email with anyone before you have the parcel. Wassla will never ask you for it."
-msgstr "Ne communiquez jamais ce code par téléphone, message ou e-mail avant d'avoir le colis. Wassla ne vous le demandera jamais."
+msgid "Something wrong with the parcel? Keep the code and don't take it. Never send this code by phone, message or email."
+msgstr "Un problème avec le colis ? Gardez le code et ne prenez pas le colis. N'envoyez jamais ce code par téléphone, message ou e-mail."
 
 msgid "eligible"
 msgstr "éligible"
@@ -55,8 +55,14 @@ msgstr "mis à jour"
 msgid "Tracking number"
 msgstr "Numéro de suivi"
 
-msgid "Give this code to the traveler only once the parcel is physically in your hands. Entering it confirms delivery and starts the payment protection window."
-msgstr "Donnez ce code au voyageur uniquement lorsque le colis est physiquement entre vos mains. Sa saisie confirme la livraison et déclenche la période de protection du paiement."
+msgid "1. Check the parcel first. The traveler holds it while you look."
+msgstr "1. Vérifiez d'abord le colis. Le voyageur le tient pendant que vous regardez."
+
+msgid "2. Give the traveler this code, face to face."
+msgstr "2. Donnez ce code au voyageur, face à face."
+
+msgid "3. Take your parcel. You get it as soon as the code works."
+msgstr "3. Prenez votre colis. Le voyageur vous le remet dès que le code est accepté."
 
 msgid "Your delivery code"
 msgstr "Votre code de livraison"
@@ -487,8 +493,8 @@ msgstr "Le statut de votre versement Wassla est maintenant : %(status)s."
 msgid "cancelled"
 msgstr "annulée"
 
-msgid "Wassla will never ask you for a pickup or delivery code, and will never ask you to share one before the parcel is in your hands."
-msgstr "Wassla ne vous demandera jamais un code de collecte ou de livraison, ni de le communiquer avant que le colis soit entre vos mains."
+msgid "Wassla will never ask you for a pickup or delivery code. Only give a code face to face, never by phone or message."
+msgstr "Wassla ne vous demandera jamais un code de collecte ou de livraison. Ne donnez un code que face à face, jamais par téléphone ni par message."
 
 msgid "You are receiving this because of a delivery or account action on Wassla. This is a transactional message, not marketing."
 msgstr "Vous recevez ce message à la suite d'une action liée à une livraison ou à votre compte Wassla. Il s'agit d'un message transactionnel, pas d'une communication marketing."

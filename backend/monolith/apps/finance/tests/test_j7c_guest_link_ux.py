@@ -399,7 +399,7 @@ class ReceiptEmailTests(_BalanceCase):
         text = visible_page_text(page)
         assert '<input type="email"' in page and " required " in page
         assert "Email for your receipt" in text
-        assert "doesn't create an account" in text.replace("&#x27;", "'")
+        assert "No account is created" in text
 
         payer = browser()
         missing = payer.post(
@@ -462,11 +462,11 @@ class PublicPageTests(_BalanceCase):
         text = visible_page_text(html)
         assert 'lang="en"' in html and 'dir="ltr"' in html
         assert "€6.25" in text
-        assert "Payment for a delivery" in text
+        assert "For a Wassla delivery" in text
         assert "Pay €6.25" in text
         assert "You don't need an account" in text.replace("&#x27;", "'")
         assert "3 more days" in text
-        assert "Wassla never sees your card details" in text
+        assert "Wassla never sees your card" in text
         # The enum never reaches a person.
         assert "deal_balance" not in text
 
@@ -501,13 +501,13 @@ class PublicPageTests(_BalanceCase):
         ar = APIClient().get(self.page, HTTP_ACCEPT_LANGUAGE="ar-DZ,ar;q=0.9")
         html = ar.content.decode()
         assert 'lang="ar"' in html and 'dir="rtl"' in html
-        assert "دفع مقابل توصيل" in html
+        assert "مقابل توصيل عبر Wassla" in html
         assert "6,25 €" in html
 
         # No usable browser language: the language the link was issued in.
         fallback = APIClient().get(self.page, HTTP_ACCEPT_LANGUAGE="de-DE")
         assert 'lang="fr"' in fallback.content.decode()
-        assert "Paiement d’une livraison" in fallback.content.decode()
+        assert "Pour une livraison Wassla" in fallback.content.decode()
 
         # An explicit choice wins over both.
         chosen = APIClient().get(
@@ -524,7 +524,7 @@ class PublicPageTests(_BalanceCase):
         text = visible_page_text(
             APIClient().get(f"/pay/guest/{token}?lang=en").content.decode()
         )
-        assert "Payment for a delivery request" in text
+        assert "For a Wassla delivery" in text
         euros, cents = divmod(deposit.amount_eur_cents, 100)
         assert f"€{euros}.{cents:02d}" in text
 
@@ -753,7 +753,7 @@ class BrowserCheckoutTests(_BalanceCase):
         # A tap after the payment lands says so and starts nothing.
         after = self.tap(payer)
         assert after.status_code == 200
-        assert "This payment has already been completed" in after.content.decode()
+        assert "This is already paid" in after.content.decode()
         assert self.attempts().count() == 2
 
     @override_settings(TRANSACTIONAL_EMAIL_ENABLED=True)
@@ -1179,7 +1179,7 @@ class BrowserCheckoutTests(_BalanceCase):
         self.link.refresh_from_db()
         assert self.link.consumed_at is not None
         assert (
-            "This payment has already been completed"
+            "This is already paid"
             in browser().get(self.page).content.decode()
         )
 

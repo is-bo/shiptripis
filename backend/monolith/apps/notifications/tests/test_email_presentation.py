@@ -19,6 +19,7 @@ These tests hold three lines:
 from __future__ import annotations
 
 import re
+from html import unescape
 from unittest import mock
 
 import pytest
@@ -253,6 +254,21 @@ class DeliveryCodeSecrecySurvivesTheHtmlPartTests(TestCase):
         # And the warning travels with it in both parts.
         assert "never" in text.lower()
         assert "never" in html.lower()
+
+    def test_the_recipient_checks_gives_the_code_then_takes_the_parcel(self):
+        steps = {
+            "en": ("Check the parcel first", "this code, face to face", "Take your parcel"),
+            "fr": ("Vérifiez d'abord le colis", "face à face", "Prenez votre colis"),
+            "ar": ("تفقّد الطرد أولًا", "وجهًا لوجه", "خذ طردك"),
+        }
+        for language, words in steps.items():
+            self.message.language = language
+            for part in outbox.render_parts(self.message)[1:]:
+                part = unescape(part)
+                places = [part.index(word) for word in words]
+                assert places == sorted(places), language
+                # The old order told them to take the parcel before the code.
+                assert "in your hands" not in part
 
     def test_the_secret_message_still_bypasses_redis_entirely(self):
         sent = {}

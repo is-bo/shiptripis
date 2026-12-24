@@ -100,8 +100,8 @@ def _footer_lines(support_email: str = "") -> tuple[str, ...]:
             else _("Questions? Reply to this email.")
         ),
         _(
-            "Wassla will never ask you for a pickup or delivery code, and will "
-            "never ask you to share one before the parcel is in your hands."
+            "Wassla will never ask you for a pickup or delivery code. Only give "
+            "a code face to face, never by phone or message."
         ),
         _(
             "You are receiving this because of a delivery or account action on "
@@ -339,8 +339,8 @@ def to_html(
         "%(shiptrip)s. This is a transactional message, not marketing."
     ) % {"shiptrip": home_link}
     safety_line = _(
-        "Wassla will never ask you for a pickup or delivery code, and will "
-        "never ask you to share one before the parcel is in your hands."
+        "Wassla will never ask you for a pickup or delivery code. Only give "
+        "a code face to face, never by phone or message."
     )
 
     # Keep the existing configured origin and email delivery contract. The
