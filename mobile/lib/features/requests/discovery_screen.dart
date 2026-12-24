@@ -35,6 +35,7 @@ import '../../design/components/primitives.dart';
 import '../../design/components/route.dart';
 import '../../design/components/sheets.dart';
 import '../../design/components/status.dart';
+import '../../design/components/trip.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/delivery_request.dart' show ItemCategory;
@@ -42,12 +43,15 @@ import '../../domain/find_travelers.dart';
 import '../../domain/public_discovery.dart' show ListingTarget;
 import '../../l10n/app_localizations.dart';
 import '../auth/email_gate.dart';
+import '../common/delivery_card.dart' show ParcelThumb;
+import '../common/formatters.dart' show formatWeight, routeWords;
 import '../common/listing_safety.dart';
 import '../common/next_step.dart' show Perspective;
 import '../common/parcel_context.dart';
 import '../common/partial_match.dart';
 import '../common/traveler_candidate_card.dart';
 import '../common/trip_details.dart';
+import 'request_dates_sheet.dart';
 import 'request_labels.dart' show itemCategoryLabel;
 import '../discovery/discovery_actions.dart' show rejectionReasons;
 
@@ -374,6 +378,31 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
   /// Null until it has been asked; empty when the server gave none.
   List<String>? _focusMissingCodes;
 
+  /// Optimistic local value after the sender flips the traveler-alerts switch.
+  bool? _alertsOverride;
+  bool _alertsBusy = false;
+
+  Future<void> _toggleAlerts(bool on, bool previous) async {
+    if (_alertsBusy) return;
+    setState(() {
+      _alertsBusy = true;
+      _alertsOverride = on;
+    });
+    try {
+      final saved = await ref
+          .read(requestRepositoryProvider)
+          .setTravelerAlerts(requestId, on: on);
+      if (!mounted) return;
+      setState(() => _alertsOverride = saved);
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() => _alertsOverride = previous);
+      AppSnack.failure(context, error);
+    } finally {
+      if (mounted) setState(() => _alertsBusy = false);
+    }
+  }
+
   /// Looks for the focused trip in what has been read so far. One step per
   /// frame: open it if it is there, read the next page if there is one, and
   /// explain its absence when the list is exhausted.
@@ -432,6 +461,7 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
+    final locale = Localizations.localeOf(context);
     final controller = ref.watch(findTravelersControllerProvider(requestId));
     _resolveFocus(controller);
 
@@ -442,17 +472,35 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
         settled.candidates.isNotEmpty &&
         (settled.envelopeState == DiscoveryState.results ||
             settled.envelopeState == DiscoveryState.unknown);
-    // The server's own first row, and only when it fits the parcel as posted.
-    final best = listed && settled.candidates.first.isDirect
-        ? settled.candidates.first
-        : null;
-    final bestName = best?.traveler.displayName.trim() ?? '';
+    final lead = listed ? settled.candidates.first : null;
+    final isDirectLead = lead != null && lead.isDirect;
+    final summary = settled?.requestSummary;
+    final serverAlerts = summary?.travelerAlerts;
+    final alerts = serverAlerts == null
+        ? null
+        : (_alertsOverride ?? serverAlerts);
+    final (topTitle, topSubtitle) = _topBarCopy(
+      l,
+      locale,
+      settled,
+      lead,
+      listed: listed,
+    );
+    final footer = lead == null
+        ? null
+        : _footer(context, ref, l, settled!, lead);
+    final alertsTitle =
+        lead != null &&
+            !isDirectLead &&
+            partialLeadKind(lead, summary) == PartialLeadKind.delivery &&
+            (placeLabel(summary?.deliveryPlace) ?? '').isNotEmpty
+        ? l.findTravelersOrWait(placeLabel(summary?.deliveryPlace)!)
+        : l.findTravelersAlertTitle;
 
     return AppScaffold(
       topBar: AppTopBar(
-        title: bestName.isEmpty
-            ? l.discoveryTravelersTitle
-            : l.findTravelersCanTakeIt(bestName),
+        title: topTitle,
+        subtitle: topSubtitle,
         showBack: true,
         actions: [
           if (state != null && (listed || controller.isLoading))
@@ -462,28 +510,7 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
             ),
         ],
       ),
-      footer: best == null
-          ? null
-          : best.can(CandidateAction.proposeOffer)
-          ? AppButton(
-              label: bestName.isEmpty
-                  ? l.offerProposeTitle
-                  : l.findTravelersAsk(bestName),
-              onPressed: () => _openProposeSheet(
-                context,
-                ref,
-                best,
-                settled!.requestSummary,
-              ),
-            )
-          : best.can(CandidateAction.viewOffer) &&
-                best.negotiation?.matchId != null
-          ? AppButton(
-              label: l.discoveryViewOffer,
-              onPressed: () =>
-                  context.openNegotiation(best.negotiation!.matchId!),
-            )
-          : null,
+      footer: footer,
       body: Builder(
         builder: (context) {
           if (controller.isLoading) {
@@ -510,7 +537,12 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
             return const SizedBox.shrink();
           }
 
-          final header = _header(context, l, state, showParcel: best == null);
+          final header = _header(
+            context,
+            l,
+            state,
+            showParcel: state.envelopeState == DiscoveryState.requestIneligible,
+          );
           return switch (state.envelopeState) {
             DiscoveryState.requestIneligible => _IneligibleView(
               requestId: requestId,
@@ -522,7 +554,13 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
               _CandidateListView(
                 state: state,
                 header: header,
-                best: best,
+                hasFooter: footer != null,
+                alerts: !isDirectLead ? alerts : null,
+                alertsBusy: _alertsBusy,
+                alertsTitle: alertsTitle,
+                onToggleAlerts: alerts == null
+                    ? null
+                    : (on) => _toggleAlerts(on, alerts),
                 onRefresh: () => controller.refresh(),
                 onLoadMore: () => controller.loadMore(),
                 onCandidateTap: (candidate) =>
@@ -530,13 +568,145 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
               ),
             _ => _NoCandidatesView(
               requestId: requestId,
+              summary: state.requestSummary,
               header: header,
+              alerts: alerts,
+              alertsBusy: _alertsBusy,
+              onToggleAlerts: alerts == null
+                  ? null
+                  : (on) => _toggleAlerts(on, alerts),
+              onExtendDeadline: () =>
+                  _openExtendDeadline(context, ref, state.requestSummary),
               onRefresh: () => controller.refresh(),
             ),
           };
         },
       ),
     );
+  }
+
+  (String, String?) _topBarCopy(
+    L l,
+    Locale locale,
+    FindTravelersState? settled,
+    TravelerCandidate? lead, {
+    required bool listed,
+  }) {
+    if (settled == null) return (l.discoveryTravelersTitle, null);
+    if (!listed) {
+      return settled.envelopeState == DiscoveryState.requestIneligible
+          ? (l.discoveryTravelersTitle, null)
+          : (l.findTravelersNobodyTitle, l.findTravelersNobodySubtitle);
+    }
+    final summary = settled.requestSummary;
+    final name = lead!.traveler.displayName.trim();
+    if (lead.isDirect) {
+      final from = placeLabel(summary?.pickupPlace);
+      final to = placeLabel(summary?.deliveryPlace);
+      final subtitle = from != null && to != null
+          ? l.findTravelersAsAsked(routeWords(locale, from, to))
+          : null;
+      return (
+        name.isEmpty
+            ? l.discoveryTravelersTitle
+            : l.findTravelersCanTakeIt(name),
+        subtitle,
+      );
+    }
+    final kind = partialLeadKind(lead, summary);
+    final newDelivery = placeLabel(lead.routeDifference?.delivery?.place);
+    final oldDelivery = placeLabel(summary?.deliveryPlace);
+    final newPickup = placeLabel(lead.routeDifference?.pickup?.place);
+    final title = name.isEmpty
+        ? l.discoveryTravelersTitle
+        : switch (kind) {
+            PartialLeadKind.delivery => placeSentence(
+              l.findTravelersCanTakeItTo(name, newDelivery!),
+            ),
+            PartialLeadKind.pickup => placeSentence(
+              l.findTravelersCanTakeItFrom(name, newPickup!),
+            ),
+            PartialLeadKind.dates => l.findTravelersCanTakeItOtherDates(name),
+            PartialLeadKind.mixed => l.findTravelersCanTakeItChanges(name),
+          };
+    final subtitle = kind == PartialLeadKind.delivery && oldDelivery != null
+        ? placeSentence(l.findTravelersNoOneToYet(oldDelivery))
+        : l.findTravelersNoOneFitsYet;
+    return (title, subtitle);
+  }
+
+  Widget? _footer(
+    BuildContext context,
+    WidgetRef ref,
+    L l,
+    FindTravelersState state,
+    TravelerCandidate lead,
+  ) {
+    final name = lead.traveler.displayName.trim();
+    final canUpdate =
+        !lead.isDirect &&
+        lead.can(CandidateAction.updateParcel) &&
+        (lead.parcelUpdate?.isNotEmpty ?? false);
+    if (canUpdate) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AppButton(
+            label: updateParcelButtonLabel(l, lead),
+            onPressed: () => _openUpdateParcel(context, ref, lead, state),
+          ),
+          if (name.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.sm),
+            Text(
+              l.findTravelersUpdateCaption(name),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: context.colors.textSecondary,
+              ),
+            ),
+          ],
+        ],
+      );
+    }
+    if (lead.can(CandidateAction.proposeOffer)) {
+      return AppButton(
+        label: name.isEmpty ? l.offerProposeTitle : l.findTravelersAsk(name),
+        onPressed: () =>
+            _openProposeSheet(context, ref, lead, state.requestSummary),
+      );
+    }
+    if (lead.can(CandidateAction.viewOffer) &&
+        lead.negotiation?.matchId != null) {
+      return AppButton(
+        label: l.discoveryViewOffer,
+        onPressed: () => context.openNegotiation(lead.negotiation!.matchId!),
+      );
+    }
+    return null;
+  }
+
+  Future<void> _openExtendDeadline(
+    BuildContext context,
+    WidgetRef ref,
+    DiscoveryRequestSummary? summary,
+  ) async {
+    final updated = await showAppSheet<bool>(
+      context,
+      builder: (_) => RequestDatesSheet(
+        requestId: requestId,
+        initialReadyStart: summary?.readyWindowStart,
+        initialReadyEnd: summary?.readyWindowEnd,
+        initialDeadline: summary?.deadlineAt,
+        pickupZone: summary?.pickupPlace?.timeZone,
+        deliveryZone: summary?.deliveryPlace?.timeZone,
+      ),
+    );
+    if (updated != true || !context.mounted) return;
+    refreshVolatileState(ref);
+    await ref.read(findTravelersControllerProvider(requestId)).refresh();
+    if (context.mounted) {
+      AppSnack.success(context, L.of(context).updateParcelDone);
+    }
   }
 
   /// What scrolls above the results: why a trip that was asked for is not
@@ -586,11 +756,7 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
       if (showParcel && summary != null) ...[
         ParcelContextHeader(
           perspective: Perspective.sending,
-          title: summary.title.trim().isNotEmpty
-              ? summary.title.trim()
-              : summary.category == ItemCategory.unknown
-              ? l.parcelFallbackName
-              : itemCategoryLabel(l, summary.category),
+          title: _parcelTitle(l, summary),
           category: summary.category,
           fromLabel: placeLabel(summary.pickupPlace),
           toLabel: placeLabel(summary.deliveryPlace),
@@ -642,6 +808,15 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
       return;
     }
 
+    await _openUpdateParcel(context, ref, candidate, state);
+  }
+
+  Future<void> _openUpdateParcel(
+    BuildContext context,
+    WidgetRef ref,
+    TravelerCandidate candidate,
+    FindTravelersState state,
+  ) async {
     final updated = await showAppSheet<bool>(
       context,
       builder: (sheetContext) => _UpdateParcelSheet(
@@ -730,7 +905,11 @@ class _CandidateListView extends StatelessWidget {
   const _CandidateListView({
     required this.state,
     required this.header,
-    required this.best,
+    required this.hasFooter,
+    required this.alerts,
+    required this.alertsBusy,
+    required this.alertsTitle,
+    required this.onToggleAlerts,
     required this.onRefresh,
     required this.onLoadMore,
     required this.onCandidateTap,
@@ -738,9 +917,11 @@ class _CandidateListView extends StatelessWidget {
 
   final FindTravelersState state;
   final List<Widget> header;
-
-  /// The first row, drawn large; null when nobody fits the parcel as posted.
-  final TravelerCandidate? best;
+  final bool hasFooter;
+  final bool? alerts;
+  final bool alertsBusy;
+  final String alertsTitle;
+  final ValueChanged<bool>? onToggleAlerts;
   final Future<void> Function() onRefresh;
   final VoidCallback onLoadMore;
   final ValueChanged<TravelerCandidate> onCandidateTap;
@@ -752,8 +933,20 @@ class _CandidateListView extends StatelessWidget {
     // The server keeps every direct row before every partial row, across
     // pages, so the first partial row is where the section starts and stays.
     final firstPartial = state.candidates.indexWhere((c) => !c.isDirect);
-    final showNoDirectNotice =
-        (state.page?.page.directTotal ?? 0) == 0 && state.total > 0;
+    final leadIsDirect = state.candidates.first.isDirect;
+    String partialHeading(TravelerCandidate candidate) {
+      final codes = candidate.differences.toSet();
+      final cityOnly =
+          codes.isNotEmpty &&
+          codes.every(
+            (code) =>
+                code == 'pickup_city_differs' ||
+                code == 'delivery_city_differs',
+          );
+      return cityOnly
+          ? l.findTravelersToAnotherCity
+          : l.findTravelersWithChanges;
+    }
 
     return RefreshIndicator(
       onRefresh: onRefresh,
@@ -769,25 +962,15 @@ class _CandidateListView extends StatelessWidget {
         },
         child: ListView.builder(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: best == null
-              ? AppScrollPadding.page(context, top: AppSpace.sm)
-              : AppScrollPadding.pageWithFooter(context, top: AppSpace.sm),
+          padding: hasFooter
+              ? AppScrollPadding.pageWithFooter(context, top: AppSpace.sm)
+              : AppScrollPadding.page(context, top: AppSpace.sm),
           itemCount: state.candidates.length + 2, // header + items + footer
           itemBuilder: (context, index) {
             if (index == 0) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ...header,
-                  if (showNoDirectNotice) ...[
-                    InfoNotice(
-                      message: l.findTravelersNoDirectBody(state.total),
-                      tone: StatusTone.progress,
-                      icon: Icons.alt_route_rounded,
-                    ),
-                    const SizedBox(height: AppSpace.md),
-                  ],
-                ],
+                children: header,
               );
             }
 
@@ -806,23 +989,47 @@ class _CandidateListView extends StatelessWidget {
             final onTap = candidate.can(CandidateAction.viewJourney)
                 ? () => onCandidateTap(candidate)
                 : null;
-            if (candidateIndex == 0 && best != null) {
-              return BestMatchCard(candidate: candidate, onTap: onTap);
+            if (candidateIndex == 0) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  BestMatchCard(
+                    candidate: candidate,
+                    requestSummary: state.requestSummary,
+                    onTap: onTap,
+                  ),
+                  if (!leadIsDirect &&
+                      alerts != null &&
+                      onToggleAlerts != null) ...[
+                    const SizedBox(height: AppSpace.md),
+                    AppCard(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpace.lg,
+                      ),
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: _AlertsSwitchTile(
+                          title: alertsTitle,
+                          subtitle: l.findTravelersOrWaitBody,
+                          value: alerts!,
+                          busy: alertsBusy,
+                          onChanged: onToggleAlerts!,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              );
             }
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // With no direct row above it the notice already says this;
-                // the header only separates two sections.
                 if (candidateIndex == firstPartial && firstPartial > 0)
-                  _SectionLabel(
-                    title: l.findTravelersOtherTripsTitle,
-                    body: l.findTravelersOtherTripsBody,
-                  )
-                else if (candidateIndex == 1 && best != null)
+                  _SectionLabel(title: partialHeading(candidate))
+                else if (candidateIndex == 1 && leadIsDirect)
                   _SectionLabel(title: l.findTravelersAlso)
-                else if (candidateIndex == 0)
-                  _SectionLabel(title: l.findTravelersCount(state.total)),
+                else if (candidateIndex == 1)
+                  _SectionLabel(title: partialHeading(candidate)),
                 TravelerCandidateCard(candidate: candidate, onTap: onTap),
                 const SizedBox(height: AppSpace.md),
               ],
@@ -837,10 +1044,9 @@ class _CandidateListView extends StatelessWidget {
 /// Names the rows under it: the others who fit, or the trips that need a
 /// parcel change.
 class _SectionLabel extends StatelessWidget {
-  const _SectionLabel({required this.title, this.body});
+  const _SectionLabel({required this.title});
 
   final String title;
-  final String? body;
 
   @override
   Widget build(BuildContext context) {
@@ -849,26 +1055,56 @@ class _SectionLabel extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.only(top: AppSpace.lg, bottom: AppSpace.sm),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Semantics(
-            header: true,
-            child: Text(
-              title,
-              style: text.titleSmall?.copyWith(color: c.textSecondary),
-            ),
-          ),
-          if (body != null)
-            Text(
-              body!,
-              style: text.bodySmall?.copyWith(color: c.textSecondary),
-            ),
-        ],
+      child: Semantics(
+        header: true,
+        child: Text(
+          title,
+          style: text.titleSmall?.copyWith(color: c.textSecondary),
+        ),
       ),
     );
   }
 }
+
+class _AlertsSwitchTile extends StatelessWidget {
+  const _AlertsSwitchTile({
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.busy,
+    required this.onChanged,
+  });
+
+  final String title;
+  final String subtitle;
+  final bool value;
+  final bool busy;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    return SwitchListTile.adaptive(
+      contentPadding: EdgeInsets.zero,
+      secondary: Icon(Icons.notifications_none_rounded, color: c.textPrimary),
+      title: Text(title, style: text.titleSmall),
+      subtitle: Text(
+        subtitle,
+        style: text.bodyMedium?.copyWith(color: c.textSecondary),
+      ),
+      value: value,
+      onChanged: busy ? null : onChanged,
+    );
+  }
+}
+
+String _parcelTitle(L l, DiscoveryRequestSummary summary) =>
+    summary.title.trim().isNotEmpty
+    ? summary.title.trim()
+    : summary.category == ItemCategory.unknown
+    ? l.parcelFallbackName
+    : itemCategoryLabel(l, summary.category);
 
 /// The order the server lists travelers in, as one quiet word at the end of
 /// the bar.
@@ -1918,35 +2154,137 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
 class _NoCandidatesView extends StatelessWidget {
   const _NoCandidatesView({
     required this.requestId,
+    required this.summary,
     required this.header,
+    required this.alerts,
+    required this.alertsBusy,
+    required this.onToggleAlerts,
+    required this.onExtendDeadline,
     required this.onRefresh,
   });
 
-  final List<Widget> header;
-
   final int requestId;
-  final VoidCallback onRefresh;
+  final DiscoveryRequestSummary? summary;
+  final List<Widget> header;
+  final bool? alerts;
+  final bool alertsBusy;
+  final ValueChanged<bool>? onToggleAlerts;
+  final VoidCallback onExtendDeadline;
+  final Future<void> Function() onRefresh;
 
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
+    final locale = Localizations.localeOf(context);
+    final summary = this.summary;
+    final from = placeLabel(summary?.pickupPlace);
+    final to = placeLabel(summary?.deliveryPlace);
+    final deadline = summary?.deadlineAt;
+    final weight = summary?.actualWeightKg ?? summary?.chargeableWeightKg;
+    final deadlineText = deadline == null
+        ? null
+        : LocaleFormats.dayMonth(
+            locale,
+            deadline,
+            zone: summary?.deliveryPlace?.timeZone,
+          );
 
     // Per J5 instruction: DO NOT show "Boost request" here.
     // Boost does not create compatibility or alter traveler ordering on Find Travelers.
-    return ListView(
-      padding: AppScrollPadding.page(context, top: AppSpace.sm),
-      children: [
-        ...header,
-        AppEmptyState(
-          title: l.findTravelersEmptyTitle,
-          body: l.findTravelersEmptyBody,
-          icon: Icons.travel_explore_rounded,
-          actionLabel: l.actionBack,
-          onAction: () => context.openRequest(requestId),
-          secondaryLabel: l.actionRefresh,
-          onSecondary: onRefresh,
-        ),
-      ],
+    return RefreshIndicator(
+      onRefresh: onRefresh,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: AppScrollPadding.page(context, top: AppSpace.sm),
+        children: [
+          ...header,
+          if (summary != null) ...[
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (from != null && to != null) ...[
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final sideMax = constraints.maxWidth * 0.4;
+                        return Row(
+                          children: [
+                            ConstrainedBox(
+                              constraints: BoxConstraints(maxWidth: sideMax),
+                              child: PlaceName(
+                                label: from,
+                                countryCode: summary.pickupPlace?.countryCode,
+                              ),
+                            ),
+                            const SizedBox(width: AppSpace.sm),
+                            const Expanded(
+                              child: SizedBox(
+                                height: 20,
+                                child: JourneyLine(mode: TransportMode.flight),
+                              ),
+                            ),
+                            const SizedBox(width: AppSpace.sm),
+                            ConstrainedBox(
+                              constraints: BoxConstraints(maxWidth: sideMax),
+                              child: PlaceName(
+                                label: to,
+                                countryCode: summary.deliveryPlace?.countryCode,
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                    const SizedBox(height: AppSpace.md),
+                    const Divider(),
+                    const SizedBox(height: AppSpace.xs),
+                  ],
+                  AppRow(
+                    leading: ParcelThumb(
+                      requestId: requestId,
+                      category: summary.category,
+                      showKind: false,
+                      size: 48,
+                    ),
+                    title: _parcelTitle(l, summary),
+                    subtitle: [
+                      if (weight != null) formatWeight(context, weight),
+                      if (deadlineText != null)
+                        l.findTravelersByDate(deadlineText),
+                    ].join(' · '),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpace.md),
+          ],
+          AppRowCard(
+            children: [
+              if (alerts != null && onToggleAlerts != null)
+                _AlertsSwitchTile(
+                  title: l.findTravelersAlertTitle,
+                  subtitle: l.findTravelersAlertBody,
+                  value: alerts!,
+                  busy: alertsBusy,
+                  onChanged: onToggleAlerts!,
+                ),
+              AppRow(
+                icon: Icons.event_outlined,
+                title: l.findTravelersMoreTimeTitle,
+                subtitle: l.findTravelersMoreTimeBody,
+                onTap: onExtendDeadline,
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpace.md),
+          HintLine(
+            icon: Icons.undo_rounded,
+            text: deadlineText == null
+                ? l.findTravelersRefundHintNoDate
+                : l.findTravelersRefundHint(deadlineText),
+          ),
+        ],
+      ),
     );
   }
 }

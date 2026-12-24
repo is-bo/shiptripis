@@ -1075,13 +1075,6 @@ class LAr extends L {
   String get findTravelersWhyThisFits => 'لماذا تناسب هذه الرحلة';
 
   @override
-  String get findTravelersEmptyTitle => 'لا يوجد مسافرون في اتجاهك بعد';
-
-  @override
-  String get findTravelersEmptyBody =>
-      'طلبك لا يزال نشطًا. سنُعلمك فور نشر أحدهم رحلة على مسارك.';
-
-  @override
   String get findTravelersIneligibleAwaitingDeposit =>
       'ادفع لنشر هذا الطلب. لا يمكن للمسافرين رؤيته بعد.';
 
@@ -1402,9 +1395,6 @@ class LAr extends L {
   String get recipientTitle => 'من سيستلمه؟';
 
   @override
-  String get recipientExplainer => 'نرسل إليه الرمز السري بالبريد الإلكتروني.';
-
-  @override
   String get recipientName => 'الاسم';
 
   @override
@@ -1417,10 +1407,6 @@ class LAr extends L {
   @override
   String get recipientEmailConflictAfterPickup =>
       'لا يمكن استخدام بريد المستلم الإلكتروني. تواصل مع الدعم لتغييره.';
-
-  @override
-  String get recipientEmailHelp =>
-      'تحقق جيدًا من البريد الإلكتروني. من يملك الرمز يمكنه أخذ الطرد.';
 
   @override
   String get recipientLanguage => 'اللغة';
@@ -1477,7 +1463,8 @@ class LAr extends L {
       'قابل المُرسِل واطلب منه رمز الاستلام.';
 
   @override
-  String get deliveryTravelerExplainer => 'سلّم الطرد أولًا ثم اكتب الرمز هنا.';
+  String get deliveryTravelerExplainer =>
+      'دع المستلم يتفقد الطرد، اكتب رمزه، ثم سلّمه له.';
 
   @override
   String get deliveryCodeLabel => 'رمز التسليم';
@@ -1524,7 +1511,7 @@ class LAr extends L {
 
   @override
   String get deliveryCodeTravelerNever =>
-      'الرمز لدى المستلم فقط. خذه منه وجهًا لوجه.';
+      'الرمز لدى المستلم فقط. اطلبه منه وجهًا لوجه بعد أن يتفقد الطرد.';
 
   @override
   String codeAttemptsRemaining(int count) {
@@ -2884,7 +2871,7 @@ class LAr extends L {
 
   @override
   String get deliverySafetyWaitingTravelerBody =>
-      'تم تأكيد الاستلام. واصل الطريق إلى المستلِم. بعد فترة الأمان، اطلب منه رمز التسليم — لن يعرضه Wassla لك مطلقًا.';
+      'تم تأكيد الاستلام. واصل الطريق إلى المستلم. بعد فترة الأمان، دعه يتفقد الطرد واطلب منه رمزه. لن يعرضه Wassla لك مطلقًا.';
 
   @override
   String get pickupNotFundedBody =>
@@ -2925,7 +2912,7 @@ class LAr extends L {
 
   @override
   String get deliverySenderExplainer =>
-      'بعد أن يصبح الطرد في يد المستلم، يقرأ الرمز للمسافر.';
+      'يتفقد المستلم الطرد، ثم يعطي هذا الرمز للمسافر.';
 
   @override
   String get deliveryCodeSentToRecipientUnknown =>
@@ -2948,7 +2935,7 @@ class LAr extends L {
 
   @override
   String get deliveryAwaitingTravelerBody =>
-      'أكِّد الاستلام أولًا، ثم اطلب رمز التسليم من المستلِم.';
+      'أكّد الاستلام أولًا. عند التسليم، دع المستلم يتفقد الطرد ثم اكتب رمزه.';
 
   @override
   String get protectionEndsInLabel => 'تنتهي خلال';
@@ -3145,7 +3132,7 @@ class LAr extends L {
 
   @override
   String get benefitsChapterThreeBody =>
-      'يبقى المبلغ محفوظًا لدينا حتى مرور 48 ساعة على التسليم، ويؤكد رمزٌ كل استلام وتسليم.';
+      'يبقى المبلغ محفوظًا حتى مرور 48 ساعة على التسليم. يتفقد المستلم الطرد ويعطي الرمز قبل التسليم.';
 
   @override
   String get authSignInHeadline => 'مرحبًا بعودتك';
@@ -4033,21 +4020,6 @@ class LAr extends L {
 
   @override
   String get guestPaymentLinkFailed => 'تعذّر إنشاء رابط الدفع. حاول مرة أخرى.';
-
-  @override
-  String findTravelersCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count مسافر',
-      many: '$count مسافرًا',
-      few: '$count مسافرين',
-      two: 'مسافران',
-      one: 'مسافر واحد',
-      zero: 'لا مسافرين',
-    );
-    return '$_temp0';
-  }
 
   @override
   String get findTravelersIneligibleUnknown =>
@@ -6677,38 +6649,16 @@ class LAr extends L {
       'لا تتوفر حاليًا طريقة دفع لهذا الرابط.';
 
   @override
-  String get findTravelersOtherTripsTitle => 'رحلات أخرى قد تناسبك';
-
-  @override
-  String get findTravelersOtherTripsBody =>
-      'هذه الرحلات لا تناسب طردك كما نُشر.';
-
-  @override
-  String findTravelersNoDirectBody(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count رحلة قد تناسبك',
-      many: '$count رحلة قد تناسبك',
-      few: '$count رحلات قد تناسبك',
-      two: 'رحلتان قد تناسبانك',
-      one: 'رحلة واحدة قد تناسبك',
-      zero: 'لا توجد رحلات',
-    );
-    return 'لا يوجد مسافر يطابق طردك تمامًا بعد. $_temp0 إذا غيّرت تفاصيل طردك.';
-  }
-
-  @override
   String get updateParcelTitle => 'حدّث طردك لهذه الرحلة';
 
   @override
   String updateParcelDeliveryTo(String city) {
-    return 'تغيير التوصيل إلى $city';
+    return 'التسليم في $city بدلًا من ذلك';
   }
 
   @override
   String updateParcelPickupTo(String city) {
-    return 'تغيير الاستلام إلى $city';
+    return 'التسليم للمسافر في $city بدلًا من ذلك';
   }
 
   @override
@@ -6952,7 +6902,7 @@ class LAr extends L {
   String get situationOnTheWay => 'تم استلامه وهو في الطريق';
 
   @override
-  String get situationHandToRecipient => 'سلِّمه إلى المستلِم ثم اطلب رمزه';
+  String get situationHandToRecipient => 'دع المستلم يتفقد الطرد، ثم اكتب رمزه';
 
   @override
   String get situationInYourCare => 'في عهدتك';
@@ -7262,7 +7212,7 @@ class LAr extends L {
       'تم تأكيد الاستلام. يُفتح رمز التسليم بعد 30 دقيقة من الاستلام.';
 
   @override
-  String get dealExplainCarrying => 'احتفظ بالطرد معك وسلِّمه إلى المستلِم.';
+  String get dealExplainCarrying => 'احتفظ بالطرد معك حتى يُقبل رمز المستلم.';
 
   @override
   String get dealExplainCompleted => 'اكتمل هذا التسليم.';
@@ -7320,9 +7270,6 @@ class LAr extends L {
 
   @override
   String get offerAcceptedTitle => 'تم الحجز.';
-
-  @override
-  String get offerAcceptedOpenAction => 'اعرف موعد اللقاء';
 
   @override
   String get offerIdentityTitle => 'أكمل التحقق من هويتك';
@@ -7993,7 +7940,8 @@ class LAr extends L {
   String get homeHowCodeTitle => 'رمز يؤكد التسليم';
 
   @override
-  String get homeHowCodeBody => 'يُدفع للمسافر بعد 48 ساعة.';
+  String get homeHowCodeBody =>
+      'يتفقد المستلم الطرد ويعطي الرمز. عندها يسلّمه المسافر ويُدفع له بعد 48 ساعة.';
 
   @override
   String get homeParcelOnItsWay => 'طردك في الطريق';
@@ -8460,16 +8408,6 @@ class LAr extends L {
   }
 
   @override
-  String offerParcelFlies(String day, String time) {
-    return 'طردك يسافر يوم $day على الساعة $time.';
-  }
-
-  @override
-  String offerParcelLeaves(String day, String time) {
-    return 'طردك ينطلق يوم $day على الساعة $time.';
-  }
-
-  @override
   String get offerYes => 'نعم، سأنقله';
 
   @override
@@ -8766,10 +8704,10 @@ class LAr extends L {
   String get readyToday => 'اليوم';
 
   @override
-  String get readyAgreeTime => 'اتفقا على الوقت عبر الرسائل';
+  String get readyAgreeTime => 'لم يُتفق على وقت بعد';
 
   @override
-  String get readyAgreePlace => 'اتفقا على المكان بالضبط عبر الرسائل';
+  String get readyAgreePlace => 'اتفقا على المكان الدقيق أيضًا';
 
   @override
   String readyLeaves(String mode, String name, String when) {
@@ -8802,17 +8740,6 @@ class LAr extends L {
   String readyEarn(String amount) {
     return '$amount لك بعد 48 ساعة من التسليم.';
   }
-
-  @override
-  String readyWith(String name) {
-    return 'أنا مع $name';
-  }
-
-  @override
-  String get readyCodeNext => 'بعدها يظهر رمزك السري.';
-
-  @override
-  String get readyCheckNext => 'التالي: تفقّدا الطرد معًا.';
 
   @override
   String pickupShowTo(String name) {
@@ -8900,11 +8827,6 @@ class LAr extends L {
   }
 
   @override
-  String arrivedHow(String name) {
-    return 'كيف كانت تجربتك مع $name؟';
-  }
-
-  @override
   String arrivedWellDone(String name) {
     return 'أحسنت يا $name';
   }
@@ -8915,6 +8837,11 @@ class LAr extends L {
   @override
   String arrivedHasIt(String recipient) {
     return 'الطرد مع $recipient.';
+  }
+
+  @override
+  String arrivedHow(String name) {
+    return 'كيف كانت تجربتك مع $name؟';
   }
 
   @override
@@ -9919,4 +9846,192 @@ class LAr extends L {
 
   @override
   String get notificationSupportMessage => 'أجابك دعم Wassla';
+
+  @override
+  String findTravelersAsAsked(String route) {
+    return '$route، كما طلبت.';
+  }
+
+  @override
+  String get findTravelersNewOnWassla => 'جديد على Wassla';
+
+  @override
+  String findTravelersCanTakeItTo(String name, String city) {
+    return 'بإمكان $name نقله إلى $city';
+  }
+
+  @override
+  String findTravelersCanTakeItFrom(String name, String city) {
+    return 'بإمكان $name أخذه من $city';
+  }
+
+  @override
+  String findTravelersCanTakeItOtherDates(String name) {
+    return 'بإمكان $name نقله في تواريخ أخرى';
+  }
+
+  @override
+  String findTravelersCanTakeItChanges(String name) {
+    return 'بإمكان $name نقله مع تغييرات';
+  }
+
+  @override
+  String findTravelersNoOneToYet(String city) {
+    return 'لا أحد يتجه إلى $city بعد.';
+  }
+
+  @override
+  String get findTravelersNoOneFitsYet => 'لا يوجد تطابق تام بعد.';
+
+  @override
+  String get findTravelersToAnotherCity => 'إلى مدينة أخرى';
+
+  @override
+  String get findTravelersWithChanges => 'مع تغييرات';
+
+  @override
+  String partialNotTitle(String newCity, String oldCity) {
+    return '$newCity، وليس $oldCity';
+  }
+
+  @override
+  String partialDeliveryApart(int km, String city) {
+    return 'على بعد $km كم. يستلمه المستلم في $city.';
+  }
+
+  @override
+  String partialPickupApart(int km, String city) {
+    return 'على بعد $km كم. تسلّمه في $city.';
+  }
+
+  @override
+  String findTravelersUpdateCaption(String name) {
+    return 'نفس السعر. لا يزال على $name الموافقة.';
+  }
+
+  @override
+  String findTravelersOrWait(String city) {
+    return 'أو انتظر رحلة إلى $city';
+  }
+
+  @override
+  String get findTravelersOrWaitBody => 'نخبرك فور توفر مسافر مناسب';
+
+  @override
+  String get findTravelersNobodyTitle => 'لا يوجد مسافر بعد';
+
+  @override
+  String get findTravelersNobodySubtitle => 'طردك منشور. لا شيء عليك فعله.';
+
+  @override
+  String findTravelersByDate(String date) {
+    return 'قبل $date';
+  }
+
+  @override
+  String get findTravelersAlertTitle => 'أخبرني إذا وُجد مسافر مناسب';
+
+  @override
+  String get findTravelersAlertBody => 'على هذا الهاتف';
+
+  @override
+  String get findTravelersMoreTimeTitle => 'امنحه وقتًا أطول';
+
+  @override
+  String get findTravelersMoreTimeBody => 'تاريخ لاحق، نفس السعر';
+
+  @override
+  String findTravelersRefundHint(String date) {
+    return 'لا أحد قبل $date؟ أضف وقتًا أو استرد كامل مبلغك.';
+  }
+
+  @override
+  String get findTravelersRefundHintNoDate =>
+      'لا أحد بعد؟ أضف وقتًا أو استرد كامل مبلغك.';
+
+  @override
+  String get notificationTripFitsRequest => 'مسافر يمكنه نقل طردك';
+
+  @override
+  String get offerAgreeWhereWhen => 'اتفقا الآن على مكان وزمان اللقاء.';
+
+  @override
+  String chatWith(String name) {
+    return 'الدردشة مع $name';
+  }
+
+  @override
+  String get offerSeeDelivery => 'عرض التوصيل';
+
+  @override
+  String readyWithSender(String name) {
+    return 'أنا مع $name، عرض رمزي';
+  }
+
+  @override
+  String readyWithTraveler(String name) {
+    return 'أنا مع $name، تفقد الطرد';
+  }
+
+  @override
+  String get dealChatPill => 'دردشة';
+
+  @override
+  String get recipientStepEmailTitle =>
+      'نرسل له رمزًا سريًا بالبريد الإلكتروني';
+
+  @override
+  String recipientStepEmailBody(String name) {
+    return 'بعد 30 دقيقة من استلام $name للطرد.';
+  }
+
+  @override
+  String get recipientStepCheckTitle => 'يتفقد الطرد';
+
+  @override
+  String recipientStepCheckBody(String name) {
+    return 'ثم يعطي الرمز إلى $name.';
+  }
+
+  @override
+  String recipientStepTypeTitle(String name) {
+    return '$name يكتب الرمز';
+  }
+
+  @override
+  String recipientStepTypeBody(String name) {
+    return 'عندها فقط يسلّمه $name.';
+  }
+
+  @override
+  String recipientNeverGiveToTraveler(String name) {
+    return 'ترى الرمز أيضًا، لكن لا تعطه أبدًا إلى $name. به يمكن أن يتقاضى $name أجره دون تسليم.';
+  }
+
+  @override
+  String get deliveryKeepParcelTitle => 'احتفظ بالطرد الآن';
+
+  @override
+  String get deliveryKeepParcelBody => 'لا تسلّمه إلا عند قبول الرمز.';
+
+  @override
+  String deliveryStepCheck(String name) {
+    return 'دع $name يتفقد الطرد';
+  }
+
+  @override
+  String deliveryStepType(String name) {
+    return 'اكتب الرمز الذي وصل إلى $name بالبريد الإلكتروني';
+  }
+
+  @override
+  String get deliveryStepGive => 'تم قبول الرمز؟ سلّم الطرد';
+
+  @override
+  String get codeAcceptedTitle => 'تم قبول الرمز';
+
+  @override
+  String codeAcceptedGive(String name) {
+    return 'سلّم الطرد الآن إلى $name.';
+  }
 }

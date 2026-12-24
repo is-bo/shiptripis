@@ -597,6 +597,10 @@ void main() {
 
       expect(find.text(l.findTravelersCanTakeIt('Karim')), findsOneWidget);
       expect(find.text(l.findTravelersAsk('Karim')), findsOneWidget);
+      expect(
+        find.text(l.findTravelersAsAsked('Paris → Algiers')),
+        findsOneWidget,
+      );
 
       // Card order: traveler, route and dates, room.
       final name = find.text('Karim');
@@ -608,12 +612,10 @@ void main() {
       expect(name, findsOneWidget);
       expect(from, findsOneWidget);
       expect(room, findsOneWidget);
+      expect(find.text(l.findTravelersYouNeed('2.5')), findsOneWidget);
       expect(
-        find.text(
-          '${l.findTravelersYouNeed('2.5')} · '
-          '${l.findTravelersRouteFitExcellent}',
-        ),
-        findsOneWidget,
+        find.textContaining(l.findTravelersRouteFitExcellent),
+        findsNothing,
       );
       expect(
         tester.getTopLeft(from).dy,
@@ -630,6 +632,7 @@ void main() {
         240,
         scrollable: find.byType(Scrollable).first,
       );
+      expect(find.text(l.findTravelersToAnotherCity), findsOneWidget);
       expect(
         find.text(l.partialDeliveryMoves('Constantine', 95)),
         findsOneWidget,
@@ -659,10 +662,7 @@ void main() {
         final l = L.of(tester.element(screen));
         expect(find.text(l.findTravelersCanTakeIt('Karim')), findsOneWidget);
         expect(find.byIcon(Icons.verified_rounded), findsWidgets);
-        expect(
-          find.textContaining(l.findTravelersRouteFitExcellent),
-          findsOneWidget,
-        );
+        expect(find.text(l.findTravelersYouNeed('2.5')), findsOneWidget);
         await tester.pumpWidget(const SizedBox.shrink());
       }
     });

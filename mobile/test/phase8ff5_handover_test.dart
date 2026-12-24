@@ -212,7 +212,7 @@ void main() {
 
       expect(find.byType(CodeEntryField), findsOneWidget);
       expect(find.text(l.deliverySafetyWaitingTravelerBody), findsNothing);
-      expect(find.text(l.deliveryTravelerExplainer), findsOneWidget);
+      expect(find.text(l.deliveryKeepParcelTitle), findsOneWidget);
       expect(find.text(l.deliverySenderExplainer), findsNothing);
       expect(backend.to('GET', '/api/deals/7').length, greaterThanOrEqualTo(2));
     },

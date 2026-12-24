@@ -1090,14 +1090,6 @@ class LFr extends L {
   String get findTravelersWhyThisFits => 'Pourquoi ce trajet convient';
 
   @override
-  String get findTravelersEmptyTitle =>
-      'Aucun voyageur ne va dans votre direction pour l’instant';
-
-  @override
-  String get findTravelersEmptyBody =>
-      'Votre demande reste active. Nous vous préviendrons dès qu’un voyageur publiera un trajet sur votre itinéraire.';
-
-  @override
   String get findTravelersIneligibleAwaitingDeposit =>
       'Payez pour publier cette demande. Les voyageurs ne peuvent pas encore la voir.';
 
@@ -1416,9 +1408,6 @@ class LFr extends L {
   String get recipientTitle => 'Qui reçoit le colis ?';
 
   @override
-  String get recipientExplainer => 'On lui envoie le code secret par e-mail.';
-
-  @override
   String get recipientName => 'Nom';
 
   @override
@@ -1431,10 +1420,6 @@ class LFr extends L {
   @override
   String get recipientEmailConflictAfterPickup =>
       'Cette adresse e-mail ne peut pas être utilisée. Contactez l’assistance pour la modifier.';
-
-  @override
-  String get recipientEmailHelp =>
-      'Vérifiez l’adresse e-mail. Toute personne qui a le code peut prendre le colis.';
 
   @override
   String get recipientLanguage => 'Langue';
@@ -1494,7 +1479,7 @@ class LFr extends L {
 
   @override
   String get deliveryTravelerExplainer =>
-      'Donnez d’abord le colis, puis saisissez le code.';
+      'Laissez le destinataire vérifier le colis, saisissez son code, puis remettez-le.';
 
   @override
   String get deliveryCodeLabel => 'Code de livraison';
@@ -1541,7 +1526,7 @@ class LFr extends L {
 
   @override
   String get deliveryCodeTravelerNever =>
-      'Seul le destinataire a ce code. Prenez-le auprès de lui, en personne.';
+      'Seul le destinataire a ce code. Demandez-le-lui en personne après qu’il a vérifié le colis.';
 
   @override
   String codeAttemptsRemaining(int count) {
@@ -2909,7 +2894,7 @@ class LFr extends L {
 
   @override
   String get deliverySafetyWaitingTravelerBody =>
-      'La remise est confirmée. Continuez jusqu’au destinataire. Après la période de sécurité, demandez-lui le code de livraison — Wassla ne vous l’affiche jamais.';
+      'La remise est confirmée. Continuez jusqu’au destinataire. Après la période de sécurité, laissez-le vérifier le colis et demandez-lui son code. Wassla ne vous l’affiche jamais.';
 
   @override
   String get pickupNotFundedBody =>
@@ -2947,7 +2932,7 @@ class LFr extends L {
 
   @override
   String get deliverySenderExplainer =>
-      'Le destinataire le lit au voyageur une fois le colis en main.';
+      'Votre destinataire vérifie le colis, puis donne ce code au voyageur.';
 
   @override
   String get deliveryCodeSentToRecipientUnknown =>
@@ -2970,7 +2955,7 @@ class LFr extends L {
 
   @override
   String get deliveryAwaitingTravelerBody =>
-      'Confirmez d’abord la remise. Demandez ensuite son code de livraison au destinataire.';
+      'Confirmez d’abord la remise. À la livraison, laissez le destinataire vérifier le colis, puis saisissez son code.';
 
   @override
   String get protectionEndsInLabel => 'Se termine dans';
@@ -3173,7 +3158,7 @@ class LFr extends L {
 
   @override
   String get benefitsChapterThreeBody =>
-      'Votre paiement est mis de côté jusqu’à 48 h après la livraison. Un code confirme chaque remise en main propre.';
+      'Votre paiement est gardé jusqu’à 48 h après la livraison. Le destinataire vérifie le colis et donne un code avant la remise.';
 
   @override
   String get authSignInHeadline => 'Ravis de vous revoir';
@@ -4073,17 +4058,6 @@ class LFr extends L {
   @override
   String get guestPaymentLinkFailed =>
       'Impossible de créer le lien de paiement. Réessayez.';
-
-  @override
-  String findTravelersCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count voyageurs',
-      one: '1 voyageur',
-    );
-    return '$_temp0';
-  }
 
   @override
   String get findTravelersIneligibleUnknown =>
@@ -6786,34 +6760,16 @@ class LFr extends L {
       'Aucun moyen de paiement n’est actuellement disponible pour ce lien.';
 
   @override
-  String get findTravelersOtherTripsTitle => 'Autres trajets possibles';
-
-  @override
-  String get findTravelersOtherTripsBody =>
-      'Ces trajets ne correspondent pas à votre colis tel qu’il est publié.';
-
-  @override
-  String findTravelersNoDirectBody(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count trajets pourraient convenir',
-      one: '1 trajet pourrait convenir',
-    );
-    return 'Aucun voyageur ne correspond encore exactement à votre colis. $_temp0 si vous modifiez votre colis.';
-  }
-
-  @override
   String get updateParcelTitle => 'Mettre à jour votre colis pour ce trajet';
 
   @override
   String updateParcelDeliveryTo(String city) {
-    return 'Changer la livraison pour $city';
+    return 'Livrer à $city à la place';
   }
 
   @override
   String updateParcelPickupTo(String city) {
-    return 'Changer le retrait pour $city';
+    return 'Remettre à $city à la place';
   }
 
   @override
@@ -7060,7 +7016,7 @@ class LFr extends L {
 
   @override
   String get situationHandToRecipient =>
-      'Remettez-le au destinataire, puis demandez son code';
+      'Laissez le destinataire vérifier le colis, puis saisissez son code';
 
   @override
   String get situationInYourCare => 'Sous votre garde';
@@ -7361,7 +7317,7 @@ class LFr extends L {
 
   @override
   String get dealExplainCarrying =>
-      'Gardez le colis avec vous et remettez-le au destinataire.';
+      'Gardez le colis avec vous jusqu’à ce que le code du destinataire soit accepté.';
 
   @override
   String get dealExplainCompleted => 'Cette livraison est terminée.';
@@ -7419,9 +7375,6 @@ class LFr extends L {
 
   @override
   String get offerAcceptedTitle => 'Réservé.';
-
-  @override
-  String get offerAcceptedOpenAction => 'Voir quand se retrouver';
 
   @override
   String get offerIdentityTitle => 'Terminez votre vérification d’identité';
@@ -8108,7 +8061,8 @@ class LFr extends L {
   String get homeHowCodeTitle => 'Un code confirme la livraison';
 
   @override
-  String get homeHowCodeBody => 'Le voyageur est payé 48 h plus tard.';
+  String get homeHowCodeBody =>
+      'Le destinataire vérifie le colis et donne le code. Le voyageur le remet ensuite et est payé 48 h plus tard.';
 
   @override
   String get homeParcelOnItsWay => 'Votre colis est en route';
@@ -8564,16 +8518,6 @@ class LFr extends L {
   }
 
   @override
-  String offerParcelFlies(String day, String time) {
-    return 'Votre colis s’envole le $day à $time.';
-  }
-
-  @override
-  String offerParcelLeaves(String day, String time) {
-    return 'Votre colis part le $day à $time.';
-  }
-
-  @override
   String get offerYes => 'Oui, je le prends';
 
   @override
@@ -8871,10 +8815,10 @@ class LFr extends L {
   String get readyToday => 'Aujourd’hui';
 
   @override
-  String get readyAgreeTime => 'Convenez de l’heure par message';
+  String get readyAgreeTime => 'Aucune heure convenue';
 
   @override
-  String get readyAgreePlace => 'Convenez du lieu exact par message';
+  String get readyAgreePlace => 'Convenez aussi du lieu exact';
 
   @override
   String readyLeaves(String mode, String name, String when) {
@@ -8907,17 +8851,6 @@ class LFr extends L {
   String readyEarn(String amount) {
     return '$amount pour vous, 48 h après la livraison.';
   }
-
-  @override
-  String readyWith(String name) {
-    return 'Je suis avec $name';
-  }
-
-  @override
-  String get readyCodeNext => 'Ensuite, votre code secret.';
-
-  @override
-  String get readyCheckNext => 'Ensuite : regardez le colis ensemble.';
 
   @override
   String pickupShowTo(String name) {
@@ -9000,11 +8933,6 @@ class LFr extends L {
   }
 
   @override
-  String arrivedHow(String name) {
-    return 'Tout s’est bien passé avec $name ?';
-  }
-
-  @override
   String arrivedWellDone(String name) {
     return 'Bravo, $name';
   }
@@ -9015,6 +8943,11 @@ class LFr extends L {
   @override
   String arrivedHasIt(String recipient) {
     return '$recipient a le colis.';
+  }
+
+  @override
+  String arrivedHow(String name) {
+    return 'Tout s’est bien passé avec $name ?';
   }
 
   @override
@@ -9997,4 +9930,198 @@ class LFr extends L {
 
   @override
   String get notificationSupportMessage => 'Le support Wassla vous a répondu';
+
+  @override
+  String findTravelersAsAsked(String route) {
+    return '$route, comme demandé.';
+  }
+
+  @override
+  String get findTravelersNewOnWassla => 'Nouveau sur Wassla';
+
+  @override
+  String findTravelersCanTakeItTo(String name, String city) {
+    return '$name peut le livrer à $city';
+  }
+
+  @override
+  String findTravelersCanTakeItFrom(String name, String city) {
+    return '$name peut le prendre à $city';
+  }
+
+  @override
+  String findTravelersCanTakeItOtherDates(String name) {
+    return '$name peut le prendre à d’autres dates';
+  }
+
+  @override
+  String findTravelersCanTakeItChanges(String name) {
+    return '$name peut le prendre avec des changements';
+  }
+
+  @override
+  String findTravelersNoOneToYet(String city) {
+    return 'Personne ne va à $city pour l’instant.';
+  }
+
+  @override
+  String get findTravelersNoOneFitsYet =>
+      'Personne ne correspond encore exactement.';
+
+  @override
+  String get findTravelersToAnotherCity => 'Vers une autre ville';
+
+  @override
+  String get findTravelersWithChanges => 'Avec des changements';
+
+  @override
+  String partialNotTitle(String newCity, String oldCity) {
+    return '$newCity, pas $oldCity';
+  }
+
+  @override
+  String partialDeliveryApart(int km, String city) {
+    return '$km km d’écart. Votre destinataire le récupère à $city.';
+  }
+
+  @override
+  String partialPickupApart(int km, String city) {
+    return '$km km d’écart. Vous le remettez à $city.';
+  }
+
+  @override
+  String findTravelersUpdateCaption(String name) {
+    return 'Même prix. $name doit encore dire oui.';
+  }
+
+  @override
+  String findTravelersOrWait(String city) {
+    return 'Ou attendre un trajet vers $city';
+  }
+
+  @override
+  String get findTravelersOrWaitBody =>
+      'Nous vous prévenons dès que quelqu’un correspond';
+
+  @override
+  String get findTravelersNobodyTitle => 'Pas encore de voyageur';
+
+  @override
+  String get findTravelersNobodySubtitle =>
+      'Votre colis est publié. Rien à faire.';
+
+  @override
+  String findTravelersByDate(String date) {
+    return 'avant le $date';
+  }
+
+  @override
+  String get findTravelersAlertTitle => 'Me prévenir si quelqu’un correspond';
+
+  @override
+  String get findTravelersAlertBody => 'Sur ce téléphone';
+
+  @override
+  String get findTravelersMoreTimeTitle => 'Laisser plus de temps';
+
+  @override
+  String get findTravelersMoreTimeBody => 'Date plus tardive, même prix';
+
+  @override
+  String findTravelersRefundHint(String date) {
+    return 'Personne avant le $date ? Ajoutez du temps ou récupérez tout votre argent.';
+  }
+
+  @override
+  String get findTravelersRefundHintNoDate =>
+      'Personne encore ? Ajoutez du temps ou récupérez tout votre argent.';
+
+  @override
+  String get notificationTripFitsRequest =>
+      'Un voyageur peut prendre votre colis';
+
+  @override
+  String get offerAgreeWhereWhen =>
+      'Convenez maintenant du lieu et de l’heure.';
+
+  @override
+  String chatWith(String name) {
+    return 'Discuter avec $name';
+  }
+
+  @override
+  String get offerSeeDelivery => 'Voir la livraison';
+
+  @override
+  String readyWithSender(String name) {
+    return 'Avec $name : montrer mon code';
+  }
+
+  @override
+  String readyWithTraveler(String name) {
+    return 'Avec $name : vérifier le colis';
+  }
+
+  @override
+  String get dealChatPill => 'Discuter';
+
+  @override
+  String get recipientStepEmailTitle =>
+      'Nous lui envoyons un code secret par e-mail';
+
+  @override
+  String recipientStepEmailBody(String name) {
+    return '30 minutes après la prise en charge par $name.';
+  }
+
+  @override
+  String get recipientStepCheckTitle => 'Il vérifie le colis';
+
+  @override
+  String recipientStepCheckBody(String name) {
+    return 'Puis il donne le code à $name.';
+  }
+
+  @override
+  String recipientStepTypeTitle(String name) {
+    return '$name saisit le code';
+  }
+
+  @override
+  String recipientStepTypeBody(String name) {
+    return 'Seulement alors, $name le remet.';
+  }
+
+  @override
+  String recipientNeverGiveToTraveler(String name) {
+    return 'Vous voyez aussi le code, mais ne le donnez jamais à $name. Avec ce code, $name pourrait recevoir l’argent sans livrer.';
+  }
+
+  @override
+  String get deliveryKeepParcelTitle => 'Gardez le colis pour l’instant';
+
+  @override
+  String get deliveryKeepParcelBody =>
+      'Ne le donnez que lorsque le code est accepté.';
+
+  @override
+  String deliveryStepCheck(String name) {
+    return 'Laissez $name vérifier le colis';
+  }
+
+  @override
+  String deliveryStepType(String name) {
+    return 'Saisissez le code que $name a reçu par e-mail';
+  }
+
+  @override
+  String get deliveryStepGive => 'Code accepté ? Donnez le colis';
+
+  @override
+  String get codeAcceptedTitle => 'Code accepté';
+
+  @override
+  String codeAcceptedGive(String name) {
+    return 'Donnez maintenant le colis à $name.';
+  }
 }
