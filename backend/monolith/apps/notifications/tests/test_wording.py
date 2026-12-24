@@ -276,7 +276,7 @@ class AboutTests(WordingWorld, TestCase):
         self.assertEqual(
             self.write(self.traveler, channels.CHAT_MESSAGE_NEW, payload, language="ar"),
             (
-                "أرسل إليك \u2068Samira\u2069 صورة",
+                "صورة جديدة من \u2068Samira\u2069",
                 "\u2068Winter shoes\u2069 · من \u2068Paris\u2069 إلى جيجل",
                 "",
             ),
@@ -416,7 +416,7 @@ class PrivacyTests(WordingWorld, TestCase):
         for language, title in (
             ("en", "The sender sent you a message"),
             ("fr", "L’expéditeur vous a envoyé un message"),
-            ("ar", "أرسل إليك المُرسِل رسالة"),
+            ("ar", "رسالة جديدة من المُرسِل"),
         ):
             notice = self.write(
                 self.traveler, channels.CHAT_MESSAGE_NEW, self.resources, language=language

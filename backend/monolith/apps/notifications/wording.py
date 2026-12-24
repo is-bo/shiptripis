@@ -72,8 +72,8 @@ class Event:
 
 # --- the copy ----------------------------------------------------------------
 
-#: Who acted, when no name may be shown. Every sentence uses `{who}` as its
-#: subject, so a name or one of these always reads correctly.
+#: Who acted, when no name may be shown. No sentence agrees in gender with
+#: `{who}`: an Arabic verb would, so the Arabic texts put a noun before the name.
 _SOMEBODY = {
     "traveler": {"en": "The traveler", "fr": "Le voyageur", "ar": "المسافر"},
     "sender": {"en": "The sender", "fr": "L’expéditeur", "ar": "المُرسِل"},
@@ -192,7 +192,7 @@ _COPY: dict[str, dict[str, tuple[str, str]]] = {
     "offer.created": _say(
         "{who} asks you to carry a parcel",
         "{who} vous demande de transporter un colis",
-        "يطلب منك {who} نقل طرد",
+        "طلب من {who} لنقل طرد",
         _then("Accept or decline.", "Acceptez ou refusez.", "اقبل أو ارفض."),
     ),
     "offer.response_reminder": _say(
@@ -208,7 +208,7 @@ _COPY: dict[str, dict[str, tuple[str, str]]] = {
     "offer.accepted": _say(
         "{who} accepted your parcel",
         "{who} a accepté votre colis",
-        "قبِل {who} نقل طردك",
+        "موافقة من {who} على نقل طردك",
         _then("Prepare the pickup.", "Préparez la remise.", "حضّر لتسليم الطرد."),
     ),
     "offer.updated": _say(
@@ -220,7 +220,7 @@ _COPY: dict[str, dict[str, tuple[str, str]]] = {
     "offer.updated:expired_sender": _say(
         "{who} did not answer in time",
         "{who} n’a pas répondu à temps",
-        "لم يردّ {who} في الوقت المحدد",
+        "لم يصل ردّ من {who} في الوقت المحدد",
         _CHOOSE_ANOTHER,
     ),
     "offer.updated:expired_traveler": _say(
@@ -230,25 +230,25 @@ _COPY: dict[str, dict[str, tuple[str, str]]] = {
         _then(
             "{who} was waiting for your answer.",
             "{who} attendait votre réponse.",
-            "كان {who} بانتظار ردّك.",
+            "كان الطلب من {who}.",
         ),
     ),
     "offer.updated:declined": _say(
         "{who} cannot carry your parcel",
         "{who} ne peut pas transporter votre colis",
-        "لا يستطيع {who} نقل طردك",
+        "اعتذار من {who} عن نقل طردك",
         _CHOOSE_ANOTHER,
     ),
     "offer.updated:closed_sender": _say(
         "{who} ended your request",
         "{who} a mis fin à votre demande",
-        "أنهى {who} طلبك",
+        "تم إنهاء طلبك من قِبل {who}",
         _CHOOSE_ANOTHER,
     ),
     "offer.updated:closed_traveler": _say(
         "{who} took back the request",
         "{who} a retiré sa demande",
-        "سحب {who} طلبه",
+        "تم سحب الطلب من قِبل {who}",
         _NOTHING_TO_DO,
     ),
     "offer.updated:taken_traveler": _say(
@@ -260,13 +260,13 @@ _COPY: dict[str, dict[str, tuple[str, str]]] = {
     "offer.updated:parcel_cancelled_traveler": _say(
         "{who} cancelled the parcel",
         "{who} a annulé son colis",
-        "ألغى {who} طرده",
+        "تم إلغاء الطرد من قِبل {who}",
         _NOTHING_TO_DO,
     ),
     "offer.updated:parcel_changed_traveler": _say(
         "{who} changed the parcel",
         "{who} a modifié son colis",
-        "غيّر {who} تفاصيل طرده",
+        "تم تغيير تفاصيل الطرد من قِبل {who}",
         _then(
             "The request you received is closed. You may get a new one.",
             "La demande reçue est fermée. Vous pourrez en recevoir une nouvelle.",
@@ -276,13 +276,13 @@ _COPY: dict[str, dict[str, tuple[str, str]]] = {
     "offer.updated:trip_cancelled_sender": _say(
         "{who} cancelled the trip",
         "{who} a annulé son trajet",
-        "ألغى {who} رحلته",
+        "تم إلغاء الرحلة من قِبل {who}",
         _CHOOSE_ANOTHER,
     ),
     "offer.updated:offer_total_changed": _say(
         "{who} lowered the Boost",
         "{who} a réduit le Boost",
-        "خفّض {who} قيمة التعزيز",
+        "تم خفض قيمة التعزيز من قِبل {who}",
         _then(
             "Check the new total before you answer.",
             "Vérifiez le nouveau total avant de répondre.",
@@ -292,13 +292,13 @@ _COPY: dict[str, dict[str, tuple[str, str]]] = {
     "offer.economics_changed:sender": _say(
         "{who} saw the new total",
         "{who} a vu le nouveau total",
-        "اطّلع {who} على المجموع الجديد",
+        "تم الاطلاع على المجموع الجديد من قِبل {who}",
         _SEE_REQUEST,
     ),
     "offer.economics_changed:traveler": _say(
         "{who} changed the Boost",
         "{who} a modifié le Boost",
-        "غيّر {who} قيمة التعزيز",
+        "تم تغيير قيمة التعزيز من قِبل {who}",
         _then("See the new total.", "Voir le nouveau total.", "اطّلع على المجموع الجديد."),
     ),
     # money
@@ -337,7 +337,7 @@ _COPY: dict[str, dict[str, tuple[str, str]]] = {
         _then(
             "{who} has paid in full. Agree on the pickup.",
             "{who} a tout payé. Convenez de la remise.",
-            "دفع {who} المبلغ كاملًا. اتفقا على موعد الاستلام.",
+            "المبلغ مدفوع كاملًا من قِبل {who}. اتفقا على موعد الاستلام.",
         ),
     ),
     "payment.refunded": _say(
@@ -376,7 +376,7 @@ _COPY: dict[str, dict[str, tuple[str, str]]] = {
     "match.in_transit": _say(
         "{who} has collected the parcel",
         "{who} a récupéré le colis",
-        "استلم {who} الطرد",
+        "الطرد الآن مع {who}",
         _FOLLOW,
     ),
     "handover.delivery_code_available": _say(
@@ -392,7 +392,7 @@ _COPY: dict[str, dict[str, tuple[str, str]]] = {
     "handover.delivery_confirmed:sender": _say(
         "{who} delivered the parcel",
         "{who} a livré le colis",
-        "سلّم {who} الطرد",
+        "تم تسليم الطرد من قِبل {who}",
         _then(
             "Something wrong? Report it now.",
             "Un problème ? Signalez-le maintenant.",
@@ -434,7 +434,7 @@ _COPY: dict[str, dict[str, tuple[str, str]]] = {
     "deal.cancelled:named": _say(
         "{who} cancelled the delivery",
         "{who} a annulé la livraison",
-        "ألغى {who} التوصيل",
+        "تم إلغاء التوصيل من قِبل {who}",
         _then(
             "See the details and any refund.",
             "Voir les détails et un éventuel remboursement.",
@@ -444,43 +444,43 @@ _COPY: dict[str, dict[str, tuple[str, str]]] = {
     "deal.progress_reported": _say(
         "{who} shared news of the trip",
         "{who} a donné des nouvelles du trajet",
-        "شارك {who} مستجدات الرحلة",
+        "مستجدات الرحلة من {who}",
         _FOLLOW,
     ),
     "deal.progress_reported:estimate": _say(
         "{who} gave a new time for the trip",
         "{who} a indiqué un nouvel horaire",
-        "حدّد {who} موعدًا جديدًا للرحلة",
+        "موعد جديد للرحلة من {who}",
         _then("See the new time.", "Voir le nouvel horaire.", "اطّلع على الموعد الجديد."),
     ),
     "deal.progress_reported:at_port": _say(
         "{who} is at the port with your parcel",
         "{who} est au port avec votre colis",
-        "{who} في الميناء ومعه طردك",
+        "طردك في الميناء مع {who}",
         _FOLLOW,
     ),
     "deal.progress_reported:departed": _say(
         "{who} has left {city} with your parcel",
         "{who} a quitté {city} avec votre colis",
-        "غادر {who} {city} ومعه طردك",
+        "غادر طردك {city} مع {who}",
         _FOLLOW,
     ),
     "deal.progress_reported:boarded": _say(
         "{who} is on the plane from {city} with your parcel",
         "{who} prend l’avion depuis {city} avec votre colis",
-        "{who} على متن الطائرة من {city} ومعه طردك",
+        "طردك على متن الطائرة من {city} مع {who}",
         _FOLLOW,
     ),
     "deal.progress_reported:arrived": _say(
         "{who} has reached {city} with your parcel",
         "{who} a atteint {city} avec votre colis",
-        "وصل {who} إلى {city} ومعه طردك",
+        "وصل طردك إلى {city} مع {who}",
         _FOLLOW,
     ),
     "deal.problem_reported": _say(
         "{who} reported a problem",
         "{who} a signalé un problème",
-        "أبلغ {who} عن مشكلة",
+        "بلاغ عن مشكلة من {who}",
         _then("See it and answer.", "Voir et répondre.", "اطّلع عليها وردّ."),
     ),
     "dispute.opened": _say(
@@ -496,7 +496,7 @@ _COPY: dict[str, dict[str, tuple[str, str]]] = {
     "dispute.opened:named": _say(
         "{who} opened a dispute",
         "{who} a ouvert un litige",
-        "فتح {who} نزاعًا",
+        "تم فتح نزاع من قِبل {who}",
         _then(
             "The payout is paused while we review it.",
             "Le versement est suspendu pendant l’examen.",
@@ -546,7 +546,7 @@ _COPY: dict[str, dict[str, tuple[str, str]]] = {
     "journey.schedule_change_proposed": _say(
         "{who} wants to change the trip times",
         "{who} souhaite changer les horaires du trajet",
-        "يريد {who} تغيير مواعيد الرحلة",
+        "طلب من {who} لتغيير مواعيد الرحلة",
         _then(
             "Accept or decline the new times.",
             "Acceptez ou refusez les nouveaux horaires.",
@@ -556,19 +556,19 @@ _COPY: dict[str, dict[str, tuple[str, str]]] = {
     "journey.schedule_change_answered": _say(
         "{who} answered about the new times",
         "{who} a répondu aux nouveaux horaires",
-        "ردّ {who} على المواعيد الجديدة",
+        "ردّ من {who} على المواعيد الجديدة",
         _then("See what comes next.", "Voir la suite.", "اطّلع على الخطوة التالية."),
     ),
     "journey.schedule_change_answered:accepted": _say(
         "{who} accepted your new times",
         "{who} a accepté vos nouveaux horaires",
-        "قبِل {who} مواعيدك الجديدة",
+        "موافقة من {who} على مواعيدك الجديدة",
         _then("See your trip.", "Voir votre trajet.", "اطّلع على رحلتك."),
     ),
     "journey.schedule_change_answered:declined": _say(
         "{who} declined your new times",
         "{who} a refusé vos nouveaux horaires",
-        "رفض {who} مواعيدك الجديدة",
+        "رفض من {who} لمواعيدك الجديدة",
         _then("See what comes next.", "Voir la suite.", "اطّلع على الخطوة التالية."),
     ),
     "journey.schedule_change_applied:sender": _say(
@@ -750,7 +750,7 @@ _COPY: dict[str, dict[str, tuple[str, str]]] = {
     "discovery.route_alert:trip": _say(
         "{who} posted a trip that matches your alert",
         "{who} a publié un trajet qui correspond à votre alerte",
-        "نشر {who} رحلة تطابق تنبيهك",
+        "رحلة جديدة من {who} تطابق تنبيهك",
         _then(
             "Ask them to carry your parcel.",
             "Demandez-lui de transporter votre colis.",
@@ -760,13 +760,13 @@ _COPY: dict[str, dict[str, tuple[str, str]]] = {
     "discovery.route_alert:parcel": _say(
         "{who} posted a parcel that matches your alert",
         "{who} a publié un colis qui correspond à votre alerte",
-        "نشر {who} طردًا يطابق تنبيهك",
+        "طرد جديد من {who} يطابق تنبيهك",
         _then("See the parcel.", "Voir le colis.", "اطّلع على الطرد."),
     ),
     "discovery.traveler_interested": _say(
         "{who} can carry your parcel",
         "{who} peut transporter votre colis",
-        "يستطيع {who} نقل طردك",
+        "اهتمام من {who} بنقل طردك",
         _then(
             "See the trip and send a request.",
             "Voir le trajet et envoyer une demande.",
@@ -788,12 +788,12 @@ _COPY: dict[str, dict[str, tuple[str, str]]] = {
     "chat.message.new": _say(
         "{who} sent you a message",
         "{who} vous a envoyé un message",
-        "أرسل إليك {who} رسالة",
+        "رسالة جديدة من {who}",
     ),
     "chat.message.new:photo": _say(
         "{who} sent you a photo",
         "{who} vous a envoyé une photo",
-        "أرسل إليك {who} صورة",
+        "صورة جديدة من {who}",
     ),
     "support.message.new": _say(
         "Wassla Support answered you",

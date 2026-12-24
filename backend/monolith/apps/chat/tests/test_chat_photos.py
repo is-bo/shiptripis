@@ -410,7 +410,7 @@ class ChatPhotoReadPushModerationTests(ChatPhotoTestBase):
         for lang, expected_title in (
             ("en", "The sender sent you a photo"),
             ("fr", "L’expéditeur vous a envoyé une photo"),
-            ("ar", "أرسل إليك المُرسِل صورة"),
+            ("ar", "صورة جديدة من المُرسِل"),
         ):
             member = _user(f"chatp-push-{lang}@example.com", lang)
             member.preferred_language = lang

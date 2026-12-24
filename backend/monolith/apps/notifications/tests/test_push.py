@@ -656,7 +656,7 @@ class PushPublicationTests(TestCase):
             {
                 "The sender asks you to carry a parcel",
                 "L’expéditeur vous demande de transporter un colis",
-                "يطلب منك المُرسِل نقل طرد",
+                "طلب من المُرسِل لنقل طرد",
             },
         )
         serialized = json.dumps(payloads, ensure_ascii=False)
