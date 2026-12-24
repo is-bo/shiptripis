@@ -135,7 +135,6 @@
   },
   "moneyChargedInDinars": "Chargily charges in Algerian dinars. The delivery price stays in euros.",
   "homeCreateRequest": "Send a parcel",
-  "homeInProgress": "In progress",
   "deliveriesTitle": "Deliveries",
   "dealUnavailableTitle": "Delivery unavailable",
   "dealUnavailableBody": "This delivery is not available for this account. It may have changed, or the link may be out of date.",
@@ -4338,7 +4337,7 @@
       }
     }
   },
-  "homeYouLeave": "Leaving at {time}",
+  "homeYouLeave": "Leaving today at {time}",
   "@homeYouLeave": {
     "placeholders": {
       "time": {
@@ -6111,5 +6110,74 @@
         "type": "String"
       }
     }
-  }
+  },
+  "homeCardOf": "{current} of {total}",
+  "@homeCardOf": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "homeParcelTo": "{parcel} to {city}",
+  "@homeParcelTo": {
+    "placeholders": {
+      "parcel": {
+        "type": "String"
+      },
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "homeMustArriveBy": "Must arrive by {day}",
+  "@homeMustArriveBy": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "homeTripFlies": "{name} flies today at {time}",
+  "@homeTripFlies": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "homeTripFliesOn": "{name} flies on {day} at {time}",
+  "@homeTripFliesOn": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "homeNoParcelYet": "No parcel yet",
+  "homeFindOne": "Find one",
+  "homeLookAction": "Look",
+  "homeSeeAction": "See",
+  "homeAgreeATime": "Agree a time",
+  "homeTravelersFit": "{count, plural, =1{1 traveler fits} other{{count} travelers fit}}",
+  "@homeTravelersFit": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeTravelersFitMany": "Several travelers fit"
 }

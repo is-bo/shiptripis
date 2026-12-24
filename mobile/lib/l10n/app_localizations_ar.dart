@@ -379,9 +379,6 @@ class LAr extends L {
   String get homeCreateRequest => 'أرسل طردًا';
 
   @override
-  String get homeInProgress => 'قيد التنفيذ';
-
-  @override
   String get deliveriesTitle => 'التوصيلات';
 
   @override
@@ -8010,7 +8007,7 @@ class LAr extends L {
 
   @override
   String homeYouLeave(String time) {
-    return 'الانطلاق على الساعة $time';
+    return 'الانطلاق اليوم على الساعة $time';
   }
 
   @override
@@ -10034,4 +10031,62 @@ class LAr extends L {
   String codeAcceptedGive(String name) {
     return 'سلّم الطرد الآن إلى $name.';
   }
+
+  @override
+  String homeCardOf(int current, int total) {
+    return '$current من $total';
+  }
+
+  @override
+  String homeParcelTo(String parcel, String city) {
+    return '$parcel إلى $city';
+  }
+
+  @override
+  String homeMustArriveBy(String day) {
+    return 'يجب أن يصل بحلول $day';
+  }
+
+  @override
+  String homeTripFlies(String name, String time) {
+    return 'تغادر رحلة $name اليوم على الساعة $time';
+  }
+
+  @override
+  String homeTripFliesOn(String name, String day, String time) {
+    return 'تغادر رحلة $name يوم $day على الساعة $time';
+  }
+
+  @override
+  String get homeNoParcelYet => 'لا يوجد طرد بعد';
+
+  @override
+  String get homeFindOne => 'ابحث';
+
+  @override
+  String get homeLookAction => 'ابحث';
+
+  @override
+  String get homeSeeAction => 'عرض';
+
+  @override
+  String get homeAgreeATime => 'اتفقا على الوقت';
+
+  @override
+  String homeTravelersFit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count مسافر مناسب',
+      many: '$count مسافرًا مناسبًا',
+      few: '$count مسافرين مناسبين',
+      two: 'مسافران مناسبان',
+      one: 'مسافر واحد مناسب',
+      zero: 'لا يوجد مسافرون مناسبون',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeTravelersFitMany => 'عدة مسافرين مناسبين';
 }

@@ -762,6 +762,24 @@ FakeResponse discoveryPage(List<Map<String, dynamic>> rows, {int? next}) =>
     });
 
 extension DiscoveryRoutes on FakeBackend {
+  /// How many fit each counted item, by request id and by journey id. Like the
+  /// server, an item left out was not counted.
+  void matchCounts({
+    Map<int, int> requests = const {},
+    Map<int, int> journeys = const {},
+  }) => handle(
+    'GET',
+    '/api/discovery/matches',
+    (r) => senderMatches(
+      r.query['role'] == 'sender'
+          ? [for (final e in requests.entries) senderMatchGroup(e.key, e.value)]
+          : [
+              for (final e in journeys.entries)
+                travelerMatchGroup(e.key, e.value),
+            ],
+    ),
+  );
+
   /// Calm answers for every discovery read: nothing to match, nothing listed,
   /// no profiles, no alerts, no opt-in prompt. A screen that merely contains
   /// Home gets harmless sections and its own assertions stay about itself.

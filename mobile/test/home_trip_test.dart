@@ -357,7 +357,7 @@ void main() {
       expect(find.byType(EarthEdge), findsNothing);
     });
 
-    testWidgets('with a second one, this one is named and the other is below', (
+    testWidgets('with a second one, both are named cards in the swipe row', (
       tester,
     ) async {
       final backend = await _pumpParcel(
@@ -365,9 +365,10 @@ void main() {
         now: _depart,
         others: [_deal(id: 2)],
       );
-      expect(find.text('Winter clothes, on its way'), findsOneWidget);
-      expect(find.text('In progress'), findsOneWidget);
-      expect(find.text('Collected and on its way'), findsOneWidget);
+      expect(find.byKey(const ValueKey('home-card-row')), findsOneWidget);
+      expect(find.text('Winter clothes, on its way'), findsNWidgets(2));
+      expect(find.text('In progress'), findsNothing);
+      expect(find.text('Collected and on its way'), findsNWidgets(2));
       expect(find.byType(EarthEdge), findsOneWidget);
       expect(backend.to('GET', '/api/deals/2'), isEmpty);
     });
@@ -395,7 +396,20 @@ void main() {
       expect(find.text('Landing about 23:00'), findsOneWidget);
       expect(_line(tester).progress, 0.5);
       expect(find.text('We tell your 2 senders'), findsOneWidget);
-      expect(find.text('2 parcels to give'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(HomeJourneyTrip),
+          matching: find.text('2 parcels to give'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(HomeJourneyWhatsNext),
+          matching: find.text('2 parcels to give'),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('1 parcel to collect'), findsOneWidget);
       expect(find.text('In progress'), findsNothing);
       expect(backend.requests.where((r) => r.path == '/api/deals/7'), isEmpty);
@@ -416,7 +430,13 @@ void main() {
         now: () => _depart.add(const Duration(minutes: 5)),
       );
       expect(find.text('Press when you land'), findsNothing);
-      expect(find.text('2 parcels to give'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(HomeJourneyWhatsNext),
+          matching: find.text('2 parcels to give'),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('a question that is due is asked here, once', (tester) async {
@@ -448,20 +468,25 @@ void main() {
       expect(find.text('Needs your attention'), findsNothing);
     });
 
-    testWidgets('a trip that has not begun is a row, with no Earth', (
-      tester,
-    ) async {
-      await pumpDiscovery(
-        tester,
-        const HomeScreen(),
-        _tripBackend(status: 'active')
-          ..on('GET', '/api/deals', const FakeResponse(200, <Object>[])),
-        device: _phone,
-        now: () => _depart.subtract(const Duration(days: 2)),
-      );
-      expect(find.byType(EarthEdge), findsNothing);
-      expect(find.text('Your trip to Paris'), findsOneWidget);
-    });
+    testWidgets(
+      'a trip that has not begun is a card on top with a still Earth',
+      (tester) async {
+        await pumpDiscovery(
+          tester,
+          const HomeScreen(),
+          _tripBackend(status: 'active')
+            ..on('GET', '/api/deals', const FakeResponse(200, <Object>[]))
+            ..matchCounts(journeys: {5: 0}),
+          device: _phone,
+          now: () => _depart.subtract(const Duration(days: 2)),
+        );
+        expect(find.byType(EarthEdge), findsOneWidget);
+        expect(_line(tester).progress, 0);
+        expect(find.text('Your trip to Paris'), findsOneWidget);
+        expect(find.text('No parcel yet'), findsOneWidget);
+        expect(find.text('Find one'), findsOneWidget);
+      },
+    );
 
     testWidgets('waitsToLeave checks the next leg that has not arrived', (
       tester,

@@ -388,9 +388,6 @@ class LFr extends L {
   String get homeCreateRequest => 'Envoyer un colis';
 
   @override
-  String get homeInProgress => 'En cours';
-
-  @override
   String get deliveriesTitle => 'Livraisons';
 
   @override
@@ -8131,7 +8128,7 @@ class LFr extends L {
 
   @override
   String homeYouLeave(String time) {
-    return 'Départ à $time';
+    return 'Départ aujourd’hui à $time';
   }
 
   @override
@@ -10124,4 +10121,58 @@ class LFr extends L {
   String codeAcceptedGive(String name) {
     return 'Donnez maintenant le colis à $name.';
   }
+
+  @override
+  String homeCardOf(int current, int total) {
+    return '$current sur $total';
+  }
+
+  @override
+  String homeParcelTo(String parcel, String city) {
+    return '$parcel vers $city';
+  }
+
+  @override
+  String homeMustArriveBy(String day) {
+    return 'Doit arriver d’ici au $day';
+  }
+
+  @override
+  String homeTripFlies(String name, String time) {
+    return '$name décolle aujourd’hui à $time';
+  }
+
+  @override
+  String homeTripFliesOn(String name, String day, String time) {
+    return '$name décolle le $day à $time';
+  }
+
+  @override
+  String get homeNoParcelYet => 'Pas encore de colis';
+
+  @override
+  String get homeFindOne => 'En chercher';
+
+  @override
+  String get homeLookAction => 'Chercher';
+
+  @override
+  String get homeSeeAction => 'Voir';
+
+  @override
+  String get homeAgreeATime => 'Convenez d’un horaire';
+
+  @override
+  String homeTravelersFit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count voyageurs conviennent',
+      one: '1 voyageur convient',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeTravelersFitMany => 'Plusieurs voyageurs conviennent';
 }

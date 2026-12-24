@@ -384,9 +384,6 @@ class LEn extends L {
   String get homeCreateRequest => 'Send a parcel';
 
   @override
-  String get homeInProgress => 'In progress';
-
-  @override
   String get deliveriesTitle => 'Deliveries';
 
   @override
@@ -8026,7 +8023,7 @@ class LEn extends L {
 
   @override
   String homeYouLeave(String time) {
-    return 'Leaving at $time';
+    return 'Leaving today at $time';
   }
 
   @override
@@ -10006,4 +10003,58 @@ class LEn extends L {
   String codeAcceptedGive(String name) {
     return 'Now give the parcel to $name.';
   }
+
+  @override
+  String homeCardOf(int current, int total) {
+    return '$current of $total';
+  }
+
+  @override
+  String homeParcelTo(String parcel, String city) {
+    return '$parcel to $city';
+  }
+
+  @override
+  String homeMustArriveBy(String day) {
+    return 'Must arrive by $day';
+  }
+
+  @override
+  String homeTripFlies(String name, String time) {
+    return '$name flies today at $time';
+  }
+
+  @override
+  String homeTripFliesOn(String name, String day, String time) {
+    return '$name flies on $day at $time';
+  }
+
+  @override
+  String get homeNoParcelYet => 'No parcel yet';
+
+  @override
+  String get homeFindOne => 'Find one';
+
+  @override
+  String get homeLookAction => 'Look';
+
+  @override
+  String get homeSeeAction => 'See';
+
+  @override
+  String get homeAgreeATime => 'Agree a time';
+
+  @override
+  String homeTravelersFit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count travelers fit',
+      one: '1 traveler fits',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeTravelersFitMany => 'Several travelers fit';
 }

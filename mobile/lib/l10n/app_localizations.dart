@@ -777,12 +777,6 @@ abstract class L {
   /// **'Send a parcel'**
   String get homeCreateRequest;
 
-  /// No description provided for @homeInProgress.
-  ///
-  /// In en, this message translates to:
-  /// **'In progress'**
-  String get homeInProgress;
-
   /// No description provided for @deliveriesTitle.
   ///
   /// In en, this message translates to:
@@ -13715,7 +13709,7 @@ abstract class L {
   /// No description provided for @homeYouLeave.
   ///
   /// In en, this message translates to:
-  /// **'Leaving at {time}'**
+  /// **'Leaving today at {time}'**
   String homeYouLeave(String time);
 
   /// No description provided for @homeYouLeaveOn.
@@ -16633,6 +16627,78 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Now give the parcel to {name}.'**
   String codeAcceptedGive(String name);
+
+  /// No description provided for @homeCardOf.
+  ///
+  /// In en, this message translates to:
+  /// **'{current} of {total}'**
+  String homeCardOf(int current, int total);
+
+  /// No description provided for @homeParcelTo.
+  ///
+  /// In en, this message translates to:
+  /// **'{parcel} to {city}'**
+  String homeParcelTo(String parcel, String city);
+
+  /// No description provided for @homeMustArriveBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Must arrive by {day}'**
+  String homeMustArriveBy(String day);
+
+  /// No description provided for @homeTripFlies.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} flies today at {time}'**
+  String homeTripFlies(String name, String time);
+
+  /// No description provided for @homeTripFliesOn.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} flies on {day} at {time}'**
+  String homeTripFliesOn(String name, String day, String time);
+
+  /// No description provided for @homeNoParcelYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No parcel yet'**
+  String get homeNoParcelYet;
+
+  /// No description provided for @homeFindOne.
+  ///
+  /// In en, this message translates to:
+  /// **'Find one'**
+  String get homeFindOne;
+
+  /// No description provided for @homeLookAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Look'**
+  String get homeLookAction;
+
+  /// No description provided for @homeSeeAction.
+  ///
+  /// In en, this message translates to:
+  /// **'See'**
+  String get homeSeeAction;
+
+  /// No description provided for @homeAgreeATime.
+  ///
+  /// In en, this message translates to:
+  /// **'Agree a time'**
+  String get homeAgreeATime;
+
+  /// No description provided for @homeTravelersFit.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 traveler fits} other{{count} travelers fit}}'**
+  String homeTravelersFit(int count);
+
+  /// No description provided for @homeTravelersFitMany.
+  ///
+  /// In en, this message translates to:
+  /// **'Several travelers fit'**
+  String get homeTravelersFitMany;
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {
