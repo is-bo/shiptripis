@@ -3135,6 +3135,54 @@ abstract class L {
   /// **'What stood out?'**
   String get ratingTagsLabel;
 
+  /// No description provided for @ratingTagCommunication.
+  ///
+  /// In en, this message translates to:
+  /// **'Good communication'**
+  String get ratingTagCommunication;
+
+  /// No description provided for @ratingTagPunctual.
+  ///
+  /// In en, this message translates to:
+  /// **'On time'**
+  String get ratingTagPunctual;
+
+  /// No description provided for @ratingTagCarefulHandling.
+  ///
+  /// In en, this message translates to:
+  /// **'Careful with the parcel'**
+  String get ratingTagCarefulHandling;
+
+  /// No description provided for @ratingTagClearInstructions.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear instructions'**
+  String get ratingTagClearInstructions;
+
+  /// No description provided for @ratingTagFriendly.
+  ///
+  /// In en, this message translates to:
+  /// **'Friendly'**
+  String get ratingTagFriendly;
+
+  /// No description provided for @ratingTagLate.
+  ///
+  /// In en, this message translates to:
+  /// **'Late'**
+  String get ratingTagLate;
+
+  /// No description provided for @ratingTagPoorCommunication.
+  ///
+  /// In en, this message translates to:
+  /// **'Poor communication'**
+  String get ratingTagPoorCommunication;
+
+  /// No description provided for @ratingTagDamaged.
+  ///
+  /// In en, this message translates to:
+  /// **'Damaged parcel'**
+  String get ratingTagDamaged;
+
   /// No description provided for @ratingCommentLabel.
   ///
   /// In en, this message translates to:
@@ -4658,6 +4706,12 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Is this right?'**
   String get requestReviewTitle;
+
+  /// No description provided for @requestConfirmEmailFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm your email before you post this parcel. You can do it now and carry on here.'**
+  String get requestConfirmEmailFirst;
 
   /// No description provided for @requestDraftKept.
   ///

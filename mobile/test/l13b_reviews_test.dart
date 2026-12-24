@@ -14,7 +14,9 @@ import 'package:shiptrip/domain/public_discovery.dart';
 import 'package:shiptrip/features/discovery/browse_screens.dart';
 import 'package:shiptrip/features/discovery/person_screen.dart';
 import 'package:shiptrip/features/profile/ratings_screen.dart';
+import 'package:shiptrip/features/reviews/review_widgets.dart';
 import 'package:shiptrip/features/reviews/reviews_screen.dart';
+import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/discovery_harness.dart';
 import 'support/fake_api.dart';
@@ -54,6 +56,33 @@ Future<FakeBackend> _backendWith(Map<String, dynamic> page) async =>
       ..on('GET', '/api/discovery/people/p-1/reviews', FakeResponse(200, page));
 
 void main() {
+  test('every tag of the rating policy has a name in each language', () {
+    // `ratings.allowed_tags` as the server's policy seeds it.
+    const tags = [
+      'communication',
+      'punctual',
+      'careful_handling',
+      'clear_instructions',
+      'friendly',
+      'late',
+      'poor_communication',
+      'damaged',
+    ];
+    final names = {
+      for (final code in ['en', 'fr', 'ar'])
+        code: [
+          for (final tag in tags) ratingTagLabel(lookupL(Locale(code)), tag),
+        ],
+    };
+    expect(names['en']!.toSet(), hasLength(tags.length));
+    for (final (index, tag) in tags.indexed) {
+      expect(names['fr']![index], isNot(names['en']![index]), reason: tag);
+      expect(names['ar']![index], matches(RegExp('[\u0600-\u06FF]')));
+    }
+    // A tag added to the policy later is shown as the server wrote it.
+    expect(ratingTagLabel(lookupL(const Locale('fr')), 'on_time'), 'on time');
+  });
+
   group('the Reviews screen', () {
     testWidgets('shows the server summary and the reviews, never an author', (
       tester,

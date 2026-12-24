@@ -2042,6 +2042,20 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
                   const SizedBox(height: AppSpace.lg),
                 ],
 
+                // Posting needs a confirmed email. Said before the form is
+                // filled in, and again on the page that posts.
+                if ((_step == _placesStep || _step == _lastStep) &&
+                    ref.watch(accountProvider)?.isEmailVerified == false) ...[
+                  InfoNotice(
+                    message: l.requestConfirmEmailFirst,
+                    tone: StatusTone.action,
+                    icon: Icons.mark_email_unread_outlined,
+                    actionLabel: l.payoutSetupVerifyEmail,
+                    onAction: _busy ? null : () => openVerifyEmail(context),
+                  ),
+                  const SizedBox(height: AppSpace.lg),
+                ],
+
                 if (unclaimed.isNotEmpty) ...[
                   InfoNotice(
                     message: unclaimed.join('\n'),

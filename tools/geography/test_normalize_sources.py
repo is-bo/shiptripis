@@ -1001,6 +1001,39 @@ class GeoNamesCountryTests(unittest.TestCase):
         self.assertEqual(mappings[0]["relationship_type"], "served")
         self.assertTrue(mappings[0]["is_primary"])
 
+    def test_a_changed_override_reaches_a_built_manifest(self):
+        def place(source, pk, lat, lon, **metadata):
+            return {
+                "source": source, "source_id": pk, "latitude": lat, "longitude": lon,
+                "metadata": metadata,
+            }
+
+        old = {"served_locality_source_id": "1", "served_basis": "geonames_municipality_name"}
+        manifest = {
+            "places": [
+                place("geonames", "1", "50.41", "4.44"),
+                place("geonames", "2", "50.85", "4.35"),
+                place("ourairports", "10", "50.46", "4.46", **old),
+                place("ourairports", "11", "50.46", "4.46", **old),
+            ],
+            "sources": [{"name": "reviewed", "file": "reviewed.json", "sha256": "old"}],
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            reviewed = Path(directory) / "reviewed.json"
+            reviewed.write_text(json.dumps(
+                {"airport_served_overrides": {"_about": "why", "10": ["2", "ten -> two"]}}
+            ))
+            normalizer.apply_served_overrides(manifest, reviewed)
+            digest = normalizer._sha256(reviewed)
+        changed, untouched = (row["metadata"] for row in manifest["places"][2:])
+        self.assertEqual(changed, {
+            "served_locality_source_id": "2",
+            "served_basis": "reviewed_source_context_override",
+            "served_distance_km": 44.1,
+        })
+        self.assertEqual(untouched, old)
+        self.assertEqual(manifest["sources"][0]["sha256"], digest)
+
     def test_a_multi_zone_country_keeps_the_canonical_clock(self):
         manifest, _ = self.build()
         windsor = next(row for row in manifest["places"] if row["source_id"] == "6")

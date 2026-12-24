@@ -1748,6 +1748,30 @@ class LEn extends L {
   String get ratingTagsLabel => 'What stood out?';
 
   @override
+  String get ratingTagCommunication => 'Good communication';
+
+  @override
+  String get ratingTagPunctual => 'On time';
+
+  @override
+  String get ratingTagCarefulHandling => 'Careful with the parcel';
+
+  @override
+  String get ratingTagClearInstructions => 'Clear instructions';
+
+  @override
+  String get ratingTagFriendly => 'Friendly';
+
+  @override
+  String get ratingTagLate => 'Late';
+
+  @override
+  String get ratingTagPoorCommunication => 'Poor communication';
+
+  @override
+  String get ratingTagDamaged => 'Damaged parcel';
+
+  @override
   String get ratingCommentLabel => 'Anything else? (optional)';
 
   @override
@@ -2639,6 +2663,10 @@ class LEn extends L {
 
   @override
   String get requestReviewTitle => 'Is this right?';
+
+  @override
+  String get requestConfirmEmailFirst =>
+      'Confirm your email before you post this parcel. You can do it now and carry on here.';
 
   @override
   String get requestDraftKept => 'We kept what you entered last time.';

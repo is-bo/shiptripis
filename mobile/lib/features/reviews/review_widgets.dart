@@ -76,9 +76,21 @@ class ReviewStars extends StatelessWidget {
   }
 }
 
-/// The tags of a review, as the server wrote them. The vocabulary is server
-/// policy, so it is shown as given rather than mapped through a local table
-/// that would drift.
+/// A review tag in the person's language. The vocabulary is server policy, so
+/// a tag this app does not know yet is shown as the server wrote it.
+String ratingTagLabel(L l, String tag) => switch (tag) {
+  'communication' => l.ratingTagCommunication,
+  'punctual' => l.ratingTagPunctual,
+  'careful_handling' => l.ratingTagCarefulHandling,
+  'clear_instructions' => l.ratingTagClearInstructions,
+  'friendly' => l.ratingTagFriendly,
+  'late' => l.ratingTagLate,
+  'poor_communication' => l.ratingTagPoorCommunication,
+  'damaged' => l.ratingTagDamaged,
+  _ => tag.replaceAll('_', ' '),
+};
+
+/// The tags of a review.
 class ReviewTags extends StatelessWidget {
   const ReviewTags({required this.tags, super.key});
 
@@ -103,7 +115,7 @@ class ReviewTags extends StatelessWidget {
               borderRadius: AppRadius.rPill,
             ),
             child: Text(
-              tag.replaceAll('_', ' '),
+              ratingTagLabel(L.of(context), tag),
               style: text.labelSmall?.copyWith(color: c.onNeutralSoft),
             ),
           ),

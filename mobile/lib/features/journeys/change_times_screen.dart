@@ -25,11 +25,13 @@ import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/deal.dart' show DealCounterparty;
 import '../../domain/journey.dart';
+import '../../domain/progress.dart';
 import '../../domain/schedule_change.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/traveler_candidate_card.dart' show travelerInitial;
 import 'journey_labels.dart';
 import 'journey_route_steps.dart' show pickJourneyDateTime;
+import 'progress_actions.dart' show progressStepLabel;
 import 'schedule_change_widgets.dart';
 
 class ChangeTimesScreen extends ConsumerStatefulWidget {
@@ -58,13 +60,20 @@ class _ChangeTimesScreenState extends ConsumerState<ChangeTimesScreen> {
     super.dispose();
   }
 
-  void _seed(Journey journey) {
-    if (_seeded) return;
-    _seeded = true;
+  /// Starts from the times in force. A time already reported as done goes back
+  /// to them whenever it is learned, so a pick made before that is dropped.
+  void _seed(Journey journey, JourneyProgress? progress) {
     for (final leg in journey.legs) {
-      if (leg.departAt != null) _depart[leg.id] = leg.departAt!;
-      if (leg.arriveAt != null) _arrive[leg.id] = leg.arriveAt!;
+      if (leg.departAt != null &&
+          (!_seeded || _isDone(progress, leg, ProgressKind.departed))) {
+        _depart[leg.id] = leg.departAt!;
+      }
+      if (leg.arriveAt != null &&
+          (!_seeded || _isDone(progress, leg, ProgressKind.arrived))) {
+        _arrive[leg.id] = leg.arriveAt!;
+      }
     }
+    _seeded = true;
   }
 
   /// The legs whose picked time differs from the one in force. Minutes, not
@@ -122,6 +131,8 @@ class _ChangeTimesScreenState extends ConsumerState<ChangeTimesScreen> {
             scheduleFailureMessage(l, error) ??
             describeFailure(context, error).body,
       );
+      // The trip may have moved on since the times were shown.
+      ref.invalidate(journeyProgressProvider(journey.id));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -168,6 +179,7 @@ class _ChangeTimesScreenState extends ConsumerState<ChangeTimesScreen> {
       });
       ref.invalidate(journeyDetailProvider(journey.id));
       ref.invalidate(journeyScheduleChangesProvider(journey.id));
+      ref.invalidate(journeyProgressProvider(journey.id));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -177,8 +189,12 @@ class _ChangeTimesScreenState extends ConsumerState<ChangeTimesScreen> {
   Widget build(BuildContext context) {
     final l = L.of(context);
     final journey = ref.watch(journeyDetailProvider(widget.journeyId));
-    final data = journey.value;
-    if (data != null) _seed(data);
+    // What was reported decides which times are still open, so the form waits
+    // for it. If it cannot be read, every time stays open and the server decides.
+    final progress = ref.watch(journeyProgressProvider(widget.journeyId));
+    final ready = progress.hasValue || progress.hasError;
+    final data = ready ? journey.value : null;
+    if (data != null) _seed(data, progress.value);
     final reviewing = _preview != null;
 
     return PopScope(
@@ -196,7 +212,7 @@ class _ChangeTimesScreenState extends ConsumerState<ChangeTimesScreen> {
           showTitle: !reviewing,
         ),
         body: AsyncView<Journey>(
-          value: journey,
+          value: ready ? journey : const AsyncLoading(),
           onRetry: () =>
               ref.invalidate(journeyDetailProvider(widget.journeyId)),
           loading: () => ListView(
@@ -214,6 +230,7 @@ class _ChangeTimesScreenState extends ConsumerState<ChangeTimesScreen> {
                 )
               : _Edit(
                   journey: j,
+                  progress: progress.value,
                   depart: _depart,
                   arrive: _arrive,
                   changedLegIds: {for (final leg in _changed(j)) leg.legId},
@@ -256,9 +273,25 @@ class _ChangeTimesScreenState extends ConsumerState<ChangeTimesScreen> {
   }
 }
 
+ProgressReport? _report(
+  JourneyProgress? progress,
+  JourneyLeg leg,
+  ProgressKind kind,
+) => progress?.legs
+    .where((row) => row.legId == leg.id)
+    .firstOrNull
+    ?.liveReport(kind);
+
+/// The server keeps the departure of a leg reported departed, and both times
+/// of a leg reported arrived.
+bool _isDone(JourneyProgress? progress, JourneyLeg leg, ProgressKind kind) =>
+    _report(progress, leg, kind) != null ||
+    _report(progress, leg, ProgressKind.arrived) != null;
+
 class _Edit extends StatelessWidget {
   const _Edit({
     required this.journey,
+    required this.progress,
     required this.depart,
     required this.arrive,
     required this.changedLegIds,
@@ -267,6 +300,7 @@ class _Edit extends StatelessWidget {
   });
 
   final Journey journey;
+  final JourneyProgress? progress;
   final Map<int, DateTime> depart;
   final Map<int, DateTime> arrive;
   final Set<int> changedLegIds;
@@ -291,6 +325,7 @@ class _Edit extends StatelessWidget {
         for (final leg in journey.legs) ...[
           _LegEditor(
             leg: leg,
+            progress: progress,
             depart: depart[leg.id],
             arrive: arrive[leg.id],
             changed: changedLegIds.contains(leg.id),
@@ -308,6 +343,7 @@ class _Edit extends StatelessWidget {
 class _LegEditor extends StatelessWidget {
   const _LegEditor({
     required this.leg,
+    required this.progress,
     required this.depart,
     required this.arrive,
     required this.changed,
@@ -316,6 +352,7 @@ class _LegEditor extends StatelessWidget {
   });
 
   final JourneyLeg leg;
+  final JourneyProgress? progress;
   final DateTime? depart;
   final DateTime? arrive;
   final bool changed;
@@ -332,15 +369,24 @@ class _LegEditor extends StatelessWidget {
     Widget row(
       String label,
       DateTime? value,
-      VoidCallback onTap, {
+      VoidCallback onPick, {
+      required ProgressKind kind,
       String? zone,
     }) {
+      final done = _isDone(progress, leg, kind);
+      final onTap = done ? null : onPick;
       final shown = value == null
           ? '—'
           : LocaleFormats.dateTime(locale, value, zone: zone);
       return Semantics(
-        button: true,
-        label: '$label, $shown',
+        button: !done,
+        // The tick, in words.
+        label: [
+          label,
+          if (_report(progress, leg, kind) != null)
+            progressStepLabel(l, leg.mode, kind),
+          shown,
+        ].join(', '),
         onTap: onTap,
         child: ExcludeSemantics(
           child: InkWell(
@@ -365,7 +411,10 @@ class _LegEditor extends StatelessWidget {
                       ],
                     ),
                   ),
-                  Icon(Icons.edit_calendar_outlined, color: c.textTertiary),
+                  Icon(
+                    done ? Icons.check_rounded : Icons.edit_calendar_outlined,
+                    color: c.textTertiary,
+                  ),
                 ],
               ),
             ),
@@ -391,6 +440,7 @@ class _LegEditor extends StatelessWidget {
             l.scheduleDeparture,
             depart,
             onPickDepart,
+            kind: ProgressKind.departed,
             zone: leg.originPlace?.timeZone,
           ),
           Divider(height: 1, color: c.hairline),
@@ -398,6 +448,7 @@ class _LegEditor extends StatelessWidget {
             l.scheduleArrival,
             arrive,
             onPickArrive,
+            kind: ProgressKind.arrived,
             zone: leg.destinationPlace?.timeZone,
           ),
         ],

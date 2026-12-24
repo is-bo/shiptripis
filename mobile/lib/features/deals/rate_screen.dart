@@ -30,6 +30,7 @@ import '../../domain/deal.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/next_step.dart';
 import '../common/traveler_candidate_card.dart';
+import '../reviews/review_widgets.dart' show ratingTagLabel;
 
 class RateScreen extends ConsumerStatefulWidget {
   const RateScreen({required this.dealId, this.score, super.key});
@@ -191,11 +192,9 @@ class _RateScreenState extends ConsumerState<RateScreen> {
                     spacing: AppSpace.sm,
                     runSpacing: AppSpace.sm,
                     children: [
-                      // Server-supplied vocabulary, rendered as sent. A local
-                      // translation table would silently drift from policy.
                       for (final tag in ratings.allowedTags)
                         _TagChip(
-                          label: tag.replaceAll('_', ' '),
+                          label: ratingTagLabel(l, tag),
                           selected: _tags.contains(tag),
                           onTap: () => setState(() {
                             if (!_tags.remove(tag)) _tags.add(tag);

@@ -50,6 +50,7 @@ import 'package:shiptrip/design/tokens.dart';
 import 'package:shiptrip/domain/canonical_place.dart';
 import 'package:shiptrip/domain/delivery_request.dart';
 import 'package:shiptrip/domain/parcel_catalogue.dart';
+import 'package:shiptrip/features/auth/verify_email_screen.dart';
 import 'package:shiptrip/features/requests/product_editor.dart';
 import 'package:shiptrip/features/requests/request_create_screen.dart';
 import 'package:shiptrip/features/requests/request_form_parts.dart';
@@ -144,16 +145,26 @@ class _FormHarness {
   final places = <CanonicalPlace>[_paris, _algiers];
 
   late final ProviderContainer container;
+  bool emailConfirmed = true;
 
   Future<void> pump(
     WidgetTester tester, {
     Locale locale = const Locale('en'),
     bool restoringPhoto = false,
+    bool emailConfirmed = true,
 
     /// Opens on the size page with everything before it answered.
     List<ProductDraft>? sizeOf,
   }) async {
-    backend.on('GET', '/api/me', FakeResponse(200, meFixture()));
+    this.emailConfirmed = emailConfirmed;
+    backend.handle(
+      'GET',
+      '/api/me',
+      (_) => FakeResponse(200, {
+        ...meFixture(),
+        'is_email_verified': this.emailConfirmed,
+      }),
+    );
     backend.on('GET', _categoriesPath, FakeResponse(200, testParcelCategories));
     final tokens = FakeTokenStore(storage: storage);
     container = ProviderContainer(
@@ -213,6 +224,11 @@ class _FormHarness {
                     builder: (_, _) => const RequestCreateScreen(),
                   ),
                 ],
+              ),
+              GoRoute(
+                path: '/auth/verify-email',
+                name: Routes.verifyEmail,
+                builder: (_, _) => const VerifyEmailScreen(email: ''),
               ),
               GoRoute(
                 path: '/location/pick',
@@ -421,6 +437,35 @@ const _phone = [
 
 void main() {
   // -------------------------------------------------------------------------
+  testWidgets('an unconfirmed email is said on the first page, and goes away '
+      'once confirmed', (tester) async {
+    final harness = _FormHarness(
+      FakeBackend()
+        ..on('POST', '/api/auth/verify-email', const FakeResponse(204)),
+    );
+    await harness.pump(tester, emailConfirmed: false);
+    final l = harness.l(tester);
+    expect(find.text(l.requestConfirmEmailFirst), findsOneWidget);
+
+    await tester.tap(find.text(l.payoutSetupVerifyEmail));
+    await tester.pumpAndSettle();
+    expect(find.byType(VerifyEmailScreen), findsOneWidget);
+    harness.emailConfirmed = true;
+    await tester.enterText(find.byType(TextField).first, '123456');
+    await tester.tap(find.text(l.actionConfirm));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(VerifyEmailScreen), findsNothing);
+    expect(find.byType(RequestCreateScreen), findsOneWidget);
+    expect(find.text(l.requestConfirmEmailFirst), findsNothing);
+  });
+
+  testWidgets('a confirmed member is not told to confirm', (tester) async {
+    final harness = _FormHarness(FakeBackend());
+    await harness.pump(tester);
+    expect(find.text(harness.l(tester).requestConfirmEmailFirst), findsNothing);
+  });
+
   group('a required field blocks its own step', () {
     testWidgets('an untouched form is not already shouting', (tester) async {
       final harness = _FormHarness(FakeBackend());

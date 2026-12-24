@@ -1768,6 +1768,30 @@ class LFr extends L {
   String get ratingTagsLabel => 'Qu’avez-vous retenu ?';
 
   @override
+  String get ratingTagCommunication => 'Bonne communication';
+
+  @override
+  String get ratingTagPunctual => 'À l’heure';
+
+  @override
+  String get ratingTagCarefulHandling => 'Colis traité avec soin';
+
+  @override
+  String get ratingTagClearInstructions => 'Consignes claires';
+
+  @override
+  String get ratingTagFriendly => 'Sympathique';
+
+  @override
+  String get ratingTagLate => 'En retard';
+
+  @override
+  String get ratingTagPoorCommunication => 'Communication difficile';
+
+  @override
+  String get ratingTagDamaged => 'Colis endommagé';
+
+  @override
   String get ratingCommentLabel => 'Autre chose ? (facultatif)';
 
   @override
@@ -2668,6 +2692,10 @@ class LFr extends L {
 
   @override
   String get requestReviewTitle => 'Tout est correct ?';
+
+  @override
+  String get requestConfirmEmailFirst =>
+      'Confirmez votre adresse e-mail avant de publier ce colis. Vous pouvez le faire maintenant, puis continuer ici.';
 
   @override
   String get requestDraftKept =>

@@ -2169,6 +2169,10 @@
       "2800866",
       "Brussels Airport (municipality Zaventem) -> Brussels"
     ],
+    "2157": [
+      "2800866",
+      "Brussels South Charleroi (municipality Charleroi) -> Brussels, the city its passengers fly to"
+    ],
     "4309": [
       "2524881",
       "Crotone Sant'Anna (municipality Isola di Capo Rizzuto) -> Crotone"
@@ -2182,8 +2186,8 @@
       "Milano Linate (municipality Segrate) -> Milan"
     ],
     "4341": [
-      "3182164",
-      "Bergamo Orio al Serio (municipality Orio al Serio) -> Bergamo"
+      "3173435",
+      "Bergamo Orio al Serio (municipality Orio al Serio) -> Milan, the city its passengers fly to"
     ],
     "4342": [
       "3165524",
