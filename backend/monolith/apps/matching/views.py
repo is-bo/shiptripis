@@ -290,6 +290,71 @@ class OfferListView(APIView):
         )
 
 
+def decline_offer(*, offer_id: int, actor) -> tuple[Match, Offer] | Response:
+    """Counterparty declines a pending offer; returns `(match, offer)` or an error Response."""
+
+    with transaction.atomic():
+        initial_offer = get_object_or_404(Offer, pk=offer_id)
+        match = get_object_or_404(
+            Match.objects.select_for_update(no_key=True), pk=initial_offer.match_id
+        )
+        offer = get_object_or_404(
+            Offer.objects.select_for_update(no_key=True), pk=initial_offer.pk
+        )
+        if not _is_party(match, actor.id):
+            return _domain_error(
+                code="not_authorized",
+                detail="Only a party to this match may decline its offer.",
+                status_code=http.HTTP_403_FORBIDDEN,
+            )
+        if offer.proposer_id == actor.id:
+            return _domain_error(
+                code="not_authorized",
+                detail="Cannot decline your own offer; withdraw instead.",
+                status_code=http.HTTP_403_FORBIDDEN,
+            )
+        if deadline_passed(offer, at=timezone.now()):
+            return _offer_expired_response(offer)
+        if offer.status != Offer.Status.PENDING:
+            return _domain_error(
+                code="offer_not_pending",
+                detail="The offer is no longer pending.",
+                status_code=http.HTTP_409_CONFLICT,
+                offer_status=offer.status,
+            )
+
+        offer.status = Offer.Status.DECLINED
+        offer.responded_at = timezone.now()
+        offer.save(update_fields=["status", "responded_at", "updated_at"])
+        if offer.economics_version == Offer.EconomicsVersion.V1_EUR:
+            # A declined and a withdrawn negotiation are the same
+            # user-visible outcome, so both terminate the Match as
+            # CANCELLED. EXPIRED is reserved for system-driven endings
+            # (superseded by a competing acceptance, reservation lapse).
+            # Who ended it stays recorded on the MatchEvent and the Offer.
+            match.status = Match.Status.CANCELLED
+            match.save(update_fields=["status", "updated_at"])
+        MatchEvent.objects.create(
+            match=match,
+            offer=offer,
+            actor=actor,
+            kind=MatchEvent.Kind.OFFER_DECLINED,
+            payload={},
+        )
+        redis_bus.publish_after_commit(
+            channels.OFFER_UPDATED,
+            {
+                **match_resources(match),
+                "offer_id": offer.id,
+                "status": "declined",
+                "recipient_id": offer.proposer_id,
+            },
+            targets=[offer.proposer_id],
+            actor_id=actor.id,
+        )
+        return match, offer
+
+
 class OfferDeclineView(APIView):
     """Counterparty declines a pending offer.
 
@@ -300,66 +365,10 @@ class OfferDeclineView(APIView):
     permission_classes = (IsAuthenticated,)
 
     def post(self, request: Request, pk: int) -> Response:
-        with transaction.atomic():
-            initial_offer = get_object_or_404(Offer, pk=pk)
-            match = get_object_or_404(
-                Match.objects.select_for_update(no_key=True), pk=initial_offer.match_id
-            )
-            offer = get_object_or_404(
-                Offer.objects.select_for_update(no_key=True), pk=initial_offer.pk
-            )
-            if not _is_party(match, request.user.id):
-                return _domain_error(
-                    code="not_authorized",
-                    detail="Only a party to this match may decline its offer.",
-                    status_code=http.HTTP_403_FORBIDDEN,
-                )
-            if offer.proposer_id == request.user.id:
-                return _domain_error(
-                    code="not_authorized",
-                    detail="Cannot decline your own offer; withdraw instead.",
-                    status_code=http.HTTP_403_FORBIDDEN,
-                )
-            if deadline_passed(offer, at=timezone.now()):
-                return _offer_expired_response(offer)
-            if offer.status != Offer.Status.PENDING:
-                return _domain_error(
-                    code="offer_not_pending",
-                    detail="The offer is no longer pending.",
-                    status_code=http.HTTP_409_CONFLICT,
-                    offer_status=offer.status,
-                )
-
-            offer.status = Offer.Status.DECLINED
-            offer.responded_at = timezone.now()
-            offer.save(update_fields=["status", "responded_at", "updated_at"])
-            if offer.economics_version == Offer.EconomicsVersion.V1_EUR:
-                # A declined and a withdrawn negotiation are the same
-                # user-visible outcome, so both terminate the Match as
-                # CANCELLED. EXPIRED is reserved for system-driven endings
-                # (superseded by a competing acceptance, reservation lapse).
-                # Who ended it stays recorded on the MatchEvent and the Offer.
-                match.status = Match.Status.CANCELLED
-                match.save(update_fields=["status", "updated_at"])
-            MatchEvent.objects.create(
-                match=match,
-                offer=offer,
-                actor=request.user,
-                kind=MatchEvent.Kind.OFFER_DECLINED,
-                payload={},
-            )
-            redis_bus.publish_after_commit(
-                channels.OFFER_UPDATED,
-                {
-                    **match_resources(match),
-                    "offer_id": offer.id,
-                    "status": "declined",
-                    "recipient_id": offer.proposer_id,
-                },
-                targets=[offer.proposer_id],
-                actor_id=request.user.id,
-            )
-
+        result = decline_offer(offer_id=pk, actor=request.user)
+        if isinstance(result, Response):
+            return result
+        match, offer = result
         return Response(
             OfferSerializer(offer, context={"request": request, "match": match}).data
         )

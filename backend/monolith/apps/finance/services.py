@@ -1553,8 +1553,17 @@ def _checkout_step(
         order = locked.order
         if guest_link is not None:
             guest_link = _recheck_guest_link(order=order, link_id=guest_link.pk)
+            from apps.accounts.deletion import lock_member
+
+            owner = lock_member(order.owner_id)
+            if owner is not None and owner.deletion_confirmed_at is not None:
+                raise GuestLinkInvalid("This payment link is not valid.")
         elif actor_id is None or order.owner_id != actor_id:
             raise NotAuthorized("Only the owner may pay this obligation.")
+        else:
+            from apps.accounts.deletion import refuse_leaving
+
+            refuse_leaving(order.owner_id)
         if (
             order.purpose == PaymentOrder.Purpose.POSTING_DEPOSIT
             and order.is_collectable
@@ -1679,7 +1688,7 @@ class CheckoutDecision:
     state: str
     action: str = "open"
     attempt: PaymentAttempt | None = None
-    refusal: FinanceError | ProviderError | None = None
+    refusal: Exception | None = None
 
     @property
     def resume_provider(self) -> str | None:
@@ -1723,6 +1732,16 @@ def checkout_gate(facts: CheckoutFacts) -> CheckoutDecision:
         return CheckoutDecision(
             "inactive", refusal=GuestLinkInvalid("This payment link is not valid.")
         )
+    if getattr(order.owner, "deletion_confirmed_at", None) is not None:
+        if guest:
+            refusal: Exception = GuestLinkInvalid("This payment link is not valid.")
+        else:
+            from rest_framework.exceptions import PermissionDenied
+
+            from apps.accounts.permissions import ACCOUNT_DELETION_RESTRICTED_MESSAGE
+
+            refusal = PermissionDenied(detail=ACCOUNT_DELETION_RESTRICTED_MESSAGE)
+        return CheckoutDecision("inactive", refusal=refusal)
     if facts.provider is not None and facts.provider not in facts.available:
         return CheckoutDecision(
             "ready", refusal=ProviderDisabled("This payment method is not available.")
@@ -4207,6 +4226,9 @@ def create_guest_link(
         order = _order_for_update(order_id)
         if order.owner_id != actor_id:
             raise NotAuthorized("Only the order owner may invite someone to pay.")
+        from apps.accounts.deletion import refuse_leaving
+
+        refuse_leaving(order.owner_id)
         if not order.is_collectable:
             raise OrderNotCollectable(
                 "This obligation is no longer collecting payment.",
@@ -4281,7 +4303,7 @@ def find_guest_link(token: str) -> GuestPaymentLink | None:
     if not token or len(token) > 512:
         return None
     return (
-        GuestPaymentLink.objects.select_related("order")
+        GuestPaymentLink.objects.select_related("order", "order__owner")
         .filter(token_hash=hash_guest_token(token))
         .first()
     )

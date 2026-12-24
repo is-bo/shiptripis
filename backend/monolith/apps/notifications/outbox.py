@@ -957,6 +957,19 @@ def _build_document(message: OutboundMessage) -> EmailDocument:
                     "If you did not make this change, contact Wassla support immediately."
                 ),
             )
+        if context.get("event") == "account_deleted":
+            return EmailDocument(
+                subject=_("Your Wassla account is deleted"),
+                preheader=_("Your Wassla account is deleted."),
+                eyebrow=_("Account"),
+                heading=_("Your Wassla account is deleted"),
+                paragraphs=(
+                    _(
+                        "Your Wassla account is deleted. If you did not ask for this, contact support."
+                    ),
+                ),
+                facts=_facts({}, (_("Reference"), str(context.get("reference", "")))),
+            )
         password_reset = context.get("event") == "password_reset_completed"
         return EmailDocument(
             subject=_("Wassla security notice"),

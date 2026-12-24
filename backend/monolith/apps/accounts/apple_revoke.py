@@ -16,11 +16,11 @@ refused before anything is revoked. That token comes straight from Apple over
 TLS, in answer to a call this server authenticated, so its issuer, audience
 and subject are read without fetching Apple's keys (OpenID Connect Core 3.1.3.7).
 
-`revoke_with_authorization_code` raises `AppleRevokeUnavailable` when the key
-is not configured here, Apple refuses this server's own credentials, or Apple
-cannot be reached (503), and `AppleRevokeRefused` when Apple refuses the code
-(it expired, was used, or was issued to another app) or the code is another
-Apple ID's. No message carries a code, a token or the key.
+`exchange_authorization_code` and `revoke_token` raise `AppleRevokeUnavailable`
+when the key is not configured here, Apple refuses this server's own
+credentials, or Apple cannot be reached (503), and `AppleRevokeRefused` when
+Apple refuses the code (it expired, was used, or was issued to another app) or
+the code is another Apple ID's. No message carries a code, a token or the key.
 """
 
 from __future__ import annotations
@@ -120,23 +120,21 @@ def _subject_of(id_token: object) -> str:
     return subject if isinstance(subject, str) else ""
 
 
-def revoke_with_authorization_code(code: str, *, apple_subject: str) -> None:
-    """Exchange ``code`` for a refresh token and revoke it.
-
-    ``apple_subject`` is the Apple ID the account signs in with; a code issued
-    to any other Apple ID is refused.
-    """
-
+def _credentials() -> dict[str, str]:
     if not is_configured():
         raise AppleRevokeUnavailable("Revoking Sign in with Apple is not configured.")
     try:
         secret = client_secret()
     except (jwt.PyJWTError, ValueError, TypeError) as exc:
         raise AppleRevokeUnavailable("The Sign in with Apple key is not usable.") from exc
-    base = {"client_id": _client_id(), "client_secret": secret}
+    return {"client_id": _client_id(), "client_secret": secret}
+
+
+def exchange_authorization_code(code: str, *, apple_subject: str) -> tuple[str, str]:
+    """Exchange ``code`` for ``(token, token_type_hint)``, checking ``apple_subject``."""
 
     exchanged = _post(
-        TOKEN_URL, {**base, "code": code, "grant_type": "authorization_code"}
+        TOKEN_URL, {**_credentials(), "code": code, "grant_type": "authorization_code"}
     )
     if exchanged.status_code == 400:
         if _error_of(exchanged) == "invalid_client":
@@ -158,7 +156,15 @@ def revoke_with_authorization_code(code: str, *, apple_subject: str) -> None:
         token, hint = body.get("access_token"), "access_token"
     if not isinstance(token, str) or not token:
         raise AppleRevokeUnavailable("Apple's answer carried no token.")
+    return token, hint
 
-    revoked = _post(REVOKE_URL, {**base, "token": token, "token_type_hint": hint})
+
+def revoke_token(token: str, *, token_type_hint: str = "refresh_token") -> None:
+    """Revoke an Apple token previously obtained from `exchange_authorization_code`."""
+
+    revoked = _post(
+        REVOKE_URL,
+        {**_credentials(), "token": token, "token_type_hint": token_type_hint},
+    )
     if revoked.status_code != 200:
         raise AppleRevokeUnavailable("Apple did not confirm the revocation.")

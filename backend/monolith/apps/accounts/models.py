@@ -44,6 +44,10 @@ class User(AbstractUser):
     #: When the member deleted their account (`apps.accounts.deletion`). The
     #: row stays, emptied, because deliveries and payments point at it.
     deleted_at = models.DateTimeField(null=True, blank=True)
+    #: When the member (or staff on their written request) confirmed account
+    #: deletion (`apps.accounts.deletion`). Set = the account is limited until
+    #: the last open obligation finishes and the account erases itself.
+    deletion_confirmed_at = models.DateTimeField(null=True, blank=True)
     #: How many times every sign-in of the account was ended at once
     #: (`apps.accounts.sessions.end_all_sessions`). A sign-in is issued only
     #: while the count is still the one its credentials were checked under.
@@ -467,12 +471,14 @@ def new_deletion_reference() -> str:
 
 
 class AccountDeletionRequest(models.Model):
-    """A member asked to delete their account while a blocker still stands.
+    """One record of an account deletion, open while blockers stand and completed on erasure.
 
     It keeps the reference the app and the console show, and the blockers as
     they were last seen; `apps.accounts.deletion` refreshes them on every
-    repeat and completes the row in the transaction that erases the account.
-    A deletion with no prior request creates no row.
+    repeat and completes the row in the transaction that erases the account
+    (creating one if none was open). On completion it may hold the encrypted
+    accounting name (`retained_name_sealed`) and, for a banned account, the
+    keyed email fingerprint (`banned_email_hash`) kept for 3 years.
     """
 
     class Status(models.TextChoices):
@@ -492,6 +498,17 @@ class AccountDeletionRequest(models.Model):
     )
     #: The blocker codes (`apps.accounts.deletion.BLOCKERS`) last seen.
     blockers = models.JSONField(default=list)
+    #: Sealed Sign in with Apple token awaiting final revocation at erasure
+    #: (`apps.notifications.secrets.seal`). Never logged or exposed.
+    apple_token_sealed = models.TextField(blank=True, default="")
+    #: Full name kept for Finance when the deleted member paid or was paid,
+    #: encrypted with `apps.finance.sensitive_data.encrypt` bound to `reference`.
+    retained_name_sealed = models.TextField(blank=True, default="")
+    #: Keyed HMAC of the normalized email when a banned account is erased;
+    #: blocks re-registration for 3 years and is cleared by hourly retention.
+    banned_email_hash = models.CharField(
+        max_length=64, blank=True, default="", db_index=True
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     completed_at = models.DateTimeField(null=True, blank=True)

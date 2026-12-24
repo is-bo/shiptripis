@@ -87,8 +87,31 @@ def register_interest(*, traveler, request_id: int, journey_id: int):
 
     with transaction.atomic():
         # One traveler's signals are serialised so the daily cap cannot be
-        # overrun by two taps landing together.
-        get_user_model().objects.select_for_update(no_key=True).filter(pk=traveler.pk).first()
+        # overrun by two taps landing together; lock both parties in pk order
+        # so deletion cannot race with creating the signal.
+        locked_users = {
+            u.pk: u
+            for u in get_user_model()
+            .objects.select_for_update(no_key=True)
+            .filter(pk__in={traveler.pk, delivery_request.sender_id})
+            .order_by("pk")
+        }
+        locked_traveler = locked_users.get(traveler.pk)
+        locked_sender = locked_users.get(delivery_request.sender_id)
+        if locked_traveler is not None and locked_traveler.deletion_confirmed_at is not None:
+            from rest_framework.exceptions import PermissionDenied
+
+            from apps.accounts.permissions import ACCOUNT_DELETION_RESTRICTED_MESSAGE
+
+            raise PermissionDenied(detail=ACCOUNT_DELETION_RESTRICTED_MESSAGE)
+        if (
+            locked_sender is None
+            or not locked_sender.is_active
+            or locked_sender.deletion_confirmed_at is not None
+        ):
+            raise DiscoveryError(
+                "request_not_found", "This request is no longer open.", status=404
+            )
         existing = TravelerInterest.objects.filter(
             delivery_request_id=delivery_request.pk, journey_id=journey_id
         ).first()

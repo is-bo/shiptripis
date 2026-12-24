@@ -130,7 +130,7 @@ Items are shown only if the staff member can open the page the item links to. Ra
 | Reported chat messages | Messages with an open report | Today, then Urgent after 24 hours |
 | Reported listings | Profiles, trips or requests with an open report | Today, then Urgent after 24 hours |
 | Paid parcels awaiting approval | Fully paid requests requiring a category review, excluding your own requests | Always Urgent |
-| Account deletion requests | Open requests for account deletion | Today, then Urgent after 24 hours |
+| Account deletion requests | Open requests for account deletion | Today, then Urgent after 25 days |
 | Payout methods awaiting approval | DZD payout methods waiting for review | Today; Urgent after 48 hours |
 | Payout identity checks assigned to you | Open checks assigned to this person | Today; Urgent after 48 hours |
 | Payments needing finance review | Payment attempts needing attention (unapplied captures, amount or currency anomalies) | Always Urgent |
@@ -157,14 +157,14 @@ Under Administration, open Work emails and choose **New work right away, and a d
 ## How does search and filtering work in the console lists?
 - Each list has a search box (max 200 characters) and a state filter. Lists show 50 rows per page.
 - Searches match: People by name or email; Tickets by traveler name, email or flight number; Trips by traveler name or email; Parcels by sender email or tracking number; Deliveries by sender or traveler email or tracking number; Disputes by dispute reference, party emails or tracking number; Payments by order reference, payer email, guest email, provider reference or tracking number; Refunds, Payouts by tracking number; Problems by participant email or tracking number; Audit log by action, record type, record id, reason, reference or actor email; Jobs by key, error code or result; Email by message key, kind or number.
-- People filter: Active or Restricted (disabled or banned). Disputes have an "attention" filter (active disputes only). Payments, Payouts, Refunds, Problems, Jobs have an attention view of what needs a person.
+- People filter: Active, Restricted (disabled or banned), or Asked to leave (accounts Being deleted and older open deletion requests). Disputes have an "attention" filter (active disputes only). Payments, Payouts, Refunds, Problems, Jobs have an attention view of what needs a person.
 <!-- src: backend/monolith/apps/admin_panel/console_views.py, console_problems.py -->
 
 ## What does the Person profile show?
 Tabs appear only if the role may read that data: Overview; Identity (view_users, view_kyc, review_payout_profiles or attest_payout_identity); Activity (Sending · Parcels, Carrying · Trips, Requests to carry); Deliveries (view_deals); Payments (view_payment_orders or attempts); Payouts (view_payouts, view_finance_summary or review_payout_profiles); Trust & support (disputes, ratings, notifications); Discovery (view_users); Audit (view_audit_log). Lists load separately, with 20 rows per page. Deliveries can be filtered by sending or carrying role and state.
-- Header shows the member's profile photo in place of their initials when they have one, account state (Active, Banned, Sign-in disabled), ID state (ID approved, ID waiting for review, ID rejected, ID expired, No ID submitted) and staff role if any. The Overview's Account card has a "Profile photo" line: Shown to everyone, Not shown while the account is restricted, Removed by Wassla (when, by whom, the reason), or None.
-- Header actions: "Review payout method", "Review ID", "Remove photo" (moderate_profile_photos: Trust, Super), "Ban account" or "Restore account" (Super only).
-- No payout account number, ID image or chat content is on this page. Ratings appear only once the product's blind rule has revealed them.
+- Header shows the member's profile photo in place of their initials when they have one, account state (Active, Being deleted, Asked to leave, Banned, Sign-in disabled, Deleted), ID state (ID approved, ID waiting for review, ID rejected, ID expired, No ID submitted) and staff role if any. The Overview's Account card has a "Profile photo" line: Shown to everyone, Not shown while the account is restricted, Removed by Wassla (when, by whom, the reason), or None.
+- Header actions: "Review payout method", "Review ID", "Remove photo" (moderate_profile_photos: Trust, Super), "Ban account" or "Restore account" (Super only), "Delete account" (Super only, hidden once Being deleted or Deleted).
+- No payout account number, ID image or chat content is on this page. Ratings appear only once the product's blind rule has revealed them. On the Payments tab of a deleted account with payment history, Finance (`view_payout_sensitive`) can reveal "Name kept for the accounts" with a required reason (audited); staff without that capability see nothing.
 - Discovery tab: public profile state (Visible, Hidden by staff, Turned off by the member, Never set up). "Hide profile" / "Show profile again" needs manage_users (Super) and a reason (max 500); the member is not shown the reason. Hiding overrides their choice until lifted.
 <!-- src: backend/monolith/apps/admin_panel/console_people.py, console_discovery.py, people_links.py -->
 

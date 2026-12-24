@@ -34,7 +34,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle, ScopedRateThrottle
 from rest_framework.views import APIView
 from apps.admin_panel import staff_actions
-from apps.accounts.permissions import TermsAcceptedToWrite
+from apps.accounts.permissions import AccountNotLeavingToWrite, TermsAcceptedToWrite
 from apps.accounts.terms import accept_for_guest
 from apps.admin_panel.staff_api import StaffAPIView
 
@@ -278,7 +278,7 @@ class PaymentOrderDetailView(APIView):
 class PaymentCheckoutView(APIView):
     """Open a hosted checkout for an obligation the caller owns."""
 
-    permission_classes = (IsAuthenticated, TermsAcceptedToWrite)
+    permission_classes = (IsAuthenticated, AccountNotLeavingToWrite, TermsAcceptedToWrite)
     throttle_classes = (ScopedRateThrottle,)
     throttle_scope = "payment_checkout"
 
@@ -347,7 +347,7 @@ class GuestLinkCreateView(APIView):
     relative is already holding.
     """
 
-    permission_classes = (IsAuthenticated,)
+    permission_classes = (IsAuthenticated, AccountNotLeavingToWrite)
     throttle_classes = (ScopedRateThrottle,)
     throttle_scope = "payment_checkout"
 

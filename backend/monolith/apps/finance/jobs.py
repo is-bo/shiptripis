@@ -1378,6 +1378,12 @@ def _purge_expired_media() -> None:
         expire_unpaid_requests()
     except Exception:  # noqa: BLE001 - the pass must never stop the job loop
         logger.exception("finance.unpaid_request_expiry_failed")
+    try:
+        from apps.accounts.deletion import sweep_leaving_accounts
+
+        sweep_leaving_accounts()
+    except Exception:  # noqa: BLE001 - the pass must never stop the job loop
+        logger.exception("finance.account_deletion_sweep_failed")
 
 
 def run_due_jobs(*, limit: int = 50, at: datetime | None = None) -> JobRunReport:

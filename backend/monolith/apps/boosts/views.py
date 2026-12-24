@@ -11,6 +11,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.permissions import AccountNotLeavingToWrite
 from apps.core.business_settings import NoActiveBusinessSettings
 from apps.core.phase4_policy import InvalidPhase4Policy, phase4_policy
 from apps.parcels.models import DeliveryRequest
@@ -87,7 +88,7 @@ class BoostPolicyView(APIView):
 class RequestBoostIntentView(APIView):
     """Read or change one request's Boost."""
 
-    permission_classes = (IsAuthenticated,)
+    permission_classes = (IsAuthenticated, AccountNotLeavingToWrite)
 
     def get(self, request: Request, pk: int) -> Response:
         delivery_request = get_object_or_404(DeliveryRequest, pk=pk)

@@ -12,11 +12,12 @@ from __future__ import annotations
 from django import forms
 from django.contrib import messages
 from django.contrib.auth import get_user_model
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from apps.accounts.deletion import blockers_for, has_apple_identity
+from apps.accounts.deletion import blockers_for, has_apple_identity, reveal_retained_name
 from apps.core.models import RetentionHold
 
 from . import staff_actions
@@ -40,8 +41,10 @@ User = get_user_model()
 BLOCKER_WORDS = {
     "open_deliveries": "an open delivery",
     "open_disputes": "an open dispute",
+    "open_problems": "a problem report staff are handling",
     "pending_payouts": "a payout not settled yet",
     "pending_refunds": "a refund not finished",
+    "pending_payments": "a payment still settling or contested",
     "open_requests": "an open parcel",
     "active_journeys": "a trip not finished",
     "preservation_order": "a preservation order",
@@ -65,8 +68,6 @@ class AccountBanForm(ConsoleForm):
 
 
 class AccountDeleteForm(ConsoleForm):
-    #: What the page offered: a page opened on a blocked account never deletes it.
-    intent = forms.ChoiceField(choices=(("delete", "delete"), ("record", "record")), widget=forms.HiddenInput)
     email = forms.EmailField(
         label="Email address the request came from",
         help_text="It must be the address of this account. It is checked, not kept.",
@@ -204,6 +205,7 @@ APPLE_NOTE = (
     "They signed in with Apple: ask them to remove Wassla in their Apple Account settings, "
     "under Sign in with Apple."
 )
+BANNED_DELETE_NOTE = "The address stays blocked for 3 years."
 
 
 def account_delete(request, pk: int):
@@ -215,9 +217,7 @@ def account_delete(request, pk: int):
     back = _back_to_person(request, person)
     refusal = deletion_refusal(request.user, person)
     blockers = () if refusal else blockers_for(person)
-    form = AccountDeleteForm(
-        request.POST or None, initial={"intent": "record" if blockers else "delete"}
-    )
+    form = AccountDeleteForm(request.POST or None)
     apple = has_apple_identity(person)
     if request.method == "POST" and refusal is None and form.is_valid():
         try:
@@ -226,7 +226,6 @@ def account_delete(request, pk: int):
                 user_id=person.pk,
                 email=form.cleaned_data["email"],
                 reason=form.cleaned_data["reason"],
-                record_only=form.cleaned_data["intent"] == "record",
             )
         except StaffActionError as exc:
             if exc.code != "account_delete_email":
@@ -240,28 +239,43 @@ def account_delete(request, pk: int):
                     "The account is deleted. Answer their email to tell them it is done."
                     + (f" {APPLE_NOTE}" if apple else ""),
                 )
-            elif kept:
+            else:
                 messages.warning(
                     request,
-                    "The request is recorded and the account is not deleted yet. Still open: "
-                    + ", ".join(map(blocker_words, kept)) + ".",
-                )
-            else:
-                messages.success(
-                    request, "The request is recorded. Nothing blocks it now: you can delete the account."
+                    "The account is being deleted and is limited at once. Still open: "
+                    + ", ".join(map(blocker_words, kept))
+                    + ". It deletes itself within an hour of the last one finishing, and the "
+                    "person gets an email when it is done. Answer their email to tell them."
+                    + (f" {APPLE_NOTE}" if apple else ""),
                 )
             return redirect(back)
     name = display_name(person)
     ask = {"title": "Delete account", "text": str(refusal or ""), "cancel_url": back}
     if refusal is None:
-        ask.update(form=form, preview="admin/console/_ask_note.html")
+        ask.update(
+            form=form,
+            submit="Delete account",
+            danger=True,
+            preview="admin/console/_ask_note.html",
+            note_title="This cannot be undone",
+        )
+        extra_notes = (
+            (f" {BANNED_DELETE_NOTE}" if person.is_banned else "")
+            + (f" {APPLE_NOTE}" if apple else "")
+        )
         if blockers:
             ask.update(
-                title=f"The account of {name} cannot be deleted yet",
-                text="Still open: " + ", ".join(map(blocker_words, blockers)) + ".",
-                submit="Record the request",
-                note_title="Record the request so it is not forgotten",
-                note="It joins People, Asked to leave. Delete the account from here once nothing is open.",
+                title=f"Delete the account of {name}?",
+                text=(
+                    "Still open: " + ", ".join(map(blocker_words, blockers)) + ". "
+                    "The account is limited at once: parcels without a traveler are cancelled "
+                    "and refunded, trips without a delivery are cancelled, and the account "
+                    "deletes itself when the rest is finished."
+                ),
+                note="Only for someone who asked by email. Sender addresses can be faked: write "
+                "back to that address first and wait for their answer. Answer their email to tell "
+                "them it has started; the person also gets an email when deletion is done."
+                + extra_notes,
             )
         else:
             ask.update(
@@ -270,13 +284,37 @@ def account_delete(request, pk: int):
                     f"Account #{person.pk} is signed out for good, and the name, email address, phone and "
                     "profile are erased. Delivery, payment, ID and dispute records are kept."
                 ),
-                submit="Delete account",
-                danger=True,
-                note_title="This cannot be undone",
                 note="Only for someone who asked by email. Sender addresses can be faked: write back "
-                "to that address first and wait for their answer." + (f" {APPLE_NOTE}" if apple else ""),
+                "to that address first and wait for their answer." + extra_notes,
             )
     return person_page(request, person, tab="overview", ask=ask)
+
+
+@require_POST
+def retained_name_reveal(request, pk: int):
+    """Audited Finance reveal of a deleted account's name kept for accounting."""
+
+    from .console_people import person_page
+
+    person = get_object_or_404(User, pk=pk)
+    if not (
+        has_admin_permission(request.user, "view_payout_sensitive")
+        and (
+            has_admin_permission(request.user, "view_payment_orders")
+            or has_admin_permission(request.user, "view_payment_attempts")
+        )
+    ):
+        raise PermissionDenied("Finance sensitive capability required.")
+    revealed = None
+    try:
+        revealed = reveal_retained_name(
+            actor=request.user,
+            user_id=person.pk,
+            reason=request.POST.get("reason", ""),
+        )
+    except (ValidationError, PermissionDenied) as exc:
+        messages.error(request, " ".join(getattr(exc, "messages", None) or [str(exc)]))
+    return person_page(request, person, tab="payments", retained_name=revealed)
 
 
 def preservation_panel(actor, *, person=None, deal=None):
