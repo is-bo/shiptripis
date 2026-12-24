@@ -500,7 +500,6 @@
     }
   },
   "offerTravelerMustConfirm": "The traveler must confirm the new total first.",
-  "notificationOfferTotalChanged": "The sender lowered the Boost",
   "offerAccept": "Accept",
   "offerDecline": "Decline",
   "offerWithdraw": "Withdraw request",
@@ -1253,8 +1252,6 @@
   "kycSubmitted": "Documents received. We'll review them shortly.",
   "kycSelfieHelp": "A clear photo of your face, taken now. We compare it with your document.",
   "kycUnavailable": "Verification is temporarily unavailable. Please try again shortly.",
-  "notificationChat": "New message",
-  "notificationOther": "Update from Wassla",
   "chatBlockedPayAction": "Go to payment",
   "paymentProviderNewCheckoutsDisabled": "Not taking new payments right now",
   "paymentProviderPickAnother": "Try a different payment method.",
@@ -2424,8 +2421,6 @@
   "publicRouteDuplicate": "That route is already on your profile.",
   "publicPreviewVisible": "This is what others see right now.",
   "publicPreviewHidden": "This is what others would see if you turn it on.",
-  "notificationRouteAlert": "A new listing matches your route alert",
-  "notificationTravelerInterested": "A traveler is interested in carrying your parcel",
   "journeyModeSea": "Ferry",
   "routeSeaMode": "Ferry",
   "routeSeaSwitchedOff": "Ferry legs are switched off for now.",
@@ -2918,9 +2913,6 @@
   "trackingSubtitle": "Reported by your traveler, not GPS. Times on each city's clock. Only the recipient's code marks it delivered.",
   "trackingTitleTraveler": "The parcel you're carrying",
   "trackingSubtitleTraveler": "Times on each city's clock. Enter the recipient's code at delivery to mark it delivered.",
-  "notificationProgressReported": "Progress reported by your traveler",
-  "notificationProgressEstimate": "Expected time reported by your traveler",
-  "notificationLegReminder": "Share your trip progress",
   "problemsTitle": "Problems reported",
   "problemReportAction": "Report a problem",
   "problemSheetTitle": "Report a problem",
@@ -2988,11 +2980,6 @@
   "noShowAgainstSenderBody": "If there is a mix-up, tell them in chat. Wassla staff will look at it. Nothing is cancelled or refunded yet.",
   "noShowAgainstTravelerTitle": "The sender says you did not come",
   "noShowAgainstTravelerBody": "If there is a mix-up, tell them in chat. Wassla staff will look at it. Nothing is cancelled or refunded yet.",
-  "notificationProblemReported": "A problem was reported",
-  "notificationScheduleChangeProposed": "New trip times need your answer",
-  "notificationScheduleChangeAnswered": "A sender answered your new times",
-  "notificationScheduleChangeApplied": "New trip times applied",
-  "notificationScheduleChangeWithdrawn": "New times were withdrawn",
   "scheduleDeparture": "Departure",
   "scheduleArrival": "Arrival",
   "schedulePickup": "Pickup",
@@ -3147,8 +3134,6 @@
   "offerExpiredBodyTraveler": "No answer came in time. Nothing was reserved or charged. Other parcels may fit your trip.",
   "offerExpiredActionSender": "Find another traveler",
   "offerExpiredActionTraveler": "Browse parcels",
-  "notificationOfferReminder": "A sender is waiting for your answer",
-  "notificationFitsTrip": "A parcel fits your trip",
   "requestFitsTripHint": "Suggested for your trip {route}",
   "@requestFitsTripHint": {
     "placeholders": {
@@ -3397,12 +3382,6 @@
   "deleteAccountAppleUnavailable": "We couldn’t reach Apple. Nothing was deleted. Try again in a few minutes.",
   "deleteAccountStaff": "A staff account is closed by a Super Admin, not from the app.",
   "deleteAccountDone": "Your account is deleted.",
-  "notificationFlightTicketApproved": "Flight ticket approved",
-  "notificationFlightTicketRejected": "Flight ticket needs attention",
-  "notificationFlightTicketResubmit": "We need a new flight ticket",
-  "notificationFerryTicketApproved": "Ferry ticket approved",
-  "notificationFerryTicketRejected": "Ferry ticket needs attention",
-  "notificationFerryTicketResubmit": "We need a new ferry ticket",
   "payoutHistoryLoadMore": "Load more payouts",
   "payoutSetupUnavailable": "Payout setup is currently unavailable.",
   "payoutSetupTravelerRequired": "Payout setup is available to travelers. Enable the traveler role in your profile to continue.",
@@ -3689,7 +3668,6 @@
   },
   "payResultPaymentCoversTotal": "You’ve paid the full delivery price. You can pay separately for an optional Boost.",
   "payResultPaymentNext": "Find a traveler going your way and ask them to carry it.",
-  "notificationParcelDeadlinePassed": "No traveler by your deadline. Extend it or get a full refund.",
   "offerPaymentCurrencyTitle": "You can't be paid in this currency yet",
   "offerPaymentCurrencyTraveler": "This parcel was paid in a currency you can't be paid in yet. You can carry it once you can be paid in that currency: add it in your payout methods.",
   "offerPaymentCurrencySender": "This traveler can't be paid in the currency you paid in. Choose another traveler.",
@@ -4005,116 +3983,6 @@
   "chatNoPublicProfile": "This person has not shared a public profile.",
   "chatReportUnavailable": "There is no message from this person to report yet.",
   "notificationActionNeeded": "Action needed",
-  "notificationOfferCreated": "A sender asks you to carry a parcel",
-  "notificationOfferChanged": "The offer changed",
-  "notificationOfferAccepted": "Your offer was accepted",
-  "notificationOfferAcceptedNamed": "{name} accepted your offer",
-  "@notificationOfferAcceptedNamed": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "notificationOfferDeclined": "Your request was declined",
-  "notificationOfferDeclinedNamed": "{name} declined your request",
-  "@notificationOfferDeclinedNamed": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "notificationOfferWithdrawn": "The offer was withdrawn",
-  "notificationOfferCancelled": "The offer was cancelled",
-  "notificationOfferExpired": "Proposal expired",
-  "notificationOfferBoostChanged": "The Boost changed",
-  "notificationOfferReminderNamed": "{name} is waiting for your answer",
-  "@notificationOfferReminderNamed": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "notificationPaymentCaptured": "Payment confirmed",
-  "notificationPaymentReceived": "The sender paid for the delivery",
-  "notificationPaymentRefunded": "Refund sent",
-  "notificationPaymentFailed": "Payment failed",
-  "notificationChatFrom": "New message from {name}",
-  "@notificationChatFrom": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "notificationParcelCreated": "Your request is live",
-  "notificationParcelCancelled": "Your request was cancelled",
-  "notificationParcelCollected": "Parcel collected",
-  "notificationParcelCollectedNamed": "{name} collected your parcel",
-  "@notificationParcelCollectedNamed": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "notificationDeliveryComplete": "Delivery complete",
-  "notificationDeliveryCodeReady": "Delivery code ready",
-  "notificationDelivered": "Your parcel was delivered",
-  "notificationDeliveryConfirmed": "Delivery confirmed",
-  "notificationDealUpdated": "Delivery details updated",
-  "notificationDealCancelled": "Delivery cancelled",
-  "notificationDisputeOpened": "A dispute was opened",
-  "notificationDisputeOpenedNamed": "{name} opened a dispute",
-  "@notificationDisputeOpenedNamed": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "notificationDisputeResolved": "Dispute resolved",
-  "notificationPayoutReady": "Your payout is ready",
-  "notificationPayoutSetupNeeded": "Payout setup needed",
-  "notificationPayoutNeedsAttention": "Your payout needs attention",
-  "notificationPayoutProcessing": "Payout is being processed",
-  "notificationPayoutSent": "Payout sent",
-  "notificationPayoutPaid": "Payout paid",
-  "notificationPayoutReturned": "Payout returned",
-  "notificationPayoutMethodReady": "Payout method ready",
-  "notificationPayoutMethodNeedsAttention": "Payout method needs attention",
-  "notificationPayoutUpdated": "Payout updated",
-  "notificationProgressReportedNamed": "{name} reported progress",
-  "@notificationProgressReportedNamed": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "notificationProgressEstimateNamed": "{name} reported a new expected time",
-  "@notificationProgressEstimateNamed": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "notificationProblemReportedNamed": "{name} reported a problem",
-  "@notificationProblemReportedNamed": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "notificationKycApproved": "Identity verified",
-  "notificationKycRejected": "Identity check needs attention",
-  "notificationKycResubmit": "A new ID upload is needed",
-  "notificationKycUpdated": "Identity check updated",
-  "notificationTicketUpdated": "Ticket updated",
   "profileNoReviewsYet": "No reviews yet",
   "profileRatingsAndReviews": "My reviews",
   "profileEarnings": "My earnings",
@@ -5791,7 +5659,6 @@
   "pushAskMoney": "Money and safety",
   "pushAskMoneyBody": "Always on",
   "pushAskOn": "Turn on",
-
   "supportTitle": "Wassla Support",
   "supportVerifiedLabel": "Verified",
   "supportRowSubtitle": "A question? Write to us.",
@@ -5964,6 +5831,5 @@
       }
     }
   },
-  "nameReserved": "This name can't be used. Please use your own name.",
-  "notificationSupportMessage": "Wassla Support answered you"
+  "nameReserved": "This name can't be used. Please use your own name."
 }

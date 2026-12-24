@@ -4,13 +4,22 @@ from .models import Notification, NotificationPreference, PushDevice
 
 
 class NotificationSerializer(serializers.ModelSerializer):
+    """An inbox row and its text, written by `wording` in the request's language."""
+
     resolved = serializers.BooleanField(read_only=True, default=False)
+    title = serializers.CharField(source="notice.title", read_only=True)
+    about = serializers.CharField(source="notice.about", read_only=True)
+    next_step = serializers.CharField(source="notice.next_step", read_only=True)
+
     class Meta:
         model = Notification
         fields = (
             "id",
             "channel",
             "event_id",
+            "title",
+            "about",
+            "next_step",
             "payload",
             "read_at",
             "resolved",

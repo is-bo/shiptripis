@@ -98,16 +98,16 @@ class TicketPushCopyTests(TestCase):
 
     def test_the_push_names_the_ticket_in_every_language(self):
         assert self.titles({"mode": "SEA", "status": "approved"}) == {
-            "Ferry ticket approved",
-            "Billet de ferry approuvé",
+            "Your ferry ticket is approved",
+            "Votre billet de ferry est approuvé",
             "تمت الموافقة على تذكرة العبّارة",
         }
-        assert "Ferry ticket needs attention" in self.titles({"mode": "SEA", "status": "rejected"})
-        assert "Flight ticket approved" in self.titles({"mode": "FLIGHT", "status": "approved"})
+        assert "Your ferry ticket was not accepted" in self.titles({"mode": "SEA", "status": "rejected"})
+        assert "Your flight ticket is approved" in self.titles({"mode": "FLIGHT", "status": "approved"})
 
     def test_a_status_without_its_own_copy_stays_generic(self):
-        assert "Ticket updated" in self.titles({"mode": "SEA", "status": "pending"})
-        assert "Ticket updated" in self.titles({"status": "approved"})
+        assert "Your ticket was checked" in self.titles({"mode": "SEA", "status": "pending"})
+        assert "Your ticket was checked" in self.titles({"status": "approved"})
 
 
 class TicketReviewNotificationTests(SeaWorld, TestCase):
