@@ -432,7 +432,7 @@ def test_drilldown_rows_page_and_link_to_the_operational_record(world):
 
 
 def test_the_rows_tab_opens_on_what_is_owed(world):
-    """The "Behind a figure" tab links the page without naming a figure."""
+    """The "Line by line" tab links the page without naming a figure."""
 
     s, _, _, _ = world
     client = signed_in(s.admin)
