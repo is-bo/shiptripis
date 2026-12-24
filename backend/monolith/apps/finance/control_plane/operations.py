@@ -14,7 +14,7 @@ from django.utils import timezone
 
 from .attention import snapshot_attention
 from .snapshot import operational_groups, snapshot_metadata
-from .queries import Queries
+from .queries import OWED_FIGURES, Queries
 
 
 def build_operational_snapshot(
@@ -33,13 +33,12 @@ def build_operational_snapshot(
 
     as_of = timezone.now()
     queries = Queries(scope, as_of=as_of)
-    registry = queries.metrics()
-    unknown = set(metric_names) - set(registry)
+    unknown = set(metric_names) - {*queries.figures, *OWED_FIGURES}
     if unknown:
         raise ValueError(f"Unknown Finance operational metrics: {sorted(unknown)}")
     snapshot = {
         **snapshot_metadata(scope, as_of=as_of),
-        "metrics": {name: registry[name].aggregate() for name in metric_names},
+        "metrics": {name: queries.total(name) for name in metric_names},
         "rail_operations": (
             operational_groups(queries) if include_rail_operations else []
         ),
