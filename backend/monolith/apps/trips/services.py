@@ -409,7 +409,7 @@ def close_cancelled_journey_matches(
             for match in pending_matches:
                 redis_bus.publish_after_commit(
                     channels.OFFER_UPDATED,
-                    match_resources(match),
+                    {**match_resources(match), "reason": "trip_cancelled"},
                     targets=[match.sender_id, match.traveler_id],
                     actor_id=actor_id,
                 )

@@ -1344,7 +1344,7 @@ def _accept_offer_locked(
             if competing.pk in competing_id_set:
                 redis_bus.publish_after_commit(
                     channels.OFFER_UPDATED,
-                    match_resources(competing),
+                    {**match_resources(competing), "reason": "taken"},
                     targets=[competing.sender_id, competing.traveler_id],
                     actor_id=actor.pk,
                 )
