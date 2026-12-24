@@ -177,8 +177,8 @@ class CandidateEvaluation:
 
         The owner's rule (P2): cards and list rows show cities, detail pages
         the catalogue place. The compatible-requests list (the traveler's
-        journey screen and "Matches for you") renders this, so every place in
-        it, covered legs included, is the card projection
+        journey screen) renders this, so every place in it, covered legs
+        included, is the card projection
         (`apps.locations.city_names.card_place`), and a preferred map point
         never stands in for a catalogue place. The recommendation is withheld,
         as on every traveler-facing list.

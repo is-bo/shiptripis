@@ -131,7 +131,8 @@ services:
     networks: [egress]
     depends_on:
       app: {condition: service_healthy}
-    # Every open app holds two live connections and up to six others here.
+    # Every open app holds two live connections here, and up to twelve others
+    # for a minute after it is opened.
     mem_limit: 1536m
     cpus: 1
     pids_limit: 128

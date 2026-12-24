@@ -90,7 +90,7 @@ def _(environment, **_kwargs):  # noqa: ANN001
 
 class _AppUser(FastHttpUser):
     abstract = True
-    concurrency = 6  # `maxConnectionsPerHost` of the app
+    concurrency = 12  # The app opens one connection for each read sent together.
     account: dict
 
     def wait_time(self) -> float:

@@ -46,7 +46,7 @@ bug, no break and no change of price, match, status, right or look. It must run 
 
 - The released app goes from 29.4 to 26.5 MB (arm64 APK): the names used to read a crash stay in the build artifact,
   and nineteen flags replace a package that carried every country's.
-- A connection stays open for a minute between screens (it was three seconds), and the app opens at most six.
+- A connection stays open for a minute between screens (it was three seconds).
 - A live connection still ends with its five-minute token. The server now says so a minute ahead (`auth.expiring`)
   and the app opens the next one first, so no event is missed and the lists are not all read again. The bound of the
   hardening is unchanged.
@@ -84,14 +84,17 @@ email or push. The machine has 4 cores like the server but also runs the simulat
 somewhat more room than these numbers. Processor speed, disk and the distance to the phones differ, so a figure
 here is a comparison between two versions of the code, not a promise in seconds.
 
-A simulated phone opens the app (12 reads, two live connections), then reads a screen every few seconds.
+A simulated phone opens the app (12 reads, two live connections), then reads a screen every few seconds. In the first
+test 1,000 people arrive, 20 opening the app each second; a figure is the time until the whole opening screen has its
+answers, middle phone and slowest 5%.
 
 | Test | Before | After |
 | --- | --- | --- |
-| 1,000 people, 20 opening the app each second: middle answer while they arrive (900 there) | 2.4 s | 0.7 s |
-| The same, slowest 5% | 5.9 s | 2.5 s |
+| Opening the app with 160 people there | 1.8 s, 2.5 s | 0.6 s, 0.9 s |
+| With 480 people there | 4.1 s, 5.0 s | 0.8 s, 1.2 s |
+| With 960 people there | 9.3 s, 10 s | 2.6 s, 3.9 s |
 | Server work for one opening of the app (application process only) | 180 to 250 ms | 60 ms |
-| 1,000 people with live connections | proxy stopped at 512 MB, everyone cut off | no failure |
+| 1,000 people with live connections | proxy stopped at 512 MB, everyone cut off | no failure, proxy 0.8 GB |
 | 5,000 phones connected, 10,000 live connections, nobody tapping | not reached | held: proxy 1.15 GB, application 2.3 GB |
 | 2,000 people tapping without a pause | not reached | no failure, middle answer 11 s |
 
@@ -114,4 +117,6 @@ answers start to slow down, and nothing breaks beyond it: people wait. The next 
 
 - The app and the server are released together: Home's hints changed shape.
 - Many phones of one mobile operator can share one address. The firewall allows 500 connections per address; a
-  phone now holds at most 8 (it could hold 14).
+  phone holds up to 14 for the minute after it opens the app, then a few. Before, it let them go after 3 seconds.
+- A limit on the app's connections was tried and taken out: Dio counts the wait for a free one as a failure to
+  connect, so behind six slow reads a payment would have been refused after 12 seconds. Whole screens were slower too.
