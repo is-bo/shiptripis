@@ -64,7 +64,10 @@ def _check_prepared_reads() -> None:
 
     @functools.wraps(bind)
     def checked(self, page, values):
-        queryset, compiler = bind(self, page, values)
+        bound = bind(self, page, values)
+        if bound is None:
+            return None
+        queryset, compiler = bound
         fresh = self.fresh(page, values)
         written = fresh.query.get_compiler(queryset.db).as_sql()
         assert repr(compiler.as_sql()) == repr(written), self.build.__name__

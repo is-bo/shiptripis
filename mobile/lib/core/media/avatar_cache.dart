@@ -152,6 +152,15 @@ class AvatarCacheManager extends CacheManager {
   /// The last install queued for each version.
   final _installs = <String, Future<void>>{};
 
+  /// Counts the wipes: a picture asked for before one is not kept after it.
+  var _wipes = 0;
+
+  @override
+  Future<void> emptyCache() {
+    _wipes++;
+    return super.emptyCache();
+  }
+
   /// The picture of version [key]: from disk when it is there, otherwise
   /// fetched from [url]. Nothing is revalidated: a version never changes.
   @override
@@ -161,6 +170,7 @@ class AvatarCacheManager extends CacheManager {
     Map<String, String>? headers,
     bool withProgress = false,
   }) async* {
+    final wipes = _wipes;
     final version = versionOf(key ?? url);
     final cached = await getFileFromCache(version);
     if (cached != null) {
@@ -169,7 +179,7 @@ class AvatarCacheManager extends CacheManager {
     }
     var load = _inFlight[url];
     if (load == null) {
-      load = _fetch(url, version);
+      load = _fetch(url, version, wipes);
       _inFlight[url] = load;
       load.whenComplete(() {
         _inFlight.remove(url);
@@ -178,7 +188,7 @@ class AvatarCacheManager extends CacheManager {
     yield await load;
   }
 
-  Future<FileInfo> _fetch(String url, String version) async {
+  Future<FileInfo> _fetch(String url, String version, int wipes) async {
     final response = await _files.get(url);
     if (!const [200, 202].contains(response.statusCode)) {
       await response.content.listen((_) {}).cancel();
@@ -200,6 +210,7 @@ class AvatarCacheManager extends CacheManager {
       final existing = await getFileFromCache(version);
       if (existing != null) return existing;
       return _publish(
+        wipes,
         url,
         bytes,
         version,
@@ -215,6 +226,7 @@ class AvatarCacheManager extends CacheManager {
   /// answers success for a picture the cache cannot find again. (The stock
   /// `putFile` starts the record write without waiting for it.)
   Future<FileInfo> _publish(
+    int wipes,
     String url,
     Uint8List bytes,
     String version,
@@ -235,6 +247,10 @@ class AvatarCacheManager extends CacheManager {
           validTill: validTill,
         ),
       );
+      if (wipes != _wipes) {
+        await removeFile(version);
+        throw const HttpException('The photos were wiped meanwhile.');
+      }
     } on Object {
       try {
         if (await file.exists()) await file.delete();

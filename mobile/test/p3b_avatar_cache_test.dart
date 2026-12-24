@@ -205,6 +205,27 @@ void main() {
       expect(record, isNot(contains('https://')));
     });
 
+    test(
+      'a photo still arriving when the cache is wiped is not kept',
+      () async {
+        const address = 'https://media.test/slow.jpg';
+        final gate = rig.network.gates[address] = Completer<int>();
+        final file = rig.manager
+            .getFileStream(address, key: 'parcel:501')
+            .drain<void>();
+        final refused = expectLater(file, throwsA(isA<HttpException>()));
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+        expect(rig.network.requested, [address]);
+
+        await rig.manager.emptyCache();
+        gate.complete(200);
+        await refused;
+
+        expect(await rig.manager.getFileFromCache('parcel:501'), isNull);
+        expect(await rig.record(), isNot(contains('parcel:501')));
+      },
+    );
+
     test('a refused request stores nothing', () async {
       final photo = _photo('expired');
       rig.network.gates[photo.url] = Completer<int>()..complete(403);

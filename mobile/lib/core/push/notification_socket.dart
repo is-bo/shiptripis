@@ -127,7 +127,10 @@ class NotificationSocket {
   Future<void> _closeEndpoints() async {
     final subscriptions = <StreamSubscription<dynamic>>[];
     final connections = <NotificationSocketConnection>[];
+    final overlaps = <Future<void>>[];
     for (final endpoint in _endpoints.values) {
+      final endOverlap = endpoint.endOverlap;
+      if (endOverlap != null) overlaps.add(endOverlap());
       endpoint.retry?.cancel();
       endpoint.retry = null;
       final subscription = endpoint.subscription;
@@ -143,6 +146,7 @@ class NotificationSocket {
       endpoint.refreshedSinceConnected = false;
     }
     await Future.wait([
+      ...overlaps,
       for (final subscription in subscriptions) subscription.cancel(),
       for (final connection in connections) connection.close(),
     ]);
@@ -236,10 +240,15 @@ class NotificationSocket {
     final oldEvents = endpoint.subscription;
     _adopt(next, token, path, generation);
     // What the server sent just before the swap may still be on its way.
-    Timer(const Duration(seconds: 5), () {
-      unawaited(oldEvents?.cancel());
-      unawaited(old?.close());
-    });
+    late final Timer overlap;
+    Future<void> endOverlap() async {
+      overlap.cancel();
+      endpoint.endOverlap = null;
+      await Future.wait([?oldEvents?.cancel(), ?old?.close()]);
+    }
+
+    overlap = Timer(const Duration(seconds: 5), endOverlap);
+    endpoint.endOverlap = endOverlap;
   }
 
   Future<NotificationSocketConnection> _open(String path, String token) =>
@@ -327,6 +336,9 @@ class _EndpointState {
   NotificationSocketConnection? connection;
   StreamSubscription<dynamic>? subscription;
   String? token;
+
+  /// Closes the connection just replaced, while it still is open.
+  Future<void> Function()? endOverlap;
   Timer? retry;
   Duration? connectedAt;
   int attempt = 0;

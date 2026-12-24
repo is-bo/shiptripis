@@ -8,7 +8,8 @@ later calls put their own values into the same SQL.
 Bound at each call: a whole number, a time, and a non-empty list of whole numbers
 or of texts. A yes/no, a single text, `None`, an empty list and the slice are part
 of the shape, since the SQL is written differently for them; at most 64 shapes are
-kept, so a text with many values goes in a list.
+kept, so a text with many values goes in a list. Where Django finds that no row
+can match and asks the database nothing, it is left to do so.
 
 The function must take everything it depends on as an argument: a switch or a
 clock read inside it would stay as it was the first time. `_prepare` refuses what
@@ -36,7 +37,7 @@ _PLACEHOLDER = re.compile(r"%[%s]")
 def _kind(name: str, value) -> str | None:
     """How the value is bound; `None` when it is part of the shape."""
 
-    if isinstance(value, datetime):
+    if isinstance(value, datetime) and value.tzinfo:
         return "time"
     if type(value) is int:
         return "number"
@@ -66,10 +67,10 @@ class Rows:
         self._values = values
 
     def __getitem__(self, page: slice) -> list:
-        try:
-            queryset, compiler = self._read.bind(page, self._values)
-        except EmptyResultSet:
-            return []
+        bound = self._read.bind(page, self._values)
+        if bound is None:
+            return list(self._read.fresh(page, self._values))
+        queryset, compiler = bound
         reader = queryset._chain()
         reader.query.get_compiler = lambda *args, **kwargs: compiler
         return list(reader)
@@ -96,8 +97,14 @@ class prepared_read:  # noqa: N801 - used as a decorator
         return self.build(**values)[page]
 
     def bind(self, page: slice, values: dict):
-        """The queryset kept for this shape, and a compiler with this call's SQL."""
+        """The queryset kept for this shape, and a compiler with this call's SQL.
 
+        `None` when Django must write this call itself: no SQL to keep, or a
+        number no column can hold, which Postgres would look for row by row.
+        """
+
+        if any(type(value) is int and value.bit_length() > 63 for value in values.values()):
+            return None
         kinds = {name: _kind(name, value) for name, value in values.items()}
         kept = self._shape(
             page,
@@ -106,8 +113,8 @@ class prepared_read:  # noqa: N801 - used as a decorator
                 for name, kind in kinds.items()
             ),
         )
-        if kept is None:  # an empty list among the arguments leaves no row
-            raise EmptyResultSet
+        if kept is None:
+            return None
         queryset, prepared, pieces, slots = kept
         sql, params = [pieces[0]], []
         for piece, (name, cast, constant) in zip(pieces[1:], slots, strict=True):
@@ -143,13 +150,12 @@ class prepared_read:  # noqa: N801 - used as a decorator
             except EmptyResultSet:
                 return None
         (queryset, compiler, sql, params, marked), again = versions
-        queryset_again, _, sql_again, params_again, _ = again
-        names = {
-            value[0] if isinstance(value, list) else value: name for name, value in marked.items()
-        }
+        queryset_again, _, sql_again, params_again, marked_again = again
+        # By both markers: a value equal to one of them is not the argument.
+        names = {(_first(marked[name]), _first(marked_again[name])): name for name in marked}
         slots = []
         for value, other in zip(params, params_again, strict=True):
-            name = names.get(value) if isinstance(value, (int, str, datetime)) else None
+            name = names.get((value, other)) if isinstance(value, (int, str, datetime)) else None
             # By their text: two equal JSON wrappers do not compare equal.
             if name is None and repr(value) != repr(other):
                 raise ValueError(f"{self.build.__name__}: {value!r} is worked out from an argument")
@@ -168,6 +174,10 @@ class prepared_read:  # noqa: N801 - used as a decorator
 
 def _same(value):
     return value
+
+
+def _first(marker):
+    return marker[0] if isinstance(marker, list) else marker
 
 
 def attach_children(parents, relation: str, children) -> None:

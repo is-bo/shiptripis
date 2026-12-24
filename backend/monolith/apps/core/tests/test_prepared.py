@@ -103,7 +103,45 @@ def test_the_sql_is_written_once_per_shape(members, monkeypatch):
     assert written == [True, True, False, False]
 
 
-@pytest.mark.parametrize("value", [1.5, (1, 2), {"a": 1}, [1.5], object()])
+def test_a_number_no_column_can_hold_asks_the_database_nothing(django_assert_num_queries):
+    @prepared_read
+    def _member(*, pk):
+        return User.objects.filter(pk=pk)
+
+    with django_assert_num_queries(1):
+        assert _member(pk=2**63 - 1)[:] == []
+    with django_assert_num_queries(0):
+        assert _member(pk=2**63)[:] == []
+
+
+def test_a_column_too_small_for_the_markers_is_still_read(members):
+    @prepared_read
+    def _at_epoch(*, epoch):
+        return User.objects.filter(session_epoch=epoch).order_by("pk")
+
+    User.objects.filter(pk=members[0].pk).update(session_epoch=7)
+
+    assert _at_epoch(epoch=0)[:] == members[1:]
+    assert _at_epoch(epoch=7)[:] == members[:1]
+
+
+def test_a_text_equal_to_a_marker_keeps_its_place(members):
+    named = User.objects.create_user(
+        username="marker-0", email="marker@example.com", password="x"
+    )
+
+    @prepared_read
+    def _found(*, emails, username):
+        return User.objects.filter(email__in=emails, username=username)
+
+    assert _found(emails=["marker@example.com"], username="marker-0")[:] == [named]
+    two = _found(emails=["marker@example.com", "x@example.com"], username="marker-0")
+    assert two[:] == [named]
+
+
+@pytest.mark.parametrize(
+    "value", [1.5, (1, 2), {"a": 1}, [1.5], object(), datetime(2026, 1, 1)]
+)
 def test_a_value_it_cannot_bind_is_refused(value):
     @prepared_read
     def _any(*, value):

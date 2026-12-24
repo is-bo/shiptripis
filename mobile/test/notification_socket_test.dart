@@ -167,6 +167,22 @@ void main() {
       expect(opened.any((connection) => connection.closed), isFalse);
     });
 
+    testWidgets('a sign-out just after the renewal closes both at once', (
+      tester,
+    ) async {
+      unawaited(start((expiring) async => 'after $expiring'));
+      await tester.pump();
+      opened.first.receive('{"type":"auth.expiring"}');
+      await tester.pump(const Duration(seconds: 1));
+      expect(opened, hasLength(3));
+      expect(opened.any((connection) => connection.closed), isFalse);
+
+      unawaited(socket.stop());
+      await tester.pump();
+
+      expect(opened.every((connection) => connection.closed), isTrue);
+    });
+
     testWidgets('a sign-out during the renewal leaves nothing open', (
       tester,
     ) async {
