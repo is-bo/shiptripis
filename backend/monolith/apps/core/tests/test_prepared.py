@@ -114,28 +114,51 @@ def test_a_number_no_column_can_hold_asks_the_database_nothing(django_assert_num
         assert _member(pk=2**63)[:] == []
 
 
-def test_a_column_too_small_for_the_markers_is_still_read(members):
+@pytest.mark.parametrize(
+    "condition",
+    [
+        lambda bound: Q(session_epoch=bound),
+        lambda bound: Q(session_epoch__lt=bound),
+        lambda bound: ~Q(session_epoch=bound),
+        lambda bound: Q(session_epoch=bound) | Q(username="member3"),
+    ],
+)
+def test_a_condition_on_a_small_number_column_is_kept(members, condition):
     @prepared_read
-    def _at_epoch(*, epoch):
-        return User.objects.filter(session_epoch=epoch).order_by("pk")
+    def _found(*, bound):
+        return User.objects.filter(condition(bound)).order_by("pk")
 
-    User.objects.filter(pk=members[0].pk).update(session_epoch=7)
+    for epoch, member in enumerate(members):
+        User.objects.filter(pk=member.pk).update(session_epoch=epoch)
 
-    assert _at_epoch(epoch=0)[:] == members[1:]
-    assert _at_epoch(epoch=7)[:] == members[:1]
+    for bound in (0, 2, 9):
+        expected = list(User.objects.filter(condition(bound)).order_by("pk"))
+        assert _found(bound=bound)[:] == expected
+
+
+def test_a_sum_of_one_argument_is_not_taken_for_another():
+    @prepared_read
+    def _between(*, start, end):
+        return User.objects.filter(
+            date_joined__gte=start, date_joined__lt=end - timedelta(days=1)
+        )
+
+    now = timezone.now()
+    with pytest.raises(ValueError, match="worked out from an argument"):
+        _between(start=now, end=now)[:]
 
 
 def test_a_text_equal_to_a_marker_keeps_its_place(members):
     named = User.objects.create_user(
-        username="marker-0", email="marker@example.com", password="x"
+        username="marker-10000", email="marker@example.com", password="x"
     )
 
     @prepared_read
     def _found(*, emails, username):
         return User.objects.filter(email__in=emails, username=username)
 
-    assert _found(emails=["marker@example.com"], username="marker-0")[:] == [named]
-    two = _found(emails=["marker@example.com", "x@example.com"], username="marker-0")
+    assert _found(emails=["marker@example.com"], username="marker-10000")[:] == [named]
+    two = _found(emails=["marker@example.com", "x@example.com"], username="marker-10000")
     assert two[:] == [named]
 
 
@@ -173,7 +196,7 @@ def test_an_argument_that_changes_the_sql_is_refused():
     @prepared_read
     def _odd(*, pk):
         found = User.objects.filter(pk=pk)
-        return found.filter(is_active=True) if pk % 200 < 100 else found
+        return found.filter(is_active=True) if pk < 15_000 else found
 
     with pytest.raises(ValueError, match="changes the SQL itself"):
         _odd(pk=1)[:]

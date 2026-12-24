@@ -183,6 +183,26 @@ void main() {
       expect(opened.every((connection) => connection.closed), isTrue);
     });
 
+    testWidgets('a second renewal right after ends the first overlap', (
+      tester,
+    ) async {
+      unawaited(start((expiring) async => 'after $expiring'));
+      await tester.pump();
+      final first = opened.first;
+      first.receive('{"type":"auth.expiring"}');
+      await tester.pump(const Duration(seconds: 1));
+      final second = opened.last;
+      second.receive('{"type":"auth.expiring"}');
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(opened, hasLength(4));
+      expect((first.closed, second.closed), (true, false));
+
+      unawaited(socket.stop());
+      await tester.pump();
+      expect(opened.every((connection) => connection.closed), isTrue);
+    });
+
     testWidgets('a sign-out during the renewal leaves nothing open', (
       tester,
     ) async {

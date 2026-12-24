@@ -226,6 +226,42 @@ void main() {
       },
     );
 
+    test('nor is one whose address arrives after the wipe', () async {
+      final address = Completer<String>();
+      final file = parcelPhotoFile(501, small: true, url: () => address.future);
+      final refused = expectLater(file, throwsA(isA<HttpException>()));
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+
+      await rig.manager.emptyCache();
+      address.complete('https://media.test/late.jpg');
+      await refused;
+
+      expect(rig.network.requested, isEmpty);
+    });
+
+    test(
+      'a photo asked for after a wipe does not join a load from before',
+      () async {
+        const address = 'https://media.test/shared.jpg';
+        final before = rig.network.gates[address] = Completer<int>();
+        final old = rig.manager
+            .getFileStream(address, key: 'parcel:501')
+            .drain<void>();
+        final refused = expectLater(old, throwsA(isA<HttpException>()));
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+
+        await rig.manager.emptyCache();
+        final fresh = rig.manager
+            .getFileStream(address, key: 'parcel:501')
+            .drain<void>();
+        before.complete(200);
+
+        await refused;
+        await fresh;
+        expect(await rig.manager.getFileFromCache('parcel:501'), isNotNull);
+      },
+    );
+
     test('a refused request stores nothing', () async {
       final photo = _photo('expired');
       rig.network.gates[photo.url] = Completer<int>()..complete(403);

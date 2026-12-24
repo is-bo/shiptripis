@@ -70,6 +70,11 @@ String chatPhotoCacheKey({
   return 'chat:$conversationKey:$messageId$_tagSeparator$tag';
 }
 
+/// Counts the wipes: a photo asked for before one is not kept after it.
+var _wipes = 0;
+
+const _wiped = HttpException('The photos were wiped meanwhile.');
+
 /// Parcel photo [mediaId], or its [small] copy: from this phone when it is
 /// here, otherwise from the signed address [url] fetches. The bytes are kept
 /// under the photo's id only, never the address.
@@ -78,12 +83,15 @@ Future<File> parcelPhotoFile(
   required bool small,
   required Future<String> Function() url,
 }) async {
+  final wipes = _wipes;
   final cache = CachedNetworkImageProvider.defaultCacheManager;
   final key = 'parcel:$mediaId${small ? ':small' : ''}';
   final kept = await cache.getFileFromCache(key);
   if (kept != null) return kept.file;
+  final address = await url();
+  if (wipes != _wipes) throw _wiped;
   return cache
-      .getFileStream(await url(), key: key)
+      .getFileStream(address, key: key)
       .where((answer) => answer is FileInfo)
       .map((answer) => (answer as FileInfo).file)
       .first;
@@ -152,12 +160,10 @@ class AvatarCacheManager extends CacheManager {
   /// The last install queued for each version.
   final _installs = <String, Future<void>>{};
 
-  /// Counts the wipes: a picture asked for before one is not kept after it.
-  var _wipes = 0;
-
   @override
   Future<void> emptyCache() {
     _wipes++;
+    _inFlight.clear();
     return super.emptyCache();
   }
 
@@ -182,7 +188,7 @@ class AvatarCacheManager extends CacheManager {
       load = _fetch(url, version, wipes);
       _inFlight[url] = load;
       load.whenComplete(() {
-        _inFlight.remove(url);
+        if (identical(_inFlight[url], load)) _inFlight.remove(url);
       }).ignore();
     }
     yield await load;
@@ -233,6 +239,7 @@ class AvatarCacheManager extends CacheManager {
     String extension,
     DateTime validTill,
   ) async {
+    if (wipes != _wipes) throw _wiped;
     final name =
         '${_random.nextInt(1 << 32).toRadixString(36)}'
         '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}.$extension';
@@ -249,7 +256,7 @@ class AvatarCacheManager extends CacheManager {
       );
       if (wipes != _wipes) {
         await removeFile(version);
-        throw const HttpException('The photos were wiped meanwhile.');
+        throw _wiped;
       }
     } on Object {
       try {

@@ -48,14 +48,19 @@ def _kind(name: str, value) -> str | None:
     raise TypeError(f"{name}: a {type(value).__name__} cannot be put into prepared SQL")
 
 
-def _marker(kind: str, number: int):
-    """A value no call carries, to find where an argument lands in the SQL."""
+def _marker(kind: str, number: int, again: bool):
+    """Stands for argument `number`, to find where it lands in the SQL.
 
+    Small enough for every number column: Django leaves out a condition its
+    column cannot meet. The two builds space them differently, so no sum of one
+    argument passes for another.
+    """
+
+    whole = 20_000 + 307 * number if again else 10_000 + 211 * number
     if kind == "time":
-        return datetime(1900, 1, 1, tzinfo=UTC) + timedelta(days=number, microseconds=1)
+        return datetime(1900, 1, 1, tzinfo=UTC) + timedelta(seconds=whole, microseconds=1)
     if kind == "texts":
-        return [f"marker-{number}"]
-    whole = 4_000_000_000_000_000_000 + number
+        return [f"marker-{whole}"]
     return [whole] if kind == "numbers" else whole
 
 
@@ -136,9 +141,9 @@ class prepared_read:  # noqa: N801 - used as a decorator
         """Build twice with two sets of markers: only the markers may differ."""
 
         versions = []
-        for first in (0, 100):
+        for again in (False, True):
             marked = {
-                name: _marker(kind, first + position)
+                name: _marker(kind, position, again)
                 for position, (name, kind, _) in enumerate(shape)
                 if kind
             }
@@ -149,8 +154,9 @@ class prepared_read:  # noqa: N801 - used as a decorator
                 versions.append((queryset, compiler, *compiler.as_sql(), marked))
             except EmptyResultSet:
                 return None
-        (queryset, compiler, sql, params, marked), again = versions
-        queryset_again, _, sql_again, params_again, marked_again = again
+        first, second = versions
+        queryset, compiler, sql, params, marked = first
+        queryset_again, _, sql_again, params_again, marked_again = second
         # By both markers: a value equal to one of them is not the argument.
         names = {(_first(marked[name]), _first(marked_again[name])): name for name in marked}
         slots = []

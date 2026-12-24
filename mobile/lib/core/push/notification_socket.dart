@@ -239,6 +239,7 @@ class NotificationSocket {
     }
     final oldEvents = endpoint.subscription;
     _adopt(next, token, path, generation);
+    unawaited(endpoint.endOverlap?.call());
     // What the server sent just before the swap may still be on its way.
     late final Timer overlap;
     Future<void> endOverlap() async {
