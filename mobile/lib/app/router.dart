@@ -922,7 +922,6 @@ void _returnToRequestForm(GoRouter router, RequestRoutePrefill? incoming) {
 extension AppNavigation on BuildContext {
   void goHome() => goNamed(Routes.home);
   void goParcels() => goNamed(Routes.parcels);
-  void goTrips() => goNamed(Routes.trips);
 
   void openHowItWorks() => pushNamed(Routes.howItWorks);
 
@@ -1003,8 +1002,6 @@ extension AppNavigation on BuildContext {
       if (carryJourneyId != null) 'journey': '$carryJourneyId',
     },
   );
-
-  void openBrowsePeople() => pushNamed(Routes.browsePeople);
 
   void openPerson(String profileId) =>
       pushNamed(Routes.person, pathParameters: {'id': profileId});

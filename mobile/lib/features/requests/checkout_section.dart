@@ -77,10 +77,7 @@ enum CheckoutPhase {
   failed,
 
   /// The checkout was abandoned or expired. Not a failure.
-  cancelled;
-
-  /// Whether the section is showing a result rather than a way to pay.
-  bool get showsResult => this != choosing;
+  cancelled,
 }
 
 class CheckoutSection extends ConsumerStatefulWidget {
@@ -1289,17 +1286,4 @@ class _ProviderTile extends StatelessWidget {
     'amount_below_provider_minimum' => l.paymentProviderAmountTooSmall,
     _ => l.paymentProviderUnavailable,
   };
-}
-
-/// The euro amount as plain digits for an [AppAmountField].
-///
-/// Not [Money.format]: that inserts a currency symbol and locale grouping
-/// separators, and a grouped `1,234.50` is unparseable by the same field's
-/// own reader. This is a unit conversion on an integer, the exact inverse of
-/// `AppAmountField.centsOf`, and it is not arithmetic on a price.
-String amountFieldText(Money amount) {
-  if (amount.exponent != 2) return '${amount.minorUnits}';
-  final units = amount.minorUnits ~/ 100;
-  final cents = (amount.minorUnits % 100).toString().padLeft(2, '0');
-  return '$units.$cents';
 }

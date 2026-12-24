@@ -240,6 +240,4 @@ class DealProblems {
     }
     return null;
   }
-
-  bool get canReportAnything => canReportNoShow || reportableKinds.isNotEmpty;
 }

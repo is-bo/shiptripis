@@ -48,10 +48,9 @@ BASIS_ALLOCATED_LEG_ARRIVAL = "allocated_leg_arrival"
 BASIS_MATCHED_END_LEG_ARRIVAL = "matched_end_leg_arrival"
 BASIS_UNAVAILABLE = "unavailable"
 
-#: Provenance values. `funding` is the only one this module writes; the other is
-#: written by the I1A backfill migration and never by application code.
+#: The provenance this module writes. A backfill migration wrote the only other
+#: value, `legacy_match_snapshot_v1`.
 PROVENANCE_FUNDING = "funding"
-PROVENANCE_LEGACY_MATCH_SNAPSHOT = "legacy_match_snapshot_v1"
 
 
 # --- the funded snapshot ------------------------------------------------------

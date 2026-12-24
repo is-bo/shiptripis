@@ -210,10 +210,6 @@ class Journey(models.Model):
             ),
         ]
 
-    @property
-    def is_paused(self) -> bool:
-        return self.paused_at is not None
-
     def __str__(self) -> str:
         return (
             f"Journey #{self.pk} "

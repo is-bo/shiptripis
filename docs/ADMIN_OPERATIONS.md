@@ -585,14 +585,3 @@ add `--execute --days N` only after review.
 Use Python 3.12 with the pinned requirements, matching the application image.
 The local Python 3.14 runtime is incompatible with Django 5.1.4's template
 context copying; it is not a valid substitute for admin regression testing.
-
-`tools/preview/dump_console_pages.py` renders every console screen from the
-throwaway preview database into `build/adminshots/console-*.html`, with the
-stylesheet cache-busted so a review always sees the current pass. Private
-evidence is never exported: any authorized object-store image is replaced with
-a visibly synthetic placeholder.
-
-`tools/preview/dump_console.py` creates review HTML from an isolated in-memory
-database and explicitly synthetic evidence. It refuses an existing file-backed
-database. See the preview README for the command. No live provider activation
-or email delivery is involved.

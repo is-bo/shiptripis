@@ -71,7 +71,6 @@ class KycSubmissionResult {
 abstract final class KycLimits {
   static const maxImageSide = 2560.0;
   static const maxImageBytes = 8 * 1024 * 1024;
-  static const maxRequestBytes = 25 * 1024 * 1024;
 
   /// WebP is accepted for dispute evidence but **not** for KYC.
   static const allowedContentTypes = ['image/jpeg', 'image/png'];

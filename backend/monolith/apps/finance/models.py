@@ -289,10 +289,6 @@ class PaymentOrder(models.Model):
         )
 
     @property
-    def net_paid_eur_cents(self) -> int:
-        return int(self.paid_eur_cents) - int(self.refunded_eur_cents)
-
-    @property
     def is_collectable(self) -> bool:
         return self.status in self.COLLECTABLE_STATUSES
 
@@ -1212,8 +1208,6 @@ class Payout(models.Model):
         #: which only means the protection window has not closed yet.
         FROZEN = "frozen", "Frozen by a dispute"
 
-    #: Statuses from which a dispute must pull the payout back.
-    RELEASABLE_STATUSES = ("eligible", "scheduled", "processing")
     #: Statuses that still allow a release decision to be made.
     PRE_RELEASE_STATUSES = ("not_eligible", "frozen")
 

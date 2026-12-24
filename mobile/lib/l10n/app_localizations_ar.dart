@@ -1774,21 +1774,6 @@ class LAr extends L {
       'يظهر طردك أولًا، ويحصل المسافر على المكافأة كاملة.';
 
   @override
-  String boostDurationDays(int days) {
-    String _temp0 = intl.Intl.pluralLogic(
-      days,
-      locale: localeName,
-      other: '$days يوم',
-      many: '$days يومًا',
-      few: '$days أيام',
-      two: 'يومان',
-      one: 'يوم واحد',
-      zero: 'لا أيام',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String get chatTitle => 'الرسائل';
 
   @override
@@ -1808,9 +1793,6 @@ class LAr extends L {
 
   @override
   String get chatSend => 'إرسال';
-
-  @override
-  String get chatRetrySend => 'اضغط لإعادة المحاولة';
 
   @override
   String get chatSending => 'جارٍ الإرسال…';

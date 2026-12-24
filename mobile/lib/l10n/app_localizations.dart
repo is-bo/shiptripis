@@ -3183,12 +3183,6 @@ abstract class L {
   /// **'Travelers see your parcel first, and get the full bonus.'**
   String get boostExplainer;
 
-  /// No description provided for @boostDurationDays.
-  ///
-  /// In en, this message translates to:
-  /// **'{days, plural, =1{1 day} other{{days} days}}'**
-  String boostDurationDays(int days);
-
   /// No description provided for @chatTitle.
   ///
   /// In en, this message translates to:
@@ -3230,12 +3224,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Send'**
   String get chatSend;
-
-  /// No description provided for @chatRetrySend.
-  ///
-  /// In en, this message translates to:
-  /// **'Tap to retry'**
-  String get chatRetrySend;
 
   /// No description provided for @chatSending.
   ///

@@ -33,7 +33,6 @@ enum AccountRole {
 
   bool get canSend => this == sender || this == both || this == admin;
   bool get canTravel => this == traveler || this == both || this == admin;
-  bool get canSwitch => canSend && canTravel;
 }
 
 /// Display-only KYC state. [Account.isKycVerified] remains the sole authority

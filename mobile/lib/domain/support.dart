@@ -250,8 +250,6 @@ class SupportChatSummary {
   final List<SupportDealCard> deals;
 
   bool get hasUnread => unreadCount > 0;
-  bool get hasConversation =>
-      state != SupportThreadState.none || lastMessage != null;
 }
 
 /// Support-specific envelope fields accompanying a page of support history.

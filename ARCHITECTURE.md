@@ -37,7 +37,7 @@ shiptripis/
 │       └── pkg/                  # auth, config, db, health, logger,
 │                                 # metrics, redisbus, retry, storage, wsproto
 ├── tools/                        # CI and release checks, geography catalogue,
-│                                 # admin preview scripts
+│                                 # website and brand builders
 └── docs/                         # specification, runbooks, open items
 ```
 

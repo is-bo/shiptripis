@@ -768,14 +768,6 @@
   "ratingEmptyTitle": "No ratings yet",
   "ratingEmptyBody": "Ratings appear after a delivery is completed.",
   "boostExplainer": "Travelers see your parcel first, and get the full bonus.",
-  "boostDurationDays": "{days, plural, =1{1 day} other{{days} days}}",
-  "@boostDurationDays": {
-    "placeholders": {
-      "days": {
-        "type": "int"
-      }
-    }
-  },
   "chatTitle": "Messages",
   "chatEmptyTitle": "No conversations",
   "chatEmptyBody": "Chat opens once a delivery is paid for.",
@@ -783,7 +775,6 @@
   "chatThreadEmptyBody": "Arrange where and when to meet.",
   "chatComposerHint": "Write a message",
   "chatSend": "Send",
-  "chatRetrySend": "Tap to retry",
   "chatSending": "Sending…",
   "chatClosedTitle": "This conversation is closed",
   "chatClosedBody": "You can still read it, but new messages aren't possible.",

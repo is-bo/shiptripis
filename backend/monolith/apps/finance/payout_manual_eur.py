@@ -49,15 +49,6 @@ def manual_eur_enabled(policy=None) -> bool:
         return False
 
 
-def normalize_bank_country(country) -> str:
-    code = str(country or "").strip().upper()
-    if code not in MANUAL_EUR_COUNTRIES:
-        raise ValidationError(
-            {"bank_country": "Choose a supported manual payout country."}
-        )
-    return code
-
-
 def _iban_mod97(value: str) -> int:
     rearranged = value[4:] + value[:4]
     digits = "".join(

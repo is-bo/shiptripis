@@ -1774,17 +1774,6 @@ class LEn extends L {
       'Travelers see your parcel first, and get the full bonus.';
 
   @override
-  String boostDurationDays(int days) {
-    String _temp0 = intl.Intl.pluralLogic(
-      days,
-      locale: localeName,
-      other: '$days days',
-      one: '1 day',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String get chatTitle => 'Messages';
 
   @override
@@ -1804,9 +1793,6 @@ class LEn extends L {
 
   @override
   String get chatSend => 'Send';
-
-  @override
-  String get chatRetrySend => 'Tap to retry';
 
   @override
   String get chatSending => 'Sending…';

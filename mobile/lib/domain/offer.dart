@@ -264,7 +264,6 @@ enum MatchStatus {
   expired,
   unknown;
 
-  bool get isNegotiating => this == pending;
   bool get isFinished =>
       this == completed || this == cancelled || this == expired;
 }

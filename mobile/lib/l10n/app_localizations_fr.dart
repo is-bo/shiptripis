@@ -1796,17 +1796,6 @@ class LFr extends L {
       'Votre colis est vu en premier, et le voyageur reçoit tout le bonus.';
 
   @override
-  String boostDurationDays(int days) {
-    String _temp0 = intl.Intl.pluralLogic(
-      days,
-      locale: localeName,
-      other: '$days jours',
-      one: '1 jour',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String get chatTitle => 'Messages';
 
   @override
@@ -1827,9 +1816,6 @@ class LFr extends L {
 
   @override
   String get chatSend => 'Envoyer';
-
-  @override
-  String get chatRetrySend => 'Appuyez pour réessayer';
 
   @override
   String get chatSending => 'Envoi en cours…';

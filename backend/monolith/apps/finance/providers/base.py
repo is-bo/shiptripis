@@ -174,21 +174,6 @@ class AttemptSnapshot:
     raw: dict = field(default_factory=dict)
 
 
-@dataclass(frozen=True, slots=True)
-class PayoutCapability:
-    """What a provider actually reports about paying one traveler.
-
-    Never inferred from a country. `available` is true only when the provider
-    itself says transfers and payouts are enabled for that account.
-    """
-
-    available: bool
-    reason: str = ""
-    account_id: str = ""
-    country_code: str = ""
-    raw: dict = field(default_factory=dict)
-
-
 #: What a rail's configured credentials point at. Derived from the credential's
 #: own documented shape, never from a value anybody has to read or log: an
 #: operator must be able to see that a deployment is pointed at real money
