@@ -1,27 +1,31 @@
 # Outside uptime check: a dead host cannot alert itself, so GitHub probes the
 # public site and opens an issue assigned to the owner when it stops answering.
-# Switched off until the owner sets the repository variable UPTIME_URL
-# (for example https://wassla.eu/readyz).
+# To test the alert, run it by hand with an address that does not answer; the
+# next good check closes the issue.
 name: Uptime
 on:
   schedule:
     - cron: '*/10 * * * *'
   workflow_dispatch:
+    inputs:
+      url:
+        description: Another address, to test the alert
+        required: false
+        type: string
 permissions:
   contents: read
   issues: write
 concurrency:
   group: uptime
   cancel-in-progress: false
+env:
+  UPTIME_URL: ${{ inputs.url || 'https://wassla.eu/readyz' }}
 jobs:
   check:
-    if: vars.UPTIME_URL != ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Probe
-        env:
-          UPTIME_URL: ${{ vars.UPTIME_URL }}
         run: |
           python3 - <<'PY'
           import json
@@ -74,7 +78,6 @@ jobs:
         if: failure()
         env:
           GH_TOKEN: ${{ github.token }}
-          UPTIME_URL: ${{ vars.UPTIME_URL }}
         run: |
           gh label create uptime --color B60205 --force -R "$GITHUB_REPOSITORY"
           open="$(gh issue list -R "$GITHUB_REPOSITORY" --label uptime --state open --json number --jq '.[0].number')"
@@ -87,7 +90,6 @@ jobs:
         if: success()
         env:
           GH_TOKEN: ${{ github.token }}
-          UPTIME_URL: ${{ vars.UPTIME_URL }}
         run: |
           now="$(date -u +%Y-%m-%dT%H:%MZ)"
           gh issue list -R "$GITHUB_REPOSITORY" --label uptime --state open --json number --jq '.[].number' | while read -r issue; do
