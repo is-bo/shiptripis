@@ -1572,17 +1572,18 @@ Staff cannot unlock chat for an unfunded deal from the chat itself; the rule fol
 - Push (Firebase, for a closed or background app) is sent per notification event to each recipient who has at least one active registered phone, if push is switched on for the platform (setting `FCM_ENABLED`, off by default) and the event type has push wording.
 - Firebase is used ONLY for push to a closed app. Live in-app updates use the Go realtime services over a WebSocket, not Firebase.
 - If the user has the app open (live connection), the Go push worker waits 2 seconds and skips the push when the live connection already delivered the event, to avoid a duplicate.
-- Push text never contains names, routes, places, prices or codes: only generic wording plus ids. Lock screens never show sensitive data.
-- The delivery code is never in a push, and the sender gets only "Delivery code available. Open Wassla when the recipient is ready." The traveler never gets that push.
+- Push text says who did it (first name only), which parcel (title and city → city) and what to do next, for example "Amina sent you a photo / Winter shoes · Paris → Algiers". The bell says the same thing.
+- Push text never contains codes, addresses, amounts, tracking numbers, the words of a message, or ID and payout details. The title of a medicine, or of a parcel that needs staff approval, is left out on the phone and shown only in the app.
+- The delivery code is never in a push, and the sender gets only "Your delivery code is ready. Open it when the recipient is ready." The traveler never gets that push.
 - Push wording exists in English, French and Arabic, chosen from the user's saved email/communication language (blank or unknown falls back to English).
 - Phones that Firebase reports as invalid are switched off (marked inactive). A maintenance command deactivates phones not seen for 180 days (default).
 
 ## Which events send a push? (category decides if the user can switch it off)
-Essential (cannot be switched off): offer accepted, payment received, payment failed, refund update, pickup confirmed, delivery confirmed (all three "match.completed / handover.delivery_confirmed" wordings: "The 48-hour protection window has started."), delivery code available (sender only), identity verification result (approved / needs attention / new upload needed), ticket (flight or ferry) result, traveler progress report, trip leg reminder, problem reported, schedule change proposed / answered / applied / withdrawn, delivery cancelled, dispute opened ("Payout is paused while the dispute is reviewed."), dispute resolved, payout update, request cancelled, parcel deadline passed (to the sender: "No traveler by your deadline. Extend it, or get a full refund.").
+Essential (cannot be switched off): offer accepted, payment received, payment failed, refund update, pickup confirmed, delivery confirmed, delivery code available (sender only), identity verification result (approved / needs attention / new upload needed), ticket (flight or ferry) result, traveler progress report, trip leg reminder, problem reported, schedule change proposed / answered / applied / withdrawn, delivery cancelled, dispute opened ("The payout is paused while we review it."), dispute resolved, payout update, request cancelled, parcel deadline passed (to the sender: "No traveler took your parcel in time. Extend the deadline or get a full refund.").
 
-Marketplace (user can switch off): request published, new offer, offer updated (including "Proposal expired: It was not answered in time. Nothing was reserved or charged."), proposal response reminder, "New on your route" (route alert), "A traveler can carry your parcel", "A parcel fits your trip".
+Marketplace (user can switch off): request published, new offer, offer updated (it says why: no answer in time, declined, taken by another traveler, parcel or trip cancelled), proposal response reminder, route alert, a traveler can carry your parcel, a parcel fits your trip.
 
-Messages (user can switch off): new chat message ("You have a new message on Wassla.", no text of the message).
+Messages (user can switch off): new chat message ("Amina sent you a message" or "a photo", never the words of the message).
 
 Events with no push (bell/live only): deal refresh hints, offer economics changed.
 Chat push goes only to the other person, never back to the sender.
