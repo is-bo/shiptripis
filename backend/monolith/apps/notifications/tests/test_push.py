@@ -710,7 +710,7 @@ class PushPublicationTests(TestCase):
         for language, title in (
             ("en", "The sender lowered the Boost"),
             ("fr", "L’expéditeur a réduit le Boost"),
-            ("ar", "خفّض المُرسِل قيمة التعزيز"),
+            ("ar", "تم خفض قيمة التعزيز من قِبل المُرسِل"),
         ):
             user = _user(f"total-{language}@example.com", language)
             self._device(user, f"total-{language}")
