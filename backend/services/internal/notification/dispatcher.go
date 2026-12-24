@@ -102,6 +102,8 @@ var subscribeChannels = []string{
 	"discovery.traveler_interested",
 	// L12A trip-fit alert: a new request fits one of the traveler's trips.
 	"discovery.request_fits_trip",
+	// The same the other way: a new trip fits the sender's open request.
+	"discovery.trip_fits_request",
 	// L5A progress: the traveler's report reaches the sender; the reminder the traveler.
 	"deal.progress_reported",
 	"journey.leg_reminder",

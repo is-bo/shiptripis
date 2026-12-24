@@ -3907,6 +3907,8 @@ CREATE TABLE public.parcels_delivery (
     hidden_by_id bigint,
     hidden_reason character varying(500) NOT NULL,
     products jsonb DEFAULT '[]'::jsonb NOT NULL,
+    traveler_alerted_at timestamp with time zone,
+    traveler_alerts boolean DEFAULT true NOT NULL,
     CONSTRAINT parcels_delivery_boost_eur_cents_check CHECK ((boost_eur_cents >= 0)),
     CONSTRAINT parcels_delivery_declared_value_eur_cents_check CHECK ((declared_value_eur_cents >= 0)),
     CONSTRAINT parcels_delivery_dimensions CHECK ((((length_cm IS NULL) AND (width_cm IS NULL) AND (height_cm IS NULL)) OR ((length_cm > (0)::numeric) AND (length_cm <= (500)::numeric) AND (width_cm > (0)::numeric) AND (width_cm <= (500)::numeric) AND (height_cm > (0)::numeric) AND (height_cm <= (500)::numeric)))),

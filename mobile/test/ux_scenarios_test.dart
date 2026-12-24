@@ -35,6 +35,7 @@ import 'package:shiptrip/features/deals/recipient_screen.dart';
 import 'package:shiptrip/features/deals/schedule_change_answer_screen.dart';
 import 'package:shiptrip/features/disputes/dispute_detail_screen.dart';
 import 'package:shiptrip/features/home/home_screen.dart';
+import 'package:shiptrip/features/home/home_trip.dart';
 import 'package:shiptrip/features/journeys/journey_create_screen.dart';
 import 'package:shiptrip/features/journeys/journey_detail_screen.dart';
 import 'package:shiptrip/features/journeys/journey_route_draft.dart';
@@ -1394,7 +1395,10 @@ void main() {
         expect(find.text(l.homeNeedsAttention), findsOneWidget);
         expect(find.text('Winter clothes'), findsOneWidget);
         expect(find.text(l.situationPaymentNeeded), findsOneWidget);
-        await tester.tap(find.widgetWithText(AppButton, l.homePayToPublish));
+        // The parcel's own card is above it now.
+        final pay = find.widgetWithText(AppButton, l.homePayToPublish);
+        await _reveal(tester, pay);
+        await tester.tap(pay);
         await _settle(tester, 15);
         expect(find.byType(PostingPaymentScreen), findsOneWidget);
         expect(find.byType(ParcelContextHeader), findsOneWidget);
@@ -1508,7 +1512,14 @@ void main() {
             Directionality.of(tester.element(find.byType(HomeScreen))),
             language == 'ar' ? TextDirection.rtl : TextDirection.ltr,
           );
-          expect(find.text(l.situationRecipientNeeded), findsOneWidget);
+          expect(
+            find.descendant(
+              of: find.byType(HomeParcelTrip),
+              matching: find.text(l.situationRecipientNeeded),
+            ),
+            findsOneWidget,
+          );
+          expect(find.text(l.situationRecipientNeeded), findsNWidgets(2));
           expect(find.text(l.situationCollectFrom('Sarah')), findsOneWidget);
           expect(find.text('Winter clothes'), findsOneWidget);
           expect(find.text('Documents'), findsOneWidget);
@@ -2598,21 +2609,22 @@ void main() {
             );
             await tester.pumpAndSettle();
             expect(find.byType(DeliveryScreen), findsOneWidget);
+            await tester.scrollUntilVisible(
+              find.text(title),
+              200,
+              scrollable: find.byType(Scrollable).first,
+            );
             expect(find.text(title), findsWidgets);
+            await tester.ensureVisible(find.byType(TextField));
+            await tester.pumpAndSettle();
             await tester.enterText(find.byType(TextField), code);
             await tester.pumpAndSettle();
             await tester.tap(
               find.widgetWithText(AppButton, l.deliveryConfirmAction),
             );
             await tester.pumpAndSettle();
-            expect(
-              find.textContaining(l.arrivedWellDoneNoName),
-              findsOneWidget,
-            );
-            final back = find.widgetWithText(
-              AppButton,
-              l.handoverBackToTripAction,
-            );
+            expect(find.text(l.codeAcceptedTitle), findsOneWidget);
+            final back = find.widgetWithText(AppButton, l.actionDone);
             await tester.ensureVisible(back);
             await tester.pumpAndSettle();
             await tester.tap(back);

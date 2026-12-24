@@ -4,72 +4,61 @@ Where a hosted provider sends the payer back (J7D).
 The words on this page come from the order's own state, which only a
 signature-verified webhook moves -- never from `?result=`. See
 `apps.finance.payment_return_web` for the state table and for what the page
-may disclose: an amount, a generic purpose and an outcome, nothing about any
-party, place, parcel, deal or order id.
+may disclose.
 
 A pending result re-checks itself a bounded number of times through a plain
 meta refresh (no script, like every public page), then stops and offers a
 manual check. The mark is decorative; the heading carries the outcome and sits
 in a status region so a screen reader hears it.
 {% endcomment %}
-{% block title %}{{ t.title }}{% endblock %}
 {% block head_extra %}{% if recheck_after %}
   <meta http-equiv="refresh" content="{{ recheck_after }};url={{ recheck_href }}">{% endif %}{% endblock %}
 {% block content %}
-  <main class="card result">
+  <main class="result">
     {% if state == "success" or state == "already_paid" %}
-    <div class="mark seal-mark" aria-hidden="true">
-      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
-    </div>
+    <div class="mark good" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
     {% elif state == "pending" or state == "slow" %}
-    <div class="mark pending-mark{% if state == 'slow' %} still{% endif %}" aria-hidden="true">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 1.5"/></svg>
-    </div>
+    <div class="mark wait{% if state == 'pending' %} turning{% endif %}" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 1.5"/></svg></div>
     {% elif state == "failed" %}
-    <div class="mark failed-mark" aria-hidden="true">
-      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3 10h18"/><path d="M14.5 14.5l4 4M18.5 14.5l-4 4"/></svg>
-    </div>
+    <div class="mark bad" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></div>
+    {% elif state == "inactive" %}
+    <div class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 15l6-6"/><path d="M11 6.5l1.2-1.2a4.2 4.2 0 0 1 6 6L17 12.5"/><path d="M13 17.5l-1.2 1.2a4.2 4.2 0 0 1-6-6L7 11.5"/><path d="M4 4l16 16"/></svg></div>
     {% else %}
-    <div class="mark quiet-mark" aria-hidden="true">
-      {% if state == "inactive" %}
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 15l6-6"/><path d="M11 6.5l1.2-1.2a4.2 4.2 0 0 1 6 6L17 12.5"/><path d="M13 17.5l-1.2 1.2a4.2 4.2 0 0 1-6-6L7 11.5"/><path d="M4 4l16 16"/></svg>
-      {% else %}
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>
-      {% endif %}
-    </div>
+    <div class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 12h10"/></svg></div>
     {% endif %}
 
-    {% if purpose %}<p class="eyebrow">{{ purpose }}</p>{% endif %}
     <div role="status">
-      <h1 class="title">{% if state == "success" %}{{ t.success_title }}{% elif state == "already_paid" %}{{ t.paid_title }}{% elif state == "pending" %}{{ t.pending_title }}{% elif state == "slow" %}{{ t.slow_title }}{% elif state == "failed" or state == "not_completed" %}{{ t.failed_title }}{% elif state == "cancelled" %}{{ t.cancelled_title }}{% else %}{{ t.inactive_title }}{% endif %}</h1>
-      {% if amount_display %}{% if state == "success" %}<p class="amount"><span class="sr">{{ amount_label }}: </span><bdi dir="ltr">{{ amount_display }}</bdi></p>{% else %}<p class="amount-label">{{ amount_label }}</p>
-      <p class="amount muted"><bdi dir="ltr">{{ amount_display }}</bdi></p>{% endif %}{% endif %}
-      {% if state == "pending" %}<p class="lead">{{ t.pending_body }}</p>
-      {% elif state == "slow" %}<p class="lead">{{ t.slow_body }}</p>
-      {% elif state == "failed" %}<p class="lead">{{ t.failed_body }}</p>
-      {% elif state == "not_completed" %}<p class="lead">{{ t.not_completed_body }}</p>
-      {% elif state == "cancelled" %}<p class="lead">{{ t.cancelled_body }}</p>
-      {% elif state == "inactive" %}<p class="lead">{{ t.inactive_body }}</p>
+      <h1 class="title">{{ heading }}</h1>
+      {% if body %}<p class="lead">{{ body }}</p>{% endif %}
+      {% for line in more_lines %}<p class="lead">{{ line }}</p>{% endfor %}
+      {% if amount_display %}
+      <div class="money{% if state != 'success' %} unpaid{% endif %}">
+        <p>{{ amount_label }}</p>
+        <strong><bdi dir="ltr">{{ amount_display }}</bdi></strong>
+        {% if purpose %}<p>{{ purpose }}</p>{% endif %}
+        {% if charged_line %}<p>{{ charged_line }}</p>{% endif %}
+      </div>
       {% endif %}
-      {% if refund_line %}<p class="lead">{{ refund_line }}</p>{% endif %}
-      {% if next_line %}<p class="lead">{{ next_line }}</p>{% endif %}
     </div>
 
-    {% if charged_line or receipt_line %}
-    <ul class="facts">
-      {% if charged_line %}<li>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/></svg>
-        <span>{{ charged_line }}</span>
+    {% if state == "success" %}
+    <ul class="rows">
+      {% if receipt %}<li class="row">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 7l8.5 6 8.5-6"/></svg>
+        <span><b>{{ receipt }}</b><small>{{ t.receipt_where }}</small></span>
       </li>{% endif %}
-      {% if receipt_line %}<li>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 7l8.5 6 8.5-6"/></svg>
-        <span>{{ receipt_line }}</span>
-      </li>{% endif %}
+      <li class="row">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
+        <span><b>{% if is_guest %}{{ t.held_guest }}{% else %}{{ t.held_app }}{% endif %}</b><small>{{ t.held_body }}</small></span>
+      </li>
     </ul>
     {% endif %}
-
-    {% if check_href %}
-    <div class="actions"><a class="secondary" href="{{ check_href }}">{{ t.check_again }}</a></div>
-    {% endif %}
   </main>
+{% endblock %}
+{% block foot %}
+  {% if check_href or app_link %}<footer>
+    {% if check_href %}<a class="button" href="{{ check_href }}">{{ t.check_again }}</a>
+    {% else %}<a class="button" href="{{ app_link }}">{{ t.back_to_app }}</a>
+    <p class="caption">{{ t.back_caption }}</p>{% endif %}
+  </footer>{% endif %}
 {% endblock %}

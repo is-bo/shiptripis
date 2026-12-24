@@ -29,47 +29,48 @@ Its look -- tokens, faces, header and language switch -- is the shared
 `payments/_shell.html`, which the provider-return page uses too (J7D).
 {% endcomment %}
 {% block content %}
-  <main class="card{% if already_paid %} result{% endif %}">
   {% if payable %}
-    <p class="eyebrow">{{ t.eyebrow }}</p>
-    <h1 class="amount"><bdi dir="ltr">{{ amount_display }}</bdi></h1>
-    <p class="purpose">{{ purpose }}</p>
-    <p class="lead">{{ t.lead }}</p>
+  <main>
+    <div class="money">
+      <p>{{ t.asked }}</p>
+      <h1><strong><bdi dir="ltr">{{ amount_display }}</bdi></strong></h1>
+      <p>{{ purpose }}</p>
+    </div>
 
-    <div class="perf" aria-hidden="true"></div>
-
-    <form method="post" action="{{ checkout_action }}">
+    <form id="pay" method="post" action="{{ checkout_action }}">
       <input type="hidden" name="lang" value="{{ lang }}">
       {% if providers|length == 1 %}
-        {% with option=providers.0 %}
-        <p class="label" id="rail-label">{{ t.pay_with }}</p>
-        <div class="rail single" aria-labelledby="rail-label">
-          <input type="hidden" name="provider" value="{{ option.provider }}">
-          <span class="single-icon" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/></svg>
-          </span>
-          <span><strong>{{ option.label }}</strong>{% if option.note %}<span class="note">{{ option.note }}</span>{% endif %}</span>
-        </div>
-        {% endwith %}
+      {% with option=providers.0 %}
+      <input type="hidden" name="provider" value="{{ option.provider }}">
+      <div class="rows"><div class="row">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/></svg>
+        <span><b>{{ option.label }}</b>{% if option.note %}<small>{{ option.note }}</small>{% endif %}</span>
+      </div></div>
+      {% endwith %}
       {% else %}
-        <fieldset>
-          <legend>{{ t.pay_with }}</legend>
+      <fieldset>
+        <legend>{{ t.pay_with }}</legend>
+        <div class="rows">
           {% for option in providers %}
-          <label class="rail">
+          <label class="row">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/></svg>
+            <span><b>{{ option.label }}</b>{% if option.note %}<small>{{ option.note }}</small>{% endif %}</span>
             <input type="radio" name="provider" value="{{ option.provider }}"{% if option.provider == chosen %} checked{% endif %}>
-            <span><strong>{{ option.label }}</strong>{% if option.note %}<span class="note">{{ option.note }}</span>{% endif %}</span>
           </label>
           {% endfor %}
-        </fieldset>
+        </div>
+      </fieldset>
       {% endif %}
 
       {% if email_required %}
       <div class="field{% if email_error %} invalid{% endif %}">
-        <label class="field-label" for="email">{{ t.email_label }}</label>
-        <input type="email" id="email" name="email" value="{{ email }}" autocomplete="email" inputmode="email" spellcheck="false" required aria-describedby="{% if email_error %}email-error {% endif %}email-hint"{% if email_error %} aria-invalid="true" autofocus{% endif %}>
+        <label class="label" for="email">{{ t.email_label }}</label>
+        <input type="email" id="email" name="email" value="{{ email }}" placeholder="name@example.com" autocomplete="email" inputmode="email" spellcheck="false" required aria-describedby="{% if email_error %}email-error {% endif %}email-hint"{% if email_error %} aria-invalid="true" autofocus{% endif %}>
         {% if email_error %}<p class="error" id="email-error" role="alert">{{ email_error }}</p>{% endif %}
         <p class="hint" id="email-hint">{{ t.email_hint }}</p>
       </div>
+      {% else %}
+      <p class="hint field">{{ t.no_account }}</p>
       {% endif %}
 
       <div class="field{% if terms_error %} invalid{% endif %}">
@@ -79,57 +80,53 @@ Its look -- tokens, faces, header and language switch -- is the shared
         </label>
         {% if terms_error %}<p class="error" id="terms-error" role="alert">{{ terms_error }}</p>{% endif %}
       </div>
-
-      <button type="submit" class="pay"><span>{{ pay_label }}</span><span class="arrow" aria-hidden="true">→</span></button>
-      <p class="handoff">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>
-        <span>{{ t.handoff }}</span>
+      <p class="hint">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        <span>{{ valid_for }}</span>
       </p>
     </form>
-
-    <ul class="facts">
-      <li>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-        <span>{{ valid_for }}</span>
-      </li>
-      <li>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z"/></svg>
-        <span>{{ t.scope }}</span>
-      </li>
-    </ul>
+  </main>
   {% elif payment_unavailable %}
-    <div class="state-mark" aria-hidden="true">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-    </div>
+  <main class="result">
+    <div class="mark wait" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 1.5"/></svg></div>
     <h1 class="title">{{ t.unavailable_title }}</h1>
     <p class="lead">{{ t.unavailable_body }}</p>
-    <a class="secondary" href="?lang={{ lang }}">{{ t.check_again }}</a>
+  </main>
   {% elif in_progress %}
-    <div class="state-mark" aria-hidden="true">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5h11"/><path d="M6.5 20.5h11"/><path d="M8 3.5c0 4.5 8 4.5 8 8.5s-8 4-8 8.5"/><path d="M16 3.5c0 4.5-8 4.5-8 8.5s8 4 8 8.5"/></svg>
-    </div>
+  <main class="result">
+    <div class="mark wait" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 1.5"/></svg></div>
     <div role="status">
       <h1 class="title">{{ t.in_progress_title }}</h1>
       <p class="lead">{{ t.in_progress_body }}</p>
     </div>
-    <form method="get" action="{{ checkout_action }}">
-      <input type="hidden" name="lang" value="{{ lang }}">
-      <button type="submit" class="secondary">{{ t.check_again }}</button>
-    </form>
+  </main>
   {% elif already_paid %}
-    <div class="mark seal-mark" aria-hidden="true">
-      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
-    </div>
+  <main class="result">
+    <div class="mark good" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
     <div role="status">
       <h1 class="title">{{ t.paid_title }}</h1>
       <p class="lead">{{ t.paid_body }}</p>
     </div>
+  </main>
   {% else %}
-    <div class="state-mark" aria-hidden="true">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 15l6-6"/><path d="M11 6.5l1.2-1.2a4.2 4.2 0 0 1 6 6L17 12.5"/><path d="M13 17.5l-1.2 1.2a4.2 4.2 0 0 1-6-6L7 11.5"/><path d="M4 4l16 16"/></svg>
-    </div>
+  <main class="result">
+    <div class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 15l6-6"/><path d="M11 6.5l1.2-1.2a4.2 4.2 0 0 1 6 6L17 12.5"/><path d="M13 17.5l-1.2 1.2a4.2 4.2 0 0 1-6-6L7 11.5"/><path d="M4 4l16 16"/></svg></div>
     <h1 class="title">{{ t.invalid_title }}</h1>
     <p class="lead">{{ t.invalid_body }}</p>
-  {% endif %}
   </main>
+  {% endif %}
+{% endblock %}
+{% block foot %}
+  {% if payable %}<footer>
+    <button type="submit" form="pay" class="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>
+      <span>{{ pay_label }}</span>
+    </button>
+    <p class="caption">{{ t.handoff }}</p>
+  </footer>
+  {% elif payment_unavailable %}<footer><a class="button" href="?lang={{ lang }}">{{ t.check_again }}</a></footer>
+  {% elif in_progress %}<footer><form method="get" action="{{ checkout_action }}">
+    <input type="hidden" name="lang" value="{{ lang }}">
+    <button type="submit" class="button">{{ t.check_again }}</button>
+  </form></footer>{% endif %}
 {% endblock %}

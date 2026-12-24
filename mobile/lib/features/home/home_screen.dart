@@ -42,15 +42,14 @@ import '../../domain/account.dart';
 import '../../domain/deal.dart';
 import '../../domain/delivery_request.dart';
 import '../../domain/journey.dart';
+import '../../domain/offer.dart';
 import '../../domain/progress.dart';
 import '../../domain/public_discovery.dart' show MatchGroup, MatchesForYou;
 import '../../l10n/app_localizations.dart';
 import '../auth/account_gate.dart';
 import '../auth/account_name_screen.dart';
 import '../auth/guest_states.dart';
-import '../common/delivery_card.dart';
 import '../common/next_step.dart';
-import '../common/status_copy.dart';
 import '../journeys/progress_widgets.dart';
 import '../requests/request_labels.dart';
 import '../shell/app_shell.dart';
@@ -59,25 +58,11 @@ import 'discovery_sections.dart';
 import 'home_trip.dart';
 import 'setup_prompt.dart';
 
-/// What Home puts first: the trip being made, or the parcel on its way. Only
-/// one of the two, so the page keeps one story.
-typedef _Lead = ({Journey? trip, Deal? parcel, bool alone});
-
-final _leadProvider = Provider.autoDispose<_Lead>((ref) {
-  final accountId = ref.watch(accountProvider.select((a) => a?.id));
+/// The member's own trip currently under way, if any.
+final _underWayTripProvider = Provider.autoDispose<Journey?>((ref) {
   final now = ref.watch(clockProvider)();
   final journeys = ref.watch(myJourneysProvider).value ?? const <Journey>[];
-  final trip = journeys.where((j) => isUnderWay(j, now)).firstOrNull;
-  if (trip != null || accountId == null) {
-    return (trip: trip, parcel: null, alone: true);
-  }
-  final sent = [
-    for (final deal in ref.watch(activeDealsProvider).value ?? const <Deal>[])
-      if (dealNextStep(deal, accountId) case final step
-          when step.isSending && step.stage == DeliveryStage.inPossession)
-        deal,
-  ];
-  return (trip: null, parcel: sent.firstOrNull, alone: sent.length < 2);
+  return journeys.where((j) => isUnderWay(j, now)).firstOrNull;
 });
 
 /// Whether the member has nothing going on. Null while that is being read.
@@ -126,13 +111,21 @@ class HomeScreen extends ConsumerWidget {
           // refresh also re-reads every discovery section.
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: AppScrollPadding.page(context),
+            padding: EdgeInsets.only(
+              top: AppSpace.lg,
+              bottom: AppScrollPadding.bottomOf(context),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (account.deletionConfirmedAt != null)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpace.lg),
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpace.gutter,
+                      0,
+                      AppSpace.gutter,
+                      AppSpace.lg,
+                    ),
                     child: InfoNotice(
                       title: l.deleteAccountBeingDeletedTitle,
                       message: l.deleteAccountHomeNoticeBody,
@@ -143,14 +136,21 @@ class HomeScreen extends ConsumerWidget {
                           context.pushNamed(Routes.profileDeleteAccount),
                     ),
                   ),
-                const _LeadSection(),
-                const _PrimaryActions(),
-                const _AttentionSection(),
-                const _InProgressSection(),
-                const _LookAround(),
-                const _NewHereSection(),
-                const HomeSetupPrompt(),
-                const ProfileOptInCard(),
+                const _HomeCardsSection(),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: AppSpace.gutter),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _PrimaryActions(),
+                      _AttentionSection(),
+                      _LookAround(),
+                      _NewHereSection(),
+                      HomeSetupPrompt(),
+                      ProfileOptInCard(),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
@@ -161,44 +161,259 @@ class HomeScreen extends ConsumerWidget {
 }
 
 // ---------------------------------------------------------------------------
-// On its way
+// Live trips and parcels
 // ---------------------------------------------------------------------------
 
-class _LeadSection extends ConsumerWidget {
-  const _LeadSection();
+typedef _CardSlot = ({
+  int tier,
+  bool underWayTrip,
+  DateTime? date,
+  int order,
+  bool readsDetail,
+  Widget Function({required bool first, required bool detail}) build,
+});
+
+class _HomeCardsSection extends ConsumerWidget {
+  const _HomeCardsSection();
+
+  static const _maxCards = 10;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final (:trip, :parcel, :alone) = ref.watch(_leadProvider);
-    if (trip == null && parcel == null) {
+    final accountId = ref.watch(accountProvider.select((a) => a?.id));
+    if (accountId == null) return const SizedBox.shrink();
+
+    final now = ref.watch(clockProvider)();
+    final dealsAsync = ref.watch(activeDealsProvider);
+    final requests =
+        ref.watch(myRequestsProvider).value ?? const <DeliveryRequest>[];
+    final journeysAsync = ref.watch(myJourneysProvider);
+    final matches = ref.watch(matchesProvider).value ?? const <Match>[];
+    final pending = ref.watch(pendingProgressProvider);
+    final underWayTrip = ref.watch(_underWayTripProvider);
+
+    final deals = dealsAsync.value ?? const <Deal>[];
+    final liveJourneys = [
+      for (final j in journeysAsync.value ?? const <Journey>[])
+        if (j.status.isLive) j,
+    ];
+    final liveJourneyIds = {for (final j in liveJourneys) j.id};
+    final pendingIds = {for (final q in pending) q.journeyId};
+    final senderDealByRequest = <int, Deal>{};
+    final dealsByJourney = <int, List<Deal>>{};
+    var inPossessionSent = 0;
+    for (final deal in deals) {
+      final step = dealNextStep(deal, accountId);
+      if (step.isSending) {
+        if (deal.deliveryRequestId case final id?) {
+          senderDealByRequest[id] = deal;
+        }
+        if (step.stage == DeliveryStage.inPossession) inPossessionSent++;
+      } else if (deal.journeyId case final jid?) {
+        (dealsByJourney[jid] ??= []).add(deal);
+      }
+    }
+
+    final slots = <_CardSlot>[];
+    var order = 0;
+    void addDeal(Deal deal, DeliveryRequest? request, DealNextStep step) {
+      final moving = step.stage == DeliveryStage.inPossession;
+      final waits =
+          step.action != null ||
+          (step.isSending && step.stage == DeliveryStage.toCollect);
+      slots.add((
+        tier: moving ? 0 : (waits ? 1 : 2),
+        underWayTrip: false,
+        date:
+            deal.legs?.firstOrNull?.departAt ??
+            request?.deadlineAt ??
+            deal.agreedPickupAt,
+        order: order++,
+        readsDetail: step.isSending && moving,
+        build: ({required first, required detail}) => HomeParcelTrip(
+          key: ValueKey('home-parcel-${deal.id}'),
+          deal: deal,
+          request: request,
+          alone: inPossessionSent < 2,
+          fetchDetail: detail,
+          animate: first,
+        ),
+      ));
+    }
+
+    for (final j in liveJourneys) {
+      final underWay = isUnderWay(j, now);
+      final tripDeals = dealsByJourney[j.id] ?? const <Deal>[];
+      final waits =
+          pendingIds.contains(j.id) ||
+          matches.any(
+            (m) => m.journeyId == j.id && m.awaitsViewer(accountId),
+          ) ||
+          tripDeals.any((d) {
+            final s = dealNextStep(d, accountId).stage;
+            return s == DeliveryStage.toCollect ||
+                s == DeliveryStage.inPossession;
+          });
+      slots.add((
+        tier: underWay ? 0 : (waits ? 1 : 2),
+        underWayTrip: underWay,
+        date: j.firstDeparture,
+        order: order++,
+        readsDetail: false,
+        build: ({required first, required detail}) => HomeJourneyTrip(
+          key: ValueKey('home-trip-${j.id}'),
+          journey: j,
+          deals: tripDeals,
+          underWay: underWay,
+          animate: first,
+        ),
+      ));
+    }
+
+    final shownDeals = <int>{};
+    for (final r in requests) {
+      if (senderDealByRequest[r.id] case final deal?) {
+        shownDeals.add(deal.id);
+        final step = dealNextStep(deal, accountId);
+        if (step.stage != DeliveryStage.issue &&
+            step.stage != DeliveryStage.closed) {
+          addDeal(deal, r, step);
+        }
+        continue;
+      }
+      if (r.status != RequestStatus.awaitingDeposit &&
+          r.status != RequestStatus.pendingApproval &&
+          r.status != RequestStatus.open) {
+        continue;
+      }
+      final waiting = r.status == RequestStatus.open
+          ? _openMatchForRequest(r.id, accountId, matches)
+          : null;
+      final waits =
+          r.status == RequestStatus.awaitingDeposit ||
+          r.deadlinePassed ||
+          (waiting?.awaitsViewer(accountId) ?? false);
+      slots.add((
+        tier: waits ? 1 : 2,
+        underWayTrip: false,
+        date: r.deadlineAt,
+        order: order++,
+        readsDetail: false,
+        build: ({required first, required detail}) => HomeParcelTrip(
+          key: ValueKey('home-request-${r.id}'),
+          request: r,
+          waitingMatch: waiting,
+          animate: first,
+        ),
+      ));
+    }
+
+    for (final deal in deals) {
+      if (shownDeals.contains(deal.id)) continue;
+      final step = dealNextStep(deal, accountId);
+      if (step.stage == DeliveryStage.issue ||
+          step.stage == DeliveryStage.closed) {
+        continue;
+      }
+      if (!step.isSending &&
+          (liveJourneyIds.contains(deal.journeyId) || step.action != null)) {
+        continue;
+      }
+      addDeal(deal, null, step);
+    }
+
+    if (slots.isEmpty) {
+      final failure = dealsAsync.hasError && !dealsAsync.hasValue
+          ? (dealsAsync.error!, () => ref.invalidate(activeDealsProvider))
+          : journeysAsync.hasError && !journeysAsync.hasValue
+          ? (journeysAsync.error!, () => ref.invalidate(myJourneysProvider))
+          : null;
+      if (failure != null) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.gutter,
+            0,
+            AppSpace.gutter,
+            AppSpace.gutter,
+          ),
+          child: InlineFailure(error: failure.$1, onRetry: failure.$2),
+        );
+      }
       return ref.watch(_isNewProvider) ?? false
-          ? const _Question()
+          ? const Padding(
+              padding: EdgeInsets.symmetric(horizontal: AppSpace.gutter),
+              child: _Question(),
+            )
           : const SizedBox.shrink();
     }
-    final question = trip == null
+
+    slots.sort((a, b) {
+      if (a.tier != b.tier) return a.tier.compareTo(b.tier);
+      if (a.tier == 0 && a.underWayTrip != b.underWayTrip) {
+        return a.underWayTrip ? -1 : 1;
+      }
+      if (a.date != null && b.date != null) {
+        final cmp = a.date!.compareTo(b.date!);
+        if (cmp != 0) return cmp;
+      } else if (a.date != null || b.date != null) {
+        return a.date != null ? -1 : 1;
+      }
+      return a.order.compareTo(b.order);
+    });
+    final cards = slots.take(_maxCards).toList(growable: false);
+    final detailIndex = cards.indexWhere((card) => card.readsDetail);
+    final question = underWayTrip == null
         ? null
-        : ref
-              .watch(pendingProgressProvider)
-              .where((question) => question.journeyId == trip.id)
-              .firstOrNull;
+        : pending.where((q) => q.journeyId == underWayTrip.id).firstOrNull;
+
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpace.gutter),
-      child: trip != null
-          ? HomeJourneyTrip(
-              journey: trip,
-              question: question,
-              deals: [
-                for (final deal
-                    in ref.watch(activeDealsProvider).value ?? const <Deal>[])
-                  if (deal.journeyId == trip.id) deal,
-              ],
-            )
-          : HomeParcelTrip(
-              key: ValueKey('home-parcel-${parcel!.id}'),
-              deal: parcel,
-              alone: alone,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          HomeCardRow(
+            children: [
+              for (final (i, card) in cards.indexed)
+                card.build(first: i == 0, detail: i == detailIndex),
+            ],
+          ),
+          if (underWayTrip != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.gutter),
+              child: HomeJourneyWhatsNext(
+                journey: underWayTrip,
+                deals: dealsByJourney[underWayTrip.id] ?? const <Deal>[],
+                question: question,
+              ),
             ),
+        ],
+      ),
     );
+  }
+
+  static Match? _openMatchForRequest(
+    int requestId,
+    int viewerId,
+    List<Match> matches,
+  ) {
+    Match? found;
+    for (final m in matches) {
+      if (m.parcelId != requestId || m.hasDeal || !m.isSender(viewerId)) {
+        continue;
+      }
+      final offer = m.latestOffer;
+      if (offer == null || !offer.status.isOpen) continue;
+      if (offer.isAwaiting(viewerId)) return m;
+      if (!offer.isAwaiting(m.travelerId)) continue;
+      final t = m.updatedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      if (found == null ||
+          t.isAfter(
+            found.updatedAt ?? DateTime.fromMillisecondsSinceEpoch(0),
+          )) {
+        found = m;
+      }
+    }
+    return found;
   }
 }
 
@@ -361,7 +576,7 @@ class _AttentionSectionState extends ConsumerState<_AttentionSection> {
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-    final trip = ref.watch(_leadProvider.select((lead) => lead.trip?.id));
+    final trip = ref.watch(_underWayTripProvider.select((t) => t?.id));
     // The step of the trip on top is asked there.
     final items = [
       for (final item in ref.watch(attentionProvider))
@@ -574,117 +789,6 @@ class _NeedRow extends StatelessWidget {
                 ],
               ),
             ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// In progress
-// ---------------------------------------------------------------------------
-
-class _InProgressSection extends ConsumerWidget {
-  const _InProgressSection();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = L.of(context);
-    // Only the id: a profile refresh must not rebuild these rows (K5).
-    final accountId = ref.watch(
-      accountProvider.select((account) => account?.id),
-    );
-    if (accountId == null) return const SizedBox.shrink();
-
-    final dealsAsync = ref.watch(activeDealsProvider);
-    final journeysAsync = ref.watch(myJourneysProvider);
-    final attention = ref.watch(attentionProvider);
-    final lead = ref.watch(_leadProvider);
-    final allDeals = {
-      for (final deal
-          in ref.watch(currentDealsProvider).value ?? const <Deal>[])
-        deal.id: deal,
-    };
-    final shownDealIds = {
-      ?lead.parcel?.id,
-      ...attention.map((item) => item.dealId).whereType<int>(),
-    };
-    final shownJourneyIds = {
-      ?lead.trip?.id,
-      for (final item in attention)
-        if (item.question != null) item.question!.journeyId,
-      for (final dealId in shownDealIds)
-        if (allDeals[dealId]?.isSender(accountId) == false)
-          ?allDeals[dealId]?.journeyId,
-    };
-
-    final deals = dealsAsync.value ?? const <Deal>[];
-    final rows = <Widget>[];
-    for (final deal in deals) {
-      if (shownDealIds.contains(deal.id)) continue;
-      // The trip on top already counts its parcels.
-      if (lead.trip != null && deal.journeyId == lead.trip!.id) continue;
-      final step = dealNextStep(deal, accountId);
-      if (step.action != null ||
-          step.stage == DeliveryStage.issue ||
-          step.stage == DeliveryStage.closed) {
-        continue;
-      }
-      rows.add(
-        AppRow(
-          leading: CategoryIcon(deal.parcel?.category ?? ItemCategory.unknown),
-          title: dealParcelName(l, deal),
-          subtitle: dealSituation(l, deal, step),
-          onTap: () => context.openDeal(deal.id),
-        ),
-      );
-    }
-    final journeys = journeysAsync.value ?? const <Journey>[];
-    for (final journey in journeys) {
-      if (!journey.status.isLive) continue;
-      if (shownJourneyIds.contains(journey.id)) continue;
-      final toCollect = deals
-          .where(
-            (deal) =>
-                deal.journeyId == journey.id &&
-                dealNextStep(deal, accountId).stage == DeliveryStage.toCollect,
-          )
-          .length;
-      final city = journeyDestination(journey);
-      rows.add(
-        AppRow(
-          leading: const WasslaIcon(WasslaGlyph.travel),
-          title: city.isEmpty
-              ? l.deliveriesJourneysSection
-              : l.homeYourTrip(city),
-          subtitle: toCollect > 0
-              ? l.homeTripParcelsToCollect(toCollect)
-              : journeyStatusCopy(context, journey.status).label,
-          onTap: () => context.openJourney(journey.id),
-        ),
-      );
-    }
-
-    if (rows.isEmpty) {
-      if (dealsAsync.hasError && !dealsAsync.hasValue) {
-        return InlineFailure(
-          error: dealsAsync.error!,
-          onRetry: () => ref.invalidate(activeDealsProvider),
-        );
-      }
-      if (journeysAsync.hasError && !journeysAsync.hasValue) {
-        return InlineFailure(
-          error: journeysAsync.error!,
-          onRetry: () => ref.invalidate(myJourneysProvider),
-        );
-      }
-      return const SizedBox.shrink();
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SectionHeader(title: l.homeInProgress),
-        AppRowCard(children: rows.take(3).toList()),
-      ],
     );
   }
 }

@@ -496,6 +496,11 @@ class DeliveryRequest(ParcelRequest):
     no_prohibited_goods = models.BooleanField(default=False)
     declared_value_is_accurate = models.BooleanField(default=False)
     customs_responsibilities_understood = models.BooleanField(default=False)
+    #: "Tell me if someone fits": a published trip that really fits this request
+    #: notifies its sender (`apps.discovery.trip_fit`). On until they say no.
+    # The database default keeps the previous release able to insert after a rollback.
+    traveler_alerts = models.BooleanField(default=True, db_default=True)
+    traveler_alerted_at = models.DateTimeField(null=True, blank=True)
     #: Staff hid the request from discovery; its status, deposit and payments
     #: are untouched (A2, `apps.parcels.moderation`).
     hidden_at = models.DateTimeField(null=True, blank=True)

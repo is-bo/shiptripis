@@ -750,6 +750,15 @@ class RequestRepository {
         await _api.patchObject('/api/parcels/$id', body: changes),
       );
 
+  /// Switches traveler-fit alerts for this open parcel.
+  Future<bool> setTravelerAlerts(int requestId, {required bool on}) async {
+    final body = await _api.putObject(
+      '/api/parcels/$requestId/traveler-alerts',
+      body: {'on': on},
+    );
+    return readBool(body['traveler_alerts']);
+  }
+
   /// Uploads the required item photo *before* the request exists.
   ///
   /// The order is the guarantee. Creating the request first and uploading

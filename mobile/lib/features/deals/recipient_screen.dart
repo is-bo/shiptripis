@@ -30,6 +30,7 @@ import '../../app/app_state.dart';
 import '../../app/router.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/api/error_codes.dart';
+import '../../core/format/sentences.dart';
 import '../../core/session/session.dart';
 import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
@@ -44,6 +45,7 @@ import '../../domain/account.dart';
 import '../../domain/communication_language.dart';
 import '../../domain/deal.dart';
 import '../../l10n/app_localizations.dart';
+import 'deal_parts.dart' show otherPerson;
 
 class RecipientScreen extends ConsumerStatefulWidget {
   const RecipientScreen({required this.dealId, super.key});
@@ -205,11 +207,7 @@ class _RecipientScreenState extends ConsumerState<RecipientScreen> {
 
     return DismissKeyboardOnTap(
       child: AppScaffold(
-        topBar: AppTopBar(
-          title: l.recipientTitle,
-          subtitle: l.recipientExplainer,
-          showBack: true,
-        ),
+        topBar: AppTopBar(title: l.recipientTitle, showBack: true),
         body: AsyncView<Deal>(
           value: deal,
           onRetry: () => ref.invalidate(dealDetailProvider(widget.dealId)),
@@ -223,6 +221,7 @@ class _RecipientScreenState extends ConsumerState<RecipientScreen> {
             // The window is narrow and server-enforced: funded, and before the
             // parcel changes hands. Saying why is better than a dead form.
             final locked = data.pickupConfirmedAt != null;
+            final traveler = otherPerson(l, data, isSender: true);
 
             // Read after `_prefill`, which is what establishes it. Null only
             // while the profile has not landed; the selector is then omitted
@@ -250,6 +249,30 @@ class _RecipientScreenState extends ConsumerState<RecipientScreen> {
                     ),
                     const SizedBox(height: AppSpace.lg),
                   ],
+
+                  NumberedSteps(
+                    steps: [
+                      (
+                        title: l.recipientStepEmailTitle,
+                        body: personSentence(
+                          l.recipientStepEmailBody(traveler),
+                        ),
+                      ),
+                      (
+                        title: l.recipientStepCheckTitle,
+                        body: personSentence(
+                          l.recipientStepCheckBody(traveler),
+                        ),
+                      ),
+                      (
+                        title: personSentence(
+                          l.recipientStepTypeTitle(traveler),
+                        ),
+                        body: personSentence(l.recipientStepTypeBody(traveler)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpace.lg),
 
                   AppTextField(
                     label: l.recipientName,
@@ -322,7 +345,9 @@ class _RecipientScreenState extends ConsumerState<RecipientScreen> {
                   if (!locked) ...[
                     const SizedBox(height: AppSpace.sm),
                     HintLine(
-                      text: l.recipientEmailHelp,
+                      text: personSentence(
+                        l.recipientNeverGiveToTraveler(traveler),
+                      ),
                       icon: Icons.shield_outlined,
                       color: context.colors.attention,
                     ),

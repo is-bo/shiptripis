@@ -96,6 +96,7 @@ _PUSH_SPECS: dict[str, tuple[str, str]] = {
     channels.DISCOVERY_ROUTE_ALERT: ("marketplace", "deliveries"),
     channels.DISCOVERY_TRAVELER_INTERESTED: ("marketplace", "deliveries"),
     channels.DISCOVERY_REQUEST_FITS_TRIP: ("marketplace", "deliveries"),
+    channels.DISCOVERY_TRIP_FITS_REQUEST: ("marketplace", "deliveries"),
     channels.CHAT_MESSAGE_NEW: ("messages", "messages"),
     channels.SUPPORT_MESSAGE_NEW: ("messages", "messages"),
 }

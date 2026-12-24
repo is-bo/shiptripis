@@ -397,7 +397,7 @@ void main() {
                 canRevealPickup: true,
               ),
               title: l.readyGive('Karim'),
-              button: l.readyWith('Karim'),
+              button: l.readyWithSender('Karim'),
             ),
             (
               deal: _deal(
@@ -462,7 +462,7 @@ void main() {
                 canSubmitPickup: true,
               ),
               title: l.situationCollectFrom('Sarah'),
-              button: l.readyWith('Sarah'),
+              button: l.readyWithTraveler('Sarah'),
             ),
             (
               deal: _deal(
@@ -497,7 +497,7 @@ void main() {
         expect(find.text(entry.title), findsWidgets, reason: entry.title);
         if (entry.button == null) {
           expect(
-            find.widgetWithText(AppButton, l.readyWith('Sarah')),
+            find.widgetWithText(AppButton, l.readyWithTraveler('Sarah')),
             findsNothing,
           );
         } else {
@@ -597,7 +597,11 @@ void main() {
       await _pump(tester, const DealScreen(dealId: 7), _dealBackend(deal));
       await tester.pumpAndSettle();
       final l = lookupL(const Locale('en'));
-      expect(find.byTooltip(l.dealOpenChat), findsOneWidget);
+      expect(
+        find.widgetWithText(AppButton, l.chatWith('Karim')),
+        findsOneWidget,
+      );
+      expect(find.widgetWithText(AppButton, l.dealChatPill), findsNothing);
       await tester.tap(find.text('Karim'));
       await tester.pumpAndSettle();
       expect(find.textContaining('at person'), findsOneWidget);
@@ -1044,7 +1048,8 @@ List<UxMatrixScreen> uxParcelWorkspaceMatrixScreens() => [
         device: device,
       );
     },
-    primary: (_, l, _) => find.widgetWithText(AppButton, l.readyWith('Karim')),
+    primary: (_, l, _) =>
+        find.widgetWithText(AppButton, l.readyWithSender('Karim')),
   ),
   UxMatrixScreen(
     name: 'Delivery screen traveler',

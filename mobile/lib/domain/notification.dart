@@ -43,6 +43,7 @@ enum NotificationChannel {
   discoveryRouteAlert,
   discoveryTravelerInterested,
   discoveryRequestFitsTrip,
+  discoveryTripFitsRequest,
   dealProgressReported,
   journeyLegReminder,
   dealProblemReported,
@@ -81,6 +82,7 @@ enum NotificationChannel {
     'discovery.route_alert' => discoveryRouteAlert,
     'discovery.traveler_interested' => discoveryTravelerInterested,
     'discovery.request_fits_trip' => discoveryRequestFitsTrip,
+    'discovery.trip_fits_request' => discoveryTripFitsRequest,
     'deal.progress_reported' => dealProgressReported,
     'journey.leg_reminder' => journeyLegReminder,
     'deal.problem_reported' => dealProblemReported,
@@ -358,7 +360,8 @@ class AppNotification {
       journeyId: journeyId,
       requestId: requestId,
     ),
-    NotificationChannel.discoveryTravelerInterested => switch ((
+    NotificationChannel.discoveryTravelerInterested ||
+    NotificationChannel.discoveryTripFitsRequest => switch ((
       requestId,
       journeyId,
     )) {

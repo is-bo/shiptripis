@@ -8,8 +8,8 @@ mail this product's users get every week. Recognisable branding is not decoratio
 on a message like that — it is the only signal the recipient has.
 
 So a message is now a small **document**: an eyebrow, one heading, some
-paragraphs, at most one highlighted value, at most one callout, and a reference
-line. `to_text` renders it as the plain-text body the transport has always
+paragraphs, numbered steps when an order matters, at most one highlighted value,
+at most one callout, and a reference line. `to_text` renders it as the plain-text body the transport has always
 carried; `to_html` renders the same document as the HTML alternative. Both come
 from the same object, so the two parts of a multipart message can never disagree
 about what the message says.
@@ -63,6 +63,8 @@ class EmailDocument:
     heading: str
     preheader: str = ""
     paragraphs: tuple[str, ...] = ()
+    #: (what to do, one line about it), numbered in the order given.
+    steps: tuple[tuple[str, str], ...] = ()
     #: Small caps line above the heading. Says which part of the product this
     #: message is about, which is the first thing a reader triages on.
     eyebrow: str = ""
@@ -100,8 +102,8 @@ def _footer_lines(support_email: str = "") -> tuple[str, ...]:
             else _("Questions? Reply to this email.")
         ),
         _(
-            "Wassla will never ask you for a pickup or delivery code, and will "
-            "never ask you to share one before the parcel is in your hands."
+            "Wassla will never ask you for a pickup or delivery code. Only give "
+            "a code face to face, never by phone or message."
         ),
         _(
             "You are receiving this because of a delivery or account action on "
@@ -138,6 +140,10 @@ def to_text(
     rtl = language == "ar"
     blocks: list[str] = [doc.heading]
     blocks.extend(p for p in doc.paragraphs if p)
+    blocks.extend(
+        f"{number}. {title}\n{line}"
+        for number, (title, line) in enumerate(doc.steps, start=1)
+    )
     if doc.highlight:
         label, value = doc.highlight
         blocks.append(f"{label}: {_plain_machine_value(value, rtl=rtl)}")
@@ -166,6 +172,32 @@ def _p(text: str, *, color: str = INK_SOFT, size: str = "16px", top: str = "0") 
         f'<p style="margin:{top} 0 16px;padding:0;color:{color};font-size:{size};'
         f'line-height:26px;">{escape(text)}</p>'
     )
+
+
+def _steps_block(steps: tuple[tuple[str, str], ...], *, rtl: bool) -> str:
+    gap = "padding:0 0 0 14px;" if rtl else "padding:0 14px 0 0;"
+    rows = "".join(
+        f"""
+        <tr>
+          <td width="42" valign="top" style="{gap}">
+            <p style="margin:0 0 16px;width:28px;border-radius:14px;background-color:{SUN};
+                      color:{INK};font-size:14px;line-height:28px;font-weight:700;
+                      text-align:center;">{number}</p>
+          </td>
+          <td valign="top">
+            <p style="margin:0;color:{INK};font-size:16px;line-height:24px;
+                      font-weight:700;">{escape(title)}</p>
+            <p style="margin:0 0 16px;color:{INK_SOFT};font-size:15px;
+                      line-height:22px;">{escape(line)}</p>
+          </td>
+        </tr>"""
+        for number, (title, line) in enumerate(steps, start=1)
+    )
+    return f"""
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+             style="margin:0 0 8px;">{rows}
+      </table>
+    """
 
 
 def _highlight_block(label: str, value: str, *, rtl: bool) -> str:
@@ -305,6 +337,8 @@ def to_html(
         f"font-family:Georgia,'Times New Roman',Times,serif;\">{escape(doc.heading)}</h1>"
     )
     body_parts.extend(_p(text) for text in doc.paragraphs if text)
+    if doc.steps:
+        body_parts.append(_steps_block(doc.steps, rtl=rtl))
     if doc.highlight:
         body_parts.append(_highlight_block(*doc.highlight, rtl=rtl))
     if doc.callout:
@@ -339,8 +373,8 @@ def to_html(
         "%(shiptrip)s. This is a transactional message, not marketing."
     ) % {"shiptrip": home_link}
     safety_line = _(
-        "Wassla will never ask you for a pickup or delivery code, and will "
-        "never ask you to share one before the parcel is in your hands."
+        "Wassla will never ask you for a pickup or delivery code. Only give "
+        "a code face to face, never by phone or message."
     )
 
     # Keep the existing configured origin and email delivery contract. The

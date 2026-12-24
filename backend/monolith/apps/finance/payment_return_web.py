@@ -22,16 +22,17 @@ came back through the success door and the webhook has not landed yet"
 (pending). Neither branch ever claims money moved. A forged `result=success` on
 an unpaid order renders the pending state, then the slow state -- never success.
 
-**What the page discloses.** The amount, the purpose in generic words and the
-outcome -- the same class of facts the guest page shows to its token holder.
-Never a party, an email, an address, a route, a parcel, a deal or an order id.
+**What the page discloses.** The amount, the purpose in generic words, the
+outcome, and to the Sender that their parcel is posted -- the same class of
+facts the guest page shows to its token holder. Never a party, an email, an address, a route, a parcel, a deal or an order id.
 The reference is a random UUID the payer's own browser was sent to; the page is
 throttled like the guest page and asks search engines and referrers to keep
 away.
 
 **Who is reading.** The newest attempt says whether the payer came from a
 guest link. A guest has no Wassla app and is never told to open one; the
-Sender, who left the app for the provider, is told the app updates by itself.
+Sender, who left the app for the provider, gets a button back to it and is told
+the app updates by itself.
 """
 
 from __future__ import annotations
@@ -39,6 +40,8 @@ from __future__ import annotations
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
 from django.views.decorators.http import require_GET
+
+from apps.parcels.models import DeliveryRequest
 
 from .guest_web import COPY as GUEST_COPY
 from .guest_web import LANGUAGE_NAMES, LANGUAGES, _amount, _language, _throttled
@@ -61,23 +64,24 @@ RETURN_COPY: dict[str, dict[str, str]] = {
     "en": {
         "title": "Wassla — payment",
         "languages": "Language",
-        "amount_paid": "Amount paid",
+        "amount_paid": "You paid",
         "amount_pending": "Amount being confirmed",
         "amount_due": "Amount still due",
         "success_title": "Payment complete",
-        "close_guest": "You can close this page.",
-        "close_app": (
-            "You can close this page and go back to the Wassla app. It "
-            "updates by itself."
-        ),
-        "receipt_sent": "A receipt has been sent to your email.",
-        "receipt_queued": "A receipt is on its way to your email.",
+        "posted_line": "Your parcel is posted. Travelers can see it now.",
+        "checking_line": "We check your parcel first, then travelers can see it.",
+        "close_guest": "Thank you. You can close this page.",
+        "held_app": "Your money is safe",
+        "held_guest": "Wassla holds the money",
+        "held_body": "The traveler is paid 48 hours after delivery",
+        "back_to_app": "Back to Wassla",
+        "back_caption": "Or close this page. The app updates by itself.",
+        "receipt_sent": "Receipt sent",
+        "receipt_queued": "Your receipt is on its way",
+        "receipt_where": "Check your email",
         "charged_dzd": "Charged in dinars: {amount}",
-        "paid_title": "This payment has already been completed",
-        "paid_body_guest": "Nothing more is needed. You can close this page.",
-        "paid_body_app": (
-            "Nothing more is needed. Go back to the Wassla app to continue."
-        ),
+        "paid_title": "This is already paid",
+        "paid_body": "Nothing more to do.",
         "unapplied_refund": (
             "Your payment wasn't needed, so it is being refunded to you in full."
         ),
@@ -97,7 +101,6 @@ RETURN_COPY: dict[str, dict[str, str]] = {
         "cancelled_title": "Payment cancelled",
         "cancelled_body": "No completed payment was recorded.",
         "retry_guest": "To try again, open the payment link you were sent.",
-        "retry_app": "To try again, go back to the Wassla app.",
         "inactive_title": "This link is no longer active",
         "inactive_body": (
             "No payment can be made from this page. If a payment is still "
@@ -107,26 +110,29 @@ RETURN_COPY: dict[str, dict[str, str]] = {
     "fr": {
         "title": "Wassla — paiement",
         "languages": "Langue",
-        "amount_paid": "Montant payé",
+        "amount_paid": "Vous avez payé",
         "amount_pending": "Montant en cours de vérification",
         "amount_due": "Montant restant dû",
         "success_title": "Paiement effectué",
-        "close_guest": "Vous pouvez fermer cette page.",
-        "close_app": (
-            "Vous pouvez fermer cette page et revenir dans l’application "
-            "Wassla : elle se met à jour toute seule."
+        "posted_line": "Votre colis est publié. Les voyageurs peuvent le voir.",
+        "checking_line": (
+            "Nous vérifions d’abord votre colis, puis les voyageurs pourront le "
+            "voir."
         ),
-        "receipt_sent": "Un reçu vous a été envoyé par e-mail.",
-        "receipt_queued": "Votre reçu va vous être envoyé par e-mail.",
+        "close_guest": "Merci. Vous pouvez fermer cette page.",
+        "held_app": "Votre argent est en sécurité",
+        "held_guest": "Wassla garde l’argent",
+        "held_body": "Le voyageur est payé 48 heures après la livraison",
+        "back_to_app": "Revenir à Wassla",
+        "back_caption": (
+            "Ou fermez cette page. L’application se met à jour toute seule."
+        ),
+        "receipt_sent": "Reçu envoyé",
+        "receipt_queued": "Votre reçu arrive",
+        "receipt_where": "Consultez votre boîte e-mail",
         "charged_dzd": "Débité en dinars : {amount}",
-        "paid_title": "Ce paiement a déjà été effectué",
-        "paid_body_guest": (
-            "Vous n’avez plus rien à faire. Vous pouvez fermer cette page."
-        ),
-        "paid_body_app": (
-            "Vous n’avez plus rien à faire. Revenez dans l’application "
-            "Wassla pour continuer."
-        ),
+        "paid_title": "C’est déjà payé",
+        "paid_body": "Vous n’avez plus rien à faire.",
         "unapplied_refund": (
             "Votre paiement n’était plus nécessaire : il vous est remboursé "
             "intégralement."
@@ -150,7 +156,6 @@ RETURN_COPY: dict[str, dict[str, str]] = {
         "retry_guest": (
             "Pour réessayer, ouvrez le lien de paiement qui vous a été envoyé."
         ),
-        "retry_app": "Pour réessayer, revenez dans l’application Wassla.",
         "inactive_title": "Ce lien n’est plus actif",
         "inactive_body": (
             "Aucun paiement ne peut être effectué depuis cette page. Si un "
@@ -165,19 +170,20 @@ RETURN_COPY: dict[str, dict[str, str]] = {
         "amount_pending": "المبلغ قيد التأكيد",
         "amount_due": "المبلغ المتبقّي",
         "success_title": "تمّ الدفع",
-        "close_guest": "يمكنك إغلاق هذه الصفحة.",
-        "close_app": (
-            "يمكنك إغلاق هذه الصفحة والعودة إلى تطبيق Wassla. تُحدَّث حالته "
-            "تلقائيًا."
-        ),
-        "receipt_sent": "أُرسل إيصال الدفع إلى بريدك الإلكتروني.",
-        "receipt_queued": "سيصلك إيصال الدفع على بريدك الإلكتروني.",
+        "posted_line": "نُشر طردك. يمكن للمسافرين رؤيته الآن.",
+        "checking_line": "نتحقّق من طردك أولًا، ثم يراه المسافرون.",
+        "close_guest": "شكرًا لك. يمكنك إغلاق هذه الصفحة.",
+        "held_app": "أموالك في أمان",
+        "held_guest": "تحتفظ Wassla بالمبلغ",
+        "held_body": "يُدفع للمسافر بعد 48 ساعة من التسليم",
+        "back_to_app": "العودة إلى Wassla",
+        "back_caption": "أو أغلق هذه الصفحة. يتحدّث التطبيق تلقائيًا.",
+        "receipt_sent": "أُرسل الإيصال",
+        "receipt_queued": "الإيصال في طريقه إليك",
+        "receipt_where": "تحقّق من بريدك الإلكتروني",
         "charged_dzd": "المبلغ المقتطع بالدينار: {amount}",
         "paid_title": "تم الدفع بالفعل",
-        "paid_body_guest": "لا حاجة إلى أي إجراء آخر. يمكنك إغلاق هذه الصفحة.",
-        "paid_body_app": (
-            "لا حاجة إلى أي إجراء آخر. عُد إلى تطبيق Wassla للمتابعة."
-        ),
+        "paid_body": "لا حاجة إلى أي إجراء آخر.",
         "unapplied_refund": (
             "لم يعد الدفع مطلوبًا. سيُردّ إليك المبلغ كاملًا."
         ),
@@ -195,7 +201,6 @@ RETURN_COPY: dict[str, dict[str, str]] = {
         "cancelled_title": "أُلغي الدفع",
         "cancelled_body": "لم يُسجَّل أي دفع مكتمل.",
         "retry_guest": "لإعادة المحاولة، افتح رابط الدفع الذي أُرسل إليك.",
-        "retry_app": "لإعادة المحاولة، عُد إلى تطبيق Wassla.",
         "inactive_title": "لم يعد هذا الرابط صالحًا",
         "inactive_body": (
             "لا يمكن الدفع من هذه الصفحة. إن كان الدفع لا يزال مطلوبًا، "
@@ -203,6 +208,31 @@ RETURN_COPY: dict[str, dict[str, str]] = {
         ),
     },
 }
+
+#: The heading and the first line of each state.
+_HEADING = {
+    "success": "success_title",
+    "already_paid": "paid_title",
+    "pending": "pending_title",
+    "slow": "slow_title",
+    "failed": "failed_title",
+    "not_completed": "failed_title",
+    "cancelled": "cancelled_title",
+    "inactive": "inactive_title",
+}
+_BODY = {
+    "already_paid": "paid_body",
+    "pending": "pending_body",
+    "slow": "slow_body",
+    "failed": "failed_body",
+    "not_completed": "not_completed_body",
+    "cancelled": "cancelled_body",
+    "inactive": "inactive_body",
+}
+
+#: Opens the installed app (AndroidManifest.xml, Info.plist). It names no
+#: screen: the app comes back where the sender left it.
+APP_LINK = "wassla://"
 
 _SETTLED = (PaymentOrder.Status.PAID,)
 _DEAD_ATTEMPT = (
@@ -250,6 +280,17 @@ def _receipt_line(attempt: PaymentAttempt, t: dict) -> str:
     if status == OutboundMessage.Status.PENDING:
         return t["receipt_queued"]
     return ""
+
+
+def _posted_line(order: PaymentOrder, t: dict) -> str:
+    """What the posting payment did, read from the request it published."""
+
+    if order.purpose != PaymentOrder.Purpose.POSTING_DEPOSIT:
+        return ""
+    return {
+        DeliveryRequest.Status.OPEN: t["posted_line"],
+        DeliveryRequest.Status.PENDING_APPROVAL: t["checking_line"],
+    }.get(order.delivery_request.status, "")
 
 
 def _state(order: PaymentOrder | None, latest, result: str) -> str:
@@ -311,7 +352,7 @@ def payment_return_page(request: HttpRequest, reference) -> HttpResponse:
         return _render(request, _language(request), "slow", status=429, result=result)
 
     order = (
-        PaymentOrder.objects.select_related("owner")
+        PaymentOrder.objects.select_related("owner", "delivery_request")
         .filter(public_reference=reference)
         .first()
     )
@@ -338,16 +379,20 @@ def payment_return_page(request: HttpRequest, reference) -> HttpResponse:
         state = "slow"
 
     t = RETURN_COPY[lang]
-    context: dict = {"is_guest": is_guest}
-    if order is not None and state != "inactive":
-        context["purpose"] = GUEST_COPY[lang].get(
-            f"purpose_{order.purpose}", GUEST_COPY[lang]["purpose_other"]
-        )
-
+    lines: list[str] = []
+    context: dict = {"is_guest": is_guest, "more_lines": lines}
     if state == "success":
+        posted = "" if is_guest else _posted_line(order, t)
+        if is_guest:
+            lines.append(t["close_guest"])
+        elif posted:
+            lines.append(posted)
+        else:
+            context["purpose"] = GUEST_COPY[lang].get(
+                f"purpose_{order.purpose}", GUEST_COPY[lang]["purpose_other"]
+            )
         context["amount_display"] = _amount(latest.amount_eur_cents, lang)
         context["amount_label"] = t["amount_paid"]
-        context["next_line"] = t["close_guest"] if is_guest else t["close_app"]
         if latest.payment_currency == "DZD" and latest.provider_amount_minor:
             context["charged_line"] = t["charged_dzd"].format(
                 amount=_dinars(
@@ -357,11 +402,10 @@ def payment_return_page(request: HttpRequest, reference) -> HttpResponse:
                 )
             )
         if is_guest:
-            context["receipt_line"] = _receipt_line(latest, t)
+            context["receipt"] = _receipt_line(latest, t)
     elif state == "already_paid":
-        context["next_line"] = (
-            t["paid_body_guest"] if is_guest else t["paid_body_app"]
-        )
+        if is_guest:
+            lines.append(t["close_guest"])
         if (
             latest is not None
             and latest.status == PaymentAttempt.Status.SUCCEEDED
@@ -370,7 +414,7 @@ def payment_return_page(request: HttpRequest, reference) -> HttpResponse:
                 attempt=latest, reason=PaymentRefund.Reason.UNAPPLIED_PAYMENT
             ).exists()
         ):
-            context["refund_line"] = t["unapplied_refund"]
+            lines.append(t["unapplied_refund"])
     elif state in ("pending", "slow"):
         context["amount_display"] = _amount(latest.amount_eur_cents, lang)
         context["amount_label"] = t["amount_pending"]
@@ -384,7 +428,10 @@ def payment_return_page(request: HttpRequest, reference) -> HttpResponse:
         if order.outstanding_eur_cents > 0:
             context["amount_display"] = _amount(order.outstanding_eur_cents, lang)
             context["amount_label"] = t["amount_due"]
-        context["next_line"] = t["retry_guest"] if is_guest else t["retry_app"]
+        if is_guest:
+            lines.append(t["retry_guest"])
+    if state != "inactive" and not is_guest:
+        context["app_link"] = APP_LINK
 
     return _render(
         request,
@@ -418,6 +465,8 @@ def _render(
         "dir": "rtl" if lang == "ar" else "ltr",
         "t": t,
         "state": state,
+        "heading": t[_HEADING[state]],
+        "body": t[_BODY[state]] if state in _BODY else "",
         "languages": [
             {
                 "code": code,

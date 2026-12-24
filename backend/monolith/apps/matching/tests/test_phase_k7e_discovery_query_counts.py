@@ -134,7 +134,10 @@ class RegionalCanonicalFixture(CanonicalOfferFixture):
             delivery_request=self.request, policy=self.policy
         )
         page, block = find_travelers(
-            delivery_request=self.request, candidates=candidates, limit=50
+            delivery_request=self.request,
+            candidates=candidates,
+            alerts_enabled=True,
+            limit=50,
         )
         return page.as_dict(request_block=block)
 

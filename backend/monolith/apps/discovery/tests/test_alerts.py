@@ -163,8 +163,10 @@ class AlertFanOutTests(DiscoveryWorld, TestCase):
         )
 
     def test_a_multi_stop_journey_notifies_every_pair_of_stops_ahead(self):
+        # Not the sender: the trip fits their request, and that alert speaks
+        # for them (see test_trip_fits_request).
         paris_alert = RouteAlert.objects.create(
-            user=self.sender,
+            user=self.new_traveler("paris-watcher@example.com"),
             watches=RouteAlert.Watches.TRIPS,
             origin_locality=self.paris,
             destination_locality=self.jijel,
@@ -173,7 +175,11 @@ class AlertFanOutTests(DiscoveryWorld, TestCase):
         outcome, publish = self.fan_out(journey_id=self.journey.pk)
 
         self.assertEqual(outcome, "notified:2")
-        notified = {call.args[1]["alert_id"] for call in publish.call_args_list}
+        notified = {
+            call.args[1]["alert_id"]
+            for call in publish.call_args_list
+            if call.args[0] == channels.DISCOVERY_ROUTE_ALERT
+        }
         self.assertEqual(notified, {self.alert.pk, paris_alert.pk})
 
     def test_one_notification_per_alert_per_quiet_period(self):

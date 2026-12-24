@@ -89,6 +89,7 @@ class FindTravelersFixture(CanonicalOfferFixture):
         page, block = find_travelers(
             delivery_request=delivery_request or self.request,
             candidates=self.candidates(delivery_request),
+            alerts_enabled=True,
             **kwargs,
         )
         return page.as_dict(request_block=block)
@@ -1136,6 +1137,7 @@ class AuthorizationTests(FindTravelersFixture, TestCase):
                 "chosen_reward_eur_cents",
                 "boost_eur_cents",
                 "total_offered_reward_eur_cents",
+                "traveler_alerts",
             },
         )
 

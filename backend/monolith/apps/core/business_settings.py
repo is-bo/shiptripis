@@ -28,6 +28,14 @@ def get_active_business_settings() -> BusinessSettingsVersion:
     return active[0]
 
 
+def business_settings_in(cache: dict) -> BusinessSettingsVersion:
+    """The active settings, read once per response into `cache` (a serializer context)."""
+
+    if "business_settings" not in cache:
+        cache["business_settings"] = get_active_business_settings()
+    return cache["business_settings"]
+
+
 @transaction.atomic
 def activate_business_settings(
     settings_version: BusinessSettingsVersion,

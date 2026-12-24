@@ -14,12 +14,14 @@ import '../../core/format/sentences.dart';
 import '../../app/router.dart';
 import '../../core/format/locale_formats.dart';
 import '../../core/session/session.dart';
+import '../../design/components/codes.dart';
 import '../../design/components/money.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/status.dart';
 import '../../design/components/trip.dart';
 import '../../design/earth.dart';
 import '../../design/identity.dart';
+import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../design/typography.dart';
 import '../../domain/deal.dart';
@@ -31,6 +33,7 @@ import '../../l10n/app_localizations.dart';
 import '../common/delivery_card.dart';
 import '../common/next_step.dart';
 import '../problems/problem_widgets.dart' show showDeliveryHelp;
+import 'code_page.dart' show handoverCodeLength;
 import 'deal_parts.dart';
 
 class ArrivedPage extends ConsumerWidget {
@@ -181,6 +184,21 @@ class ArrivedPage extends ConsumerWidget {
   }
 }
 
+/// When the traveler is paid, by the later of the server's two constraints.
+String _payoutNote(BuildContext context, Deal deal) {
+  final l = L.of(context);
+  if (deal.status == DealStatus.completed) return l.dealExplainCompleted;
+  final from =
+      deal.protection?.payoutFloor?.payoutEligibleFrom ??
+      deal.protection?.protectionEndsAt ??
+      deal.protectionEndsAt;
+  return from == null
+      ? l.deliveryPayoutAfterProtectionPending
+      : l.deliveryPayoutAfterProtection(
+          LocaleFormats.dateTime(Localizations.localeOf(context), from),
+        );
+}
+
 /// What the traveler gets for it, and when.
 class _Earned extends StatelessWidget {
   const _Earned({required this.deal});
@@ -190,17 +208,11 @@ class _Earned extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-    final locale = Localizations.localeOf(context);
     final c = context.colors;
     final amount =
         deal.terms?.totalFor(MoneyPerspective.traveler) ??
         deal.payoutSummary?.canonicalEurAmount ??
         deal.protection?.payout?.amount;
-    // The server names the later of the two constraints on the payout.
-    final from =
-        deal.protection?.payoutFloor?.payoutEligibleFrom ??
-        deal.protection?.protectionEndsAt ??
-        deal.protectionEndsAt;
     return Column(
       children: [
         if (amount != null) ...[
@@ -222,19 +234,106 @@ class _Earned extends StatelessWidget {
           )
         else
           Text(
-            deal.status == DealStatus.completed
-                ? l.dealExplainCompleted
-                : from == null
-                ? l.deliveryPayoutAfterProtectionPending
-                : l.deliveryPayoutAfterProtection(
-                    LocaleFormats.dateTime(locale, from),
-                  ),
+            _payoutNote(context, deal),
             textAlign: TextAlign.center,
             style: Theme.of(
               context,
             ).textTheme.bodyMedium?.copyWith(color: c.textSecondary),
           ),
       ],
+    );
+  }
+}
+
+/// The moment the recipient's code is accepted: the traveler has been holding
+/// the parcel until now, and this page says to give it. Shown once, right after
+/// the code was typed; opened later, the delivery shows [ArrivedPage].
+class CodeAcceptedPage extends StatelessWidget {
+  const CodeAcceptedPage({
+    required this.deal,
+    required this.code,
+    required this.onDone,
+    super.key,
+  });
+
+  final Deal deal;
+
+  /// What the traveler just typed. The server never sends it.
+  final String code;
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final text = Theme.of(context).textTheme;
+    // The same green in light and dark.
+    const palette = AppColorScheme.light;
+    return AppScaffold(
+      background: palette.success,
+      footer: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AppButton(
+            label: l.actionDone,
+            variant: AppButtonVariant.hero,
+            onPressed: onDone,
+          ),
+          const SizedBox(height: AppSpace.sm),
+          Text(
+            _payoutNote(context, deal),
+            textAlign: TextAlign.center,
+            style: text.bodyMedium?.copyWith(color: palette.successSoft),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: AppScrollPadding.pageWithFooter(context, top: AppSpace.x3l),
+        children: [
+          Center(
+            child: ExcludeSemantics(
+              child: Container(
+                width: 76,
+                height: 76,
+                decoration: BoxDecoration(
+                  color: palette.onBrand,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.check_rounded,
+                  size: 44,
+                  color: palette.success,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpace.xxl),
+          Semantics(
+            header: true,
+            liveRegion: true,
+            child: Text(
+              l.codeAcceptedTitle,
+              textAlign: TextAlign.center,
+              style: text.displaySmall?.copyWith(color: palette.onBrand),
+            ),
+          ),
+          const SizedBox(height: AppSpace.xs),
+          Text(
+            personSentence(l.codeAcceptedGive(recipientPerson(l, deal))),
+            textAlign: TextAlign.center,
+            style: text.bodyLarge?.copyWith(color: palette.successSoft),
+          ),
+          const SizedBox(height: AppSpace.xxl),
+          CodeTiles(length: handoverCodeLength, text: code, accepted: true),
+          const SizedBox(height: AppSpace.lg),
+          Center(
+            child: QuietLink(
+              label: l.dealHavingProblem,
+              color: palette.onBrand,
+              onPressed: () => showDeliveryHelp(context, deal),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

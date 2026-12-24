@@ -858,12 +858,15 @@ void main() {
       final l = lookupL(_en);
 
       expect(find.text(l.codeAskFor(l.dealTheRecipient)), findsOneWidget);
-      expect(
-        find.text('Give the parcel first. Then type the code.'),
-        findsOneWidget,
-      );
+      expect(find.text(l.deliveryKeepParcelTitle), findsOneWidget);
+      expect(find.text(l.deliveryKeepParcelBody), findsOneWidget);
+      expect(find.text(l.deliveryStepGive), findsOneWidget);
       expect(find.byType(CodeEntryField), findsOneWidget);
+      await tester.drag(_verticalScroll.first, const Offset(0, -500));
+      await tester.pumpAndSettle();
       expect(find.text(l.deliveryCodeTravelerNever), findsOneWidget);
+      await tester.drag(_verticalScroll.first, const Offset(0, 500));
+      await tester.pumpAndSettle();
       // The button counts what is missing until the code is whole.
       expect(
         find.widgetWithText(AppButton, l.codeMoreToType(8)),
@@ -927,9 +930,14 @@ void main() {
       await tester.tap(find.widgetWithText(AppButton, l.deliveryConfirmAction));
       await tester.pumpAndSettle();
 
-      expect(find.text(l.arrivedWellDone('Amina')), findsOneWidget);
+      expect(find.text(l.codeAcceptedTitle), findsOneWidget);
+      expect(find.text(l.codeAcceptedGive(l.dealTheRecipient)), findsOneWidget);
+      expect(find.byType(CodeTiles), findsOneWidget);
+      expect(tester.widget<CodeTiles>(find.byType(CodeTiles)).text, 'ABCD1234');
       expect(find.byType(CodeEntryField), findsNothing);
-      expect(find.text(l.nextActionRate), findsOneWidget);
+      expect(find.widgetWithText(AppButton, l.actionDone), findsOneWidget);
+      // The parcel changes hands now; rating waits for the delivery's page.
+      expect(find.text(l.nextActionRate), findsNothing);
       expect(backend.to('GET', '/api/deals/7').length, greaterThanOrEqualTo(2));
     });
   });
@@ -1042,6 +1050,8 @@ void main() {
 
       expect(find.text(l.arrivedWellDone('Amina')), findsOneWidget);
       expect(find.text('The recipient has the parcel.'), findsOneWidget);
+      // Opened later, it never says to give a parcel that is already given.
+      expect(find.text(l.codeAcceptedTitle), findsNothing);
       expect(find.text(Money.eurCents(3000).format(_en)), findsWidgets);
       expect(
         find.text(

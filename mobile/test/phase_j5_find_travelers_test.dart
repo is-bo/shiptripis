@@ -508,7 +508,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('New'), findsOneWidget);
+      expect(find.text('New on Wassla'), findsOneWidget);
       expect(find.text('0.0'), findsNothing);
       expect(find.text('5.0'), findsNothing);
     });
@@ -601,32 +601,29 @@ void main() {
       expect(find.text('A'), findsOneWidget);
     });
 
-    testWidgets(
-      'the best match says how well the route fits, in the server\'s words',
-      (tester) async {
-        for (final (fit, words) in const [
-          ('excellent', 'Excellent route match'),
-          ('good', 'Good route match'),
-          ('compatible', 'Compatible route'),
-        ]) {
-          await pumpApp(
-            tester,
-            Scaffold(
-              body: SingleChildScrollView(
-                child: BestMatchCard(
-                  candidate: TravelerCandidate.fromJson(
-                    candidateFixture(routeFit: fit),
-                  ),
-                  onTap: null,
+    testWidgets('the best match drops route-fit words', (tester) async {
+      for (final (fit, words) in const [
+        ('excellent', 'Excellent route match'),
+        ('good', 'Good route match'),
+        ('compatible', 'Compatible route'),
+      ]) {
+        await pumpApp(
+          tester,
+          Scaffold(
+            body: SingleChildScrollView(
+              child: BestMatchCard(
+                candidate: TravelerCandidate.fromJson(
+                  candidateFixture(routeFit: fit),
                 ),
+                onTap: null,
               ),
             ),
-          );
-          expect(find.textContaining(words), findsOneWidget, reason: fit);
-          await tester.pumpWidget(const SizedBox.shrink());
-        }
-      },
-    );
+          ),
+        );
+        expect(find.textContaining(words), findsNothing, reason: fit);
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+    });
   });
 
   group('Density & Viewport layout (390x844 target)', () {
@@ -700,10 +697,10 @@ void main() {
       await tester.pumpAndSettle();
 
       // Must show no candidates copy
-      expect(find.text('No travelers going your way yet'), findsOneWidget);
-      // Safe CTAs must be present
-      expect(find.text('Back'), findsOneWidget);
-      expect(find.text('Refresh'), findsOneWidget);
+      expect(find.text('No traveler yet'), findsOneWidget);
+      // Safe CTA must be present, with pull to refresh
+      expect(find.text('Give it more time'), findsOneWidget);
+      expect(find.byType(RefreshIndicator), findsOneWidget);
 
       // STRICTLY VERIFY BOOST IS NOT OFFERED ON ZERO-CANDIDATES
       expect(

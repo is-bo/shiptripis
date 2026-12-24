@@ -22,17 +22,17 @@ msgstr "Bonjour %(recipient_name)s,"
 msgid "Your Wassla delivery code"
 msgstr "Votre code de livraison Wassla"
 
-msgid "Keep this code private until the parcel is in your hands."
-msgstr "Gardez ce code privé jusqu'à ce que le colis soit entre vos mains."
+msgid "Give it to the traveler when you meet, to get your parcel."
+msgstr "Donnez-le au voyageur quand vous le rencontrez, pour recevoir votre colis."
 
 msgid "Delivery"
 msgstr "Livraison"
 
-msgid "Your parcel is on its way"
-msgstr "Votre colis est en route"
+msgid "A parcel is coming to you"
+msgstr "Un colis arrive pour vous"
 
-msgid "Never share this code by phone, message or email with anyone before you have the parcel. Wassla will never ask you for it."
-msgstr "Ne communiquez jamais ce code par téléphone, message ou e-mail avant d'avoir le colis. Wassla ne vous le demandera jamais."
+msgid "Something wrong with the parcel? Keep the code and don't take it. Never send this code by phone, message or email."
+msgstr "Un problème avec le colis ? Gardez le code et ne prenez pas le colis. N'envoyez jamais ce code par téléphone, message ou e-mail."
 
 msgid "eligible"
 msgstr "éligible"
@@ -54,9 +54,6 @@ msgstr "mis à jour"
 
 msgid "Tracking number"
 msgstr "Numéro de suivi"
-
-msgid "Give this code to the traveler only once the parcel is physically in your hands. Entering it confirms delivery and starts the payment protection window."
-msgstr "Donnez ce code au voyageur uniquement lorsque le colis est physiquement entre vos mains. Sa saisie confirme la livraison et déclenche la période de protection du paiement."
 
 msgid "Your delivery code"
 msgstr "Votre code de livraison"
@@ -499,8 +496,8 @@ msgstr "Le statut de votre versement Wassla est maintenant : %(status)s."
 msgid "cancelled"
 msgstr "annulée"
 
-msgid "Wassla will never ask you for a pickup or delivery code, and will never ask you to share one before the parcel is in your hands."
-msgstr "Wassla ne vous demandera jamais un code de collecte ou de livraison, ni de le communiquer avant que le colis soit entre vos mains."
+msgid "Wassla will never ask you for a pickup or delivery code. Only give a code face to face, never by phone or message."
+msgstr "Wassla ne vous demandera jamais un code de collecte ou de livraison. Ne donnez un code que face à face, jamais par téléphone ni par message."
 
 msgid "You are receiving this because of a delivery or account action on Wassla. This is a transactional message, not marketing."
 msgstr "Vous recevez ce message à la suite d'une action liée à une livraison ou à votre compte Wassla. Il s'agit d'un message transactionnel, pas d'une communication marketing."
@@ -739,6 +736,27 @@ msgstr "Aucune livraison"
 
 msgid "Page doesn't open? Turn on Tailscale, then tap again. No names or messages in this email, on purpose."
 msgstr "La page ne s'ouvre pas ? Activez Tailscale, puis appuyez de nouveau. Aucun nom ni message dans cet e-mail, volontairement."
+
+msgid "When you meet the traveler:"
+msgstr "Quand vous rencontrez le voyageur :"
+
+msgid "Check the parcel first"
+msgstr "Vérifiez d'abord le colis"
+
+msgid "The traveler holds it while you look."
+msgstr "Le voyageur le tient pendant que vous regardez."
+
+msgid "Give the traveler this code"
+msgstr "Donnez ce code au voyageur"
+
+msgid "Face to face, never by message."
+msgstr "Face à face, jamais par message."
+
+msgid "Take your parcel"
+msgstr "Prenez votre colis"
+
+msgid "You get it as soon as the code works."
+msgstr "Il est à vous dès que le code est accepté."
 
 msgid "Your Wassla account is deleted"
 msgstr "Votre compte Wassla a été supprimé"

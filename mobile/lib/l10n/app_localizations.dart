@@ -789,12 +789,6 @@ abstract class L {
   /// **'Send a parcel'**
   String get homeCreateRequest;
 
-  /// No description provided for @homeInProgress.
-  ///
-  /// In en, this message translates to:
-  /// **'In progress'**
-  String get homeInProgress;
-
   /// No description provided for @deliveriesTitle.
   ///
   /// In en, this message translates to:
@@ -2037,18 +2031,6 @@ abstract class L {
   /// **'Why this trip fits'**
   String get findTravelersWhyThisFits;
 
-  /// No description provided for @findTravelersEmptyTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'No travelers going your way yet'**
-  String get findTravelersEmptyTitle;
-
-  /// No description provided for @findTravelersEmptyBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Your request stays active. We’ll tell you as soon as somebody posts a trip along your route.'**
-  String get findTravelersEmptyBody;
-
   /// No description provided for @findTravelersIneligibleAwaitingDeposit.
   ///
   /// In en, this message translates to:
@@ -2553,12 +2535,6 @@ abstract class L {
   /// **'Who receives it?'**
   String get recipientTitle;
 
-  /// No description provided for @recipientExplainer.
-  ///
-  /// In en, this message translates to:
-  /// **'We email them the secret code.'**
-  String get recipientExplainer;
-
   /// No description provided for @recipientName.
   ///
   /// In en, this message translates to:
@@ -2582,12 +2558,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'The recipient email cannot be used. Contact support to update it.'**
   String get recipientEmailConflictAfterPickup;
-
-  /// No description provided for @recipientEmailHelp.
-  ///
-  /// In en, this message translates to:
-  /// **'Check the email twice. Whoever has the code can take the parcel.'**
-  String get recipientEmailHelp;
 
   /// No description provided for @recipientLanguage.
   ///
@@ -2694,7 +2664,7 @@ abstract class L {
   /// No description provided for @deliveryTravelerExplainer.
   ///
   /// In en, this message translates to:
-  /// **'Give the parcel first. Then type the code.'**
+  /// **'Let the recipient check the parcel, enter their code, then hand it over.'**
   String get deliveryTravelerExplainer;
 
   /// No description provided for @deliveryCodeLabel.
@@ -2772,7 +2742,7 @@ abstract class L {
   /// No description provided for @deliveryCodeTravelerNever.
   ///
   /// In en, this message translates to:
-  /// **'Only the recipient has this code. Take it from them, face to face.'**
+  /// **'Only the recipient has this code. Ask them for it in person after they check the parcel.'**
   String get deliveryCodeTravelerNever;
 
   /// No description provided for @codeAttemptsRemaining.
@@ -5064,7 +5034,7 @@ abstract class L {
   /// No description provided for @deliverySafetyWaitingTravelerBody.
   ///
   /// In en, this message translates to:
-  /// **'Pickup is confirmed. Continue to the recipient. After the safety period, ask them for the delivery code — Wassla never shows it to you.'**
+  /// **'Pickup is confirmed. Continue to the recipient. After the safety period, let them check the parcel and ask for their code. Wassla never shows it to you.'**
   String get deliverySafetyWaitingTravelerBody;
 
   /// Shown when the server refuses a pickup code with deal_not_funded.
@@ -5112,7 +5082,7 @@ abstract class L {
   /// Sender explainer on the delivery screen.
   ///
   /// In en, this message translates to:
-  /// **'Your recipient reads it to the traveler once the parcel is in their hands.'**
+  /// **'Your recipient checks the parcel, then gives this code to the traveler.'**
   String get deliverySenderExplainer;
 
   /// Fallback for deliveryCodeSentToRecipient when no recipient contact is on the record.
@@ -5148,7 +5118,7 @@ abstract class L {
   /// Traveller copy before the delivery code can be submitted.
   ///
   /// In en, this message translates to:
-  /// **'Confirm the pickup first. Then ask the recipient for their delivery code.'**
+  /// **'Confirm the pickup first. At delivery, let the recipient check the parcel, then enter their code.'**
   String get deliveryAwaitingTravelerBody;
 
   /// Label placed before a live protection-window countdown.
@@ -5502,7 +5472,7 @@ abstract class L {
   /// No description provided for @benefitsChapterThreeBody.
   ///
   /// In en, this message translates to:
-  /// **'Your payment is held until 48 hours after delivery. A code confirms each handover.'**
+  /// **'Your payment is held until 48 hours after delivery. The recipient checks the parcel and gives a code before handover.'**
   String get benefitsChapterThreeBody;
 
   /// No description provided for @authSignInHeadline.
@@ -7064,12 +7034,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'We couldn\'t create a payment link. Try again.'**
   String get guestPaymentLinkFailed;
-
-  /// findTravelersCount
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 traveler} other{{count} travelers}}'**
-  String findTravelersCount(int count);
 
   /// findTravelersIneligibleUnknown
   ///
@@ -11492,24 +11456,6 @@ abstract class L {
   /// **'No payment methods are available for this link right now.'**
   String get guestPaymentUnavailable;
 
-  /// Section heading above the partial matches on Find Travelers.
-  ///
-  /// In en, this message translates to:
-  /// **'Other trips that could work'**
-  String get findTravelersOtherTripsTitle;
-
-  /// findTravelersOtherTripsBody
-  ///
-  /// In en, this message translates to:
-  /// **'These trips don\'t fit your parcel as posted.'**
-  String get findTravelersOtherTripsBody;
-
-  /// Shown above the list when every candidate needs a parcel change.
-  ///
-  /// In en, this message translates to:
-  /// **'No traveler matches your parcel exactly yet. {count, plural, =1{1 trip could work} other{{count} trips could work}} if you change your parcel.'**
-  String findTravelersNoDirectBody(int count);
-
   /// updateParcelTitle
   ///
   /// In en, this message translates to:
@@ -11519,13 +11465,13 @@ abstract class L {
   /// No description provided for @updateParcelDeliveryTo.
   ///
   /// In en, this message translates to:
-  /// **'Change delivery to {city}'**
+  /// **'Deliver to {city} instead'**
   String updateParcelDeliveryTo(String city);
 
   /// No description provided for @updateParcelPickupTo.
   ///
   /// In en, this message translates to:
-  /// **'Change pickup to {city}'**
+  /// **'Hand over in {city} instead'**
   String updateParcelPickupTo(String city);
 
   /// updateParcelDates
@@ -11903,7 +11849,7 @@ abstract class L {
   /// No description provided for @situationHandToRecipient.
   ///
   /// In en, this message translates to:
-  /// **'Hand it to the recipient, then ask for their code'**
+  /// **'Let the recipient check the parcel, then enter their code'**
   String get situationHandToRecipient;
 
   /// No description provided for @situationInYourCare.
@@ -12365,7 +12311,7 @@ abstract class L {
   /// No description provided for @dealExplainCarrying.
   ///
   /// In en, this message translates to:
-  /// **'Keep the parcel with you and hand it to the recipient.'**
+  /// **'Keep the parcel with you until the recipient’s code is accepted.'**
   String get dealExplainCarrying;
 
   /// No description provided for @dealExplainCompleted.
@@ -12469,12 +12415,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Booked.'**
   String get offerAcceptedTitle;
-
-  /// No description provided for @offerAcceptedOpenAction.
-  ///
-  /// In en, this message translates to:
-  /// **'See when to meet'**
-  String get offerAcceptedOpenAction;
 
   /// No description provided for @offerIdentityTitle.
   ///
@@ -13415,7 +13355,7 @@ abstract class L {
   /// No description provided for @homeHowCodeBody.
   ///
   /// In en, this message translates to:
-  /// **'The traveler is paid 48 hours later.'**
+  /// **'The recipient checks the parcel and gives the code. Then the traveler hands it over and is paid 48 hours later.'**
   String get homeHowCodeBody;
 
   /// No description provided for @homeParcelOnItsWay.
@@ -13487,7 +13427,7 @@ abstract class L {
   /// No description provided for @homeYouLeave.
   ///
   /// In en, this message translates to:
-  /// **'Leaving at {time}'**
+  /// **'Leaving today at {time}'**
   String homeYouLeave(String time);
 
   /// No description provided for @homeYouLeaveOn.
@@ -14054,18 +13994,6 @@ abstract class L {
   /// **'{name} said yes'**
   String offerSaidYes(String name);
 
-  /// No description provided for @offerParcelFlies.
-  ///
-  /// In en, this message translates to:
-  /// **'Your parcel flies {day} at {time}.'**
-  String offerParcelFlies(String day, String time);
-
-  /// No description provided for @offerParcelLeaves.
-  ///
-  /// In en, this message translates to:
-  /// **'Your parcel leaves {day} at {time}.'**
-  String offerParcelLeaves(String day, String time);
-
   /// No description provided for @offerYes.
   ///
   /// In en, this message translates to:
@@ -14453,13 +14381,13 @@ abstract class L {
   /// No description provided for @readyAgreeTime.
   ///
   /// In en, this message translates to:
-  /// **'Agree the time in chat'**
+  /// **'No time agreed yet'**
   String get readyAgreeTime;
 
   /// No description provided for @readyAgreePlace.
   ///
   /// In en, this message translates to:
-  /// **'Agree the exact spot in chat'**
+  /// **'Agree the exact spot too'**
   String get readyAgreePlace;
 
   /// No description provided for @readyLeaves.
@@ -14485,24 +14413,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'{amount} for you, 48 hours after delivery.'**
   String readyEarn(String amount);
-
-  /// No description provided for @readyWith.
-  ///
-  /// In en, this message translates to:
-  /// **'I’m with {name}'**
-  String readyWith(String name);
-
-  /// No description provided for @readyCodeNext.
-  ///
-  /// In en, this message translates to:
-  /// **'Your secret code comes next.'**
-  String get readyCodeNext;
-
-  /// No description provided for @readyCheckNext.
-  ///
-  /// In en, this message translates to:
-  /// **'Next: look at the parcel together.'**
-  String get readyCheckNext;
 
   /// No description provided for @pickupShowTo.
   ///
@@ -16153,6 +16063,348 @@ abstract class L {
   /// In en, this message translates to:
   /// **'This name can\'t be used. Please use your own name.'**
   String get nameReserved;
+
+  /// No description provided for @findTravelersAsAsked.
+  ///
+  /// In en, this message translates to:
+  /// **'{route}, as you asked.'**
+  String findTravelersAsAsked(String route);
+
+  /// No description provided for @findTravelersNewOnWassla.
+  ///
+  /// In en, this message translates to:
+  /// **'New on Wassla'**
+  String get findTravelersNewOnWassla;
+
+  /// No description provided for @findTravelersCanTakeItTo.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} can take it to {city}'**
+  String findTravelersCanTakeItTo(String name, String city);
+
+  /// No description provided for @findTravelersCanTakeItFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} can take it from {city}'**
+  String findTravelersCanTakeItFrom(String name, String city);
+
+  /// No description provided for @findTravelersCanTakeItOtherDates.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} can take it on other dates'**
+  String findTravelersCanTakeItOtherDates(String name);
+
+  /// No description provided for @findTravelersCanTakeItChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} can take it with changes'**
+  String findTravelersCanTakeItChanges(String name);
+
+  /// No description provided for @findTravelersNoOneToYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No one goes to {city} yet.'**
+  String findTravelersNoOneToYet(String city);
+
+  /// No description provided for @findTravelersNoOneFitsYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No one fits exactly yet.'**
+  String get findTravelersNoOneFitsYet;
+
+  /// No description provided for @findTravelersToAnotherCity.
+  ///
+  /// In en, this message translates to:
+  /// **'To another city'**
+  String get findTravelersToAnotherCity;
+
+  /// No description provided for @findTravelersWithChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'With changes'**
+  String get findTravelersWithChanges;
+
+  /// No description provided for @partialNotTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{newCity}, not {oldCity}'**
+  String partialNotTitle(String newCity, String oldCity);
+
+  /// No description provided for @partialDeliveryApart.
+  ///
+  /// In en, this message translates to:
+  /// **'{km} km apart. Your recipient collects it in {city}.'**
+  String partialDeliveryApart(int km, String city);
+
+  /// No description provided for @partialPickupApart.
+  ///
+  /// In en, this message translates to:
+  /// **'{km} km apart. You hand it over in {city}.'**
+  String partialPickupApart(int km, String city);
+
+  /// No description provided for @findTravelersUpdateCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Same price. {name} still has to say yes.'**
+  String findTravelersUpdateCaption(String name);
+
+  /// No description provided for @findTravelersOrWait.
+  ///
+  /// In en, this message translates to:
+  /// **'Or wait for {city}'**
+  String findTravelersOrWait(String city);
+
+  /// No description provided for @findTravelersOrWaitBody.
+  ///
+  /// In en, this message translates to:
+  /// **'We tell you when someone fits'**
+  String get findTravelersOrWaitBody;
+
+  /// No description provided for @findTravelersNobodyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No traveler yet'**
+  String get findTravelersNobodyTitle;
+
+  /// No description provided for @findTravelersNobodySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your parcel is posted. Nothing to do.'**
+  String get findTravelersNobodySubtitle;
+
+  /// No description provided for @findTravelersByDate.
+  ///
+  /// In en, this message translates to:
+  /// **'by {date}'**
+  String findTravelersByDate(String date);
+
+  /// No description provided for @findTravelersAlertTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tell me if someone fits'**
+  String get findTravelersAlertTitle;
+
+  /// No description provided for @findTravelersAlertBody.
+  ///
+  /// In en, this message translates to:
+  /// **'On this phone'**
+  String get findTravelersAlertBody;
+
+  /// No description provided for @findTravelersMoreTimeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Give it more time'**
+  String get findTravelersMoreTimeTitle;
+
+  /// No description provided for @findTravelersMoreTimeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Later date, same price'**
+  String get findTravelersMoreTimeBody;
+
+  /// No description provided for @findTravelersRefundHint.
+  ///
+  /// In en, this message translates to:
+  /// **'No one by {date}? Add time, or get all your money back.'**
+  String findTravelersRefundHint(String date);
+
+  /// No description provided for @findTravelersRefundHintNoDate.
+  ///
+  /// In en, this message translates to:
+  /// **'No one yet? Add time, or get all your money back.'**
+  String get findTravelersRefundHintNoDate;
+
+  /// No description provided for @offerAgreeWhereWhen.
+  ///
+  /// In en, this message translates to:
+  /// **'Now agree where and when to meet.'**
+  String get offerAgreeWhereWhen;
+
+  /// No description provided for @chatWith.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat with {name}'**
+  String chatWith(String name);
+
+  /// No description provided for @offerSeeDelivery.
+  ///
+  /// In en, this message translates to:
+  /// **'See the delivery'**
+  String get offerSeeDelivery;
+
+  /// No description provided for @readyWithSender.
+  ///
+  /// In en, this message translates to:
+  /// **'I’m with {name}, show my code'**
+  String readyWithSender(String name);
+
+  /// No description provided for @readyWithTraveler.
+  ///
+  /// In en, this message translates to:
+  /// **'I’m with {name}, check the parcel'**
+  String readyWithTraveler(String name);
+
+  /// No description provided for @dealChatPill.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat'**
+  String get dealChatPill;
+
+  /// No description provided for @recipientStepEmailTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'We email them a secret code'**
+  String get recipientStepEmailTitle;
+
+  /// No description provided for @recipientStepEmailBody.
+  ///
+  /// In en, this message translates to:
+  /// **'30 minutes after {name} picks it up.'**
+  String recipientStepEmailBody(String name);
+
+  /// No description provided for @recipientStepCheckTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'They check the parcel'**
+  String get recipientStepCheckTitle;
+
+  /// No description provided for @recipientStepCheckBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Then they give {name} the code.'**
+  String recipientStepCheckBody(String name);
+
+  /// No description provided for @recipientStepTypeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} types the code'**
+  String recipientStepTypeTitle(String name);
+
+  /// No description provided for @recipientStepTypeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Only then, {name} hands it over.'**
+  String recipientStepTypeBody(String name);
+
+  /// No description provided for @recipientNeverGiveToTraveler.
+  ///
+  /// In en, this message translates to:
+  /// **'You see the code too, but never give it to {name}. With it, {name} could be paid without delivering.'**
+  String recipientNeverGiveToTraveler(String name);
+
+  /// No description provided for @deliveryKeepParcelTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the parcel for now'**
+  String get deliveryKeepParcelTitle;
+
+  /// No description provided for @deliveryKeepParcelBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Give it only when the code is accepted.'**
+  String get deliveryKeepParcelBody;
+
+  /// No description provided for @deliveryStepCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Let {name} check the parcel'**
+  String deliveryStepCheck(String name);
+
+  /// No description provided for @deliveryStepType.
+  ///
+  /// In en, this message translates to:
+  /// **'Type the code {name} got by email'**
+  String deliveryStepType(String name);
+
+  /// No description provided for @deliveryStepGive.
+  ///
+  /// In en, this message translates to:
+  /// **'Code accepted? Give the parcel'**
+  String get deliveryStepGive;
+
+  /// No description provided for @codeAcceptedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Code accepted'**
+  String get codeAcceptedTitle;
+
+  /// No description provided for @codeAcceptedGive.
+  ///
+  /// In en, this message translates to:
+  /// **'Now give the parcel to {name}.'**
+  String codeAcceptedGive(String name);
+
+  /// No description provided for @homeCardOf.
+  ///
+  /// In en, this message translates to:
+  /// **'{current} of {total}'**
+  String homeCardOf(int current, int total);
+
+  /// No description provided for @homeParcelTo.
+  ///
+  /// In en, this message translates to:
+  /// **'{parcel} to {city}'**
+  String homeParcelTo(String parcel, String city);
+
+  /// No description provided for @homeMustArriveBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Must arrive by {day}'**
+  String homeMustArriveBy(String day);
+
+  /// No description provided for @homeTripFlies.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} flies today at {time}'**
+  String homeTripFlies(String name, String time);
+
+  /// No description provided for @homeTripFliesOn.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} flies on {day} at {time}'**
+  String homeTripFliesOn(String name, String day, String time);
+
+  /// No description provided for @homeNoParcelYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No parcel yet'**
+  String get homeNoParcelYet;
+
+  /// No description provided for @homeFindOne.
+  ///
+  /// In en, this message translates to:
+  /// **'Find one'**
+  String get homeFindOne;
+
+  /// No description provided for @homeLookAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Look'**
+  String get homeLookAction;
+
+  /// No description provided for @homeSeeAction.
+  ///
+  /// In en, this message translates to:
+  /// **'See'**
+  String get homeSeeAction;
+
+  /// No description provided for @homeAgreeATime.
+  ///
+  /// In en, this message translates to:
+  /// **'Agree a time'**
+  String get homeAgreeATime;
+
+  /// No description provided for @homeTravelersFit.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 traveler fits} other{{count} travelers fit}}'**
+  String homeTravelersFit(int count);
+
+  /// No description provided for @homeTravelersFitMany.
+  ///
+  /// In en, this message translates to:
+  /// **'Several travelers fit'**
+  String get homeTravelersFitMany;
 
   /// No description provided for @nextActionCheckNewPhoto.
   ///

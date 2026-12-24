@@ -85,14 +85,19 @@ def profiles_enabled_in(cache: dict) -> bool:
     serializer context); closed when no readable policy is active."""
 
     if "profiles_enabled" not in cache:
-        from apps.core.business_settings import NoActiveBusinessSettings
+        from apps.core.business_settings import (
+            NoActiveBusinessSettings,
+            business_settings_in,
+        )
         from apps.core.marketplace_policy import (
             InvalidMarketplacePolicy,
-            marketplace_policy,
+            MarketplacePolicy,
         )
 
         try:
-            cache["profiles_enabled"] = marketplace_policy().discovery.profiles_enabled
+            cache["profiles_enabled"] = MarketplacePolicy.from_settings(
+                business_settings_in(cache)
+            ).discovery.profiles_enabled
         except (NoActiveBusinessSettings, InvalidMarketplacePolicy):
             cache["profiles_enabled"] = False
     return cache["profiles_enabled"]

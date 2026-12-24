@@ -61,6 +61,14 @@ def _visible(html: str) -> str:
     return unescape(visible_page_text(html))
 
 
+def _without_payout_wait(html: str) -> str:
+    """The page minus its one fixed number, which a record id could equal."""
+
+    sentence = "The traveler is paid 48 hours after delivery"
+    assert html.count(sentence) == 1
+    return html.replace(sentence, "")
+
+
 def _enable_mock() -> None:
     settings_version = get_active_business_settings()
     policy = deepcopy(settings_version.policy)
@@ -228,8 +236,14 @@ class ReturnPageOutcomesTests(_BalanceCase):
         assert response.status_code == 200
         assert "Payment complete" in text
         assert "€25.00" in text
-        assert "Payment for a delivery" in text
-        assert "go back to the Wassla app" in text
+        assert "For a Wassla delivery" in text
+        assert "Your money is safe" in text
+        assert "paid 48 hours after delivery" in text
+        # Back to the open app, by a link that names nothing.
+        assert 'href="wassla://"' in response.content.decode()
+        assert "The app updates by itself." in text
+        # Only a posting payment posts a parcel.
+        assert "Your parcel is posted" not in text
         # One heading, no stacked synonyms.
         for duplicate in ("Payment successful", "Payment succeeded", "Success"):
             assert duplicate not in text
@@ -240,10 +254,12 @@ class ReturnPageOutcomesTests(_BalanceCase):
         pay_order_with_mock(
             self.client, self.order, actor_id=None, guest_link=issued.link, guest_email=""
         )
-        _, text = self.page(result="success")
+        response, text = self.page(result="success")
         assert "Payment complete" in text
         assert "You can close this page." in text
-        assert "Wassla app" not in text
+        assert "Wassla holds the money" in text
+        assert "wassla://" not in response.content.decode()
+        assert "The app" not in text and "Back to Wassla" not in text
         # Receipts are off in TEST: no promise of one.
         assert "receipt" not in text
 
@@ -261,25 +277,25 @@ class ReturnPageOutcomesTests(_BalanceCase):
             key=f"guest_payment:attempt:{attempt.pk}:succeeded"
         )
         _, text = self.page(result="success")
-        assert "A receipt is on its way to your email." in text
+        assert "Your receipt is on its way" in text
         assert "payer@example.com" not in text
 
         receipt.status = OutboundMessage.Status.DISPATCHED
         receipt.dispatched_at = timezone.now()
         receipt.save(update_fields=["status", "dispatched_at"])
         _, text = self.page(result="success")
-        assert "A receipt has been sent to your email." in text
+        assert "Receipt sent" in text
 
         receipt.status = OutboundMessage.Status.FAILED
         receipt.dispatched_at = None
         receipt.save(update_fields=["status", "dispatched_at"])
         _, text = self.page(result="success")
-        assert "receipt" not in text
+        assert "receipt" not in text.lower()
 
     def test_coming_back_through_the_failure_door_after_payment_is_already_complete(self):
         pay_order_with_mock(self.client, self.order)
         _, text = self.page(result="failure")
-        assert "This payment has already been completed" in text
+        assert "This is already paid" in text
         assert "Payment complete" not in text
 
     def test_a_declined_payment_says_nothing_was_charged(self):
@@ -287,12 +303,13 @@ class ReturnPageOutcomesTests(_BalanceCase):
         PaymentAttempt.objects.filter(pk=attempt.pk).update(
             status=PaymentAttempt.Status.FAILED, failure_code="card_declined"
         )
-        _, text = self.page(result="failure")
+        response, text = self.page(result="failure")
         assert "Payment wasn't completed" in text
         assert "nothing was charged" in text
         assert "card_declined" not in text
         assert "€25.00" in text  # still due
-        assert "To try again, go back to the Wassla app." in text
+        assert "Back to Wassla" in text
+        assert 'href="wassla://"' in response.content.decode()
 
     def test_a_cancelled_checkout_is_cancelled_not_failed(self):
         attempt = open_mock_checkout(self.order)
@@ -326,9 +343,10 @@ class ReturnPageOutcomesTests(_BalanceCase):
         PaymentAttempt.objects.filter(pk=attempt.pk).update(
             status=PaymentAttempt.Status.FAILED
         )
-        _, text = self.page(result="failure")
+        response, text = self.page(result="failure")
         assert "open the payment link you were sent" in text
-        assert "Wassla app" not in text
+        assert "wassla://" not in response.content.decode()
+        assert "Back to Wassla" not in text
 
     def test_a_closed_order_and_an_unknown_reference_are_no_longer_active(self):
         cancel_order(order_id=self.order.pk, reason="j7d")
@@ -346,6 +364,61 @@ class ReturnPageOutcomesTests(_BalanceCase):
         )
 
 
+class ReturnPageAfterPostingTests(TestCase):
+    """The posting payment: the page says what it did to the parcel."""
+
+    def setUp(self):
+        cache.clear()
+        _enable_mock()
+        self.scenario = build_scenario(prefix="j7d-post", open_request=False)
+        self.request = self.scenario.delivery_request
+        self.order = posting_order_for(self.request)
+
+    def page(self) -> str:
+        url = f"/pay/{self.order.public_reference}/return"
+        html = APIClient().get(url, {"result": "success"}).content.decode()
+        assert_page_withholds(
+            _without_payout_wait(html),
+            self.scenario.sender.email,
+            self.request.title,
+            str(self.request.pk),
+            self.request.tracking_number,
+        )
+        return _visible(html)
+
+    def test_a_posted_parcel_is_said_to_be_posted(self):
+        pay_order_with_mock(self.client, self.order)
+        text = self.page()
+        assert "Your parcel is posted. Travelers can see it now." in text
+
+    def test_a_parcel_waiting_for_staff_is_not_said_to_be_posted(self):
+        pay_order_with_mock(self.client, self.order)
+        type(self.request).objects.filter(pk=self.request.pk).update(
+            status="pending_approval"
+        )
+        text = self.page()
+        assert "We check your parcel first" in text
+        assert "is posted" not in text
+
+    def test_a_parcel_that_moved_on_gets_no_such_line(self):
+        pay_order_with_mock(self.client, self.order)
+        type(self.request).objects.filter(pk=self.request.pk).update(status="cancelled")
+        text = self.page()
+        assert "Payment complete" in text
+        assert "is posted" not in text and "We check your parcel" not in text
+
+    def test_a_guest_who_paid_the_posting_learns_nothing_about_the_parcel(self):
+        issued = create_guest_link(
+            order_id=self.order.pk, actor_id=self.scenario.sender.pk
+        )
+        pay_order_with_mock(
+            self.client, self.order, actor_id=None, guest_link=issued.link, guest_email=""
+        )
+        text = self.page()
+        assert "Payment complete" in text
+        assert "is posted" not in text
+
+
 class ReturnPagePrivacyAndLanguageTests(_BalanceCase):
     prefix = "j7d-lang"
 
@@ -354,7 +427,7 @@ class ReturnPagePrivacyAndLanguageTests(_BalanceCase):
         response, _ = self.page(result="success")
         html = response.content.decode()
         assert_page_withholds(
-            html,
+            _without_payout_wait(html),
             self.scenario.sender.email,
             self.scenario.traveler.email,
             str(self.scenario.deal.pk),
@@ -385,7 +458,7 @@ class ReturnPagePrivacyAndLanguageTests(_BalanceCase):
 
         # The switch keeps the outcome and drops the re-check counter.
         assert 'href="?result=success&amp;lang=fr"' in ar_html
-        for shared in ('class="brand"', 'class="langs"', "/assets/fonts/fraunces.woff2"):
+        for shared in ('class="money"', 'class="langs"', "/assets/fonts/fraunces.woff2"):
             assert shared in ar_html
 
     def test_the_guest_reads_the_links_language_when_the_browser_has_none(self):
@@ -415,8 +488,8 @@ class GuestPageDeadStatesTests(_BalanceCase):
         response = APIClient().get(f"/pay/guest/{issued.token}?lang=en")
         text = _visible(response.content.decode())
         assert response.status_code == 200
-        assert "This payment has already been completed" in text
-        assert "Nothing more is needed" in text
+        assert "This is already paid" in text
+        assert "Nothing more to do." in text
         assert "ask them for a new link" not in text
         assert "€" not in text
 
@@ -427,7 +500,7 @@ class GuestPageDeadStatesTests(_BalanceCase):
         text = _visible(
             APIClient().get(f"/pay/guest/{issued.token}?lang=fr").content.decode()
         )
-        assert "Ce paiement a déjà été effectué" in text
+        assert "C’est déjà payé" in text
 
     def test_revoked_and_unknown_links_are_no_longer_active(self):
         issued = self.guest_link()
@@ -437,7 +510,7 @@ class GuestPageDeadStatesTests(_BalanceCase):
             assert response.status_code == 404
             text = _visible(response.content.decode())
             assert "This link is no longer active" in text
-            assert "already been completed" not in text
+            assert "already paid" not in text
 
     def test_paid_is_not_claimed_for_a_closed_order(self):
         issued = self.guest_link()
@@ -445,4 +518,4 @@ class GuestPageDeadStatesTests(_BalanceCase):
         assert PaymentOrder.objects.get(pk=self.order.pk).status == "cancelled"
         response = APIClient().get(f"/pay/guest/{issued.token}?lang=en")
         assert response.status_code == 404
-        assert "already been completed" not in response.content.decode()
+        assert "already paid" not in response.content.decode()

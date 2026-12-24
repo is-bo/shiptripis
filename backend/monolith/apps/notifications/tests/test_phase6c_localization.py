@@ -173,9 +173,9 @@ class RecipientLanguageContractTests(TestCase):
 
     def test_explicit_recipient_language_controls_the_delivery_code_email(self):
         expected = {
-            "en": "Your parcel is on its way",
-            "fr": "Votre colis est en route",
-            "ar": "طردك في الطريق",
+            "en": "A parcel is coming to you",
+            "fr": "Un colis arrive pour vous",
+            "ar": "طرد في طريقه إليك",
         }
         for language, heading in expected.items():
             with self.subTest(language=language):

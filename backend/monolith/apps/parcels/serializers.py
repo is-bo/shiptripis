@@ -356,6 +356,10 @@ class ParcelUpdateSerializer(serializers.Serializer):
         return attrs
 
 
+class TravelerAlertsSerializer(serializers.Serializer):
+    on = serializers.BooleanField()
+
+
 class ParcelRequestSerializer(serializers.ModelSerializer):
     """Read serializer — picks subtype-specific fields off the concrete row."""
 

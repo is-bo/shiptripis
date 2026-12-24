@@ -601,6 +601,7 @@ class DiscoveryRequestSummary {
     this.readyWindowStart,
     this.readyWindowEnd,
     this.deadlineAt,
+    this.travelerAlerts,
   });
 
   static DiscoveryRequestSummary? maybe(Object? raw) {
@@ -622,6 +623,9 @@ class DiscoveryRequestSummary {
       readyWindowStart: readDate(json['ready_window_start']),
       readyWindowEnd: readDate(json['ready_window_end']),
       deadlineAt: readDate(json['deadline_at']),
+      travelerAlerts: json['traveler_alerts'] is bool
+          ? json['traveler_alerts'] as bool
+          : null,
       fixedRewardEurCents: readInt(json['chosen_reward_eur_cents']) ?? 0,
       boostEurCents: readInt(json['boost_eur_cents']) ?? 0,
       totalOfferedRewardEurCents:
@@ -645,6 +649,9 @@ class DiscoveryRequestSummary {
   final DateTime? readyWindowStart;
   final DateTime? readyWindowEnd;
   final DateTime? deadlineAt;
+
+  /// Whether alerts for matching travelers are on; null hides the switch.
+  final bool? travelerAlerts;
 
   /// The sender's own posted economics. Belongs in the propose sheet, not on a
   /// browse row: a sender already knows what they paid. The base reward is

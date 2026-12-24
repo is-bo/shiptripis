@@ -71,40 +71,27 @@ LANGUAGES = ("en", "fr", "ar")
 COPY: dict[str, dict[str, str]] = {
     "en": {
         "title": "Wassla — payment request",
-        "eyebrow": "Payment request",
-        "lead": (
-            "The person who sent you this link is asking you to pay this for "
-            "their Wassla delivery. You don't need an account."
-        ),
+        "asked": "You're asked to pay",
         "pay_with": "Pay with",
         "email_label": "Email for your receipt",
-        "email_hint": (
-            "We'll send your receipt here, and tell you if a refund is ever "
-            "due. It doesn't create an account."
-        ),
+        "email_hint": "Also used if you get a refund. No account is created.",
+        "no_account": "You don't need an account.",
         "email_error": "Enter a valid email address so we can send your receipt.",
         "terms_label": "I am 18 or older and I accept the {terms}.",
         "terms_link": "Terms of Service",
         "terms_error": "Tick this box to continue.",
         "pay": "Pay {amount}",
         "pay_generic": "Continue to payment",
-        "handoff": (
-            "You'll finish on our payment partner's secure page. Wassla "
-            "never sees your card details."
-        ),
-        "scope": (
-            "This link only lets you pay this amount. It gives no access to the "
-            "delivery or to anyone's details."
-        ),
-        "valid_for": "Link valid for {duration}.",
+        "handoff": "You finish on a secure card page. Wassla never sees your card.",
+        "valid_for": "This link works for {duration}.",
         "languages": "Language",
         "invalid_title": "This link is no longer active",
         "invalid_body": (
             "It may have expired or been stopped by the person who sent it. If "
             "a payment is still needed, ask them for a new link."
         ),
-        "paid_title": "This payment has already been completed",
-        "paid_body": "Nothing more is needed. You can close this page.",
+        "paid_title": "This is already paid",
+        "paid_body": "Nothing more to do. You can close this page.",
         "unavailable_title": "Payment is unavailable for this link",
         "unavailable_body": "Your link is still valid.",
         "in_progress_title": "A payment is already under way",
@@ -112,8 +99,8 @@ COPY: dict[str, dict[str, str]] = {
             "A payment for this order is being checked. Please don’t pay again."
         ),
         "check_again": "Check again",
-        "purpose_posting_deposit": "Payment for a delivery request",
-        "purpose_deal_balance": "Payment for a delivery",
+        "purpose_posting_deposit": "For a Wassla delivery",
+        "purpose_deal_balance": "For a Wassla delivery",
         "purpose_boost": "Extra reward for a delivery",
         "purpose_other": "Wassla payment",
         "rail_stripe": "Card",
@@ -125,17 +112,11 @@ COPY: dict[str, dict[str, str]] = {
     },
     "fr": {
         "title": "Wassla — demande de paiement",
-        "eyebrow": "Demande de paiement",
-        "lead": (
-            "La personne qui vous a envoyé ce lien vous demande de régler ce "
-            "montant pour sa livraison Wassla. Aucun compte n’est nécessaire."
-        ),
+        "asked": "On vous demande de payer",
         "pay_with": "Payer par",
         "email_label": "E-mail pour votre reçu",
-        "email_hint": (
-            "Nous y enverrons votre reçu et vous préviendrons si un "
-            "remboursement vous est dû. Aucun compte n’est créé."
-        ),
+        "email_hint": "Sert aussi en cas de remboursement. Aucun compte n’est créé.",
+        "no_account": "Aucun compte n’est nécessaire.",
         "email_error": "Saisissez une adresse e-mail valide pour recevoir votre reçu.",
         "terms_label": "J’ai 18 ans ou plus et j’accepte les {terms}.",
         "terms_link": "Conditions d’utilisation",
@@ -143,14 +124,10 @@ COPY: dict[str, dict[str, str]] = {
         "pay": "Payer {amount}",
         "pay_generic": "Continuer vers le paiement",
         "handoff": (
-            "Vous finaliserez sur la page sécurisée de notre partenaire de "
-            "paiement. Wassla ne voit jamais vos données de carte."
+            "Vous terminez sur une page de carte sécurisée. Wassla ne voit jamais "
+            "votre carte."
         ),
-        "scope": (
-            "Ce lien permet uniquement de régler ce montant. Il ne donne accès "
-            "ni à la livraison ni aux informations de quiconque."
-        ),
-        "valid_for": "Lien encore valable {duration}.",
+        "valid_for": "Ce lien fonctionne encore {duration}.",
         "languages": "Langue",
         "invalid_title": "Ce lien n’est plus actif",
         "invalid_body": (
@@ -158,7 +135,7 @@ COPY: dict[str, dict[str, str]] = {
             "envoyé. Si un paiement est encore nécessaire, demandez-lui un "
             "nouveau lien."
         ),
-        "paid_title": "Ce paiement a déjà été effectué",
+        "paid_title": "C’est déjà payé",
         "paid_body": "Vous n’avez plus rien à faire. Vous pouvez fermer cette page.",
         "unavailable_title": "Le paiement n’est pas disponible via ce lien",
         "unavailable_body": "Votre lien est toujours valide.",
@@ -168,8 +145,8 @@ COPY: dict[str, dict[str, str]] = {
             "Ne payez pas une seconde fois."
         ),
         "check_again": "Vérifier à nouveau",
-        "purpose_posting_deposit": "Paiement d'une demande de livraison",
-        "purpose_deal_balance": "Paiement d’une livraison",
+        "purpose_posting_deposit": "Pour une livraison Wassla",
+        "purpose_deal_balance": "Pour une livraison Wassla",
         "purpose_boost": "Bonus pour une livraison",
         "purpose_other": "Paiement Wassla",
         "rail_stripe": "Carte bancaire",
@@ -181,32 +158,19 @@ COPY: dict[str, dict[str, str]] = {
     },
     "ar": {
         "title": "Wassla — طلب دفع",
-        "eyebrow": "طلب دفع",
-        "lead": (
-            "الشخص الذي أرسل إليك هذا الرابط يطلب منك دفع هذا المبلغ مقابل "
-            "توصيل طرد عبر Wassla. لا حاجة إلى حساب."
-        ),
+        "asked": "يُطلب منك دفع",
         "pay_with": "الدفع عبر",
         "email_label": "بريدك الإلكتروني لاستلام الإيصال",
-        "email_hint": (
-            "سنرسل إيصال الدفع إلى هذا العنوان ونُعلمك إذا استحققت استردادًا. لن يُنشأ "
-            "لك أي حساب."
-        ),
+        "email_hint": "يُستخدم أيضًا إذا استحققت استردادًا. لن يُنشأ لك أي حساب.",
+        "no_account": "لا حاجة إلى حساب.",
         "email_error": "أدخل بريدًا إلكترونيًا صالحًا لنرسل إليك الإيصال.",
         "terms_label": "عمري 18 سنة أو أكثر وأوافق على {terms}.",
         "terms_link": "شروط الاستخدام",
         "terms_error": "حدِّد هذا المربع للمتابعة.",
         "pay": "ادفع {amount}",
         "pay_generic": "المتابعة إلى الدفع",
-        "handoff": (
-            "ستُكمل الدفع على الصفحة الآمنة لمزوّد الدفع. لا تطّلع "
-            "Wassla على بيانات بطاقتك أبدًا."
-        ),
-        "scope": (
-            "يتيح لك هذا الرابط دفع المبلغ فقط، ولا يتيح الاطلاع على تفاصيل "
-            "التوصيل أو على بيانات أي شخص."
-        ),
-        "valid_for": "الرابط صالح لمدة {duration}.",
+        "handoff": "تُكمل الدفع على صفحة بطاقات آمنة. لا ترى Wassla بطاقتك أبدًا.",
+        "valid_for": "هذا الرابط صالح لمدة {duration}.",
         "languages": "اللغة",
         "invalid_title": "لم يعد هذا الرابط صالحًا",
         "invalid_body": (
@@ -222,8 +186,8 @@ COPY: dict[str, dict[str, str]] = {
             "يجري التحقق من دفعة لهذا الطلب. يُرجى عدم الدفع مرة أخرى."
         ),
         "check_again": "تحقّق مرة أخرى",
-        "purpose_posting_deposit": "دفع ثمن طلب توصيل",
-        "purpose_deal_balance": "دفع مقابل توصيل",
+        "purpose_posting_deposit": "مقابل توصيل عبر Wassla",
+        "purpose_deal_balance": "مقابل توصيل عبر Wassla",
         "purpose_boost": "مكافأة إضافية لتوصيل",
         "purpose_other": "دفعة عبر Wassla",
         "rail_stripe": "بطاقة بنكية",

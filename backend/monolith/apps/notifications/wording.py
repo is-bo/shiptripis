@@ -811,6 +811,16 @@ _COPY: dict[str, dict[str, tuple[str, str]]] = {
             "اطّلع عليه وأخبر المُرسِل أنك تستطيع نقله.",
         ),
     ),
+    "discovery.trip_fits_request": _say(
+        "A new trip fits your parcel",
+        "Un nouveau trajet correspond à votre colis",
+        "رحلة جديدة تناسب طردك",
+        _then(
+            "See it and ask the traveler.",
+            "Voir le trajet et demander au voyageur.",
+            "اطّلع عليها واطلب نقل طردك.",
+        ),
+    ),
     # messages: that there is one, never its words (a chat can hold a code or
     # an address)
     "chat.message.new": _say(

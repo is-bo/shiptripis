@@ -12,6 +12,7 @@ import 'package:shiptrip/features/deals/deal_screen.dart';
 import 'package:shiptrip/features/deals/delivery_screen.dart';
 import 'package:shiptrip/features/deals/pickup_screen.dart';
 import 'package:shiptrip/features/home/home_screen.dart';
+import 'package:shiptrip/features/home/home_trip.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/discovery_harness.dart';
@@ -212,7 +213,7 @@ void main() {
 
       expect(find.byType(CodeEntryField), findsOneWidget);
       expect(find.text(l.deliverySafetyWaitingTravelerBody), findsNothing);
-      expect(find.text(l.deliveryTravelerExplainer), findsOneWidget);
+      expect(find.text(l.deliveryKeepParcelTitle), findsOneWidget);
       expect(find.text(l.deliverySenderExplainer), findsNothing);
       expect(backend.to('GET', '/api/deals/7').length, greaterThanOrEqualTo(2));
     },
@@ -629,7 +630,16 @@ void main() {
     await pumpDiscovery(tester, const HomeScreen(), backend, device: _tall);
     final l = lookupL(const Locale('en'));
 
-    expect(find.text(l.situationRecipientNeeded), findsOneWidget);
+    // Once on the parcel's card, once with its button under "Needs your
+    // attention".
+    expect(
+      find.descendant(
+        of: find.byType(HomeParcelTrip),
+        matching: find.text(l.situationRecipientNeeded),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text(l.situationRecipientNeeded), findsNWidgets(2));
     expect(find.text(l.nextActionAddRecipient), findsOneWidget);
     expect(find.text(l.nextActionShowPickupCode), findsNothing);
   });
