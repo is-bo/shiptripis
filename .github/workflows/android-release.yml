@@ -141,9 +141,8 @@ jobs:
           )
           # The names a crash trace is read with stay in the artifact, not on the
           # phone (1.7 MB): flutter symbolize -d <the architecture's file>.
-          release_args=(--release --split-debug-info=build/symbols)
-          flutter build apk "${release_args[@]}" "${apk_target[@]}" "${firebase_args[@]}" "${app_args[@]}"
-          flutter build appbundle "${release_args[@]}" "${firebase_args[@]}" "${app_args[@]}"
+          flutter build apk --release --split-debug-info=build/symbols/apk "${apk_target[@]}" "${firebase_args[@]}" "${app_args[@]}"
+          flutter build appbundle --release --split-debug-info=build/symbols/aab "${firebase_args[@]}" "${app_args[@]}"
 
       # PRIVATE PROFILE ARM64 — a device-performance artifact, never a
       # distributable one. Profile is Flutter's measurement mode: Dart is

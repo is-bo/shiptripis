@@ -44,9 +44,13 @@
 	request_body @bounded_body {
 		max_size 12MB
 	}
-	# Pages, API answers and the console are text: 5 to 40 times smaller on the
-	# wire. Photos and the realtime sockets pass through as they are.
-	encode gzip
+	# The app's answers are text: 5 to 40 times smaller on the wire. Sign-in,
+	# staff and guest payment carry secrets and are never compressed.
+	@app_answers {
+		path /api/*
+		not path /api/auth/* /api/admin/* /api/payments/guest/*
+	}
+	encode @app_answers gzip
 	header {
 		X-Content-Type-Options "nosniff"
 		# Defer to a page that sets its own policy (capability pages send no-referrer).
@@ -120,6 +124,7 @@
 		rewrite /support/ /support.html
 		rewrite /delete-account /delete-account.html
 		rewrite /delete-account/ /delete-account.html
+		encode gzip
 		file_server
 	}
 

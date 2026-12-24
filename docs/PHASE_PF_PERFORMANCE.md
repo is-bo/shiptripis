@@ -35,12 +35,14 @@ bug, no break and no change of price, match, status, right or look. It must run 
 - The public proxy may use 1.5 GB and one core (`compose.yml`; it was 512 MB and half a core), and each live
   connection holds 8 KB of copy buffers there instead of 64 KB. With 1,000 people at once it went over 512 MB and was
   stopped, which cuts everyone off; that was the first thing to break. This replaces the `caddy` line of
-  `PHASE_VPS_SIZING.md`: the caps now add up to 7.5 GB, 8.25 GB while the nightly backup runs. They are ceilings, not
+  `PHASE_VPS_SIZING.md`: the caps now add up to 7.5 GB, 8.25 GB while the nightly backup
+  runs, 8.5 GB during a maintenance command. They are ceilings, not
   reservations; the measured use is in the table below.
 - An unused connection of a phone is closed after 75 seconds instead of 5 minutes.
 - A repeated city or airport search answers from the worker's memory for 10 minutes. It is the public catalogue only,
   keyed by language and address, never in Redis.
-- The public proxy compresses the API's answers and the pages; fonts stay 30 days on the device.
+- The public proxy compresses the app's answers and the public pages; fonts stay 30 days on the device. Sign-in, the
+  staff console and guest payment carry secrets and are not compressed, as before.
 
 **The phone app**
 

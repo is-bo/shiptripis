@@ -50,6 +50,7 @@ from apps.core.storage import (
     s3_client,
     square_jpeg_without_metadata,
     storage_for,
+    store_for_bucket,
 )
 
 from apps.deals.models import Deal
@@ -207,6 +208,15 @@ def _store_small_copy(*, key_prefix: str, body: bytes) -> str:
         return _store_image(key_prefix=key_prefix, body=small)[1]
     except (ImageRejected, _RejectedUpload):
         return ""
+
+
+def _delete_stored(bucket: str, *keys: str) -> None:
+    store = store_for_bucket(bucket, default="parcel")
+    for key in filter(None, keys):
+        try:
+            store.delete(key)
+        except Exception:
+            logger.exception("unused parcel photo was not deleted")
 
 
 @prepared_read
@@ -768,8 +778,9 @@ class ParcelItemPhotoStageView(APIView):
                 bytes=len(body),
             )
         except IntegrityError:
-            # Two retries raced. The first one's row is the answer; the object
-            # this attempt wrote is an orphan the purge command reclaims.
+            # Two retries raced. The first one's row is the answer, and no row
+            # names what this attempt stored.
+            _delete_stored(bucket, object_key, small_object_key)
             media = ParcelMedia.objects.filter(
                 uploaded_by=request.user, idempotency_key=key_value
             ).first()

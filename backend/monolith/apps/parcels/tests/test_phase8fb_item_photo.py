@@ -31,6 +31,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import IntegrityError
 from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -397,6 +398,44 @@ class ItemPhotoStagingTests(_PhotoTestBase):
         assert second.status_code == 200
         assert first.data["id"] == second.data["id"]
         assert ParcelMedia.objects.count() == 1
+
+    def test_a_retry_that_loses_the_race_deletes_what_it_stored(self):
+        stored = []
+
+        def store(*, key, **_kwargs):
+            stored.append(key)
+            if len(stored) == 2:  # the other request is answered first
+                ParcelMedia.objects.bulk_create(
+                    [
+                        ParcelMedia(
+                            uploaded_by=self.sender,
+                            purpose=ParcelMedia.Purpose.ITEM_PHOTO,
+                            idempotency_key="raced",
+                            bucket="b",
+                            object_key="winner.jpg",
+                        )
+                    ]
+                )
+
+        with (
+            patch("apps.parcels.views.put_object", side_effect=store),
+            patch.object(ParcelMedia.objects, "create", side_effect=IntegrityError),
+            patch("apps.parcels.views.store_for_bucket") as bucket,
+        ):
+            bucket.return_value.delete.side_effect = [OSError("down"), None]
+            response = self.client.post(
+                STAGE_URL,
+                {
+                    "photo": _upload("item.jpg", _image_bytes(), "image/jpeg"),
+                    "idempotency_key": "raced",
+                },
+                format="multipart",
+            )
+
+        assert response.status_code == 200, response.data
+        assert response.data["id"] == ParcelMedia.objects.get().pk
+        deleted = [call.args for call in bucket.return_value.delete.call_args_list]
+        assert deleted == [(key,) for key in stored]
 
     def test_two_senders_may_use_the_same_key(self):
         other = _make_user(f"8fb-other-{uuid4().hex[:8]}@example.com")
