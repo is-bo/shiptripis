@@ -123,7 +123,15 @@ def _payouts_in_several_states():
 def test_one_payout_read_gives_every_owed_figure_its_own_rows_total(configured_h4):  # noqa: F811
     _payouts_in_several_states()
     counted = set()
-    for filters in ({}, {"held": "true"}, {"held": "false"}, {"rail": "manual_dzd"}):
+    for filters in (
+        {},
+        {"held": "true"},
+        {"held": "false"},
+        {"rail": "manual_dzd"},
+        {"provider": "chargily"},
+        {"provider": "stripe"},
+        {"mode": "live"},
+    ):
         with consistent_read():
             queries = Queries(
                 Scope.parse({"mode": "test", **filters}), as_of=timezone.now()
@@ -131,6 +139,7 @@ def test_one_payout_read_gives_every_owed_figure_its_own_rows_total(configured_h
             for name in OWED_FIGURES:
                 total = queries.total(name)
                 assert total == queries.metric(name).aggregate(), (filters, name)
+                assert type(total["amount_eur_cents"]) is int  # it goes out as JSON
                 if total["count"]:
                     counted.add(name)
     assert {
