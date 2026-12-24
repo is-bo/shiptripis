@@ -28,8 +28,8 @@ msgstr "Donnez-le au voyageur quand vous le rencontrez, pour recevoir votre coli
 msgid "Delivery"
 msgstr "Livraison"
 
-msgid "Your parcel is on its way"
-msgstr "Votre colis est en route"
+msgid "A parcel is coming to you"
+msgstr "Un colis arrive pour vous"
 
 msgid "Something wrong with the parcel? Keep the code and don't take it. Never send this code by phone, message or email."
 msgstr "Un problème avec le colis ? Gardez le code et ne prenez pas le colis. N'envoyez jamais ce code par téléphone, message ou e-mail."
@@ -54,15 +54,6 @@ msgstr "mis à jour"
 
 msgid "Tracking number"
 msgstr "Numéro de suivi"
-
-msgid "1. Check the parcel first. The traveler holds it while you look."
-msgstr "1. Vérifiez d'abord le colis. Le voyageur le tient pendant que vous regardez."
-
-msgid "2. Give the traveler this code, face to face."
-msgstr "2. Donnez ce code au voyageur, face à face."
-
-msgid "3. Take your parcel. You get it as soon as the code works."
-msgstr "3. Prenez votre colis. Le voyageur vous le remet dès que le code est accepté."
 
 msgid "Your delivery code"
 msgstr "Votre code de livraison"
@@ -730,3 +721,24 @@ msgstr "Aucune livraison"
 
 msgid "Page doesn't open? Turn on Tailscale, then tap again. No names or messages in this email, on purpose."
 msgstr "La page ne s'ouvre pas ? Activez Tailscale, puis appuyez de nouveau. Aucun nom ni message dans cet e-mail, volontairement."
+
+msgid "When you meet the traveler:"
+msgstr "Quand vous rencontrez le voyageur :"
+
+msgid "Check the parcel first"
+msgstr "Vérifiez d'abord le colis"
+
+msgid "The traveler holds it while you look."
+msgstr "Le voyageur le tient pendant que vous regardez."
+
+msgid "Give the traveler this code"
+msgstr "Donnez ce code au voyageur"
+
+msgid "Face to face, never by message."
+msgstr "Face à face, jamais par message."
+
+msgid "Take your parcel"
+msgstr "Prenez votre colis"
+
+msgid "You get it as soon as the code works."
+msgstr "Il est à vous dès que le code est accepté."

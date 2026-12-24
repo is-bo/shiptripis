@@ -28,8 +28,8 @@ msgstr "أعطه للمسافر عند لقائكما لتستلم طردك."
 msgid "Delivery"
 msgstr "التسليم"
 
-msgid "Your parcel is on its way"
-msgstr "طردك في الطريق"
+msgid "A parcel is coming to you"
+msgstr "طرد في طريقه إليك"
 
 msgid "Something wrong with the parcel? Keep the code and don't take it. Never send this code by phone, message or email."
 msgstr "هل في الطرد مشكلة؟ احتفظ بالرمز ولا تأخذ الطرد. لا ترسل هذا الرمز أبدًا عبر الهاتف أو الرسائل أو البريد الإلكتروني."
@@ -54,15 +54,6 @@ msgstr "محدّث"
 
 msgid "Tracking number"
 msgstr "رقم التتبع"
-
-msgid "1. Check the parcel first. The traveler holds it while you look."
-msgstr "1. تفقّد الطرد أولًا، وهو في يد المسافر."
-
-msgid "2. Give the traveler this code, face to face."
-msgstr "2. أعطِ المسافر هذا الرمز وجهًا لوجه."
-
-msgid "3. Take your parcel. You get it as soon as the code works."
-msgstr "3. خذ طردك. يسلّمك إياه المسافر فور قبول الرمز."
 
 msgid "Your delivery code"
 msgstr "رمز التسليم الخاص بك"
@@ -730,3 +721,24 @@ msgstr "بدون توصيل"
 
 msgid "Page doesn't open? Turn on Tailscale, then tap again. No names or messages in this email, on purpose."
 msgstr "لم تُفتح الصفحة؟ شغّل Tailscale ثم اضغط مجددًا. لا أسماء ولا رسائل في هذا البريد عن قصد."
+
+msgid "When you meet the traveler:"
+msgstr "عندما تلتقي بالمسافر:"
+
+msgid "Check the parcel first"
+msgstr "تفقّد الطرد أولًا"
+
+msgid "The traveler holds it while you look."
+msgstr "يبقى في يد المسافر أثناء ذلك."
+
+msgid "Give the traveler this code"
+msgstr "أعطِ المسافر هذا الرمز"
+
+msgid "Face to face, never by message."
+msgstr "وجهًا لوجه، وليس في رسالة أبدًا."
+
+msgid "Take your parcel"
+msgstr "خذ طردك"
+
+msgid "You get it as soon as the code works."
+msgstr "تستلمه فور قبول الرمز."

@@ -425,7 +425,7 @@ def _recipient_delivery_code(context: dict, secret: str) -> EmailDocument:
         subject=_("Your Wassla delivery code"),
         preheader=_("Give it to the traveler when you meet, to get your parcel."),
         eyebrow=_("Delivery"),
-        heading=_("Your parcel is on its way"),
+        heading=_("A parcel is coming to you"),
         paragraphs=(
             greeting,
             _(
@@ -433,9 +433,15 @@ def _recipient_delivery_code(context: dict, secret: str) -> EmailDocument:
                 "on its way."
             )
             % {"sender_name": sender_name},
-            _("1. Check the parcel first. The traveler holds it while you look."),
-            _("2. Give the traveler this code, face to face."),
-            _("3. Take your parcel. You get it as soon as the code works."),
+            _("When you meet the traveler:"),
+        ),
+        steps=(
+            (
+                _("Check the parcel first"),
+                _("The traveler holds it while you look."),
+            ),
+            (_("Give the traveler this code"), _("Face to face, never by message.")),
+            (_("Take your parcel"), _("You get it as soon as the code works.")),
         ),
         highlight=(_("Your delivery code"), secret),
         callout=(

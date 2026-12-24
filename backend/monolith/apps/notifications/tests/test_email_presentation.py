@@ -257,8 +257,8 @@ class DeliveryCodeSecrecySurvivesTheHtmlPartTests(TestCase):
 
     def test_the_recipient_checks_gives_the_code_then_takes_the_parcel(self):
         steps = {
-            "en": ("Check the parcel first", "this code, face to face", "Take your parcel"),
-            "fr": ("Vérifiez d'abord le colis", "face à face", "Prenez votre colis"),
+            "en": ("Check the parcel first", "Face to face", "Take your parcel"),
+            "fr": ("Vérifiez d'abord le colis", "Face à face", "Prenez votre colis"),
             "ar": ("تفقّد الطرد أولًا", "وجهًا لوجه", "خذ طردك"),
         }
         for language, words in steps.items():
