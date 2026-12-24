@@ -42,7 +42,8 @@ from apps.matching.offer_deadlines import handle_offer_expiry, handle_response_r
 from apps.matching.serializers import OfferSerializer
 from apps.matching.v1_services import OfferExpired, OfferNotPending, accept_offer
 from apps.notifications.models import Notification
-from apps.notifications.push import _PUSH_SPECS, _STATUS_PUSH_COPY
+from apps.notifications.push import _PUSH_SPECS
+from apps.notifications.wording import _COPY
 from apps.parcels.models import DeliveryRequest, ParcelRequest
 from apps.ratings.models import Rating
 from apps.trips.models import Journey, JourneyLeg
@@ -417,9 +418,11 @@ class ExpiryTests(DeadlineWorld, TestCase):
         self.assertEqual(offer.status, Offer.Status.PENDING)
 
     def test_the_status_copy_for_expired_exists_in_three_languages(self):
-        copy = _STATUS_PUSH_COPY[(channels.OFFER_UPDATED, "expired")]
-        self.assertEqual(set(copy), {"en", "fr", "ar"})
-        category, _, _, reminder_copy = _PUSH_SPECS[channels.OFFER_RESPONSE_REMINDER]
+        for reader in ("sender", "traveler"):
+            copy = _COPY[f"{channels.OFFER_UPDATED}:expired_{reader}"]
+            self.assertEqual(set(copy), {"en", "fr", "ar"})
+        category, _ = _PUSH_SPECS[channels.OFFER_RESPONSE_REMINDER]
+        reminder_copy = _COPY[channels.OFFER_RESPONSE_REMINDER]
         self.assertEqual(category, "marketplace")
         self.assertEqual(set(reminder_copy), {"en", "fr", "ar"})
 

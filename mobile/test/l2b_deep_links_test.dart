@@ -22,6 +22,13 @@ Map<String, dynamic> _row(
 ) => {
   'id': id,
   'channel': channel,
+  'title': switch (channel) {
+    'discovery.route_alert' => 'Amina posted a trip that matches your alert',
+    'discovery.traveler_interested' => 'Amina can carry your parcel',
+    _ => 'Wassla update',
+  },
+  'about': '',
+  'next_step': '',
   'payload': payload,
   'read_at': null,
   'created_at': '2026-11-12T09:00:00Z',
@@ -200,15 +207,14 @@ void main() {
       await pumpDiscovery(tester, const NotificationsScreen(), backend);
 
       expect(
-        find.text('A new listing matches your route alert'),
+        find.text('Amina posted a trip that matches your alert'),
         findsOneWidget,
       );
-      expect(
-        find.text('A traveler is interested in carrying your parcel'),
-        findsOneWidget,
-      );
+      expect(find.text('Amina can carry your parcel'), findsOneWidget);
 
-      await tester.tap(find.text('A new listing matches your route alert'));
+      await tester.tap(
+        find.text('Amina posted a trip that matches your alert'),
+      );
       await tester.pumpAndSettle();
 
       expect(find.textContaining('at browse-trips'), findsOneWidget);
@@ -220,7 +226,7 @@ void main() {
 
       expect(find.textContaining('at browse-trips'), findsNothing);
       expect(
-        find.text('A new listing matches your route alert'),
+        find.text('Amina posted a trip that matches your alert'),
         findsOneWidget,
       );
     });
@@ -232,7 +238,9 @@ void main() {
       ]);
       await pumpDiscovery(tester, const NotificationsScreen(), backend);
 
-      await tester.tap(find.text('A new listing matches your route alert'));
+      await tester.tap(
+        find.text('Amina posted a trip that matches your alert'),
+      );
       await tester.pumpAndSettle();
 
       expect(find.textContaining('at browse-requests'), findsOneWidget);
@@ -244,7 +252,7 @@ void main() {
 
       expect(find.textContaining('at browse-requests'), findsNothing);
       expect(
-        find.text('A new listing matches your route alert'),
+        find.text('Amina posted a trip that matches your alert'),
         findsOneWidget,
       );
     });
@@ -260,9 +268,7 @@ void main() {
       ]);
       await pumpDiscovery(tester, const NotificationsScreen(), backend);
 
-      await tester.tap(
-        find.text('A traveler is interested in carrying your parcel'),
-      );
+      await tester.tap(find.text('Amina can carry your parcel'));
       await tester.pumpAndSettle();
 
       expect(

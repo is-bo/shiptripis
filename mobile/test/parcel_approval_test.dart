@@ -453,10 +453,13 @@ void main() {
     final notification = AppNotification.fromJson(const {
       'id': 7,
       'channel': 'parcel.cancelled',
+      'title': 'Your request was not approved',
+      'about': 'Winter shoes · Paris → Algiers',
+      'next_step': 'A full refund has been started.',
       'payload': {'parcel_id': 42, 'reason': 'approval_rejected'},
     });
     expect(notification.channel, NotificationChannel.parcelCancelled);
-    expect(notification.reason, 'approval_rejected');
+    expect(notification.title, 'Your request was not approved');
     expect(notification.parcelId, 42);
     expect(notification.destination, isA<OpenRequest>());
     expect((notification.destination! as OpenRequest).requestId, 42);

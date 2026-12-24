@@ -1165,9 +1165,14 @@ not issued, and a queued push or an open notification socket does not outlive
 the device, token or sign-in it was meant for.
 Foreground push reconciles the inbox without showing a duplicate OS banner.
 
+A notice says who did it (first name only), which parcel or trip, by title and
+city to city, and what the reader can do next. The phone and the bell list say
+the same thing. The person, parcel or trip is named only to a party to it or
+while it is publicly listed.
 Push display/data must never contain pickup or delivery codes, exact private
-locations, KYC evidence, dispute evidence, payment secrets/provider IDs, or
-chat message content. Taps use allowlisted entity IDs, pass signed-out users
+locations, KYC evidence, dispute evidence, payment secrets/provider IDs,
+amounts, tracking numbers, or chat message content, and the phone leaves out
+the title of a parcel that is medicine or needs staff approval. Taps use allowlisted entity IDs, pass signed-out users
 through login, and never replace server authorization. Firebase Admin
 credentials are server-only; incomplete Firebase configuration leaves push
 safely disabled. See `docs/PUSH_NOTIFICATIONS_RUNBOOK.md` for the event matrix

@@ -1210,9 +1210,6 @@ class LFr extends L {
       'Le voyageur doit d’abord confirmer le nouveau total.';
 
   @override
-  String get notificationOfferTotalChanged => 'L’expéditeur a réduit le Boost';
-
-  @override
   String get offerAccept => 'Accepter';
 
   @override
@@ -2566,12 +2563,6 @@ class LFr extends L {
   @override
   String get kycUnavailable =>
       'La vérification est temporairement indisponible. Veuillez réessayer prochainement.';
-
-  @override
-  String get notificationChat => 'Nouveau message';
-
-  @override
-  String get notificationOther => 'Mise à jour de Wassla';
 
   @override
   String get chatBlockedPayAction => 'Aller au paiement';
@@ -4710,14 +4701,6 @@ class LFr extends L {
       'Voici ce que les autres verraient si vous l’activiez.';
 
   @override
-  String get notificationRouteAlert =>
-      'Une nouvelle annonce correspond à votre alerte';
-
-  @override
-  String get notificationTravelerInterested =>
-      'Un voyageur souhaite transporter votre colis';
-
-  @override
   String get journeyModeSea => 'Ferry';
 
   @override
@@ -5435,17 +5418,6 @@ class LFr extends L {
       'Heures locales de chaque ville. Saisissez le code du destinataire à la livraison pour marquer le colis comme livré.';
 
   @override
-  String get notificationProgressReported =>
-      'Avancement signalé par votre voyageur';
-
-  @override
-  String get notificationProgressEstimate =>
-      'Heure prévue signalée par votre voyageur';
-
-  @override
-  String get notificationLegReminder => 'Partagez l’avancement de votre trajet';
-
-  @override
   String get problemsTitle => 'Problèmes signalés';
 
   @override
@@ -5671,24 +5643,6 @@ class LFr extends L {
   @override
   String get noShowAgainstTravelerBody =>
       'En cas de malentendu, écrivez-lui dans la discussion. L’équipe Wassla va l’examiner. Rien n’est annulé ni remboursé pour le moment.';
-
-  @override
-  String get notificationProblemReported => 'Un problème a été signalé';
-
-  @override
-  String get notificationScheduleChangeProposed =>
-      'De nouveaux horaires attendent votre réponse';
-
-  @override
-  String get notificationScheduleChangeAnswered =>
-      'Un expéditeur a répondu à vos nouveaux horaires';
-
-  @override
-  String get notificationScheduleChangeApplied => 'Nouveaux horaires appliqués';
-
-  @override
-  String get notificationScheduleChangeWithdrawn =>
-      'Les nouveaux horaires ont été retirés';
 
   @override
   String get scheduleDeparture => 'Départ';
@@ -6043,12 +5997,6 @@ class LFr extends L {
 
   @override
   String get offerExpiredActionTraveler => 'Parcourir les colis';
-
-  @override
-  String get notificationOfferReminder => 'Un expéditeur attend votre réponse';
-
-  @override
-  String get notificationFitsTrip => 'Un colis correspond à votre trajet';
 
   @override
   String requestFitsTripHint(String route) {
@@ -6720,28 +6668,6 @@ class LFr extends L {
   String get deleteAccountDone => 'Votre compte est supprimé.';
 
   @override
-  String get notificationFlightTicketApproved => 'Billet d’avion approuvé';
-
-  @override
-  String get notificationFlightTicketRejected =>
-      'Votre billet d’avion nécessite votre attention';
-
-  @override
-  String get notificationFlightTicketResubmit =>
-      'Nous avons besoin d’un nouveau billet d’avion';
-
-  @override
-  String get notificationFerryTicketApproved => 'Billet de ferry approuvé';
-
-  @override
-  String get notificationFerryTicketRejected =>
-      'Votre billet de ferry nécessite votre attention';
-
-  @override
-  String get notificationFerryTicketResubmit =>
-      'Nous avons besoin d’un nouveau billet de ferry';
-
-  @override
   String get payoutHistoryLoadMore => 'Afficher plus de versements';
 
   @override
@@ -7066,10 +6992,6 @@ class LFr extends L {
   @override
   String get payResultPaymentNext =>
       'Trouvez un voyageur qui va dans votre direction et demandez-lui de le transporter.';
-
-  @override
-  String get notificationParcelDeadlinePassed =>
-      'Aucun voyageur avant votre date limite. Prolongez-la ou obtenez un remboursement intégral.';
 
   @override
   String get offerPaymentCurrencyTitle =>
@@ -7613,171 +7535,6 @@ class LFr extends L {
 
   @override
   String get notificationActionNeeded => 'Action requise';
-
-  @override
-  String get notificationOfferCreated =>
-      'Un expéditeur vous demande de transporter un colis';
-
-  @override
-  String get notificationOfferChanged => 'L’offre a changé';
-
-  @override
-  String get notificationOfferAccepted => 'Votre offre a été acceptée';
-
-  @override
-  String notificationOfferAcceptedNamed(String name) {
-    return '$name a accepté votre offre';
-  }
-
-  @override
-  String get notificationOfferDeclined => 'Votre demande a été refusée';
-
-  @override
-  String notificationOfferDeclinedNamed(String name) {
-    return '$name a refusé votre demande';
-  }
-
-  @override
-  String get notificationOfferWithdrawn => 'L’offre a été retirée';
-
-  @override
-  String get notificationOfferCancelled => 'L’offre a été annulée';
-
-  @override
-  String get notificationOfferExpired => 'Proposition expirée';
-
-  @override
-  String get notificationOfferBoostChanged => 'Le Boost a changé';
-
-  @override
-  String notificationOfferReminderNamed(String name) {
-    return '$name attend votre réponse';
-  }
-
-  @override
-  String get notificationPaymentCaptured => 'Paiement confirmé';
-
-  @override
-  String get notificationPaymentReceived => 'L’expéditeur a payé la livraison';
-
-  @override
-  String get notificationPaymentRefunded => 'Remboursement envoyé';
-
-  @override
-  String get notificationPaymentFailed => 'Paiement échoué';
-
-  @override
-  String notificationChatFrom(String name) {
-    return '$name vous a écrit';
-  }
-
-  @override
-  String get notificationParcelCreated => 'Votre demande est en ligne';
-
-  @override
-  String get notificationParcelCancelled => 'Votre demande a été annulée';
-
-  @override
-  String get notificationParcelCollected => 'Colis récupéré';
-
-  @override
-  String notificationParcelCollectedNamed(String name) {
-    return '$name a récupéré votre colis';
-  }
-
-  @override
-  String get notificationDeliveryComplete => 'Livraison terminée';
-
-  @override
-  String get notificationDeliveryCodeReady => 'Code de livraison prêt';
-
-  @override
-  String get notificationDelivered => 'Votre colis a été livré';
-
-  @override
-  String get notificationDeliveryConfirmed => 'Livraison confirmée';
-
-  @override
-  String get notificationDealUpdated => 'Détails de la livraison mis à jour';
-
-  @override
-  String get notificationDealCancelled => 'Livraison annulée';
-
-  @override
-  String get notificationDisputeOpened => 'Un litige a été ouvert';
-
-  @override
-  String notificationDisputeOpenedNamed(String name) {
-    return '$name a ouvert un litige';
-  }
-
-  @override
-  String get notificationDisputeResolved => 'Litige résolu';
-
-  @override
-  String get notificationPayoutReady => 'Votre versement est prêt';
-
-  @override
-  String get notificationPayoutSetupNeeded =>
-      'Configuration du versement requise';
-
-  @override
-  String get notificationPayoutNeedsAttention =>
-      'Votre versement demande votre attention';
-
-  @override
-  String get notificationPayoutProcessing =>
-      'Votre versement est en cours de traitement';
-
-  @override
-  String get notificationPayoutSent => 'Versement envoyé';
-
-  @override
-  String get notificationPayoutPaid => 'Versement payé';
-
-  @override
-  String get notificationPayoutReturned => 'Versement retourné';
-
-  @override
-  String get notificationPayoutMethodReady => 'Moyen de versement prêt';
-
-  @override
-  String get notificationPayoutMethodNeedsAttention =>
-      'Votre moyen de versement demande votre attention';
-
-  @override
-  String get notificationPayoutUpdated => 'Versement mis à jour';
-
-  @override
-  String notificationProgressReportedNamed(String name) {
-    return '$name a signalé un avancement';
-  }
-
-  @override
-  String notificationProgressEstimateNamed(String name) {
-    return '$name a signalé une nouvelle heure prévue';
-  }
-
-  @override
-  String notificationProblemReportedNamed(String name) {
-    return '$name a signalé un problème';
-  }
-
-  @override
-  String get notificationKycApproved => 'Identité vérifiée';
-
-  @override
-  String get notificationKycRejected =>
-      'Vérification d’identité : action requise';
-
-  @override
-  String get notificationKycResubmit => 'Un nouvel envoi est nécessaire';
-
-  @override
-  String get notificationKycUpdated => 'Vérification d’identité mise à jour';
-
-  @override
-  String get notificationTicketUpdated => 'Billet mis à jour';
 
   @override
   String get profileNoReviewsYet => 'Aucun avis pour le moment';
@@ -10067,7 +9824,4 @@ class LFr extends L {
   @override
   String get nameReserved =>
       'Ce nom ne peut pas être utilisé. Utilisez votre propre nom.';
-
-  @override
-  String get notificationSupportMessage => 'Le support Wassla vous a répondu';
 }

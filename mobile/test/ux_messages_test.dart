@@ -169,13 +169,28 @@ Map<String, dynamic> _notification(
   int id,
   String channel,
   Map<String, dynamic> payload, {
+  String? title,
+  String about = '',
+  String nextStep = '',
   bool unread = true,
 }) => {
   'id': id,
   'channel': channel,
+  'title': title ?? _defaultNoticeTitle(channel),
+  'about': about,
+  'next_step': nextStep,
   'payload': payload,
   'read_at': unread ? null : '2026-12-16T11:00:00Z',
   'created_at': '2026-12-16T10:00:00Z',
+};
+
+String _defaultNoticeTitle(String channel) => switch (channel) {
+  'deal.problem_reported' => 'Karim reported a problem',
+  'payment.captured' => 'Payment confirmed',
+  'parcel.cancelled' => 'Your request was cancelled',
+  'offer.created' => 'Sarah asks you to carry a parcel',
+  'chat.message.new' => 'Sarah sent you a message',
+  _ => 'Wassla update',
 };
 
 Map<String, dynamic> _problems() => {
@@ -644,18 +659,14 @@ void main() {
           ),
         );
 
-        expect(
-          find.text(l.notificationProblemReportedNamed('Karim')),
-          findsOneWidget,
-        );
+        expect(find.text('Karim reported a problem'), findsOneWidget);
         expect(find.text(l.notificationsTitle), findsNothing);
         expect(find.text('Winter clothes'), findsOneWidget);
         expect(find.text('Paris'), findsOneWidget);
         expect(find.text('Algiers'), findsOneWidget);
         expect(find.text(l.notificationsEarlier), findsOneWidget);
         expect(find.text(l.notificationActionNeeded), findsOneWidget);
-        expect(find.text(l.notificationParcelCancelled), findsOneWidget);
-        expect(find.text(l.notificationProblemReported), findsNothing);
+        expect(find.text('Your request was cancelled'), findsOneWidget);
 
         await tester.tap(find.text(l.notificationSeeIt));
         await tester.pumpAndSettle();
@@ -663,28 +674,30 @@ void main() {
       },
     );
 
-    testWidgets(
-      'the same row falls back to the generic sentence without the list',
-      (tester) async {
-        final l = await _pumpScreen(
-          tester,
-          const NotificationsScreen(),
-          _notificationsBackend(
-            rows: [
-              _notification(1, 'deal.problem_reported', const {'deal_id': 7}),
-            ],
-          ),
-        );
+    testWidgets('the same row shows the server text without the loaded lists', (
+      tester,
+    ) async {
+      final l = await _pumpScreen(
+        tester,
+        const NotificationsScreen(),
+        _notificationsBackend(
+          rows: [
+            _notification(
+              1,
+              'deal.problem_reported',
+              const {'deal_id': 7},
+              title: 'A problem was reported',
+              about: 'Winter clothes · Paris → Algiers',
+            ),
+          ],
+        ),
+      );
 
-        expect(find.text(l.notificationProblemReported), findsOneWidget);
-        expect(
-          find.text(l.notificationProblemReportedNamed('Karim')),
-          findsNothing,
-        );
-        expect(find.text('Winter clothes'), findsNothing);
-        expect(find.text(l.notificationActionNeeded), findsNothing);
-      },
-    );
+      expect(find.text('A problem was reported'), findsOneWidget);
+      expect(find.text('Winter clothes · Paris → Algiers'), findsOneWidget);
+      expect(find.text('Winter clothes'), findsNothing);
+      expect(find.text(l.notificationActionNeeded), findsNothing);
+    });
 
     testWidgets(
       'an offer says who asks to carry the parcel, with its parcel and route',
@@ -694,16 +707,20 @@ void main() {
           const NotificationsScreen(),
           _notificationsBackend(
             rows: [
-              _notification(1, 'offer.created', const {
-                'match_id': 77,
-                'offer_id': 501,
-              }),
+              _notification(
+                1,
+                'offer.created',
+                const {'match_id': 77, 'offer_id': 501},
+                title: 'Sarah asks you to carry a parcel',
+                nextStep: 'Accept or decline.',
+              ),
             ],
             matches: [_offerMatch()],
           ),
         );
 
-        expect(find.text(l.offerTravelerHeading('Sarah')), findsOneWidget);
+        expect(find.text('Sarah asks you to carry a parcel'), findsOneWidget);
+        expect(find.text('Accept or decline.'), findsOneWidget);
         expect(find.text('Documents'), findsOneWidget);
         expect(find.text('Paris'), findsOneWidget);
         expect(find.text('Algiers'), findsOneWidget);
@@ -713,10 +730,10 @@ void main() {
       },
     );
 
-    testWidgets('a payment received by the traveler names who paid', (
+    testWidgets('a payment received by the traveler shows the server title', (
       tester,
     ) async {
-      final l = await _pumpScreen(
+      await _pumpScreen(
         tester,
         const NotificationsScreen(),
         _notificationsBackend(
@@ -724,7 +741,7 @@ void main() {
             _notification(1, 'payment.captured', const {
               'deal_id': 7,
               'match_id': 7,
-            }),
+            }, title: 'The parcel is paid: you can collect it'),
           ],
           deals: [
             _deal(
@@ -738,7 +755,10 @@ void main() {
         ),
       );
 
-      expect(find.text(l.notificationPaymentReceived), findsOneWidget);
+      expect(
+        find.text('The parcel is paid: you can collect it'),
+        findsOneWidget,
+      );
     });
   });
 
@@ -778,12 +798,17 @@ void main() {
       });
 
       testWidgets('notifications fit in $language', (tester) async {
+        final problemTitle = language == 'ar'
+            ? 'أبلغ كريم عن مشكلة'
+            : 'Karim reported a problem';
         final l = await _pumpScreen(
           tester,
           const NotificationsScreen(),
           _notificationsBackend(
             rows: [
-              _notification(1, 'deal.problem_reported', const {'deal_id': 7}),
+              _notification(1, 'deal.problem_reported', const {
+                'deal_id': 7,
+              }, title: problemTitle),
               _notification(2, 'offer.created', const {
                 'match_id': 77,
                 'offer_id': 501,
@@ -799,10 +824,7 @@ void main() {
           Directionality.of(tester.element(find.byType(NotificationsScreen))),
           language == 'ar' ? TextDirection.rtl : TextDirection.ltr,
         );
-        expect(
-          find.text(l.notificationProblemReportedNamed('Karim')),
-          findsOneWidget,
-        );
+        expect(find.text(problemTitle), findsOneWidget);
         expect(find.text(l.notificationActionNeeded), findsWidgets);
         expect(tester.takeException(), isNull);
       });
@@ -920,7 +942,6 @@ List<UxMatrixScreen> uxMessagesMatrixScreens() => [
         device: device,
       );
     },
-    primary: (_, l, _) =>
-        find.text(l.notificationProblemReportedNamed('Karim')),
+    primary: (_, _, _) => find.text('Karim reported a problem'),
   ),
 ];

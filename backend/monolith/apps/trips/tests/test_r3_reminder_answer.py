@@ -40,6 +40,7 @@ from apps.deals.models import DealEvent
 from apps.discovery.tests.support import activate_marketplace
 from apps.finance.models import ScheduledJob
 from apps.notifications.models import Notification, PushDevice
+from apps.notifications import wording
 from apps.notifications.push import enqueue_fcm_for_event
 from apps.notifications.tests.factories import push_device
 from apps.notifications.tests.test_push import _RedisRecorder, _user
@@ -505,7 +506,7 @@ class ReminderPushTests(TestCase):
             assert entry["data"]["progress_kind"] == DEPARTED
             assert entry["data"]["language"] == "en"
             assert entry["data"]["title"] == "Have you set off?"
-            assert entry["data"]["body"].startswith("Open Wassla to confirm it")
+            assert entry["data"]["body"].endswith(wording._CONFIRM_STEP["en"])
             assert entry["title"] == "Have you set off?"
 
         # The inbox row itself never carries the capability.

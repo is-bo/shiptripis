@@ -61,10 +61,14 @@ to push display text or data.
 | Essential | `dispute.opened`, `dispute.resolved` | Deliveries | dispute or deal |
 | Messages | `chat.message.new` | Messages | conversation |
 
-All display copy is selected in Django at publication time from the user's
-authoritative EN/FR/AR communication language. Marketplace and chat entries
-use FCM collapse keys to coalesce offline bursts; essential lifecycle events
-do not. `match.created` is not separately pushed when the same action creates
+All display copy has one home, `apps/notifications/wording.py`, for the phone
+and for the bell list. A phone notification is written at publication time in
+the user's authoritative EN/FR/AR communication language: who (first name),
+which parcel and route, and the next step. The bell list is written when it is
+read, in the language of the request. A new event needs its text in
+`wording._COPY` and its category and Android channel in `push._PUSH_SPECS`.
+Only messages of the same conversation, and support messages, replace each
+other on the phone (FCM collapse key). `match.created` is not separately pushed when the same action creates
 an `offer.created` event. Journey self-publication/edit, rating availability,
 and the protection-ending reminder remain in-app/email lifecycle behavior
 until they have a distinct action-worthy V1 publication boundary.

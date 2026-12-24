@@ -407,7 +407,11 @@ class ChatPhotoReadPushModerationTests(ChatPhotoTestBase):
     def test_push_copy_for_photo_only_message_in_all_languages(self, get_client):
         recorder = _RedisRecorder()
         get_client.return_value = recorder
-        for lang, expected_body in (("en", "Photo"), ("fr", "Photo"), ("ar", "صورة")):
+        for lang, expected_title in (
+            ("en", "The sender sent you a photo"),
+            ("fr", "L’expéditeur vous a envoyé une photo"),
+            ("ar", "صورة جديدة من المُرسِل"),
+        ):
             member = _user(f"chatp-push-{lang}@example.com", lang)
             member.preferred_language = lang
             member.save(update_fields=["preferred_language"])
@@ -437,7 +441,7 @@ class ChatPhotoReadPushModerationTests(ChatPhotoTestBase):
             )
             self.assertEqual(count, 1)
             payload = json.loads(recorder.entries[-1][1]["payload"])
-            self.assertEqual(payload["body"], expected_body)
+            self.assertEqual((payload["title"], payload["body"]), (expected_title, ""))
             dumped = json.dumps(payload["data"])
             for secret in ("secret", "photo_key", "photo_bucket", "url"):
                 self.assertNotIn(secret, dumped)
