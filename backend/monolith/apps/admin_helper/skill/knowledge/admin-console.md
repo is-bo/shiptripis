@@ -53,7 +53,7 @@ Global search is read only and filters results by role. It returns up to ten mat
 | Dispute chat | `disputes/<id>/chat/` | view_disputes and view_evidence | Trust, Super | Read the sender and traveler's chat while the dispute is active (read-only, audited, never own case) |
 | Messages | `support/` | answer_support | Support, Trust, Super | Answer member support conversations, take over, send buttons, mark as solved (never own chat) |
 | Problems | `disputes/problems/` | view_disputes | same | Acknowledge or close reports (manage_disputes) |
-| Finance overview; Payouts (By hand, By Stripe, Stopped tabs); Accounting (Do the books agree? tab) | `finance/dashboard/`, `finance/payouts-hub/`, `finance/manual-dzd/`, `finance/exceptions/`, `finance/reconciliation/` | view_finance_summary AND the server flag FINANCE_DASHBOARD_ENABLED | Finance, Super | Read-only workspace; the flag defaults to off (page then answers 404 and is hidden from the menu) |
+| Finance overview; Payouts (By hand, By Stripe, Stopped tabs); Accounting (Summary tab) | `finance/dashboard/`, `finance/payouts-hub/`, `finance/manual-dzd/`, `finance/exceptions/`, `finance/reconciliation/` | view_finance_summary AND the server flag FINANCE_DASHBOARD_ENABLED | Finance, Super | Read-only workspace; the flag defaults to off (page then answers 404 and is hidden from the menu) |
 | Payout methods, Paid by hand tab | `finance/payout-reviews/` | review_payout_profiles; always in the menu, but works only when the server flag PAYOUT_PROFILES_ENABLED is on (default off; the page then says "Payout method reviews are not enabled") | Finance, Super | Approve, reject, ask correction |
 | Accounting, Exports tab | `finance/exports/` | export_finance | Finance, Super | Download CSV |
 | Payments | `finance/payments/` | view_payment_attempts or view_payment_orders | Finance, Super | Read; reconcile, resolve |
@@ -70,7 +70,7 @@ Global search is read only and filters results by role. It returns up to ten mat
 | Places and routes | `system/geography/` | view_operational_incidents or view_journeys | Ops, Support, Super | Read; sea crossings (Super) |
 | Audit log | `audit/` | view_audit_log | Ops, Support, Finance, Trust, Super | Search who did what |
 | Technical records | `technical/` | Super Admin (superuser) only | Super | Django model admin |
-When the Finance flag is off, the menu leaves out Finance overview, the By hand, By Stripe and Stopped tabs of Payouts, and the Do the books agree? and Behind a figure tabs of Accounting.
+When the Finance flag is off, the menu leaves out Finance overview, the By hand, By Stripe and Stopped tabs of Payouts, and the Summary and Line by line tabs of Accounting.
 <!-- src: backend/monolith/apps/admin_panel/console_urls.py, apps/admin_panel/console_menu.py, config/settings/base.py -->
 
 ## How does staff password recovery work?

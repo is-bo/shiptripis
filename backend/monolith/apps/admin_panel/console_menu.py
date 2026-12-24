@@ -145,9 +145,9 @@ MENU: tuple[tuple[str, tuple[Line, ...]], ...] = (
                  ("payout-account-retire",)),
         )),
         Line("Accounting", "book", (
-            Page("Do the books agree?", "finance-reconciliation", ("view_finance_summary",),
+            Page("Summary", "finance-reconciliation", ("view_finance_summary",),
                  **_FINANCE),
-            Page("Behind a figure", "finance-rows", ("view_finance_summary",), **_FINANCE),
+            Page("Line by line", "finance-rows", ("view_finance_summary",), **_FINANCE),
             Page("Ledger", "ledger", ("reconcile_finance",)),
             Page("Exports", "finance-exports", ("export_finance",)),
         )),

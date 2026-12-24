@@ -201,10 +201,10 @@ See problems-and-disputes.md and money.md.
 ## How reliable is the system and how is it run?
 - Design: one Django system holds all rules and money; three small Go services (notifications, chat, ID check) plus an email worker; PostgreSQL is the source of truth. If the Go services are down, the core still works.
 - Background jobs (stored in the database, with retries): refunds on expiry, payment grace release, attempt expiry, provider reconciliation, refund and payout checks, payout release, protection expiry, delivery-code release, reminders, review reveal. Failed jobs show on the Overview and Background jobs pages for Finance or Ops to retry or resolve with a reason.
-- Reconciliation: Finance, Accounting, the Do the books agree? tab (when its flag is on) and Payments page compare Wassla's records with Stripe and Chargily. The ledger states "Finance data reconciles", "Reconciled, with a stated limitation", or "Finance data does not reconcile".
+- Reconciliation: Finance, Accounting, the Summary tab (when its flag is on) and Payments page compare Wassla's records with Stripe and Chargily. It answers "Yes, the books agree", "Yes, with limits stated below" or "No, the books do not agree".
 - Monitoring: System page (database, cache, storage, providers, jobs, email). On the server a check runs every 60 seconds (app, web edge, database, cache healthy; disk under 80%; memory; load; cache saving; error rates in logs). In the shipped setup an alert is only a system log line; no external pager is connected.
 - Backups: a daily encrypted copy of the database at 02:15 UTC to an offsite storage, checked after upload; restore is rehearsed on a separate database, never over the live one. How many daily, weekly and monthly copies are kept is an owner decision (no number in code).
-- Updates cause a short maintenance window (not zero downtime); rollback does not reverse database changes.
+- Updates normally keep the site answering: a second copy of the application takes the visitors while the first is replaced. The rare update that needs the site stopped shows "Wassla is being updated". Rollback does not reverse database changes.
 - Single server design: one application unit on one server (4 vCPU, 8 GB RAM), deliberately one copy.
 - Automatic checks on every code change (CI): Go build, vet and tests (including a real-cache run); Django tests, lint and a check for missing database migrations; production-configuration and website checks; Flutter format, analysis and tests; a check that the database schema and generated code have not drifted.
 - The files describe how the server is set up. They do not say whether it is live, so do not say it is.
@@ -231,7 +231,7 @@ See problems-and-disputes.md and money.md.
   - Payouts: created date, tracking number, payout reference, method, status, amount, currency, dinar amount, eligible date, paid date, failure reason, traveler id and name.
   - Amounts are recorded values in EUR. No emails, phones, addresses, bank or card details.
   - Dates belong to a row by UTC date: payment by capture, refund by request, commission by funding, payout by creation.
-- Finance dashboard pages (Finance overview; Payouts by hand, by Stripe and stopped; Do the books agree?): show liabilities, health and integrity, only when the server flag is on.
+- Finance dashboard pages (Finance overview; Payouts by hand, by Stripe and stopped; the Accounting summary): show liabilities, health and integrity, only when the server flag is on.
 - Overview (all staff): work waiting, including provider warnings, and the queues that are clear.
 - Lists with filters: People, Parcels, Trips, Deliveries, Disputes, Payments, Refunds, Payouts, Ledger, Audit log, Background jobs.
 - Not in the app: user growth charts, conversion funnels, revenue-over-time charts, a count of active users. Counts must be taken from lists or from the exports.

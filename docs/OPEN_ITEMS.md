@@ -25,9 +25,11 @@ number is 8 or higher.
 5. From 31 December, check that hidden file versions older than 7 days are really gone from storage.
 
 For the next deploy:
-- A changed place list takes about 17 minutes to import on the server (6 in a cloud session), all of it downtime.
-- The monitor runs every minute: stop `wacla-monitor.timer` before a planned stop and start it again afterwards, or an alert
-  email goes out.
+- The first deploy with the script that keeps the site up needs `--maintenance` ([server instructions](../infra/vps/README.md)):
+  a stop for the backup, the migrations and the start.
+- A changed place list takes about 17 minutes to import on the server (6 in a cloud session), with the site up.
+- The monitor runs every minute: stop `wacla-monitor.timer` before a deploy with `--maintenance` and start it again
+  afterwards, or an alert email goes out.
 - The container memory caps add up to 7.5 GB of the server's 8, and 8.25 GB during the nightly backup. If the application
   comes near 3 GB, lower `WEB_CONCURRENCY` to 2.
 - The outside uptime check on GitHub starts 3 to 21 hours apart, so a short outage can pass unseen.
@@ -126,6 +128,8 @@ For the next deploy:
 - Flutter's test font is one em wide per letter, so a long text can overflow only in tests.
 
 **Server code**
+- A new column needs `null=True` or a `db_default`, and a backfill must leave valid the rows the previous release still
+  writes until the switch: it serves on the new schema during a deploy.
 - `select_for_update()` with `select_related()` locks the joined rows too: add `of=("self",)`.
 - A database `CHECK` passes on NULL; "both or neither" needs an explicit test.
 - `eur_bank_present` means a bank account in the payout currency, whichever it is.
