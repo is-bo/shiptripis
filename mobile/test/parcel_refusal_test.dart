@@ -520,13 +520,10 @@ void main() {
 
         expect(find.text('Amine refused the parcel'), findsOneWidget);
         expect(
-          find.text(
-            l.refusedSenderSubtitleWithReason(
-              l.refusalReasonAnotherItem.toLowerCase(),
-            ),
-          ),
+          find.text(l.refusedSenderSubtitleWithReason('another_item')),
           findsOneWidget,
         );
+        expect(find.text(l.refusedSenderNoteFrom('Amine')), findsNothing);
         expect(find.text(l.refusedSenderBringTitle), findsOneWidget);
         await _scrollTo(tester, find.text(l.actionRetry));
         expect(find.text(l.actionRetry), findsOneWidget);
@@ -547,6 +544,44 @@ void main() {
         expect(find.text('€30'), findsOneWidget);
       },
     );
+
+    test('every reason reads as its own sentence for the sender', () {
+      for (final code in const ['en', 'fr', 'ar']) {
+        final l = lookupL(Locale(code));
+        final sentences = {
+          for (final reason in RefusalReason.values)
+            l.refusedSenderSubtitleWithReason(reason.wire),
+        };
+        expect(sentences, hasLength(RefusalReason.values.length), reason: code);
+      }
+    });
+
+    testWidgets('sender reads the note of a refusal for another reason', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        const ParcelRefusedScreen(dealId: 7),
+        _backend(
+          sender: true,
+          problemResults: [
+            _refusalRow(
+              reportedByMe: false,
+              reason: 'other',
+              note: 'The seal is broken',
+              hasPhoto: true,
+            ),
+          ],
+        ),
+      );
+      final l = lookupL(_en);
+      expect(
+        find.text(l.refusedSenderSubtitleWithReason('other')),
+        findsOneWidget,
+      );
+      expect(find.text(l.refusedSenderNoteFrom('Amine')), findsOneWidget);
+      expect(find.text('The seal is broken'), findsOneWidget);
+    });
 
     testWidgets(
       'ProblemsSection shows "See what happens next" for both sender and traveler on live refusal',
@@ -590,8 +625,8 @@ void main() {
           final device = locale == _ar ? _phoneLarge : _phone;
           final suffix = locale.languageCode;
 
-          // 2.1 Refuse form (with keyboard inset on AR)
-          {
+          // 2.1 Refuse form, keyboard closed and open
+          for (final keyboard in const [0.0, 260.0]) {
             final boundary = GlobalKey();
             final picker = FakeImagePicker(
               onPick: (_) async =>
@@ -604,7 +639,7 @@ void main() {
               picker: picker,
               locale: locale,
               device: device,
-              keyboardInset: locale == _ar ? 260 : 0,
+              keyboardInset: keyboard,
               captureBoundary: boundary,
             );
             final l = lookupL(locale);
@@ -616,7 +651,12 @@ void main() {
             await tester.tap(find.text(l.takeDifferentTakePhoto));
             await _settleIo(tester);
             expect(tester.takeException(), isNull);
-            await saveUxScreenshot(tester, boundary, 'refuse-1-form-$suffix');
+            if (keyboard > 0) await _scrollTo(tester, find.byType(TextField));
+            await saveUxScreenshot(
+              tester,
+              boundary,
+              'refuse-1-form${keyboard > 0 ? '-keyboard' : ''}-$suffix',
+            );
             await tester.pumpWidget(const SizedBox.shrink());
           }
 

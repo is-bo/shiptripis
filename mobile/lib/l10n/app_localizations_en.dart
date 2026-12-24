@@ -10276,12 +10276,24 @@ class LEn extends L {
 
   @override
   String refusedSenderSubtitleWithReason(String reason) {
-    return 'Reason: $reason. You keep the parcel, and nothing has been refunded yet.';
+    String _temp0 = intl.Intl.selectLogic(reason, {
+      'another_item': 'it’s another item',
+      'too_big': 'it’s too big or heavy',
+      'forbidden': 'it’s forbidden',
+      'cannot_inspect': 'it wasn’t possible to look inside',
+      'other': 'see the note below',
+    });
+    return 'Reason: $_temp0. You keep the parcel, and nothing has been refunded yet.';
   }
 
   @override
   String get refusedSenderSubtitle =>
       'You keep the parcel, and nothing has been refunded yet.';
+
+  @override
+  String refusedSenderNoteFrom(String name) {
+    return 'Note from $name';
+  }
 
   @override
   String get refusedSenderBringTitle => 'Bring the parcel in your photo';

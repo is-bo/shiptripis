@@ -9,13 +9,10 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:image_picker/image_picker.dart' show CameraDevice, ImageSource;
 
 import '../../app/app_state.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/api/error_codes.dart';
-import '../../core/media/photo_prepare.dart' show readHead, sniffImageType;
-import '../../core/media/pick_blocked_message.dart';
 import '../../core/media/pick_guard.dart';
 import '../../core/session/session.dart';
 import '../../data/repositories.dart';
@@ -28,6 +25,7 @@ import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/deal.dart';
+import '../../domain/handover.dart';
 import '../../domain/parcel_catalogue.dart';
 import '../../domain/problems.dart';
 import '../../l10n/app_localizations.dart';
@@ -38,10 +36,6 @@ import 'pickup_difference_parts.dart';
 import 'pickup_difference_views.dart';
 
 export 'pickup_difference_views.dart';
-
-const _maxPhotoBytes = 10 * 1024 * 1024;
-const _cameraMaxDimension = 1600.0;
-const _cameraQuality = 85;
 
 typedef _CategoryChoice = ({
   String category,
@@ -57,9 +51,16 @@ typedef _CategoryChoice = ({
 /// anyway" and/or "Refuse it" as the server allows, falling back to the
 /// delivery help sheet when neither is offered.
 class DifferentParcelAction extends ConsumerWidget {
-  const DifferentParcelAction({required this.deal, super.key});
+  const DifferentParcelAction({
+    required this.deal,
+    required this.onSent,
+    super.key,
+  });
 
   final Deal deal;
+
+  /// The different parcel the sender was just asked about.
+  final ValueChanged<PickupDifference> onSent;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -75,7 +76,7 @@ class DifferentParcelAction extends ConsumerWidget {
           showDeliveryHelp(context, deal);
           return;
         }
-        _showDifferentParcelSheet(context, deal);
+        _showDifferentParcelSheet(context, deal, onSent);
       },
     );
   }
@@ -83,19 +84,25 @@ class DifferentParcelAction extends ConsumerWidget {
 
 enum _DifferentChoice { take, refuse }
 
-Future<void> _showDifferentParcelSheet(BuildContext context, Deal deal) async {
+Future<void> _showDifferentParcelSheet(
+  BuildContext context,
+  Deal deal,
+  ValueChanged<PickupDifference> onSent,
+) async {
   final choice = await showAppSheet<_DifferentChoice>(
     context,
     builder: (_) => _DifferentParcelSheet(deal: deal),
   );
   if (choice == null || !context.mounted) return;
-  final next = switch (choice) {
-    _DifferentChoice.take => TakeDifferentParcelScreen(dealId: deal.id),
-    _DifferentChoice.refuse => RefuseParcelScreen(dealId: deal.id),
-  };
-  await Navigator.of(
-    context,
-  ).push(MaterialPageRoute<void>(builder: (_) => next));
+  final sent = await Navigator.of(context).push(
+    MaterialPageRoute<PickupDifference>(
+      builder: (_) => switch (choice) {
+        _DifferentChoice.take => TakeDifferentParcelScreen(dealId: deal.id),
+        _DifferentChoice.refuse => RefuseParcelScreen(dealId: deal.id),
+      },
+    ),
+  );
+  if (sent != null && context.mounted) onSent(sent);
 }
 
 class _DifferentParcelSheet extends ConsumerWidget {
@@ -340,43 +347,15 @@ class _TakeDifferentParcelScreenState
   }
 
   Future<void> _takePhoto() async {
-    if (_form.busy || !mounted || !_sameSession) return;
-    final l = L.of(context);
+    if (_form.busy || !_sameSession) return;
     _form.setError(null);
-    try {
-      final picked = await ref
-          .read(pickGuardProvider)
-          .pickImage(
-            PickPurpose.pickupDifference,
-            source: ImageSource.camera,
-            maxWidth: _cameraMaxDimension,
-            maxHeight: _cameraMaxDimension,
-            imageQuality: _cameraQuality,
-            preferredCameraDevice: CameraDevice.rear,
-          );
-      if (picked == null || !mounted || !_sameSession) return;
-      if (await picked.length() > _maxPhotoBytes) {
-        if (mounted && _sameSession) {
-          _form.setError(l.takeDifferentErrorPhotoTooLarge);
-        }
-        return;
-      }
-      final type = sniffImageType(await readHead(picked.path));
-      if (type != 'image/jpeg' && type != 'image/png') {
-        if (mounted && _sameSession) _form.setError(l.problemPhotoInvalid);
-        return;
-      }
-      if (!mounted || !_sameSession) return;
-      _photo.value = (
-        path: picked.path,
-        name: picked.name,
-        takenAt: DateTime.now(),
-      );
-    } on PickBlockedException catch (error) {
-      if (mounted && _sameSession) _form.setError(l.pickBlocked(error));
-    } on Exception {
-      if (mounted && _sameSession) _form.setError(l.profilePhotoPickFailed);
-    }
+    final picked = await takeParcelPhoto(
+      context,
+      ref,
+      purpose: PickPurpose.pickupDifference,
+      onError: _form.setError,
+    );
+    if (picked != null) _photo.value = (file: picked, takenAt: DateTime.now());
   }
 
   Future<void> _pickCategory(List<ParcelCategory> roots) async {
@@ -414,12 +393,12 @@ class _TakeDifferentParcelScreenState
       ..error = null
       ..setBusy(true);
     try {
-      await ref
+      final sent = await ref
           .read(handoverRepositoryProvider)
           .declareDifference(
             dealId: deal.id,
-            photoPath: photo.path,
-            photoFileName: photo.name,
+            photoPath: photo.file.path,
+            photoFileName: photo.file.name,
             packaging: _form.packaging,
             items: items,
             weightKg: weight,
@@ -428,7 +407,7 @@ class _TakeDifferentParcelScreenState
           );
       if (!mounted || !_sameSession) return;
       refreshVolatileState(ref);
-      Navigator.of(context).pop();
+      Navigator.of(context).pop(sent);
     } on ApiException catch (error) {
       if (!mounted || !_sameSession) return;
       if (error.code == ApiErrorCode.pickupDifferenceNotAllowed) {

@@ -30,6 +30,7 @@ import 'package:shiptrip/features/common/next_step.dart';
 import 'package:shiptrip/features/deals/deal_details_screen.dart';
 import 'package:shiptrip/features/deals/parcel_refusal.dart';
 import 'package:shiptrip/features/deals/pickup_difference.dart';
+import 'package:shiptrip/features/deals/pickup_difference_parts.dart';
 import 'package:shiptrip/features/deals/pickup_screen.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 
@@ -613,6 +614,123 @@ void main() {
         expect(sent.body['photo__content_type'], 'image/png');
       },
     );
+
+    testWidgets('typing and ticking never rebuild the page or its photos', (
+      tester,
+    ) async {
+      final photoFile = _writeTempPhoto(_parcelScenePng(), 'smooth.png');
+      await _pumpWithPicker(
+        tester,
+        const TakeDifferentParcelScreen(dealId: 7),
+        _backend(_dealJson(sender: false, canDeclareDifference: true)),
+        picker: FakeImagePicker(
+          onPick: (_) async => XFile(photoFile.path, name: 'smooth.png'),
+        ),
+      );
+      final l = lookupL(_en);
+      await tester.tap(find.text(l.takeDifferentTakePhoto));
+      await _settleIo(tester);
+      await tester.tap(
+        find.widgetWithText(FilterChip, l.takeDifferentChipItems),
+      );
+      await tester.pumpAndSettle();
+      await tester.showKeyboard(find.byType(TextField).first);
+      await tester.pumpAndSettle();
+
+      final rebuilt = <Type>{};
+      debugOnRebuildDirtyWidget = (element, _) =>
+          rebuilt.add(element.widget.runtimeType);
+      addTearDown(() => debugOnRebuildDirtyWidget = null);
+      tester.testTextInput.enterText('12');
+      await tester.pump();
+      await tester.tap(
+        find.widgetWithText(FilterChip, l.takeDifferentChipPackaging),
+      );
+      await tester.pump();
+      debugOnRebuildDirtyWidget = null;
+
+      expect(rebuilt, contains(ListenableBuilder));
+      expect(
+        rebuilt.intersection({
+          TakeDifferentParcelScreen,
+          PostedPhotoTile,
+          CameraPhotoTile,
+          Image,
+          CachedNetworkImage,
+        }),
+        isEmpty,
+      );
+    });
+
+    testWidgets('after sending, pickup goes straight to waiting', (
+      tester,
+    ) async {
+      final photoFile = _writeTempPhoto(_parcelScenePng(), 'sent.png');
+      final reread = Completer<void>();
+      var sent = false;
+      final backend =
+          _backend(
+              _dealJson(sender: false),
+              problemKinds: const ['pickup_refused'],
+            )
+            ..handle('GET', '/api/deals/7', (_) async {
+              final answer = FakeResponse(
+                200,
+                _dealJson(
+                  sender: false,
+                  canSubmitPickup: !sent,
+                  canDeclareDifference: true,
+                  difference: sent ? _differenceJson() : null,
+                ),
+              );
+              if (sent) await reread.future;
+              return answer;
+            })
+            ..handle('POST', '/api/deals/7/handover/difference', (_) {
+              sent = true;
+              return FakeResponse(201, {'difference': _differenceJson()});
+            });
+      await _pumpWithPicker(
+        tester,
+        const PickupScreen(dealId: 7),
+        backend,
+        picker: FakeImagePicker(
+          onPick: (_) async => XFile(photoFile.path, name: 'sent.png'),
+        ),
+      );
+      final l = lookupL(_en);
+      await tester.tap(find.widgetWithText(AppButton, l.collectNo));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l.differentParcelTakeTitle));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l.takeDifferentTakePhoto));
+      await _settleIo(tester);
+      await tester.tap(
+        find.widgetWithText(FilterChip, l.takeDifferentChipPackaging),
+      );
+      await tester.pumpAndSettle();
+      await _scrollTo(tester, find.byType(AppCheckTile));
+      await tester.tap(find.byType(AppCheckTile));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.widgetWithText(AppButton, l.takeDifferentSubmit('Sofiane')),
+      );
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 5)),
+        );
+      }
+
+      // The delivery has not been read again yet.
+      expect(reread.isCompleted, isFalse);
+      expect(find.text(l.waitingForPerson('Sofiane')), findsOneWidget);
+      expect(find.text(l.collectYes), findsNothing);
+
+      reread.complete();
+      await _settleIo(tester);
+      expect(find.text(l.waitingForPerson('Sofiane')), findsOneWidget);
+    });
 
     testWidgets('omits unchanged fields in multipart payload', (tester) async {
       final photoFile = _writeTempPhoto(
@@ -1464,8 +1582,8 @@ void main() {
             await tester.pumpWidget(const SizedBox.shrink());
           }
 
-          // 1.2 Take different parcel (with keyboard inset check on AR)
-          {
+          // 1.2 Take different parcel, keyboard closed and open
+          for (final keyboard in const [0.0, 260.0]) {
             final boundary = GlobalKey();
             final picker = FakeImagePicker(
               onPick: (_) async => XFile(photoFile.path, name: 'shot.png'),
@@ -1483,7 +1601,7 @@ void main() {
               picker: picker,
               locale: locale,
               device: device,
-              keyboardInset: locale == _ar ? 260 : 0,
+              keyboardInset: keyboard,
               captureBoundary: boundary,
             );
             await settlePhotos(tester);
@@ -1507,7 +1625,14 @@ void main() {
             );
             await tester.pumpAndSettle();
             expect(tester.takeException(), isNull);
-            await saveUxScreenshot(tester, boundary, 'diff-2-take-$suffix');
+            if (keyboard > 0) {
+              await _scrollTo(tester, find.byType(TextField).last);
+            }
+            await saveUxScreenshot(
+              tester,
+              boundary,
+              'diff-2-take${keyboard > 0 ? '-keyboard' : ''}-$suffix',
+            );
             await tester.pumpWidget(const SizedBox.shrink());
           }
 

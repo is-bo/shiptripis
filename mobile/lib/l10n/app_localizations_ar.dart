@@ -10292,7 +10292,7 @@ class LAr extends L {
 
   @override
   String refusedTravelerCancelFullRefund(String name) {
-    return 'يسترد $name المبلغ كاملًا ولا تحصل على تعويض. من الأفضل انتظار مراجعة Wassla.';
+    return 'استرداد كامل المبلغ لـ $name ولا تحصل على تعويض. من الأفضل انتظار مراجعة Wassla.';
   }
 
   @override
@@ -10306,11 +10306,23 @@ class LAr extends L {
 
   @override
   String refusedSenderSubtitleWithReason(String reason) {
-    return 'السبب: $reason. يبقى الطرد لديك ولم يُسترد أي مبلغ بعد.';
+    String _temp0 = intl.Intl.selectLogic(reason, {
+      'another_item': 'غرض مختلف',
+      'too_big': 'كبير جدًا أو ثقيل',
+      'forbidden': 'غرض ممنوع',
+      'cannot_inspect': 'تعذّرت معاينة ما بداخله',
+      'other': 'انظر الملاحظة أدناه',
+    });
+    return 'السبب: $_temp0. يبقى الطرد لديك ولم يُسترد أي مبلغ بعد.';
   }
 
   @override
   String get refusedSenderSubtitle => 'يبقى الطرد لديك ولم يُسترد أي مبلغ بعد.';
+
+  @override
+  String refusedSenderNoteFrom(String name) {
+    return 'ملاحظة من $name';
+  }
 
   @override
   String get refusedSenderBringTitle => 'أحضِر الطرد الموجود في صورتك';

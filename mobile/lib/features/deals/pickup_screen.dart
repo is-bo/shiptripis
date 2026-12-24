@@ -72,9 +72,9 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
   /// The traveler has looked at the parcel and says it is the one described.
   bool _checked = false;
 
-  /// Back leaves pickup instead of returning to the comparison (after a
-  /// confirmed different parcel).
-  bool _skipCheck = false;
+  /// The different parcel just sent to the sender, until the delivery is read
+  /// again: the comparison never flashes back in between.
+  PickupDifference? _sent;
 
   /// The sender declined the traveler's different parcel photo on this visit.
   bool _senderDeclined = false;
@@ -170,10 +170,15 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
     }
   }
 
+  /// The sender's yes opens the code at once; the server still decides.
   Future<void> _afterDifferenceConfirmed() async {
     await _reveal(allowed: true);
     if (mounted) refreshVolatileState(ref);
   }
+
+  // -------------------------------------------------------------------------
+  // Traveller action
+  // -------------------------------------------------------------------------
 
   Future<void> _submit() async {
     if (_busy || _isLockedOut) return;
@@ -301,35 +306,21 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
   Widget build(BuildContext context) {
     final l = L.of(context);
     final viewerId = ref.watch(accountProvider.select((a) => a?.id));
-    ref.listen<AsyncValue<Deal>>(dealDetailProvider(widget.dealId), (
-      prev,
-      next,
-    ) {
-      final deal = next.value;
-      if (deal == null || viewerId == null) return;
-      final prevDiff = prev?.value?.handover?.difference;
-      final nextDiff = deal.handover?.difference;
-      if (deal.isSender(viewerId)) {
-        if ((deal.handover?.canAnswerDifference ?? false) &&
-            nextDiff?.id != prevDiff?.id) {
-          setState(() {
-            _senderDeclined = false;
-            _revealed = null;
-          });
+    ref.listen(dealDetailProvider(widget.dealId), (prev, next) {
+      final handover = next.value?.handover;
+      if (next.isLoading || next.hasError || handover == null) return;
+      // A new photo replaces whatever the sender was shown or answered.
+      final asksAgain =
+          handover.canAnswerDifference &&
+          handover.difference?.id != prev?.value?.handover?.difference?.id;
+      if (_sent == null && !asksAgain) return;
+      setState(() {
+        _sent = null;
+        if (asksAgain) {
+          _senderDeclined = false;
+          _revealed = null;
         }
-        return;
-      }
-      if (prevDiff?.isWaiting == true && nextDiff?.isConfirmed == true) {
-        setState(() {
-          _checked = true;
-          _skipCheck = true;
-        });
-      } else if (prevDiff?.isWaiting == true && nextDiff?.isDeclined == true) {
-        setState(() {
-          _checked = false;
-          _skipCheck = false;
-        });
-      }
+      });
     });
     final value = ref.watch(dealDetailProvider(widget.dealId));
     final deal = value.value;
@@ -377,18 +368,16 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
           : _notYet(deal, isSender: true);
     }
     if (confirmed) return _collected(deal);
-    if (handover?.difference?.isWaiting == true) {
-      return TravelerWaitingDifference(
-        deal: deal,
-        difference: handover!.difference!,
-      );
+    final difference = _sent ?? handover?.difference;
+    if (difference != null && difference.isWaiting) {
+      return TravelerWaitingDifference(deal: deal, difference: difference);
     }
     if (!(handover?.canSubmitPickupCode ?? false)) {
       return _notYet(deal, isSender: false);
     }
-    final confirmedDifference = handover?.difference?.isConfirmed ?? false;
-    return (_checked || confirmedDifference)
-        ? _typeCode(deal, canPopBack: _skipCheck || confirmedDifference)
+    final settled = difference?.isConfirmed ?? false;
+    return _checked || settled
+        ? _typeCode(deal, canPopBack: settled)
         : _check(deal);
   }
 
@@ -596,7 +585,10 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
           onPressed: () => setState(() => _checked = true),
         ),
         const SizedBox(height: AppSpace.md),
-        DifferentParcelAction(deal: deal),
+        DifferentParcelAction(
+          deal: deal,
+          onSent: (sent) => setState(() => _sent = sent),
+        ),
       ],
     );
     final figures = facts.isEmpty
@@ -774,7 +766,7 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
     );
   }
 
-  Widget _typeCode(Deal deal, {bool canPopBack = false}) {
+  Widget _typeCode(Deal deal, {required bool canPopBack}) {
     final l = L.of(context);
     final locale = Localizations.localeOf(context);
     final name = otherPerson(l, deal, isSender: false);

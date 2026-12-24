@@ -17075,7 +17075,7 @@ abstract class L {
   /// No description provided for @refusedSenderSubtitleWithReason.
   ///
   /// In en, this message translates to:
-  /// **'Reason: {reason}. You keep the parcel, and nothing has been refunded yet.'**
+  /// **'Reason: {reason, select, another_item{it’s another item} too_big{it’s too big or heavy} forbidden{it’s forbidden} cannot_inspect{it wasn’t possible to look inside} other{see the note below}}. You keep the parcel, and nothing has been refunded yet.'**
   String refusedSenderSubtitleWithReason(String reason);
 
   /// No description provided for @refusedSenderSubtitle.
@@ -17083,6 +17083,12 @@ abstract class L {
   /// In en, this message translates to:
   /// **'You keep the parcel, and nothing has been refunded yet.'**
   String get refusedSenderSubtitle;
+
+  /// No description provided for @refusedSenderNoteFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Note from {name}'**
+  String refusedSenderNoteFrom(String name);
 
   /// No description provided for @refusedSenderBringTitle.
   ///

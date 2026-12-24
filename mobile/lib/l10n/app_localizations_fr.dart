@@ -10230,7 +10230,7 @@ class LFr extends L {
 
   @override
   String confirmDifferenceDeclinedTitle(String name) {
-    return '$name a été prévenu';
+    return 'Nous avons prévenu $name';
   }
 
   @override
@@ -10238,7 +10238,7 @@ class LFr extends L {
       'Apportez le colis de votre photo pour que le code fonctionne, ou annulez la livraison.';
 
   @override
-  String get takenAsDifferentTitle => 'Pris comme différent';
+  String get takenAsDifferentTitle => 'Pris malgré la différence';
 
   @override
   String get takenAsDifferentRowSubtitle =>
@@ -10314,11 +10314,11 @@ class LFr extends L {
 
   @override
   String get refuseParcelPhotoCaption =>
-      'Seule l’équipe Wassla la voit. Elle leur montre que le colis était différent.';
+      'Seule l’équipe Wassla la voit. Elle montre que le colis était différent.';
 
   @override
   String get refuseParcelNoPhotoNote =>
-      'Wassla ne peut vous indemniser pour le déplacement que si votre photo montre que le colis était différent.';
+      'Wassla ne peut vous verser une indemnité pour le déplacement que si votre photo montre que le colis était différent.';
 
   @override
   String get refuseParcelNoteOptional => 'Ajouter une note (facultatif)';
@@ -10371,7 +10371,7 @@ class LFr extends L {
 
   @override
   String get refusedTravelerNoPhotoBody =>
-      'Ajoutez une photo pour que Wassla puisse vérifier. Sans photo, vous ne pouvez pas être indemnisé pour le déplacement.';
+      'Ajoutez une photo pour que Wassla puisse vérifier. Sans photo, pas d’indemnité pour le déplacement.';
 
   @override
   String get refusedAddPhotoAction => 'Ajouter une photo';
@@ -10381,7 +10381,7 @@ class LFr extends L {
 
   @override
   String refusedTravelerCancelFullRefund(String name) {
-    return '$name est remboursé intégralement et vous n’êtes pas payé. Mieux vaut attendre la vérification de Wassla.';
+    return '$name reçoit un remboursement intégral et vous ne recevez rien. Mieux vaut attendre la vérification de Wassla.';
   }
 
   @override
@@ -10395,12 +10395,24 @@ class LFr extends L {
 
   @override
   String refusedSenderSubtitleWithReason(String reason) {
-    return 'Raison : $reason. Vous gardez le colis et rien n’a encore été remboursé.';
+    String _temp0 = intl.Intl.selectLogic(reason, {
+      'another_item': 'c’est un autre objet',
+      'too_big': 'trop grand ou trop lourd',
+      'forbidden': 'objet interdit',
+      'cannot_inspect': 'impossible de regarder à l’intérieur',
+      'other': 'voir la note ci-dessous',
+    });
+    return 'Raison : $_temp0. Vous gardez le colis et rien n’a encore été remboursé.';
   }
 
   @override
   String get refusedSenderSubtitle =>
       'Vous gardez le colis et rien n’a encore été remboursé.';
+
+  @override
+  String refusedSenderNoteFrom(String name) {
+    return 'Note de $name';
+  }
 
   @override
   String get refusedSenderBringTitle => 'Apportez le colis de votre photo';

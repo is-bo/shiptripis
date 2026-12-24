@@ -9,12 +9,10 @@ import 'dart:io' show File;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:image_picker/image_picker.dart' show CameraDevice, ImageSource;
+import 'package:image_picker/image_picker.dart' show XFile;
 
 import '../../app/app_state.dart';
 import '../../core/api/api_exception.dart';
-import '../../core/media/photo_prepare.dart' show readHead, sniffImageType;
-import '../../core/media/pick_blocked_message.dart';
 import '../../core/media/pick_guard.dart';
 import '../../core/session/session.dart';
 import '../../data/repositories.dart';
@@ -31,15 +29,11 @@ import '../../l10n/app_localizations.dart';
 import '../problems/problem_widgets.dart';
 import 'deal_parts.dart';
 import 'parcel_refused_screen.dart';
+import 'pickup_difference_parts.dart';
 
 export 'parcel_refused_screen.dart';
 
-const _maxPhotoBytes = 10 * 1024 * 1024;
-const _cameraMaxDimension = 1600.0;
-const _cameraQuality = 85;
 const _refusePhotoSize = 104.0;
-
-typedef _RefusalPhoto = ({String path, String? name});
 
 String refusalReasonLabel(L l, RefusalReason reason) => switch (reason) {
   RefusalReason.anotherItem => l.refusalReasonAnotherItem,
@@ -87,7 +81,7 @@ class RefuseParcelScreen extends ConsumerStatefulWidget {
 }
 
 class _RefuseParcelScreenState extends ConsumerState<RefuseParcelScreen> {
-  final _photo = ValueNotifier<_RefusalPhoto?>(null);
+  final _photo = ValueNotifier<XFile?>(null);
   final _form = _RefuseFormModel();
   final _note = TextEditingController();
   late final AccountSession? _session;
@@ -121,39 +115,15 @@ class _RefuseParcelScreenState extends ConsumerState<RefuseParcelScreen> {
   }
 
   Future<void> _takePhoto() async {
-    if (_form.busy || !mounted || !_sameSession) return;
-    final l = L.of(context);
+    if (_form.busy || !_sameSession) return;
     _form.setError(null);
-    try {
-      final picked = await ref
-          .read(pickGuardProvider)
-          .pickImage(
-            PickPurpose.problemPhoto,
-            source: ImageSource.camera,
-            maxWidth: _cameraMaxDimension,
-            maxHeight: _cameraMaxDimension,
-            imageQuality: _cameraQuality,
-            preferredCameraDevice: CameraDevice.rear,
-          );
-      if (picked == null || !mounted || !_sameSession) return;
-      if (await picked.length() > _maxPhotoBytes) {
-        if (mounted && _sameSession) {
-          _form.setError(l.takeDifferentErrorPhotoTooLarge);
-        }
-        return;
-      }
-      final type = sniffImageType(await readHead(picked.path));
-      if (type != 'image/jpeg' && type != 'image/png') {
-        if (mounted && _sameSession) _form.setError(l.problemPhotoInvalid);
-        return;
-      }
-      if (!mounted || !_sameSession) return;
-      _photo.value = (path: picked.path, name: picked.name);
-    } on PickBlockedException catch (error) {
-      if (mounted && _sameSession) _form.setError(l.pickBlocked(error));
-    } on Exception {
-      if (mounted && _sameSession) _form.setError(l.profilePhotoPickFailed);
-    }
+    final picked = await takeParcelPhoto(
+      context,
+      ref,
+      purpose: PickPurpose.problemPhoto,
+      onError: _form.setError,
+    );
+    if (picked != null) _photo.value = picked;
   }
 
   Future<void> _send() async {
@@ -340,7 +310,7 @@ class _RefuseParcelScreenState extends ConsumerState<RefuseParcelScreen> {
             Text(l.refuseParcelPhotoLabel, style: text.titleSmall),
             const SizedBox(height: AppSpace.sm),
             // Photo tile rebuilds only when the picked photo changes, not while typing.
-            ValueListenableBuilder<_RefusalPhoto?>(
+            ValueListenableBuilder<XFile?>(
               valueListenable: _photo,
               builder: (context, picked, _) => Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -420,7 +390,7 @@ class _RefuseParcelScreenState extends ConsumerState<RefuseParcelScreen> {
 class _RefusePhotoTile extends StatelessWidget {
   const _RefusePhotoTile({required this.photo, required this.onTap});
 
-  final _RefusalPhoto? photo;
+  final XFile? photo;
   final VoidCallback onTap;
 
   @override

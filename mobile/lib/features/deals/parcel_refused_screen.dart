@@ -8,14 +8,11 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:image_picker/image_picker.dart' show CameraDevice, ImageSource;
 
 import '../../app/app_state.dart';
 import '../../app/router.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/format/sentences.dart';
-import '../../core/media/photo_prepare.dart' show readHead, sniffImageType;
-import '../../core/media/pick_blocked_message.dart';
 import '../../core/media/pick_guard.dart';
 import '../../core/session/session.dart';
 import '../../data/repositories.dart';
@@ -30,11 +27,7 @@ import '../../domain/problems.dart';
 import '../../l10n/app_localizations.dart';
 import '../problems/problem_widgets.dart';
 import 'deal_parts.dart';
-import 'parcel_refusal.dart' show refusalReasonLabel;
-
-const _maxPhotoBytes = 10 * 1024 * 1024;
-const _cameraMaxDimension = 1600.0;
-const _cameraQuality = 85;
+import 'pickup_difference_parts.dart' show takeParcelPhoto;
 
 class ParcelRefusedScreen extends ConsumerStatefulWidget {
   const ParcelRefusedScreen({required this.dealId, super.key});
@@ -60,31 +53,16 @@ class _ParcelRefusedScreenState extends ConsumerState<ParcelRefusedScreen> {
   }
 
   Future<void> _addPhotoToRefusal(ShipmentProblem refusal) async {
-    if (_uploadingPhoto || !mounted || !_sameSession) return;
-    final l = L.of(context);
+    if (_uploadingPhoto || !_sameSession) return;
+    final picked = await takeParcelPhoto(
+      context,
+      ref,
+      purpose: PickPurpose.problemPhoto,
+      onError: (words) => AppSnack.info(context, words),
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _uploadingPhoto = true);
     try {
-      final picked = await ref
-          .read(pickGuardProvider)
-          .pickImage(
-            PickPurpose.problemPhoto,
-            source: ImageSource.camera,
-            maxWidth: _cameraMaxDimension,
-            maxHeight: _cameraMaxDimension,
-            imageQuality: _cameraQuality,
-            preferredCameraDevice: CameraDevice.rear,
-          );
-      if (picked == null || !mounted || !_sameSession) return;
-      if (await picked.length() > _maxPhotoBytes) {
-        if (mounted) AppSnack.info(context, l.takeDifferentErrorPhotoTooLarge);
-        return;
-      }
-      final type = sniffImageType(await readHead(picked.path));
-      if (type != 'image/jpeg' && type != 'image/png') {
-        if (mounted) AppSnack.info(context, l.problemPhotoInvalid);
-        return;
-      }
-      if (!mounted || !_sameSession) return;
-      setState(() => _uploadingPhoto = true);
       await ref
           .read(problemRepositoryProvider)
           .addPhotoFile(
@@ -94,16 +72,14 @@ class _ParcelRefusedScreenState extends ConsumerState<ParcelRefusedScreen> {
             fileName: picked.name,
           );
       if (!mounted || !_sameSession) return;
-      ref.invalidate(dealProblemsProvider(widget.dealId));
-      AppSnack.success(context, l.problemPhotoAttached);
-    } on PickBlockedException catch (error) {
-      if (mounted) AppSnack.info(context, l.pickBlocked(error));
+      AppSnack.success(context, L.of(context).problemPhotoAttached);
     } on ApiException catch (error) {
       if (mounted) AppSnack.failure(context, error);
-    } on Exception {
-      if (mounted) AppSnack.info(context, l.profilePhotoPickFailed);
     } finally {
-      if (mounted) setState(() => _uploadingPhoto = false);
+      if (mounted) {
+        ref.invalidate(dealProblemsProvider(widget.dealId));
+        setState(() => _uploadingPhoto = false);
+      }
     }
   }
 
@@ -138,9 +114,7 @@ class _ParcelRefusedScreenState extends ConsumerState<ParcelRefusedScreen> {
     final subtitle = isSender
         ? (reason == null
               ? l.refusedSenderSubtitle
-              : l.refusedSenderSubtitleWithReason(
-                  refusalReasonLabel(l, reason).toLowerCase(),
-                ))
+              : l.refusedSenderSubtitleWithReason(reason.wire))
         : l.refusedTravelerSubtitle(name);
 
     final footerButtons = <Widget>[
@@ -189,7 +163,7 @@ class _ParcelRefusedScreenState extends ConsumerState<ParcelRefusedScreen> {
             ? AppScrollPadding.page(context, top: AppSpace.xs)
             : AppScrollPadding.pageWithFooter(context, top: AppSpace.xs),
         children: isSender
-            ? _senderCards(context, name, quoteAsync)
+            ? _senderCards(context, name, refusal, quoteAsync)
             : _travelerCards(context, name, problems, refusal, quoteAsync),
       ),
     );
@@ -258,11 +232,22 @@ class _ParcelRefusedScreenState extends ConsumerState<ParcelRefusedScreen> {
   List<Widget> _senderCards(
     BuildContext context,
     String name,
+    ShipmentProblem? refusal,
     AsyncValue<CancellationQuote> quoteAsync,
   ) {
     final l = L.of(context);
     final c = context.colors;
+    final note = refusal?.note.trim() ?? '';
     return [
+      if (note.isNotEmpty) ...[
+        _OutcomeCard(
+          icon: Icons.chat_bubble_outline_rounded,
+          iconColor: c.info,
+          title: l.refusedSenderNoteFrom(name),
+          body: note,
+        ),
+        const SizedBox(height: AppSpace.md),
+      ],
       _OutcomeCard(
         icon: Icons.inventory_2_outlined,
         iconColor: c.success,

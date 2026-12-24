@@ -5,11 +5,16 @@ import 'dart:io' show File;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart' show ImageSource, XFile;
 
 import '../../app/app_state.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/api/error_codes.dart';
 import '../../core/format/locale_formats.dart';
+import '../../core/media/photo_prepare.dart' show readHead, sniffImageType;
+import '../../core/media/pick_blocked_message.dart';
+import '../../core/media/pick_guard.dart';
+import '../../core/session/session.dart';
 import '../../design/components/images.dart';
 import '../../design/components/primitives.dart';
 import '../../design/tokens.dart';
@@ -24,7 +29,54 @@ import '../requests/request_labels.dart';
 
 const double differencePhotoTileHeight = 178;
 
-typedef PickedDifferencePhoto = ({String path, String? name, DateTime takenAt});
+typedef PickedDifferencePhoto = ({XFile file, DateTime takenAt});
+
+/// A new photo from the camera, or null when none was taken or the member has
+/// gone; [onError] gets the words for a photo that cannot be used. The phone's
+/// own code makes it small, so Dart never decodes the full picture.
+Future<XFile?> takeParcelPhoto(
+  BuildContext context,
+  WidgetRef ref, {
+  required PickPurpose purpose,
+  required ValueChanged<String> onError,
+}) async {
+  final l = L.of(context);
+  final session = ref.read(accountSessionProvider);
+  bool gone() =>
+      !context.mounted ||
+      session == null ||
+      ref.read(accountSessionProvider) != session;
+  if (gone()) return null;
+  try {
+    final picked = await ref
+        .read(pickGuardProvider)
+        .pickImage(
+          purpose,
+          source: ImageSource.camera,
+          maxWidth: 1600,
+          maxHeight: 1600,
+          imageQuality: 85,
+        );
+    if (picked == null) return null;
+    final size = await picked.length();
+    final type = sniffImageType(await readHead(picked.path));
+    if (gone()) return null;
+    if (size > 10 * 1024 * 1024) {
+      onError(l.takeDifferentErrorPhotoTooLarge);
+      return null;
+    }
+    if (type != 'image/jpeg' && type != 'image/png') {
+      onError(l.problemPhotoInvalid);
+      return null;
+    }
+    return picked;
+  } on PickBlockedException catch (error) {
+    if (!gone()) onError(l.pickBlocked(error));
+  } on Exception {
+    if (!gone()) onError(l.profilePhotoPickFailed);
+  }
+  return null;
+}
 
 /// Table showing only what changed from the posted parcel, plus "Price / No
 /// change". Screen readers hear "Label: was X, now Y".
@@ -142,21 +194,24 @@ class _ChangeRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: AppSpace.md),
-          Flexible(
-            child: Wrap(
-              alignment: WrapAlignment.end,
-              spacing: AppSpace.sm,
-              children: [
-                if (hasBefore)
-                  Text(
-                    before!,
-                    style: text.bodyMedium?.copyWith(
-                      color: c.textSecondary,
-                      decoration: TextDecoration.lineThrough,
+          Expanded(
+            flex: 2,
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  if (hasBefore)
+                    TextSpan(
+                      text: before,
+                      style: text.bodyMedium?.copyWith(
+                        color: c.textSecondary,
+                        decoration: TextDecoration.lineThrough,
+                      ),
                     ),
-                  ),
-                Text(after, style: text.titleSmall),
-              ],
+                  if (hasBefore) const TextSpan(text: '  '),
+                  TextSpan(text: after, style: text.titleSmall),
+                ],
+              ),
+              textAlign: TextAlign.end,
             ),
           ),
         ],
@@ -455,7 +510,7 @@ class CameraPhotoTile extends StatelessWidget {
           onTap: onTap,
           child: LayoutBuilder(
             builder: (context, box) => Image.file(
-              File(current.path),
+              File(current.file.path),
               fit: BoxFit.cover,
               cacheWidth: decodeWidthFor(context, box.maxWidth),
               errorBuilder: (_, _, _) => Center(
