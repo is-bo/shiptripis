@@ -755,6 +755,10 @@ class LFr extends L {
       'Rien n’est encore visible pour les expéditeurs. Publiez-le une fois votre justificatif de vol approuvé.';
 
   @override
+  String get journeyDraftNextStepsAuto =>
+      'Rien n’est encore visible pour les expéditeurs. Votre trajet est mis en ligne automatiquement une fois que tout est approuvé.';
+
+  @override
   String get journeyPublishBlockedProof =>
       'Chaque tronçon en avion ou en ferry doit avoir un billet approuvé avant la mise en ligne.';
 
@@ -961,6 +965,10 @@ class LFr extends L {
   @override
   String get proofExplainerFlight =>
       'Carte d’embarquement ou réservation. On vérifie, puis vous pouvez publier votre trajet.';
+
+  @override
+  String get proofExplainerFlightAuto =>
+      'Carte d’embarquement ou réservation. Une fois que tout est approuvé, votre trajet est mis en ligne automatiquement.';
 
   @override
   String get proofDriveNotRequired =>
@@ -4997,6 +5005,10 @@ class LFr extends L {
       'Billet de ferry ou réservation. On vérifie, puis vous pouvez publier votre trajet.';
 
   @override
+  String get proofExplainerSeaAuto =>
+      'Billet de ferry ou réservation. Une fois que tout est approuvé, votre trajet est mis en ligne automatiquement.';
+
+  @override
   String get proofChecklistTitle => 'Tout est lisible ?';
 
   @override
@@ -7598,6 +7610,21 @@ class LFr extends L {
   @override
   String get tripPublishChecklistBody =>
       'Votre trajet est enregistré. Terminez ces étapes, puis publiez-le.';
+
+  @override
+  String get tripAutoPublishTitle => 'Mettre en ligne automatiquement';
+
+  @override
+  String get tripAutoPublishOn =>
+      'Dès que tout est approuvé, les expéditeurs voient votre trajet. Nous vous prévenons.';
+
+  @override
+  String get tripAutoPublishOff =>
+      'Vous le publiez vous-même une fois que tout est approuvé.';
+
+  @override
+  String get tripAutoPublishChecklistBody =>
+      'Votre trajet est enregistré. Une fois ces étapes approuvées, il est mis en ligne automatiquement.';
 
   @override
   String get tripPublishTripDetails => 'Détails du trajet';

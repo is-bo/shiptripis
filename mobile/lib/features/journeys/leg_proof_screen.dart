@@ -301,7 +301,7 @@ class _LegProofScreenState extends ConsumerState<LegProofScreen> {
                 ),
                 const SizedBox(height: AppSpace.lg),
               ] else
-                ..._capture(context, l, leg),
+                ..._capture(context, l, leg, byItself: data.autoPublish),
               if (leg.proofs.isNotEmpty && _file == null) ...[
                 SectionHeader(title: l.proofExistingTitle),
                 for (final proof in leg.proofs) ...[
@@ -349,7 +349,12 @@ class _LegProofScreenState extends ConsumerState<LegProofScreen> {
 
   /// Before a photo: what it has to show. After: the photo itself, to be read
   /// once before it is sent.
-  List<Widget> _capture(BuildContext context, L l, JourneyLeg leg) {
+  List<Widget> _capture(
+    BuildContext context,
+    L l,
+    JourneyLeg leg, {
+    required bool byItself,
+  }) {
     final file = _file;
     final failure = _lastFailure;
     const gap = SizedBox(height: AppSpace.lg);
@@ -371,9 +376,12 @@ class _LegProofScreenState extends ConsumerState<LegProofScreen> {
         ),
         gap,
         HintLine(
-          text: leg.mode == TransportMode.sea
-              ? l.proofExplainerSea
-              : l.proofExplainerFlight,
+          text: switch ((leg.mode == TransportMode.sea, byItself)) {
+            (true, true) => l.proofExplainerSeaAuto,
+            (true, false) => l.proofExplainerSea,
+            (false, true) => l.proofExplainerFlightAuto,
+            (false, false) => l.proofExplainerFlight,
+          },
         ),
         gap,
       ] else ...[

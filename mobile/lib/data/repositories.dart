@@ -269,6 +269,9 @@ class JourneyRepository {
         'category_exceptions': categoryExceptions,
         'accepts_fragile': acceptsFragile,
         'max_parcel_size': maxParcelSize.wire,
+        // The screen after this one shows the choice, before any ticket is
+        // sent, with the switch that turns it off.
+        'auto_publish': true,
       },
     ),
   );
@@ -465,6 +468,16 @@ class JourneyRepository {
   /// Idempotent: publishing an already-active journey returns it unchanged.
   Future<Journey> publish(int id) async =>
       Journey.fromJson(await _api.postObject('/api/journeys/$id/publish'));
+
+  /// Whether the trip goes live by itself. Turning it on posts a trip whose
+  /// last check is already approved, so the returned journey may be live.
+  Future<Journey> setAutoPublish(int id, {required bool enabled}) async =>
+      Journey.fromJson(
+        await _api.postObject(
+          '/api/journeys/$id/auto-publish',
+          body: {'enabled': enabled},
+        ),
+      );
 
   /// Returns the journey plus how many pending reservations were released.
   Future<({Journey journey, int releasedAllocations, bool changed})> cancel(

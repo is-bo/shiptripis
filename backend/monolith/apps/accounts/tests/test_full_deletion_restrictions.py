@@ -103,6 +103,7 @@ REFUSED_WHILE_LEAVING: frozenset[str] = frozenset(
         "api/journeys",
         "api/journeys/<int:pk>",
         "api/journeys/<int:pk>/publish",
+        "api/journeys/<int:pk>/auto-publish",
         "api/journeys/<int:pk>/resume",
         "api/journeys/<int:journey_pk>/legs/<int:leg_pk>/proof",
         "api/matches/propose",
