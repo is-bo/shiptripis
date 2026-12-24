@@ -1,7 +1,7 @@
 # Wassla: instructions for agents
 
 The rules for every agent in this repository, whatever the tool, are in **`CLAUDE.md`**. Read it in
-full before any work, then `HANDOFF.md` for where the work stands and what is next.
+full before any work. Do not read handoffs or old plans at the start.
 
 The rules that are never broken, repeated here in case only this file is read:
 
