@@ -78,7 +78,7 @@ STRIPE_CONNECT_EXPECTED_MODE=test
 STRIPE_CONNECT_PLATFORM_ACCOUNT_ID=<the platform's own acct_ id>
 STRIPE_CONNECT_API_VERSION=2026-03-25.dahlia
 STRIPE_CONNECT_WEBHOOK_SECRET=<secret-manager reference, distinct from STRIPE_WEBHOOK_SECRET>
-STRIPE_CONNECT_ALLOWED_COUNTRIES=<empty, then FR once FR is proven>
+STRIPE_CONNECT_ALLOWED_COUNTRIES=<empty, then each country once its test onboarding passed>
 STRIPE_CONNECT_ONBOARDING_RETURN_URL=https://<PUBLIC-API-ORIGIN>/payouts/stripe/return
 STRIPE_CONNECT_ONBOARDING_REFRESH_URL=https://<PUBLIC-API-ORIGIN>/payouts/stripe/refresh
 ```

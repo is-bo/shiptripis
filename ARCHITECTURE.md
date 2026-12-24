@@ -38,7 +38,7 @@ shiptripis/
 │                                 # metrics, redisbus, retry, storage, wsproto
 ├── tools/                        # CI and release checks, geography catalogue,
 │                                 # admin preview scripts
-└── docs/                         # specification, runbooks, phase reports
+└── docs/                         # specification, runbooks, open items
 ```
 
 ---
@@ -203,11 +203,10 @@ Worker loop:
 1. `XREADGROUP` on `notif:fcm` for the `notif-fcm-workers` group
 2. Wait 2 seconds (gives the WebSocket hub time to deliver and write its receipt)
 3. Check `EXISTS delivered:<event_id>:<user_id>` — if 1, `XACK` and skip FCM
-4. Else check `EXISTS presence:<user_id>` — if 1, sleep another 2s and re-check delivery flag
-5. If still no delivery: call FCM HTTP API, then `XACK`
-6. **`XAUTOCLAIM`** sweeper every 30s reclaims messages idle > 60s in the PEL (handles worker crashes)
+4. Else check in PostgreSQL that the phone still belongs to that sign-in, call the FCM HTTP API, then `XACK`
+5. **`XAUTOCLAIM`** sweeper every 30s reclaims messages idle > 60s in the PEL (handles worker crashes)
 
-This sequence eliminates the duplicate-notification race (WS+FCM both fire) and the silent-loss race (presence stale, FCM skipped).
+This sequence eliminates the duplicate-notification race (WS+FCM both fire).
 
 ### Presence tracking
 
@@ -219,7 +218,7 @@ redis.SetEX(ctx, "presence:"+userID, "online", 15*time.Second)
 redis.Del(ctx, "presence:"+userID)
 ```
 
-TTL is **15s, not 30s** — must be tighter than the WS ping interval (10s) so a disconnect can't masquerade as online for the FCM consumer.
+TTL is 15s, a little longer than the WS ping interval (10s). Nothing reads this key today.
 
 ### Detection-only sweep for live events
 
@@ -247,7 +246,6 @@ Decision tree per outbound notification:
               +---> FCM worker picks up stream entry.
                     Wait 2s.
                     delivered:<event_id>:<user_id> exists? → XACK, done.
-                    presence:<user_id> exists?   → wait 2s, recheck delivery.
                     Still no delivery → POST to FCM, XACK.
 ```
 
@@ -390,5 +388,4 @@ recommended reward) is specified in `docs/SHIPTRIP_V1_SPEC.md` section 8.
 
 ## 15. Later
 
-Work planned after V1 is tracked in `docs/WASSLA_DISCOVERY_PRO_PLAN.md` and
-`docs/IMPLEMENTATION_STATUS.md`, not here.
+Open work, known limits and developer traps are in `docs/OPEN_ITEMS.md`, not here.

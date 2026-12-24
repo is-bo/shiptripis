@@ -19,9 +19,9 @@ served to admins, but they must never reach a counterparty before funding:
   time, so they re-encode the same geometry and expose the ranking weights.
 
 The geometry fields, combined with the corridor, resolve an exact address far
-below the 0.1-degree (~11 km) coarse-location cell. See
-`docs/PHASE2_MATCHING_PRICING.md` for the threat model and the accepted
-residual.
+below the 0.1-degree (~11 km) coarse-location cell. One residual is accepted:
+the recommended reward embeds the detour, rounded to EUR 0.50, so it is returned
+only to the sender, who already knows the private point, never to a traveler.
 
 Every projection here operates on plain dictionaries so a snapshot persisted by
 an earlier build is filtered by exactly the same rules as a freshly computed

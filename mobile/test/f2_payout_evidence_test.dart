@@ -90,13 +90,10 @@ void main() {
           );
         }
 
-        final folder = language != 'fr' && brightness == Brightness.light
-            ? '../docs/screenshots/f2'
-            : '.dart_tool/f2-evidence';
         Future<void> shot(String state) => _save(
           tester,
           key,
-          '$folder/$state-$language-${brightness.name}.png',
+          'build/screenshots/f2/$state-$language-${brightness.name}.png',
         );
 
         FakeBackend methods(Map<String, dynamic> data) =>

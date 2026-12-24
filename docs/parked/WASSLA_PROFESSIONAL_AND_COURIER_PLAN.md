@@ -18,7 +18,7 @@ re-deciding or re-designing it. The current build documents no longer contain th
 
 - `docs/WASSLA_DISCOVERY_PRO_SPEC.md` keeps the section numbers and says "parked" where a section
   moved here.
-- `docs/WASSLA_DISCOVERY_PRO_PLAN.md` no longer lists the packages below.
+- The build plan `docs/WASSLA_DISCOVERY_PRO_PLAN.md` was finished and removed; it is in git.
 
 The two documents as they stood before the change are in git at commit `50547be` on
 `feature/discovery-professional-delivery`:
@@ -299,7 +299,7 @@ From section 20 (AI helper):
 # Part B. Build plan, as it stood in the implementation plan
 
 Text is unchanged. Package ids, models and effort are the plan's own. The plan's general rules
-(sections 1.4 to 1.7 of `docs/WASSLA_DISCOVERY_PRO_PLAN.md`) apply to every package here.
+(sections 1.4 to 1.7 of that plan, in git; today `CLAUDE.md`) apply to every package here.
 
 ## B1. Shared design decisions
 

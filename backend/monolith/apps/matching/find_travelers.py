@@ -122,7 +122,7 @@ NEGOTIATION_OFFER_SENT = "offer_sent"
 NEGOTIATION_DECLINED = "declined"
 
 #: A bounded first page. Four compact cards fill a 390x844 viewport (measured
-#: against the real design system in `docs/PHASE_J4_FIND_TRAVELERS_CONTRACT.md`),
+#: against the real design system),
 #: so ten rows is a couple of screens of scrolling before the next read.
 DEFAULT_PAGE_SIZE = 10
 

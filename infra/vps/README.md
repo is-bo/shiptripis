@@ -2,8 +2,8 @@
 
 This directory prepares code for one Ubuntu 24.04 x86-64 VPS with 4 vCPUs,
 8 GB RAM and 160 GB SSD. It does not provision,
-deploy, change DNS or activate providers. Read the audit and verification record
-in [V1_VPS_READINESS](../../docs/V1_VPS_READINESS.md) before V2/V3.
+deploy, change DNS or activate providers. What is particular to the next release is
+in [OPEN_ITEMS](../../docs/OPEN_ITEMS.md).
 
 Use Python 3.12 and Docker Compose 2.24.4 or newer (`!override` is used only by
 the local test override). Cloud verification uses Docker 28.4.0 / Compose 2.40.3.

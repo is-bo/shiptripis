@@ -51,7 +51,7 @@ pg_restore --list "shiptrip-pre-release.dump" | Select-Object -First 20
 Remove-Item Env:PGPASSWORD
 ```
 
-Encrypt the dump at rest with the organization’s approved tool, upload it to a restricted backup vault, record checksum/size/PostgreSQL version, and enforce least-privilege access. Recommended starting retention—subject to legal/platform approval—is seven daily, four weekly, and twelve monthly recovery points.
+Encrypt the dump at rest with the organization’s approved tool, upload it to a restricted backup vault, record checksum/size/PostgreSQL version, and enforce least-privilege access. Recommended starting retention—subject to legal/platform approval—is seven daily, four weekly, and three monthly recovery points.
 
 Restore verification must target a **new empty database**, never production:
 

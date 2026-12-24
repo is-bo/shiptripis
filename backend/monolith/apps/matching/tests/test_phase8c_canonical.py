@@ -23,7 +23,7 @@ from apps.parcels.serializers import ParcelRequestSerializer
 from apps.routing.geometry import GeoPoint, haversine_meters
 from apps.trips.models import Journey, JourneyLeg, JourneyLegProof
 
-#: Phone test 2 (docs/WASSLA_PHONE_TEST_2_PLAN.md 1.6 and 1.7), in UTC. Request 1
+#: Two real records from a phone test, in UTC. Request 1
 #: is ready from 24 Nov 21:18 to 30 Nov 21:18, with the same deadline; journey
 #: 11 flies ALG -> CDG, leaving 26 Nov 21:37 and arriving 27 Nov 21:37. The
 #: clock stands on the evening the request was posted, before the flight, as

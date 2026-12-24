@@ -110,7 +110,7 @@ Canada share one, and Saudi Arabia, Qatar and the UAE share one; Great
 Britain, Türkiye, Morocco and China drive only at home).
 
 Belgium, the Netherlands (European part), Italy and Switzerland were added on 2026-12-17 the same
-way (`docs/PHASE_NC2_BE_NL_IT_CH_CATALOGUE.md`). The manifest now holds 106,743 places in 19
+way. The manifest now holds 106,743 places in 19
 countries and 1,282 airports. Per country (regions/towns/airports): BE 3/1,735/5, NL 12/1,524/5,
 IT 20/10,051/42, CH 26/1,425/5. All four join the western European road network.
 

@@ -227,7 +227,7 @@ production value comes from the App Store profile) and `Info.plist` declares
 the `remote-notification` background mode; `tools/check_ios_config.py` fails
 CI if either disappears. `firebase_messaging` registers with APNs itself and,
 with Firebase's default method swizzling, hands the APNs token to Firebase, so
-`AppDelegate.swift` needs no push code. What remains outside the repository:
+`AppDelegate.swift` holds no registration code, only the buttons of the trip reminder. What remains outside the repository:
 the App ID's Push Notifications capability, an App Store profile made after
 it, and the APNs authentication key uploaded to the Firebase project
 (`docs/WASSLA_SETUP_FOR_ISMAIL.md`, section 10). Do not claim iOS push

@@ -6,12 +6,8 @@ depends on. Where the two disagree, the spec wins.
 
 ## What it is
 
-A peer-to-peer parcel-delivery marketplace between fifteen countries: Algeria,
-France, Spain, Germany, United Kingdom, Portugal, Türkiye, United Arab Emirates,
-China, Qatar, Saudi Arabia, Canada, United States, Morocco and Tunisia.
-Stripe Connect payouts: France, Germany, Spain, Portugal, United Kingdom, United
-States, Canada; manual euro payouts by staff: UAE, Türkiye, China, Qatar, Saudi
-Arabia, Morocco, Tunisia; dinar payouts: Algeria. Aimed since 2026-11-13 at fast
+A peer-to-peer parcel-delivery marketplace between nineteen countries, listed
+with their payout methods in `CLAUDE.md`. Aimed since 2026-11-13 at fast
 delivery: urgent parcels, mostly on flights and drives made the same day. A
 sender pays a traveler who already has spare luggage or boot capacity to carry
 a parcel along a route they were taking anyway. V1 is delivery only.
@@ -46,12 +42,11 @@ access to the deal, chat, or dispute.
 
 ## The two jobs
 
-**Sender:** create a delivery request → pay a small posting deposit to publish
-→ see compatible travelers → propose a reward → negotiate → pay the balance →
-give the pickup code at handover → wait out the protection window → rate.
+**Sender:** create a delivery request → pay its fixed price in full to publish →
+see compatible travelers → propose the parcel → a traveler accepts → give the pickup code at handover → wait out the protection window → rate.
 
 **Traveler:** pass KYC → build a journey from ordered legs → prove flight legs
-→ see compatible requests → accept, decline or counter → collect with the
+→ see compatible requests → accept or decline → collect with the
 pickup code → deliver against the recipient's code → wait for payout → rate.
 
 ## Product truths a design cannot contradict

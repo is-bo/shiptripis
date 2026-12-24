@@ -179,10 +179,10 @@ Stripe disbursement (the bank leg of a Stripe payout): `planned`, `committed`, `
 - Repository layout: `backend/monolith` (Django), `backend/services` (Go), `mobile` (Flutter app), `web` (static landing site), `docs`, `infra`.
 - Django monolith: the brain. Holds all rules, money, deals, admin console and the AI helper API. Source of truth is PostgreSQL.
 - Go services: three small helpers (notifications, chat, KYC), plus an email worker. They listen to events Django publishes through Redis; if they are down, Django still works.
-- Flutter app: iOS and Android, three languages. Main tabs: Home, Deliveries, Chat, Profile. Notifications live in the header bell. Travelers see My Trips and Carrying inside Deliveries.
+- Flutter app: iOS and Android, three languages. Main tabs: Home, My parcels, My trips, Messages. Profile and notifications live in the header. My trips also holds the parcels a traveler carries.
 - Landing site: static pages (home, terms, privacy, prohibited items, support) in en, fr, ar.
 - Admin console: Django pages organized into Overview, People, Operations, Support, Trust & safety, Finance and Administration. Staff see destinations and search results allowed by their role. See admin-console.md for tabs, return links and access boundaries.
-<!-- src: ARCHITECTURE.md, apps/trips/transport_rules.py, apps/matching/pricing.py, backend/services/HANDOVER.md, backend/monolith/config/urls.py, apps/admin_panel/console_urls.py, mobile/lib/features, CLAUDE.md -->
+<!-- src: ARCHITECTURE.md, apps/trips/transport_rules.py, apps/matching/pricing.py, backend/services/README.md, backend/monolith/config/urls.py, apps/admin_panel/console_urls.py, mobile/lib/features, CLAUDE.md -->
 
 ## Not covered here
 
