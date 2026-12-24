@@ -14,6 +14,9 @@ on who cancels and how close to the agreed pickup they are:
   Wassla keeps its base service fee, and every remaining cent goes back to the
   sender. The owner fixed this split on 2026-12-03; every value is a policy
   value, snapshot on the Deal at funding, not a hard-coded rule.
+* **the traveler refuses a parcel that is not the one posted** and staff see
+  that in the photo — the same money as a late sender cancellation, however
+  early (`settle_refused_parcel`, owner's rule of 2026-12-24).
 * **the sender cancels after declining the traveler's new times** (spec 12,
   L9A) — the cancellation is caused by the traveler and settles exactly as the
   traveler's own: full refund, no compensation. `caused_by` says so on the
@@ -376,7 +379,15 @@ def cancel_funded_deal(
             {"status": deal.status, "reason": deal.cancellation_reason},
             actor_id=actor_id,
         )
-        _notify_cancelled(aggregate, quote, actor_id=actor_id)
+        _notify_cancelled(
+            aggregate,
+            by=(
+                DECLINED_SCHEDULE_CHANGE_REASON
+                if _declined_new_times(quote)
+                else quote.actor_role
+            ),
+            actor_id=actor_id,
+        )
         # A waiting schedule change may have been waiting on this parcel.
         from apps.trips.schedule_changes import settle_after_commit
 
@@ -489,17 +500,17 @@ def _cancel_live_codes(aggregate: LockedLifecycleAggregate, *, at: datetime) -> 
 
 
 def _notify_cancelled(
-    aggregate: LockedLifecycleAggregate, quote: CancellationQuote, *, actor_id: int
+    aggregate: LockedLifecycleAggregate, *, by: str, actor_id: int
 ) -> None:
+    """Email and push both people. ``by`` is a token the email words itself."""
+
     from apps.notifications.models import OutboundMessage
     from apps.notifications.outbox import enqueue_message
 
     deal = aggregate.deal
     context = {
         "tracking_number": tracking.for_deal(deal),
-        "cancelled_by_role": (
-            "declined_schedule_change" if _declined_new_times(quote) else quote.actor_role
-        ),
+        "cancelled_by_role": by,
     }
     for user_id, email in (
         (deal.sender_id, getattr(deal.sender, "email", "")),
@@ -524,6 +535,176 @@ def _notify_cancelled(
         targets=[deal.sender_id, deal.traveler_id],
         actor_id=actor_id,
     )
+
+
+# --- decisions staff take before pickup -----------------------------------------
+
+
+def _late_split_plan(deal: Deal, money):
+    """The settlement of a late sender cancellation, whatever the clock says."""
+
+    from apps.finance.settlement import plan_settlement
+
+    compensation, fee_kept = late_sender_split(money, _policy(deal))
+    return plan_settlement(
+        money=money,
+        sender_refund_eur_cents=money.collected_eur_cents - compensation - fee_kept,
+        traveler_payout_eur_cents=compensation,
+    )
+
+
+def _settle_staff_decision(
+    aggregate: LockedLifecycleAggregate,
+    *,
+    late_split: bool,
+    settlement_key: str,
+    refund_reason: str,
+    note: str,
+    basis: str,
+    release_reason: str,
+    cancellation_reason: str,
+    actor_id: int,
+    at: datetime,
+):
+    """End a funded delivery on a staff decision and settle its money.
+
+    ``late_split`` settles like a late sender cancellation; otherwise the sender
+    is refunded in full. The caller holds the aggregate and its transaction.
+    """
+
+    from apps.finance.settlement import (
+        apply_settlement,
+        plan_settlement,
+        read_deal_money,
+    )
+    from apps.trips.schedule_changes import settle_after_commit
+
+    deal = aggregate.deal
+    money = read_deal_money(deal)
+    if late_split:
+        plan = _late_split_plan(deal, money)
+    else:
+        plan = plan_settlement(
+            money=money,
+            sender_refund_eur_cents=money.collected_eur_cents,
+            traveler_payout_eur_cents=0,
+        )
+    apply_settlement(
+        plan=plan,
+        settlement_key=settlement_key,
+        refund_reason=refund_reason,
+        note=note,
+        actor_id=actor_id,
+    )
+    if plan.traveler_payout_eur_cents > 0:
+        lifecycle.record_event(
+            deal,
+            DealEvent.Kind.COMPENSATION_APPLIED,
+            {
+                "traveler_compensation_eur_cents": plan.traveler_payout_eur_cents,
+                "basis": basis,
+            },
+            actor_id=actor_id,
+        )
+    _release_capacity(aggregate, reason=release_reason, at=at)
+    _close_domain_rows(aggregate, actor_id=actor_id, at=at)
+    _cancel_live_codes(aggregate, at=at)
+    deal.cancelled_at = at
+    deal.cancelled_by_id = actor_id
+    deal.cancellation_reason = cancellation_reason[:64]
+    if money.collected_eur_cents == 0:
+        deal.status = Deal.Status.CANCELLED
+    elif plan.traveler_payout_eur_cents > 0 or plan.platform_fee_eur_cents > 0:
+        deal.status = Deal.Status.PARTIALLY_REFUNDED
+    else:
+        deal.status = Deal.Status.REFUNDED
+    deal.save(
+        update_fields=[
+            "status",
+            "cancelled_at",
+            "cancelled_by",
+            "cancellation_reason",
+            "updated_at",
+        ]
+    )
+    lifecycle.record_event(
+        deal,
+        DealEvent.Kind.STATUS_CHANGED,
+        {"status": deal.status, "reason": deal.cancellation_reason},
+        actor_id=actor_id,
+    )
+    settle_after_commit(deal.journey_id)
+    return plan
+
+
+#: `Deal.cancellation_reason` once staff saw that the refused parcel was not
+#: the one posted, and the word the cancellation email turns into a reason.
+DIFFERENT_PARCEL_REASON = "refused_different_parcel"
+
+
+def refusal_settlement(deal: Deal) -> dict:
+    """What a proven refusal pays each side. Read-only, for the people deciding."""
+
+    from apps.finance.settlement import read_deal_money
+
+    money = read_deal_money(deal)
+    plan = _late_split_plan(deal, money)
+    return {
+        "collected_eur_cents": money.collected_eur_cents,
+        "sender_refund_eur_cents": plan.sender_refund_eur_cents,
+        "traveler_compensation_eur_cents": plan.traveler_payout_eur_cents,
+        "platform_fee_eur_cents": plan.platform_fee_eur_cents,
+    }
+
+
+@transaction.atomic
+def settle_refused_parcel(*, deal_id: int, admin_actor_id: int) -> dict:
+    """The traveler rightly refused a parcel that was not the one posted.
+
+    The owner's rule of 2026-12-24: it settles like a late sender cancellation,
+    however early it happens. The caller has checked the report and its photo;
+    this checks the delivery, on the locked rows.
+    """
+
+    from apps.finance.models import PaymentRefund
+
+    at = timezone.now()
+    aggregate = lock_deal_lifecycle(deal_id)
+    deal = aggregate.deal
+    refuse_own_subject(admin_actor_id, deal.sender_id, deal.traveler_id)
+    if deal.pickup_confirmed_at is not None:
+        raise CancellationError(
+            "This parcel was collected after the refusal.",
+            code="pickup_already_confirmed",
+        )
+    if deal.funded_at is None or deal.status not in lifecycle.PRE_PICKUP_STATUSES:
+        raise CancellationError(
+            "This delivery is no longer waiting for pickup.",
+            code="deal_not_cancellable",
+            deal_status=deal.status,
+        )
+    if deal.no_show_party:
+        raise CancellationError(
+            "A no-show is already recorded on this delivery.",
+            code="no_show_already_recorded",
+        )
+    lifecycle.record_event(
+        deal, DealEvent.Kind.REFUSAL_RECORDED, {}, actor_id=admin_actor_id
+    )
+    plan = _settle_staff_decision(
+        aggregate,
+        late_split=True,
+        settlement_key=f"refused_parcel:{deal.pk}",
+        refund_reason=PaymentRefund.Reason.PARCEL_REFUSED,
+        note=f"Refused parcel was different on deal #{deal.pk}",
+        basis=DIFFERENT_PARCEL_REASON,
+        release_reason=DIFFERENT_PARCEL_REASON,
+        cancellation_reason=DIFFERENT_PARCEL_REASON,
+        actor_id=admin_actor_id,
+        at=at,
+    )
+    _notify_cancelled(aggregate, by=DIFFERENT_PARCEL_REASON, actor_id=admin_actor_id)
+    return {"deal_id": deal.pk, "status": deal.status, **plan.as_dict()}
 
 
 # --- no-show ------------------------------------------------------------------
@@ -554,11 +735,6 @@ def record_no_show(
     """
 
     from apps.finance.models import PaymentRefund
-    from apps.finance.settlement import (
-        apply_settlement,
-        plan_settlement,
-        read_deal_money,
-    )
     from apps.problems.services import no_show_window
 
     if party not in (Deal.NoShowParty.SENDER, Deal.NoShowParty.TRAVELER):
@@ -615,74 +791,18 @@ def record_no_show(
         )
 
         if settle:
-            money = read_deal_money(deal)
-            if sender_no_show_split:
-                compensation, fee_kept = late_sender_split(money, _policy(deal))
-                plan = plan_settlement(
-                    money=money,
-                    sender_refund_eur_cents=(
-                        money.collected_eur_cents - compensation - fee_kept
-                    ),
-                    traveler_payout_eur_cents=compensation,
-                )
-            else:
-                plan = plan_settlement(
-                    money=money,
-                    sender_refund_eur_cents=money.collected_eur_cents,
-                    traveler_payout_eur_cents=0,
-                )
-            apply_settlement(
-                plan=plan,
+            _settle_staff_decision(
+                aggregate,
+                late_split=sender_no_show_split,
                 settlement_key=f"no_show:{deal.pk}",
                 refund_reason=PaymentRefund.Reason.NO_SHOW,
                 note=f"Verified {party} no-show on deal #{deal.pk}",
+                basis="sender_no_show",
+                release_reason="no_show",
+                cancellation_reason=f"{party}_no_show",
                 actor_id=admin_actor_id,
+                at=at,
             )
-            if plan.traveler_payout_eur_cents > 0:
-                lifecycle.record_event(
-                    deal,
-                    DealEvent.Kind.COMPENSATION_APPLIED,
-                    {
-                        "traveler_compensation_eur_cents": (
-                            plan.traveler_payout_eur_cents
-                        ),
-                        "basis": "sender_no_show",
-                    },
-                    actor_id=admin_actor_id,
-                )
-            _release_capacity(aggregate, reason="no_show", at=at)
-            _close_domain_rows(aggregate, actor_id=admin_actor_id, at=at)
-            _cancel_live_codes(aggregate, at=at)
-            deal.cancelled_at = at
-            deal.cancelled_by_id = admin_actor_id
-            deal.cancellation_reason = f"{party}_no_show"[:64]
-            if money.collected_eur_cents == 0:
-                deal.status = Deal.Status.CANCELLED
-            elif (
-                plan.traveler_payout_eur_cents > 0
-                or plan.platform_fee_eur_cents > 0
-            ):
-                deal.status = Deal.Status.PARTIALLY_REFUNDED
-            else:
-                deal.status = Deal.Status.REFUNDED
-            deal.save(
-                update_fields=[
-                    "status",
-                    "cancelled_at",
-                    "cancelled_by",
-                    "cancellation_reason",
-                    "updated_at",
-                ]
-            )
-            lifecycle.record_event(
-                deal,
-                DealEvent.Kind.STATUS_CHANGED,
-                {"status": deal.status, "reason": deal.cancellation_reason},
-                actor_id=admin_actor_id,
-            )
-            from apps.trips.schedule_changes import settle_after_commit
-
-            settle_after_commit(deal.journey_id)
     return {
         "deal_id": deal.pk,
         "party": party,

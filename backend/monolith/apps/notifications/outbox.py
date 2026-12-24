@@ -1166,6 +1166,9 @@ def _build_document(message: OutboundMessage) -> EmailDocument:
             "declined_schedule_change": _(
                 "cancelled after the traveler changed the times"
             ),
+            "refused_different_parcel": _(
+                "the parcel at pickup was not the one posted"
+            ),
             "admin": _("cancelled by an administrator"),
         }
         cancellation_reason = cancellation_labels.get(

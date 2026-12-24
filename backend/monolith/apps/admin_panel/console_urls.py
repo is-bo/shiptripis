@@ -23,6 +23,7 @@ from .console_notes import NOTE_ROUTE_CAPABILITIES, note_add
 from .console_people import person_profile
 from .console_search import search
 from .console_photos import photo_remove
+from .console_delivery import pickup_photo
 from .console_problems import deal_no_show, problem_detail, problems
 from .console_chat_reports import chat_report_detail, chat_report_photo, chat_reports
 from .console_dispute_chat import dispute_chat, dispute_chat_photo
@@ -289,6 +290,12 @@ urlpatterns = [
         "marketplace/deals/<int:pk>/no-show/",
         capability_required("record_no_show")(deal_no_show),
         name="deal-no-show",
+    ),
+    # The traveler's photo of a different parcel. POST only, every open audited.
+    path(
+        "marketplace/deals/<int:pk>/pickup-photo/<int:difference_id>/",
+        capability_required("view_evidence")(pickup_photo),
+        name="deal-pickup-photo",
     ),
     path("support/", support_inbox, name="support"),
     path("support/<int:person_id>/", support_chat, name="support-chat"),

@@ -526,6 +526,9 @@ msgstr "annulée par le voyageur"
 msgid "cancelled after the traveler changed the times"
 msgstr "annulée après le changement d'horaires du voyageur"
 
+msgid "the parcel at pickup was not the one posted"
+msgstr "le colis présenté à la collecte n'était pas celui publié"
+
 msgid "cancelled by an administrator"
 msgstr "annulée par un administrateur"
 

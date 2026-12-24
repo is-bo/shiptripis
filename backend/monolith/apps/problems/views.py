@@ -40,15 +40,17 @@ class DealProblemsView(APIView):
         self._deal(request, pk)
         kind = request.data.get("kind")
         note = request.data.get("note", "")
-        if not isinstance(kind, str) or not isinstance(note, str):
+        refusal_reason = request.data.get("refusal_reason", "")
+        if not all(isinstance(value, str) for value in (kind, note, refusal_reason)):
             return Response(
-                {"code": "invalid_request", "detail": "kind and note must be text."},
+                {"code": "invalid_request", "detail": "kind, note and refusal_reason must be text."},
                 status=http.HTTP_400_BAD_REQUEST,
             )
         try:
             result = report_problem(
                 deal_id=pk, actor=request.user, kind=kind, note=note,
                 claim_eur_cents=request.data.get("claim_eur_cents"),
+                refusal_reason=refusal_reason,
             )
         except ProblemError as exc:
             return Response(exc.as_payload(), status=exc.http_status)

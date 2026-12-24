@@ -2364,6 +2364,7 @@ def deal_detail(request, pk: int):
         context.update(
             preservation=preservation_panel(request.user, deal=deal),
             handover=handover_actions(deal),
+            **console_delivery.pickup_differences(request, deal),
             schedule_changes=_deal_schedule_changes(deal),
             notes=notes_panel(request, AdminNote.TargetType.DEAL, deal.pk),
         )
@@ -2578,6 +2579,7 @@ def _dispute_context(
         ),
         "history": console_dispute_page.history(dispute, audits),
         "linked": case_records(request, deal, "disputes"),
+        **console_delivery.pickup_differences(request, deal),
         "sender_name": display_name(deal.sender),
         "traveler_name": display_name(deal.traveler),
         "dispute": dispute,

@@ -22,6 +22,7 @@
 <div class="gap"></div>
 <div class="card"><details class="more"><summary>Who can use the handover codes now</summary><div class="in-more"><dl class="lines">{% for label, allowed in handover %}<div><dt>{{ label }}</dt><dd>{{ allowed|yesno:"Yes,No" }}</dd></div>{% endfor %}</dl></div></details>
 <details class="more"{% if schedule_changes %} open{% endif %}><summary>Times changed by the traveler<span class="q">{% if schedule_changes %}{{ schedule_changes|length }} change{{ schedule_changes|length|pluralize }}{% else %}None{% endif %}</span></summary><div class="in-more">{% include "admin/console/_changed_times.html" %}</div></details></div></section>
+{% if pickup_differences %}{% include "admin/console/_pickup_differences.html" %}{% endif %}
 {% include "admin/console/_notes.html" %}
 {% elif tab == "tracking" %}
 <section><div class="sec-h"><h2>Times</h2></div><div class="card">{% include "admin/console/_table.html" %}</div></section>

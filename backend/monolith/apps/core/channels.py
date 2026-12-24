@@ -63,6 +63,10 @@ DEAL_PROGRESS_REPORTED = "deal.progress_reported"
 #: Carries deal ids, the problem id and kind and the tracking number. A report
 #: moves no deal status.
 DEAL_PROBLEM_REPORTED = "deal.problem_reported"
+#: The traveler takes a parcel that is not the one posted and waits for the
+#: sender's yes at pickup. Carries deal ids and the tracking number, never what
+#: changed or the photo.
+HANDOVER_PICKUP_DIFFERENCE = "handover.pickup_difference"
 DISPUTE_OPENED = "dispute.opened"
 DISPUTE_RESOLVED = "dispute.resolved"
 PAYOUT_STATUS_CHANGED = "payout.status_changed"

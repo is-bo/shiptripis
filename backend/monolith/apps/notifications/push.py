@@ -355,6 +355,27 @@ _PUSH_SPECS: dict[str, tuple[str, str, str, dict[str, tuple[str, str]]]] = {
             ),
         },
     ),
+    # The sender must say yes before the pickup code works: both people are
+    # standing there. Ids only.
+    "handover.pickup_difference": (
+        "essential",
+        "deliveries",
+        "",
+        {
+            "en": (
+                "Is this your parcel?",
+                "The traveler took a new photo of it. Open Wassla to confirm.",
+            ),
+            "fr": (
+                "Est-ce bien votre colis ?",
+                "Le voyageur en a pris une nouvelle photo. Ouvrez Wassla pour confirmer.",
+            ),
+            "ar": (
+                "هل هذا طردك؟",
+                "التقط المسافر صورة جديدة له. افتح Wassla للتأكيد.",
+            ),
+        },
+    ),
     # L9A. The other party of a delivery reported a problem. Essential: a
     # no-show report or a damaged parcel needs an answer. Ids only.
     "deal.problem_reported": (

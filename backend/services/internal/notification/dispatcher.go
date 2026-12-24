@@ -92,6 +92,8 @@ var subscribeChannels = []string{
 	// funded delivery lifecycle
 	"deal.cancelled",
 	"deal.updated",
+	// The sender must confirm a different parcel at pickup.
+	"handover.pickup_difference",
 	"dispute.opened",
 	"dispute.resolved",
 	"payout.status_changed",
