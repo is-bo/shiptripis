@@ -1,8 +1,8 @@
 {% extends "admin/console/base.html" %}
 {% load console %}
 {% comment %}
-Do Wassla's records and the ledger agree? Every comparison, limit and definition H5 publishes.
-Nothing here moves money.
+Are the books right, what moved in the period, and what is owed now. The checks, limits and
+definitions behind them are the closed parts below. Nothing here moves money.
 {% endcomment %}
 
 {% block content %}
@@ -13,47 +13,48 @@ Nothing here moves money.
 {% elif unavailable %}
 <div class="card"><div class="empty" role="alert"><span class="i plain">{% icon "alert" 26 %}</span><h2>These figures could not be read</h2><p>The Finance snapshot is temporarily unavailable. The figures are unknown, not zero, and nothing was changed. Try again, or choose a shorter period.</p><a class="btn" href="{{ scope.refresh_url }}">{% icon "again" 18 %}Try again</a></div></div>
 {% else %}
-<section class="next{% if verdict.status != 'mismatch' %} wait{% endif %}" role="status" aria-label="Do the books agree?"><span class="i">{% if verdict.status == 'mismatch' %}{% icon "warn" 26 %}{% else %}{% icon "done" 26 %}{% endif %}</span><div class="t"><b>{{ verdict.title }}</b><p>{{ verdict.summary }}</p></div><div class="btns"><a class="btn{% if verdict.status != 'mismatch' %} sec{% endif %}" href="{{ scope.refresh_url }}">{% icon "again" 18 %}Check again</a></div></section>
-{% if verdict.status == 'mismatch' %}<div class="say bad" role="alert">{% icon "alert" 20 %}<div class="t"><b>Do not trust the totals on the Finance pages for now</b><p>{% if disagreeing %}{{ disagreeing }} of the {{ comparisons|length }} checks disagree{{ disagreeing|pluralize:"s," }}.{% else %}The checks agree, and a record below does not.{% endif %} The figures stay unverified until this is resolved. Nothing was changed.</p></div></div><div class="gap"></div>{% endif %}
+{% if verdict.status == 'mismatch' %}<section class="next" role="status" aria-label="Do the books agree?"><span class="i">{% icon "warn" 26 %}</span><div class="t"><b>{{ verdict.title }}</b><p>{{ verdict.summary }}</p></div><div class="btns"><a class="btn" href="#checks">See what differs</a></div></section>
+<div class="say bad" role="alert">{% icon "alert" 20 %}<div class="t"><b>Do not trust the totals on the Finance pages for now</b><p>{% if disagreeing %}{{ disagreeing }} of the {{ comparisons|length }} checks disagree{{ disagreeing|pluralize:"s," }}.{% else %}The checks agree, and a record under them does not.{% endif %} The figures stay unverified until this is resolved. Nothing was changed.</p></div></div><div class="gap"></div>
+{% else %}<section class="next wait" role="status" aria-label="Do the books agree?"><span class="i">{% icon "done" 26 %}</span><div class="t"><b>{{ verdict.title }}</b><p>{{ verdict.summary }}</p></div></section>{% endif %}
+{% if warnings %}<div class="say needs" role="status">{% icon "alert" 20 %}<div class="t"><b>Keep in mind</b>{% for warning in warnings %}<p>{{ warning }}</p>{% endfor %}</div></div><div class="gap"></div>{% endif %}
 <div class="stack">
-<section aria-labelledby="checks"><div class="sec-h"><h2 id="checks">Six checks</h2>{% if disagreeing %}<span class="n">{{ disagreeing }} disagree{{ disagreeing|pluralize:"s," }}</span>{% endif %}</div>
-<div class="fin-six"><div class="card"><div class="box"><table class="stackable nums"><thead><tr><th scope="col">Check</th><th scope="col" class="r">Figure</th><th scope="col" class="r">Checked against</th><th scope="col" class="r">Difference</th><th scope="col" class="r">Lines that differ</th><th scope="col">Result</th></tr></thead><tbody>
-{% for row in comparisons %}<tr><td><b>{{ row.label }}</b><span class="t2">{{ row.help }}</span></td><td class="r"><span class="lb">Figure </span><div>{{ row.reported }}</div></td><td class="r"><span class="lb">Checked against </span><div>{{ row.authority }}</div></td><td class="r"><span class="lb">Difference </span><div>{% if row.agrees %}{{ row.difference }}{% else %}<b>{{ row.difference }}</b>{% endif %}</div></td><td class="r"><span class="lb">Lines that differ </span><div>{{ row.row_mismatches }}</div></td><td><span class="lb">Result </span><div>{% if row.agrees %}{% st "Agrees" "ok" %}{% else %}{% st "Disagrees" "bad" %}{% endif %}</div></td></tr>
-{% endfor %}</tbody></table></div>
-<div class="foot">Both sides must be the same to the cent. If a check disagrees, look at the environment and the period, then at its difference, the lines that differ, the ledger and the limits below.</div></div></div></section>
-
-<div class="cols"><div class="stack">
-{% if buckets %}<section aria-labelledby="owed"><div class="sec-h"><h2 id="owed">Owed to travelers, by state</h2></div>
+<div class="fin-pair">
+<section aria-labelledby="moved"><div class="sec-h"><h2 id="moved">In this period</h2></div>
+<p class="sec-n">Money that moved between the dates above.</p>
+<div class="card">{% include "admin/console/_rows.html" with rows=period_figures %}</div></section>
+<section aria-labelledby="now"><div class="sec-h"><h2 id="now">Right now</h2></div>
+<p class="sec-n">As it stands today, whatever the dates above.</p>
+<div class="card">{% include "admin/console/_rows.html" with rows=now_figures %}</div></section>
+</div>
+{% if buckets %}<section aria-labelledby="owed"><div class="sec-h"><h2 id="owed">Where the money owed to travelers is</h2></div>
 <div class="fin-num"><div class="card"><div class="box"><table class="stackable flow"><thead><tr><th scope="col">State</th><th scope="col" class="r">Payouts</th><th scope="col" class="r">Amount</th></tr></thead><tbody>
 {% for row in buckets %}<tr><td><div class="lead"><div><div><b>{{ row.label }}</b></div><span class="t2">{{ row.help }}</span></div></div></td><td class="r k"><span class="lb">Payouts </span><div>{% if row.value.count %}{{ row.value.count }}{% else %}—{% endif %}</div></td><td class="r k"><span class="lb">Amount </span><div>{% if row.tone and row.value.count %}{% st row.value.text "bad" %}{% else %}{{ row.value.text }}{% endif %}</div></td></tr>
 {% endfor %}</tbody></table></div>
 <div class="foot">{% if outstanding.count_text %}{{ outstanding.count_text }}, {% endif %}{{ outstanding.text }}. Each payout is in one state only. Money already at a Stripe account or on its way to a bank is part of this same amount, and is never added to it.</div></div></div></section>{% endif %}
-{% if providers %}<section aria-labelledby="providers"><div class="sec-h"><h2 id="providers">By payment provider</h2></div>
-<p class="sec-n">{{ snapshot.provider_semantics }}</p>
+
+<section aria-labelledby="more"><div class="sec-h"><h2 id="more">More detail</h2></div>
+<div class="fin-more"><div class="card">
+<details class="more"{% if scope.search %} open{% endif %}><summary>Look at one parcel, payout or traveler</summary><div class="in-more">{% include "admin/console/_money_find_form.html" %}</div></details>
+<details class="more" id="checks"{% if verdict.status == 'mismatch' %} open{% endif %}><summary>The six checks<span class="q">{% if disagreeing %}{{ disagreeing }} disagree{{ disagreeing|pluralize:"s," }}{% elif verdict.status == 'mismatch' %}A record does not agree{% else %}All agree{% endif %}</span></summary><div class="in-more"><div class="fin-inner"><div class="fin-six"><div class="card"><div class="box"><table class="stackable nums"><thead><tr><th scope="col">Check</th><th scope="col" class="r">Figure</th><th scope="col" class="r">Checked against</th><th scope="col" class="r">Difference</th><th scope="col" class="r">Lines that differ</th><th scope="col">Result</th></tr></thead><tbody>
+{% for row in comparisons %}<tr><td><b>{{ row.label }}</b><span class="t2">{{ row.help }}</span></td><td class="r"><span class="lb">Figure </span><div>{{ row.reported }}</div></td><td class="r"><span class="lb">Checked against </span><div>{{ row.authority }}</div></td><td class="r"><span class="lb">Difference </span><div>{% if row.agrees %}{{ row.difference }}{% else %}<b>{{ row.difference }}</b>{% endif %}</div></td><td class="r"><span class="lb">Lines that differ </span><div>{{ row.row_mismatches }}</div></td><td><span class="lb">Result </span><div>{% if row.agrees %}{% st "Agrees" "ok" %}{% else %}{% st "Disagrees" "bad" %}{% endif %}</div></td></tr>
+{% endfor %}</tbody></table></div>
+<div class="foot">Both sides must be the same to the cent. If a check disagrees, look at the environment and the period, then at its difference, the lines that differ, the ledger and the limits below.</div></div></div></div>
+<div class="gap"></div><dl class="lines"><div><dt>Transactions that do not balance</dt><dd>{% if unbalanced %}{% st unbalanced "bad" %}{% else %}{% st unbalanced "ok" %}{% endif %}</dd></div>
+{% for issue in data_issues %}<div><dt>{{ issue.label }}</dt><dd>{% st issue.count "needs" %}</dd></div>{% empty %}<div><dt>Records with something missing</dt><dd>{% st "0" "ok" %}</dd></div>{% endfor %}</dl>
+<p class="help">Every transaction must add up to zero.</p></div></details>
+{% if providers %}<details class="more"><summary>Stripe and Chargily, apart</summary><div class="in-more"><div class="fin-inner"><p class="sec-n">{{ snapshot.provider_semantics }}</p>
 <div class="fin-num"><div class="card"><div class="box"><table class="stackable flow"><thead><tr><th scope="col">Amount</th>{% for name in providers %}<th scope="col" class="r">{{ name }}</th>{% endfor %}</tr></thead><tbody>
 {% for row in provider_rows %}<tr><td><div class="lead"><div><div><b>{{ row.label }}</b></div>{% if row.hint %}<span class="t2">{{ row.hint }}</span>{% endif %}</div></div></td>{% for name, cell in row.values %}<td class="r k"><span class="lb">{{ name }} </span><div>{{ cell.text }}</div></td>{% endfor %}</tr>
 {% endfor %}<tr><td><div class="lead"><div><div><b>Balance at the provider</b></div><span class="t2">Wassla makes no balance request to a provider</span></div></div></td>{% for name, text in balances %}<td class="r k"><span class="lb">{{ name }} </span><div><span class="q">{{ text }}</span></div></td>{% endfor %}</tr>
 </tbody></table></div>
-<div class="foot">Provider costs and fees: <strong>{{ provider_costs_text }}</strong>. Wassla stores no fee data from either provider, and this page does not estimate one. Earned figures for deliveries and Boosts apart are {% if revenue_categories_available %}available{% else %}<strong>not available</strong>{% endif %}. {{ revenue_categories_reason }}</div></div></div></section>{% endif %}
-</div>
-<div class="stack side-col">
-<section aria-labelledby="ledger"><div class="sec-h"><h2 id="ledger">The ledger itself</h2></div>
-<div class="card pad"><dl class="lines"><div><dt>Transactions that do not balance</dt><dd>{% if unbalanced %}{% st unbalanced "bad" %}{% else %}{% st unbalanced "ok" %}{% endif %}</dd></div>
-{% for issue in data_issues %}<div><dt>{{ issue.label }}</dt><dd>{% st issue.count "needs" %}</dd></div>{% empty %}<div><dt>Records with something missing</dt><dd>{% st "0" "ok" %}</dd></div>{% endfor %}</dl>
-<div class="foot">Every transaction must add up to zero.</div></div></section>
-<section aria-labelledby="limits"><div class="sec-h"><h2 id="limits">What this page cannot prove</h2></div>
-<div class="card pad"><ul class="fin-dots">{% for warning in warnings %}<li><b>{{ warning }}</b></li>{% endfor %}{% for limitation in snapshot.limitations %}<li>{{ limitation }}</li>{% endfor %}</ul>{% if not warnings %}<p class="help">No other warning applies to what is shown here.</p>{% endif %}
-<div class="foot">Payments, refunds and payouts are never changed from here.</div></div></section>
-{% include "admin/console/_money_find.html" with heading="Show" %}
-</div></div>
-
-<div class="fin-more"><div class="card">
+<div class="foot">Provider costs and fees: <strong>{{ provider_costs_text }}</strong>. Wassla stores no fee data from either provider, and this page does not estimate one. Earned figures for deliveries and Boosts apart are {% if revenue_categories_available %}available{% else %}<strong>not available</strong>{% endif %}. {{ revenue_categories_reason }}</div></div></div></div></div></details>{% endif %}
 <details class="more"><summary>The same debt, by way of paying and by provider<span class="q">{{ split|length }} line{{ split|length|pluralize }}</span></summary><div class="in-more"><div class="fin-inner"><div class="card"><div class="box"><table class="stackable flow"><thead><tr><th scope="col">How it is paid</th><th scope="col">State</th><th scope="col">Sender paid through</th><th scope="col" class="r">Payouts</th><th scope="col" class="r">In the books</th><th scope="col" class="r">To send</th></tr></thead><tbody>
 {% for row in split %}<tr><td><div class="lead"><div><div>{{ row.rail }}</div></div></div></td><td><span class="lb">State </span><div>{{ row.bucket }}</div></td><td><span class="lb">Sender paid through </span><div>{{ row.funding }}</div></td><td class="r k"><span class="lb">Payouts </span><div>{{ row.value.count }}</div></td><td class="r k"><span class="lb">In the books </span><div>{{ row.value.text }}</div></td><td class="r k"><span class="lb">To send </span><div>{% if row.to_send %}<span class="q">{{ row.to_send }}</span>{% else %}{{ row.value.dzd_text|default:"Not recorded" }}{% if row.value.dzd_missing %}<span class="t2">{{ row.value.dzd_missing }} without a stored amount</span>{% endif %}{% endif %}</div></td></tr>
 {% empty %}<tr><td colspan="6">Nothing is outstanding in this scope.</td></tr>{% endfor %}</tbody></table></div></div></div></div></details>
 {% if definitions %}<details class="more"><summary>What each figure counts<span class="q">{{ definitions|length }} figures</span></summary><div class="in-more"><div class="fin-inner"><div class="card"><div class="box"><table class="stackable"><thead><tr><th scope="col">Figure</th><th scope="col">It counts</th><th scope="col">It leaves out</th><th scope="col">Dated by</th></tr></thead><tbody>
 {% for row in definitions %}<tr><td><b>{{ row.label }}</b></td><td><span class="lb">It counts </span><div>{{ row.definition }}</div></td><td><span class="lb">It leaves out </span><div>{{ row.exclusion }}</div></td><td><span class="lb">Dated by </span><div>{{ row.time_basis }}</div></td></tr>
 {% endfor %}</tbody></table></div></div></div></div></details>{% endif %}
+<details class="more"><summary>What this page cannot prove</summary><div class="in-more"><ul class="fin-dots">{% for limitation in snapshot.limitations %}<li>{{ limitation }}</li>{% endfor %}</ul></div></details>
 <details class="more"><summary>How this page is made</summary><div class="in-more"><dl class="facts">
 <div><dt>Read at</dt><dd>{{ read_at|clock }}, all figures in one moment</dd></div>
 <div><dt>Reporting days</dt><dd>{{ snapshot.timezone }}</dd></div>
@@ -67,7 +68,7 @@ Nothing here moves money.
 <div><dt>Old records</dt><dd>Records from before TEST and LIVE were marked belong to neither. They are kept apart on purpose, and no count is given for them. <a class="link" href="{{ legacy_url }}">Open the old records</a></dd></div>
 </dl><p class="help">Limits, as the system states them</p>
 <ul class="fin-dots">{% for line in snapshot.as_recorded %}<li>{{ line }}</li>{% endfor %}</ul></div></details>
-</div></div>
+</div></div></section>
 </div>
 {% endif %}
 {% endblock %}

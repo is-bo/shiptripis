@@ -462,7 +462,7 @@ def _dzd_text(row):
 # The rows of a payout list
 # ---------------------------------------------------------------------------
 
-#: Rows under one heading; the rest are behind "Behind a figure".
+#: Rows under one heading; the rest are on "Line by line".
 LIST_LIMIT = 50
 
 #: What a list takes from the control plane's payout query. No name is in it.
@@ -1370,12 +1370,27 @@ def build_exceptions(snapshot, params, scope, *, user):
     }
 
 
-#: The figures the Accounting page shows beside the ones its checks read.
-BOOKS_METRICS = tuple(f"liability_{bucket}" for bucket in words.LIABILITY_ORDER)
+#: The Accounting page's figures: ``(metric, picture, name, what it is)``. Money that moved in
+#: the period and money as it stands now are two lists, because they are never one sum.
+BOOKS_PERIOD = (
+    ("gross_funded", "card", "Paid by senders", "Before refunds"),
+    ("refunds_finalized", "refund", "Returned to senders", "Refunds that finished"),
+    ("payouts_settled", "wallet", "Paid to travelers", "Payouts confirmed as paid"),
+    ("recognized_revenue", "chart", "Earned by Wassla", "Our share of finished deliveries"),
+)
+BOOKS_NOW = (
+    ("traveler_outstanding", "wallet", "Owed to travelers", "Not paid out yet"),
+    ("refunds_outstanding", "refund", "Still to return to senders", "Refunds asked for or on their way"),
+    ("pending_earnings", "chart", "Not yet earned by Wassla", "Our share of deliveries still open"),
+)
+BOOKS_METRICS = (
+    *(key for key, *_ in (*BOOKS_PERIOD, *BOOKS_NOW)),
+    *(f"liability_{bucket}" for bucket in words.LIABILITY_ORDER),
+)
 
 
 def build_reconciliation(snapshot, params, scope):
-    """H5.1's audit surface, intact.
+    """H5.1's audit surface, intact, behind the few figures people come for.
 
     Nothing was weakened to move it here. Every comparison, every difference,
     every mismatched-row count, ledger conservation, the data issues, the
@@ -1444,8 +1459,21 @@ def build_reconciliation(snapshot, params, scope):
             "tone": "bad" if bucket == "inconsistent" else "",
         }
         for bucket in words.LIABILITY_ORDER
-        if f"liability_{bucket}" in metrics
+        if metrics[f"liability_{bucket}"]["count"]
     ]
+
+    def figures(specs):
+        return [
+            {
+                "picture": picture,
+                "label": label,
+                "text": says,
+                "end": value(metrics[key], key)["text"],
+                "url": f"{_url('finance-rows')}?{_link(params, cohort='', page='')}&metric={key}",
+            }
+            for key, picture, label, says in specs
+        ]
+
     split = [
         {
             "rail": words.RAILS.get(row["rail"]) or words.humanise(row["rail"]),
@@ -1469,6 +1497,8 @@ def build_reconciliation(snapshot, params, scope):
             "tone": tone,
             "summary": summary,
         },
+        "period_figures": figures(BOOKS_PERIOD),
+        "now_figures": figures(BOOKS_NOW),
         "comparisons": comparisons,
         "disagreeing": sum(not row["agrees"] for row in comparisons),
         "outstanding": value(metrics["traveler_outstanding"], "traveler_outstanding"),

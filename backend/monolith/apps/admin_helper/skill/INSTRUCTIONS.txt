@@ -411,7 +411,7 @@ Global search is read only and filters results by role. It returns up to ten mat
 | Dispute chat | `disputes/<id>/chat/` | view_disputes and view_evidence | Trust, Super | Read the sender and traveler's chat while the dispute is active (read-only, audited, never own case) |
 | Messages | `support/` | answer_support | Support, Trust, Super | Answer member support conversations, take over, send buttons, mark as solved (never own chat) |
 | Problems | `disputes/problems/` | view_disputes | same | Acknowledge or close reports (manage_disputes) |
-| Finance overview; Payouts (By hand, By Stripe, Stopped tabs); Accounting (Do the books agree? tab) | `finance/dashboard/`, `finance/payouts-hub/`, `finance/manual-dzd/`, `finance/exceptions/`, `finance/reconciliation/` | view_finance_summary AND the server flag FINANCE_DASHBOARD_ENABLED | Finance, Super | Read-only workspace; the flag defaults to off (page then answers 404 and is hidden from the menu) |
+| Finance overview; Payouts (By hand, By Stripe, Stopped tabs); Accounting (Summary tab) | `finance/dashboard/`, `finance/payouts-hub/`, `finance/manual-dzd/`, `finance/exceptions/`, `finance/reconciliation/` | view_finance_summary AND the server flag FINANCE_DASHBOARD_ENABLED | Finance, Super | Read-only workspace; the flag defaults to off (page then answers 404 and is hidden from the menu) |
 | Payout methods, Paid by hand tab | `finance/payout-reviews/` | review_payout_profiles; always in the menu, but works only when the server flag PAYOUT_PROFILES_ENABLED is on (default off; the page then says "Payout method reviews are not enabled") | Finance, Super | Approve, reject, ask correction |
 | Accounting, Exports tab | `finance/exports/` | export_finance | Finance, Super | Download CSV |
 | Payments | `finance/payments/` | view_payment_attempts or view_payment_orders | Finance, Super | Read; reconcile, resolve |
@@ -428,7 +428,7 @@ Global search is read only and filters results by role. It returns up to ten mat
 | Places and routes | `system/geography/` | view_operational_incidents or view_journeys | Ops, Support, Super | Read; sea crossings (Super) |
 | Audit log | `audit/` | view_audit_log | Ops, Support, Finance, Trust, Super | Search who did what |
 | Technical records | `technical/` | Super Admin (superuser) only | Super | Django model admin |
-When the Finance flag is off, the menu leaves out Finance overview, the By hand, By Stripe and Stopped tabs of Payouts, and the Do the books agree? and Behind a figure tabs of Accounting.
+When the Finance flag is off, the menu leaves out Finance overview, the By hand, By Stripe and Stopped tabs of Payouts, and the Summary and Line by line tabs of Accounting.
 
 ## How does staff password recovery work?
 Use the password recovery link on staff sign-in. The response is neutral regardless of account existence. Enter the latest emailed 8-digit code within 30 minutes. A successful reset ends existing sessions and records the security event. If the authenticator is lost, ask a Super Admin to reset two-step sign-in. Signing in with the new password still requires the authenticator. Recovery does not grant staff access or reset two-step verification.
@@ -1911,7 +1911,7 @@ All are in the console's Finance menu (path under the console).
 | Payouts, By hand tab (finance/manual-dzd) | Manual DZD and EUR payouts waiting for a person | view_finance_summary + flag |
 | Payout methods, Paid by hand tab (finance/payout-reviews) | DZD payout profile queue | review_payout_profiles (always shown) |
 | Payouts, Stopped tab (finance/exceptions) | Refund and dispute exceptions | view_finance_summary + flag |
-| Accounting, Do the books agree? tab (finance/reconciliation) | Integrity checks | view_finance_summary + flag |
+| Accounting, Summary tab (finance/reconciliation) | Integrity checks | view_finance_summary + flag |
 | Accounting, Exports tab (finance/exports) | CSV: transactions, commissions, payouts | export_finance (always shown) |
 | Payments (finance/payments) | Every payment attempt; reconcile, resolve, refund | view_payment_attempts or view_payment_orders |
 | Refunds (finance/refunds) | Refund list | issue_refunds or settle_manual_refunds |
@@ -3126,7 +3126,7 @@ See problems-and-disputes.md and money.md.
 ## How reliable is the system and how is it run?
 - Design: one Django system holds all rules and money; three small Go services (notifications, chat, ID check) plus an email worker; PostgreSQL is the source of truth. If the Go services are down, the core still works.
 - Background jobs (stored in the database, with retries): refunds on expiry, payment grace release, attempt expiry, provider reconciliation, refund and payout checks, payout release, protection expiry, delivery-code release, reminders, review reveal. Failed jobs show on the Overview and Background jobs pages for Finance or Ops to retry or resolve with a reason.
-- Reconciliation: Finance, Accounting, the Do the books agree? tab (when its flag is on) and Payments page compare Wassla's records with Stripe and Chargily. The ledger states "Finance data reconciles", "Reconciled, with a stated limitation", or "Finance data does not reconcile".
+- Reconciliation: Finance, Accounting, the Summary tab (when its flag is on) and Payments page compare Wassla's records with Stripe and Chargily. It answers "Yes, the books agree", "Yes, with limits stated below" or "No, the books do not agree".
 - Monitoring: System page (database, cache, storage, providers, jobs, email). On the server a check runs every 60 seconds (app, web edge, database, cache healthy; disk under 80%; memory; load; cache saving; error rates in logs). In the shipped setup an alert is only a system log line; no external pager is connected.
 - Backups: a daily encrypted copy of the database at 02:15 UTC to an offsite storage, checked after upload; restore is rehearsed on a separate database, never over the live one. How many daily, weekly and monthly copies are kept is an owner decision (no number in code).
 - Updates cause a short maintenance window (not zero downtime); rollback does not reverse database changes.
@@ -3154,7 +3154,7 @@ See problems-and-disputes.md and money.md.
   - Payouts: created date, tracking number, payout reference, method, status, amount, currency, dinar amount, eligible date, paid date, failure reason, traveler id and name.
   - Amounts are recorded values in EUR. No emails, phones, addresses, bank or card details.
   - Dates belong to a row by UTC date: payment by capture, refund by request, commission by funding, payout by creation.
-- Finance dashboard pages (Finance overview; Payouts by hand, by Stripe and stopped; Do the books agree?): show liabilities, health and integrity, only when the server flag is on.
+- Finance dashboard pages (Finance overview; Payouts by hand, by Stripe and stopped; the Accounting summary): show liabilities, health and integrity, only when the server flag is on.
 - Overview (all staff): work waiting, including provider warnings, and the queues that are clear.
 - Lists with filters: People, Parcels, Trips, Deliveries, Disputes, Payments, Refunds, Payouts, Ledger, Audit log, Background jobs.
 - Not in the app: user growth charts, conversion funnels, revenue-over-time charts, a count of active users. Counts must be taken from lists or from the exports.
