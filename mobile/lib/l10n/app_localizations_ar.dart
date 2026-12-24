@@ -1748,6 +1748,30 @@ class LAr extends L {
   String get ratingTagsLabel => 'ما الذي لفت انتباهك؟';
 
   @override
+  String get ratingTagCommunication => 'تواصل جيد';
+
+  @override
+  String get ratingTagPunctual => 'في الموعد';
+
+  @override
+  String get ratingTagCarefulHandling => 'عناية بالطرد';
+
+  @override
+  String get ratingTagClearInstructions => 'تعليمات واضحة';
+
+  @override
+  String get ratingTagFriendly => 'تعامل ودود';
+
+  @override
+  String get ratingTagLate => 'تأخير';
+
+  @override
+  String get ratingTagPoorCommunication => 'تواصل ضعيف';
+
+  @override
+  String get ratingTagDamaged => 'طرد متضرر';
+
+  @override
   String get ratingCommentLabel => 'أي شيء آخر؟ (اختياري)';
 
   @override
@@ -2641,6 +2665,10 @@ class LAr extends L {
 
   @override
   String get requestReviewTitle => 'هل هذا صحيح؟';
+
+  @override
+  String get requestConfirmEmailFirst =>
+      'أكّد بريدك الإلكتروني قبل نشر هذا الطرد. يمكنك فعل ذلك الآن ثم المتابعة هنا.';
 
   @override
   String get requestDraftKept => 'احتفظنا بما أدخلته في المرة السابقة.';

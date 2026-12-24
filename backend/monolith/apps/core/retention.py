@@ -3,7 +3,8 @@
 A ticket nobody reviewed expires 90 days after its departure. Parcel photos and
 proofs that were uploaded but never posted go after a short grace period. A case
 hold always takes precedence. Delivery evidence uses the active policy after the
-last linked case closes. Failed deletes remain retryable.
+last linked case closes. Failed deletes remain retryable. Mailed codes and staff
+sessions go a day after they expire.
 """
 
 from __future__ import annotations
@@ -12,11 +13,13 @@ import logging
 from datetime import timedelta
 
 from django.conf import settings
+from django.contrib.sessions.models import Session
 from django.core.cache import cache
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
+from apps.accounts.models import EmailChallenge, EmailVerificationCode, PasswordResetCode
 from apps.core.business_settings import NoActiveBusinessSettings
 from apps.core.case_retention import (
     CLOSED_PARCELS,
@@ -355,3 +358,15 @@ def purge_case_data(*, now=None, limit=100):
             run()
         except Exception:
             logger.exception("retention.purge_failed class=%s", name)
+
+
+def purge_expired_access(*, now=None) -> None:
+    """Delete mailed codes and staff sessions a day after they expire.
+
+    The latest code of an account decides which one is valid, so the day keeps
+    an older code from becoming the latest while it could still be alive.
+    """
+    cutoff = (now or timezone.now()) - timedelta(days=1)
+    for model in (PasswordResetCode, EmailVerificationCode, EmailChallenge):
+        model.objects.filter(expires_at__lt=cutoff).delete()
+    Session.objects.filter(expire_date__lt=cutoff).delete()

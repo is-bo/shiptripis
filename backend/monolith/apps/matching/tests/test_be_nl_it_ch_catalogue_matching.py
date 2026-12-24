@@ -34,6 +34,7 @@ TOWNS = {
     "amsterdam": "2759794",
     "rome": "3169070",
     "milan": "3173435",
+    "bergamo": "3182164",
     "zurich": "2657896",
     "geneva": "2660646",
     "london": "2643743",
@@ -44,10 +45,11 @@ TOWNS = {
 #: The airports the routes use, by IATA code, with the town each serves.
 SERVED = {
     "BRU": "brussels",
-    "CRL": "charleroi",
+    "CRL": "brussels",
     "AMS": "amsterdam",
     "FCO": "rome",
     "MXP": "milan",
+    "BGY": "milan",
     "ZRH": "zurich",
     "GVA": "geneva",
     "LHR": "london",
@@ -80,7 +82,7 @@ class BeNlItChRoutesOnTheRealCatalogue(SeaWorld, TestCase):
             for code in SERVED
         }
 
-    def match(self, journey, origin, destination):
+    def match(self, journey, origin, destination, *, alternatives=False):
         legs = list(journey.legs.order_by("position"))
         parcel = self.request(
             self.sender,
@@ -90,7 +92,10 @@ class BeNlItChRoutesOnTheRealCatalogue(SeaWorld, TestCase):
             deliver_by=legs[-1].arrive_at + timedelta(days=1),
         )
         return evaluate_candidate(
-            delivery_request=parcel, journey=journey, policy=self.policy
+            delivery_request=parcel,
+            journey=journey,
+            policy=self.policy,
+            alternatives=alternatives,
         ).compatibility
 
     def test_every_route_airport_serves_its_city(self):
@@ -119,7 +124,8 @@ class BeNlItChRoutesOnTheRealCatalogue(SeaWorld, TestCase):
             ("TUN", "FCO", "tunis", "rome"),
             ("MXP", "BRU", "milan", "brussels"),
             ("GVA", "LHR", "geneva", "london"),
-            ("CMN", "CRL", "casablanca", "charleroi"),
+            ("CMN", "CRL", "casablanca", "brussels"),
+            ("BGY", "CMN", "milan", "casablanca"),
         )
         for origin, destination, start, end in routes:
             with self.subTest(flight=f"{origin}->{destination}"):
@@ -130,13 +136,25 @@ class BeNlItChRoutesOnTheRealCatalogue(SeaWorld, TestCase):
                 assert result.compatible, result.rejection_codes
                 assert result.matched_distance_meters > 0
 
-    def test_a_flight_into_charleroi_does_not_match_a_parcel_for_brussels(self):
-        # Charleroi airport serves Charleroi; Brussels parcels need BRU.
-        journey = self.make_journey(
-            self.traveler, [(FLIGHT, self.airport["CMN"], self.airport["CRL"])]
-        )
-        result = self.match(journey, self.town["casablanca"], self.town["brussels"])
-        assert result.rejection_codes == ("delivery_stop_on_route",)
+    def test_the_town_beside_a_low_cost_airport_is_partial_until_the_trip_drives_there(self):
+        for start, code, town in (("CMN", "CRL", "charleroi"), ("TUN", "BGY", "bergamo")):
+            with self.subTest(airport=code):
+                flight = (FLIGHT, self.airport[start], self.airport[code])
+                journey = self.make_journey(self.traveler, [flight])
+                origin = self.town[SERVED[start]]
+                result = self.match(journey, origin, self.town[town])
+                assert result.rejection_codes == ("delivery_stop_on_route",)
+                partial = self.match(journey, origin, self.town[town], alternatives=True)
+                assert not partial.compatible
+                assert partial.delivery_position is not None
+
+                journey = self.make_journey(
+                    self.traveler,
+                    [flight, (DRIVE, self.airport[code], self.town[town])],
+                    road_distance=10_000,
+                )
+                result = self.match(journey, origin, self.town[town])
+                assert result.compatible, result.rejection_codes
 
     def test_a_drive_then_a_flight_carries_amsterdam_to_casablanca(self):
         journey = self.make_journey(

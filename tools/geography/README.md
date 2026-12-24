@@ -13,9 +13,9 @@ The raw upstream sources are not in the repository and a full rebuild would pull
 unreviewed upstream changes. The release manifest is therefore refreshed from
 the shipped one with `--patch-manifest <shipped.json.gz> --output <new.json.gz>
 --gzip`: it drops the derived served mappings, applies the two reviewed files
-below, derives the served mappings again, records both files' SHA-256 in
-`sources`, and runs the same validation. Running it on its own output changes
-nothing.
+below and the served-city overrides of `new_countries_2026.json`, derives the
+served mappings again, records the files' SHA-256 in `sources`, and runs the
+same validation. Running it on its own output changes nothing.
 
 The importer is transactional and idempotent. `(source, source_id)` is the
 natural identity; renames update the existing row and preserve its internal
@@ -230,9 +230,10 @@ Four more GeoNames countries, built by the same patch command and rules:
   them), the twelve Dutch provinces (GeoNames admin1 codes crosswalked), Italy's twenty regions
   (crosswalked from GeoNames' 01 to 20) and the twenty-six cantons. The Netherlands' Caribbean parts
   (AW, CW, SX, BQ) are not included.
-- **Airports:** 57 in, none left out. Overrides make BRU serve Brussels, MXP and LIN Milan, BGY
-  Bergamo, TRN Turin, VBS Brescia, TRS Trieste, VRN Verona, AOI Ancona, CRV Crotone and LUG Lugano.
-  CRL serves Charleroi, the town it is in.
+- **Airports:** 57 in, none left out. Overrides make BRU and CRL serve Brussels, MXP, LIN and
+  BGY Milan, TRN Turin, VBS Brescia, TRS Trieste, VRN Verona, AOI Ancona, CRV Crotone and LUG Lugano.
+  An airport serves one city: a parcel for the town of Charleroi or Bergamo is a partial match for a
+  flight there, or a full one when the trip adds the drive into the town.
 - **Names:** every region in Arabic from CLDR (prefixes removed, a few corrected), 229 towns in
   Arabic and 96 French exonyms written by hand and checked against GeoNames' Arabic alternates
   (dr5hn could not be fetched), English names for eight towns GeoNames spells locally, and all 56

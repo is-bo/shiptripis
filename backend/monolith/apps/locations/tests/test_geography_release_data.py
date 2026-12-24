@@ -40,7 +40,7 @@ from apps.routing.geometry import GeoPoint, haversine_meters
 #: and that has to be a deliberate reviewed change with this constant updated in
 #: the same commit, not a quiet one that lands on a phone.
 REVIEWED_MANIFEST_SHA256 = (
-    "273115daa5171d4b24a228cc8923c3312516d11c587fe854d1ae794f0760bbe6"
+    "f9da95e2666fdd2cda5ae47d60aee60b1e229838ae31cdab045bef14a073801b"
 )
 
 #: The Phase 8B/8C reviewed coverage, per `docs/GEOGRAPHY_CATALOGUE.md`.
@@ -182,11 +182,11 @@ class BundledManifestTests(TestCase):
             "JFK": "5128581", "LGA": "5128581",  # New York City
             "IAD": "4140963", "DFW": "4684888",  # Washington, Dallas
             "CMN": "2553604", "TUN": "2464470",  # Casablanca, Tunis
-            "BRU": "2800866", "CRL": "2800481",  # Brussels, Charleroi
+            "BRU": "2800866", "CRL": "2800866",  # Brussels
             "AMS": "2759794", "RTM": "2747891",  # Amsterdam, Rotterdam
             "FCO": "3169070", "CIA": "3169070",  # Rome
-            "MXP": "3173435", "LIN": "3173435",  # Milan
-            "BGY": "3182164", "NAP": "3172394",  # Bergamo, Naples
+            "MXP": "3173435", "LIN": "3173435", "BGY": "3173435",  # Milan
+            "NAP": "3172394",  # Naples
             "ZRH": "2657896", "GVA": "2660646",  # Zurich, Geneva
         }
         airports = {

@@ -15,6 +15,7 @@ from uuid import uuid4
 import pytest
 from botocore.exceptions import ClientError
 
+from django.contrib.sessions.models import Session
 from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -22,7 +23,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.accounts.deletion import delete_account
-from apps.accounts.models import User
+from apps.accounts.models import EmailChallenge, EmailVerificationCode, PasswordResetCode, User
 from apps.admin_panel.tests.two_step_helpers import staff_login
 from apps.core.models import RetentionHold
 from apps.core.retention import MEDIA_BACKLOG_KEY, MEDIA_RETENTION_DAYS, purge_expired_media
@@ -649,3 +650,32 @@ class ConsoleDeletedKycTests(TestCase):
                 ),
                 body,
             )
+
+
+class ExpiredAccessPurgeTests(TestCase):
+    """The hourly pass deletes codes and staff sessions a day after they expire."""
+
+    def test_only_what_expired_more_than_a_day_ago_goes(self):
+        user = _user("expired-access@example.com")
+        now = timezone.now()
+        old, recent, live = (
+            now - timedelta(hours=25), now - timedelta(hours=23), now + timedelta(hours=1)
+        )
+        for expires_at in (old, recent, live):
+            for model in (PasswordResetCode, EmailVerificationCode):
+                model.objects.create(user=user, code_hash="x", expires_at=expires_at)
+            Session.objects.create(
+                session_key=uuid4().hex, session_data="", expire_date=expires_at
+            )
+        for purpose, expires_at in (("reset", old), ("login", live)):
+            EmailChallenge.objects.create(
+                user=user, purpose=purpose, code_hash="x", sent_at=old, expires_at=expires_at
+            )
+
+        with patch.object(jobs, "_media_purge_last_run", None):
+            jobs._purge_expired_media()
+
+        for model in (PasswordResetCode, EmailVerificationCode):
+            assert set(model.objects.values_list("expires_at", flat=True)) == {recent, live}
+        assert set(Session.objects.values_list("expire_date", flat=True)) == {recent, live}
+        assert list(EmailChallenge.objects.values_list("purpose", flat=True)) == ["login"]

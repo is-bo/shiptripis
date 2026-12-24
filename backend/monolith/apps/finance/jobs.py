@@ -1369,6 +1369,12 @@ def _purge_expired_media() -> None:
     except Exception:
         logger.exception("finance.case_retention_purge_failed")
     try:
+        from apps.core.retention import purge_expired_access
+
+        purge_expired_access()
+    except Exception:  # noqa: BLE001 - the purge must never stop the job loop
+        logger.exception("finance.expired_access_purge_failed")
+    try:
         expire_unpaid_requests()
     except Exception:  # noqa: BLE001 - the pass must never stop the job loop
         logger.exception("finance.unpaid_request_expiry_failed")

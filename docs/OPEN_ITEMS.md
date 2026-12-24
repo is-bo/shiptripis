@@ -63,8 +63,7 @@ The live server runs release `20269959` (#221). Follow the [deployment runbook](
   kept. Today an account is deleted only when nothing is open on it.
 - May staff open a dispute? Must different people check, approve and send a payout once the team is larger?
 - Sea legs are built and off. The legal position and the crossings were not checked.
-- Should Charleroi and Bergamo airports also count as Brussels and Milan? Should a drive into Switzerland show a
-  customs warning?
+- Should a drive into Switzerland show a customs warning?
 - Stripe usually lets a platform hold money for 90 days. Decide whether staff need an alert before that.
 - Tables and columns the product no longer needs, dropped only with his approval (some are still read, so remove the
   readers first): `JourneyLeg.capacity_volume_l`, `accepts_pickup` and `accepts_dropoff` on a stop, `Journey.price_per_kg_eur_cents` and `min_price_eur_cents`, `JourneyPriceChange`,
@@ -85,16 +84,12 @@ The live server runs release `20269959` (#221). Follow the [deployment runbook](
 - `payment_required`, `payment_processing` and `payment_succeeded` emails exist but nothing sends them.
 
 **App**
-- Rating tags show in English in every language.
 - Alerts are not sent again after a sender edits a parcel. An alert looks for its parcel in the eight newest pages
   and says "no longer open" beyond them.
-- A sender learns that their email must be confirmed only when they submit the form.
-- The schedule screen lets a traveler edit a leg that has left; the server refuses it.
 - On a tablet, screens stretch to the full width.
 - The `timezone` package knows the years up to 2037.
 
 **Server**
-- Expired email and reset codes and expired staff sessions are not deleted.
 - An event sent while a Go service reconnects to Redis reaches the phone at its next refresh, not live.
 - An email is retried for about 20 minutes, then waits for staff.
 - In the stress test, answers slow down at around 1,000 people tapping in the same minute; nothing fails. The next step

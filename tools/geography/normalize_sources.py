@@ -2630,6 +2630,39 @@ def supplement_coordinates(args: argparse.Namespace) -> dict[str, Any]:
     return manifest
 
 
+def apply_served_overrides(manifest: dict[str, Any], reviewed_path: Path) -> None:
+    """Give GeoNames-country airports the served city the reviewed file names.
+
+    Those airports keep their served town on their own row, decided when the
+    country was added, so a later override would otherwise need the raw sources.
+    """
+
+    overrides = json.loads(reviewed_path.read_text(encoding="utf-8"))[
+        "airport_served_overrides"
+    ]
+    towns = {
+        row["source_id"]: row
+        for row in manifest["places"]
+        if row["source"] == GEONAMES_SOURCE
+    }
+    for airport in manifest["places"]:
+        metadata = airport.get("metadata", {})
+        if airport["source_id"] not in overrides or "served_locality_source_id" not in metadata:
+            continue
+        town = towns[overrides[airport["source_id"]][0]]
+        metadata["served_locality_source_id"] = town["source_id"]
+        metadata["served_basis"] = "reviewed_source_context_override"
+        metadata["served_distance_km"] = round(
+            _haversine_km(
+                *(float(row[axis]) for row in (airport, town) for axis in ("latitude", "longitude"))
+            ),
+            1,
+        )
+    for source in manifest["sources"]:
+        if source.get("file") == reviewed_path.name:
+            source["sha256"] = _sha256(reviewed_path)
+
+
 def patch_manifest(args: argparse.Namespace) -> dict[str, Any]:
     """Apply the reviewed files to an already-normalized manifest.
 
@@ -2666,6 +2699,7 @@ def patch_manifest(args: argparse.Namespace) -> dict[str, Any]:
         REVIEWED_PLACE_NAMES_PATH,
         (NEW_COUNTRY_NAMES_PATH,),
     )
+    apply_served_overrides(manifest, NEW_COUNTRIES_PATH)
     derive_airport_mappings(manifest)
     manifest["generated_at"] = date.today().isoformat()
     validate_manifest(manifest)
