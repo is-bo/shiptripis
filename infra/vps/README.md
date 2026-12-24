@@ -237,7 +237,7 @@ too, and is implied after an unfinished deploy. Use the first flag only after re
 current database schema. If incompatible, keep writes stopped and use the reviewed
 recovery plan; do not restore over the live database. Release state records current,
 previous and unfinished-deploy source/target. A failed deploy blocks ordinary start
-and another deploy; explicit reviewed rollback recovers its source release. It
+and a deploy without `--maintenance`; explicit reviewed rollback recovers its source release. It
 does not guess an older version. Automatic rollback after partially applied
 migrations is intentionally absent. Never hand-edit state to bypass this guard.
 
