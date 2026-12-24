@@ -873,14 +873,14 @@ void main() {
         created: _journeyJson(autoPublish: true),
       );
       backend.handle('POST', '/api/journeys/7/auto-publish', (request) {
-        final enabled = (request.body! as Map)['enabled'] == true;
+        final enabled = (request.body as Map)['enabled'] == true;
         final answer = FakeResponse(200, _journeyJson(autoPublish: enabled));
         backend.on('GET', '/api/journeys/7', answer);
         return answer;
       });
       await _saveJourney(tester, backend);
       final l = L.of(tester.element(find.byType(JourneyCreateScreen)));
-      final created = backend.lastTo('POST', '/api/journeys')!.body! as Map;
+      final created = backend.lastTo('POST', '/api/journeys')!.body as Map;
       expect(created['auto_publish'], isTrue);
 
       final choice = find.byKey(const ValueKey('trip-auto-publish'));
@@ -1671,7 +1671,10 @@ List<UxMatrixScreen> uxDiscoveryProblemsMatrixScreens() => [
       );
       await _saveJourney(tester, backend, locale: locale, device: device);
     },
-    primary: (_, _, _) => find.byKey(const ValueKey('trip-auto-publish')),
+    primary: (_, _, _) => find.descendant(
+      of: find.byKey(const ValueKey('trip-auto-publish')),
+      matching: find.byType(Switch),
+    ),
   ),
   UxMatrixScreen(
     name: 'Help sheet',
