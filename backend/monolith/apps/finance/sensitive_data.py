@@ -200,3 +200,13 @@ def manual_eur_account_fingerprint(bank_country: str, iban: str) -> str:
     return hmac.new(
         key, json.dumps(parts, separators=(",", ":")).encode(), hashlib.sha256
     ).hexdigest()
+
+
+@sensitive_variables()
+def banned_email_fingerprint(email: str) -> str:
+    """Keyed HMAC of a banned deleted member's normalized email."""
+
+    _, _, key = key_configuration()
+    derived = hmac.new(key, b"banned-email-v1", hashlib.sha256).digest()
+    normalized = (email or "").strip().lower()
+    return hmac.new(derived, normalized.encode("utf-8"), hashlib.sha256).hexdigest()

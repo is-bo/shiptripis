@@ -21,7 +21,7 @@ from rest_framework.throttling import AnonRateThrottle, ScopedRateThrottle
 from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.accounts.models import UserBlock
-from apps.accounts.permissions import TermsAcceptedToWrite
+from apps.accounts.permissions import AccountNotLeavingToWrite, TermsAcceptedToWrite
 from apps.core.throttles import GuestRateThrottle
 from apps.discovery import urls as discovery_urls
 from apps.discovery import views
@@ -239,11 +239,12 @@ class GuestMemberEndpointTests(DiscoveryWorld, TestCase):
             self.assertEqual(view.throttle_scope, "matching_discovery", view.__name__)
         for view in member:
             # Showing interest starts something new, so it also needs the Terms (A1).
-            expected = (
-                (IsAuthenticated, TermsAcceptedToWrite)
-                if view is views.InterestView
-                else (IsAuthenticated,)
-            )
+            # A member who is leaving starts nothing new.
+            expected = {
+                views.InterestView: (IsAuthenticated, AccountNotLeavingToWrite, TermsAcceptedToWrite),
+                views.OwnProfileView: (IsAuthenticated, AccountNotLeavingToWrite),
+                views.AlertsView: (IsAuthenticated, AccountNotLeavingToWrite),
+            }.get(view, (IsAuthenticated,))
             self.assertEqual(view.permission_classes, expected, view.__name__)
             self.assertEqual(view.throttle_scope, "matching_discovery", view.__name__)
 

@@ -415,7 +415,7 @@ Jobs are durable rows in the database (status `pending`, `running`, `succeeded`,
 - Settings profiles in code: `prod` (strict, refuses unsafe values), `dev`, `test_local`. A mock payment provider is for tests only and forbidden in production.
 - Deploys use a full reviewed Git SHA as release id and image tag; the previous image is kept for rollback. Nothing merges to `main` or deploys without the owner's approval.
 - Whether a production server is live today is not stated in the repository files. The infra README says the folder "does not provision, deploy, change DNS or activate providers". So never say the app is live; say the files describe the planned setup and the owner knows the current state.
-- Updates have a short maintenance window (not zero downtime), and rolling back an image does not undo database changes.
+- Updates normally keep the site answering (a stand-in application container serves during the switch); the rare one that needs the site stopped answers 503 with a page or the code `maintenance`. Rolling back an image does not undo database changes.
 <!-- src: infra/vps/README.md, compose.yml, Caddyfile, launcher.py, stack.env.example, config/settings/*.py -->
 ## Not covered here
 - Whether production is live, the real domain, hosting costs, backup retention numbers and recovery targets (owner decisions, not in the repository).

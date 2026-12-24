@@ -131,6 +131,11 @@
 	# Django REST, admin, and static files.
 	reverse_proxy 127.0.0.1:8000 {
 		header_up X-Forwarded-Proto {http.request.header.X-Forwarded-Proto}
+		# Gunicorn closes an unused connection after 2 s. One it closes just as a
+		# request goes out on it is a 502, so this side drops it first.
+		transport http {
+			keepalive 1s
+		}
 	}
 
 	# An error answered here (Django down: 502) never reaches Django, which

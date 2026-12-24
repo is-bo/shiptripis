@@ -34,7 +34,7 @@ from rest_framework.throttling import ScopedRateThrottle, UserRateThrottle
 from rest_framework.views import APIView
 
 from apps.accounts.blocks import not_blocked_with
-from apps.accounts.permissions import TermsAcceptedToWrite
+from apps.accounts.permissions import AccountNotLeavingToWrite, TermsAcceptedToWrite
 from apps.core.pagination import paginated_array_response
 from apps.core.prepared import attach_children, prepared_read
 from apps.core.storage import (
@@ -203,7 +203,7 @@ def _journey_or_404(pk: int, viewer, *, include_open: bool = False) -> Journey:
 class JourneyListCreateView(APIView):
     """List the caller's journeys or create a new nested-leg draft."""
 
-    permission_classes = (IsAuthenticated, TermsAcceptedToWrite)
+    permission_classes = (IsAuthenticated, AccountNotLeavingToWrite, TermsAcceptedToWrite)
     throttle_scope = "journey_routes"
 
     def get_throttles(self):
@@ -252,7 +252,7 @@ class JourneyListCreateView(APIView):
 
 
 class JourneyDetailView(APIView):
-    permission_classes = (IsAuthenticated,)
+    permission_classes = (IsAuthenticated, AccountNotLeavingToWrite)
 
     def get(self, request: Request, pk: int) -> Response:
         # Draft and verification details belong to their traveler. Active
@@ -350,7 +350,7 @@ class JourneyDetailView(APIView):
 
 
 class JourneyPublishView(APIView):
-    permission_classes = (IsAuthenticated, TermsAcceptedToWrite)
+    permission_classes = (IsAuthenticated, AccountNotLeavingToWrite, TermsAcceptedToWrite)
 
     def post(self, request: Request, pk: int) -> Response:
         journey = get_object_or_404(Journey, pk=pk)
@@ -428,6 +428,7 @@ class JourneyPauseView(_JourneyPauseView):
 
 
 class JourneyResumeView(_JourneyPauseView):
+    permission_classes = (IsAuthenticated, AccountNotLeavingToWrite)
     action = staticmethod(resume_own_journey)
 
 
@@ -440,7 +441,7 @@ class JourneyLegProofCreateView(APIView):
     which is exactly what the Phase 8F-A device QA found.
     """
 
-    permission_classes = (IsAuthenticated,)
+    permission_classes = (IsAuthenticated, AccountNotLeavingToWrite)
     parser_classes = (MultiPartParser,)
     throttle_classes = (ScopedRateThrottle,)
     throttle_scope = "media_upload"

@@ -383,7 +383,7 @@ def request_like(base: DeliveryRequest, **fields) -> DeliveryRequest:
 
     copied = {name: getattr(base, name) for name in REQUEST_COPIED_FIELDS}
     return DeliveryRequest.objects.create(
-        sender=base.sender, kind=ParcelRequest.Kind.DELIVERY, **{**copied, **fields}
+        kind=ParcelRequest.Kind.DELIVERY, **{"sender": base.sender, **copied, **fields}
     )
 
 

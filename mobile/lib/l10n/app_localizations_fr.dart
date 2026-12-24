@@ -193,6 +193,13 @@ class LFr extends L {
       'Ce n’est pas de votre faute. Réessayez dans un instant.';
 
   @override
+  String get stateMaintenanceTitle => 'Wassla est en cours de mise à jour';
+
+  @override
+  String get stateMaintenanceBody =>
+      'Nous serons de retour dans quelques minutes. Rien n’a été perdu : réessayez sous peu.';
+
+  @override
   String get stateNotFoundTitle => 'Introuvable';
 
   @override
@@ -6476,19 +6483,39 @@ class LFr extends L {
 
   @override
   String get deleteAccountKeptBody =>
-      'Les données dont les autres membres et la loi ont besoin restent, sans vos coordonnées : livraisons passées, paiements, versements, décisions de vérification d’identité, avis, litiges et messages.';
+      'Les données dont les autres membres et la loi ont besoin restent, sans vos coordonnées : livraisons passées, paiements, versements, décisions de vérification d’identité, avis, litiges et messages. Si vous avez déjà payé ou été payé, votre nom reste verrouillé avec ces données de paiement pendant dix ans.';
 
   @override
-  String get deleteAccountBlockedTitle => 'Terminez d’abord ceci';
+  String get deleteAccountBeingDeletedTitle =>
+      'Votre compte est en cours de suppression';
 
   @override
-  String get deleteAccountBlockedBody =>
-      'Votre compte pourra être supprimé quand plus rien ne sera en cours.';
+  String get deleteAccountHomeNoticeBody =>
+      'Votre profil est masqué et vous ne pouvez rien commencer de nouveau. Votre compte se supprime dès que tout ce qui est en cours est terminé.';
 
   @override
-  String deleteAccountRequestSaved(String reference, String date) {
-    return 'Votre demande de suppression est enregistrée (référence $reference, $date). Terminez ou annulez ce qui est listé ci-dessous, puis revenez ici pour supprimer votre compte. Notre équipe peut voir votre demande.';
+  String get deleteAccountViewDetails => 'Voir l’état';
+
+  @override
+  String get deleteAccountRestrictedBody =>
+      'Votre compte est en cours de suppression, vous ne pouvez donc rien commencer de nouveau.';
+
+  @override
+  String get deleteAccountFinishOpenTitle =>
+      'Ce qui se passe quand vous confirmez';
+
+  @override
+  String get deleteAccountFinishOpenBody =>
+      'Votre profil disparaît et rien de nouveau ne peut être commencé. Les colis que personne n’a acceptés sont annulés, et ceux qui sont payés sont intégralement remboursés. Les trajets sans livraison sont annulés. Les livraisons en cours doivent être terminées. Ensuite, votre compte se supprime automatiquement.';
+
+  @override
+  String deleteAccountConfirmedNotice(String reference, String date) {
+    return 'Lancée le $date.\nRéférence : $reference';
   }
+
+  @override
+  String get deleteAccountFinishingSoon =>
+      'Tout est terminé. Votre compte sera supprimé dans l’heure.';
 
   @override
   String get deleteAccountCopyReference => 'Copier la référence';
@@ -6501,34 +6528,76 @@ class LFr extends L {
       'Une livraison qui n’est pas terminée';
 
   @override
+  String get deleteAccountBlockerDeliveriesStep =>
+      'Terminez-la ou annulez-la depuis Mes colis ou Mes trajets.';
+
+  @override
   String get deleteAccountBlockerDisputes => 'Un litige encore ouvert';
+
+  @override
+  String get deleteAccountBlockerDisputesStep =>
+      'En attente de sa clôture par notre équipe.';
+
+  @override
+  String get deleteAccountBlockerProblems =>
+      'Un signalement examiné par notre équipe';
+
+  @override
+  String get deleteAccountBlockerProblemsStep =>
+      'En attente de la fin de l’examen par notre équipe.';
 
   @override
   String get deleteAccountBlockerPayouts =>
       'Un versement qui ne vous est pas encore parvenu';
 
   @override
+  String get deleteAccountBlockerPayoutsStep =>
+      'En attente de son arrivée sur votre compte.';
+
+  @override
   String get deleteAccountBlockerRefunds =>
       'Un remboursement qui ne vous est pas encore parvenu';
 
   @override
-  String get deleteAccountBlockerRequests =>
-      'Une demande d’envoi encore ouverte. Annulez-la depuis Mes colis.';
+  String get deleteAccountBlockerRefundsStep => 'En attente de sa validation.';
 
   @override
-  String get deleteAccountBlockerJourneys =>
-      'Un trajet publié ou en cours. Annulez-le ou terminez-le depuis Mes trajets.';
+  String get deleteAccountBlockerPayments =>
+      'Un paiement en cours de règlement ou contesté';
+
+  @override
+  String get deleteAccountBlockerPaymentsStep =>
+      'En attente du règlement par le prestataire de paiement.';
+
+  @override
+  String get deleteAccountBlockerRequests =>
+      'Une demande d’envoi encore ouverte';
+
+  @override
+  String get deleteAccountBlockerRequestsStep => 'Annulez-la depuis Mes colis.';
+
+  @override
+  String get deleteAccountBlockerJourneys => 'Un trajet publié ou en cours';
+
+  @override
+  String get deleteAccountBlockerJourneysStep =>
+      'Annulez-le ou terminez-le depuis Mes trajets.';
 
   @override
   String get deleteAccountBlockerPreservation =>
-      'Nous devons conserver vos données pour le moment. Contactez l’assistance pour obtenir de l’aide.';
+      'Nous devons conserver vos données pour le moment';
+
+  @override
+  String get deleteAccountBlockerPreservationStep =>
+      'Contactez l’assistance si vous avez des questions.';
 
   @override
   String get deleteAccountBlockerOther =>
       'Quelque chose encore en cours sur votre compte';
 
   @override
-  String get deleteAccountOpenDeliveries => 'Ouvrir Mes colis';
+  String get deleteAccountBlockerOtherStep =>
+      'Contactez l’assistance si vous avez besoin d’aide.';
 
   @override
   String get deleteAccountCheckAgain => 'Vérifier à nouveau';
@@ -6571,6 +6640,10 @@ class LFr extends L {
   @override
   String get deleteAccountConfirmBody =>
       'C’est irréversible. Tous vos appareils seront déconnectés.';
+
+  @override
+  String get deleteAccountConfirmOpenBody =>
+      'C’est irréversible. Votre accès est limité dès maintenant, et votre compte sera supprimé dès que tout ce qui est en cours sera terminé.';
 
   @override
   String get deleteAccountConfirm => 'Supprimer';

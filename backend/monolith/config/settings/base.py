@@ -178,7 +178,11 @@ DATABASES = {
         # Our queries join many small tables and answer in milliseconds, but by
         # default Postgres spends up to 40 ms searching for the best join order
         # and 400 ms compiling (JIT) queries it overestimates.
-        "OPTIONS": {"options": "-c jit=off -c join_collapse_limit=4"},
+        # The lock timeout is set for migrations only (infra/vps/runtime.py); 0 is none.
+        "OPTIONS": {
+            "options": "-c jit=off -c join_collapse_limit=4 "
+            f"-c lock_timeout={env.int('POSTGRES_LOCK_TIMEOUT_MS', default=0)}"
+        },
     }
 }
 

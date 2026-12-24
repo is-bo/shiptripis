@@ -20,6 +20,14 @@ from urllib.parse import urlsplit
 HERE = Path(__file__).resolve().parent
 CONFIG = Path(os.environ.get("WACLA_CONFIG", "/etc/wacla/stack.env"))
 STATE = Path(os.environ.get("WACLA_STATE", "/var/lib/wacla"))
+PROJECT = "wacla"
+COMPOSE_FILES = [HERE / "compose.yml"]
+# Free memory for a second application container: it uses about 750 MB under
+# light traffic (measured with stack.env.example); the rest is room for more.
+STAND_IN_MEMORY_BYTES = 1_500_000_000
+# The edge lets a request body take up to 5 minutes (`read_body`).
+DRAIN_SECONDS = 300
+MEMINFO = Path("/proc/meminfo")
 PUBLIC_RUNTIME_FILES = ("Caddyfile", "postgresql.conf", "redis.conf", "redis-start.sh")
 
 
@@ -162,11 +170,11 @@ def diagnostics(command: str, resources: ExitStack) -> None:
         prepare_state()
         lock = resources.enter_context((STATE / "operator.lock").open("a"))
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    for service, grace in (("caddy", 30), ("app", 40), ("redis", 60), ("postgres", 60)):
-        ids = subprocess.check_output(["docker", "ps", "-aq", "--filter", "label=com.docker.compose.project=wacla",
+    for service, grace in (("caddy", 30), ("app-next", 40), ("app", 40), ("redis", 60), ("postgres", 60)):
+        ids = subprocess.check_output(["docker", "ps", "-aq", "--filter", f"label=com.docker.compose.project={PROJECT}",
             "--filter", f"label=com.docker.compose.service={service}", "--filter", "label=com.docker.compose.oneoff=False"], text=True).split()
         if not ids:
-            if command == "health":
+            if command == "health" and service != "app-next":
                 raise ValueError(f"{service} is missing")
             continue
         if command == "stop":
@@ -177,8 +185,9 @@ def diagnostics(command: str, resources: ExitStack) -> None:
         else:
             for container in ids:
                 run(["docker", "inspect", "--format", "{{.Name}} {{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}", container])
-                if service == "app":
-                    run(["docker", "exec", container, "python", "/opt/vps/runtime.py", "health"])
+                if service.startswith("app"):
+                    run(["docker", "exec", container, "python", "/opt/vps/runtime.py", "health",
+                         *(["--without-jobs"] if service == "app-next" else [])])
 
 
 def operate(resources: ExitStack) -> None:
@@ -209,7 +218,9 @@ def operate(resources: ExitStack) -> None:
     env = {**os.environ, **config, "STACK_ENV_FILE": str(CONFIG)}
     if state.get("current"):
         env.update(state["current"])
-    compose = ["docker", "compose", "--project-name", "wacla", "--env-file", str(CONFIG), "-f", str(HERE / "compose.yml")]
+    compose = ["docker", "compose", "--project-name", PROJECT, "--env-file", str(CONFIG)]
+    for file in COMPOSE_FILES:
+        compose += ["-f", str(file)]
 
     def dc(*items, **kwargs):
         return run([*compose, *items], env=env, **kwargs)
@@ -220,18 +231,91 @@ def operate(resources: ExitStack) -> None:
     def backup(*items, **kwargs):
         dc("run", "--rm", "--no-deps", "-T", "backup", *items, **kwargs)
 
-    def ready():
-        dc("up", "-d", "--no-build", "--wait", "--wait-timeout", "180", "app", "caddy")
+    def captured(*items) -> str:
+        return subprocess.check_output([*compose, *items], env=env, text=True)
+
+    def edge(change: str, flag: str) -> None:
+        """`touch` or `rm` a file the edge looks for at each request (Caddyfile):
+        `stand-in` sends them to app-next, `maintenance` answers for the application.
+        In its volume, so that a restarted or recreated edge still sees it."""
+        dc("run", "--rm", "--no-deps", "-T", "caddy", change, "-f", f"/data/{flag}")
+
+    def configure_edge() -> None:
+        # Read here: the container's mount still shows the file it started with.
+        # Does nothing when the running edge has this configuration already.
+        with (HERE / "Caddyfile").open("rb") as caddyfile:
+            dc("exec", "-T", "caddy", "caddy", "reload", "--config", "-", "--adapter", "caddyfile", stdin=caddyfile)
+
+    def drain(service: str) -> None:
+        """Wait until the edge has no request in progress on `service`. Its live
+        connections do not count: they close when it stops, and the app reconnects."""
+        deadline = time.monotonic() + DRAIN_SECONDS
+        while time.monotonic() < deadline:
+            upstreams = json.loads(captured("exec", "-T", "caddy", "wget", "-Y", "off", "-q", "-O", "-",
+                                            "http://127.0.0.1:2019/reverse_proxy/upstreams"))
+            if not any(row["address"] == f"{service}:8080" and row["num_requests"] for row in upstreams):
+                return
+            time.sleep(1)
+
+    def refuse_if_not_rolling(migrations: bool) -> None:
+        """Everything that needs the application stopped, before anything changes."""
+        for line in captured("config", "--hash", "postgres,redis,caddy").splitlines():
+            service, wanted = line.split()
+            running = captured("ps", "-q", service).split()
+            if len(running) != 1:
+                raise ValueError(f"the {service} container is not running: run `vps start` first")
+            if wanted != subprocess.check_output(["docker", "inspect", "--format",
+                    '{{index .Config.Labels "com.docker.compose.config-hash"}}', *running], text=True).strip():
+                raise ValueError(f"the {service} container itself changes: deploy with --maintenance")
+        available = next(int(line.split()[1]) * 1024 for line in MEMINFO.read_text().splitlines()
+                         if line.startswith("MemAvailable:"))
+        if available < STAND_IN_MEMORY_BYTES:
+            raise ValueError("not enough free memory for a second application container: deploy with --maintenance")
+        if migrations:
+            try:
+                maintenance("check_rolling_migrations")
+            except subprocess.CalledProcessError:
+                raise ValueError("pending migrations need the application stopped: deploy with --maintenance") from None
+        try:
+            configure_edge()
+        except subprocess.CalledProcessError:
+            raise ValueError("the running edge refuses this Caddyfile: deploy with --maintenance") from None
+
+    def healthy(service: str, *options) -> None:
+        """Ask the application itself: `up --wait` can succeed on a container that is restarting."""
         # A cold worker answers its first /readyz in about 2 s, the probe's own limit.
         deadline = time.monotonic() + 30
         while True:
             try:
-                dc("exec", "-T", "app", "python", "/opt/vps/runtime.py", "health")
+                dc("exec", "-T", service, "python", "/opt/vps/runtime.py", "health", *options)
                 return
             except subprocess.CalledProcessError:
                 if time.monotonic() >= deadline:
                     raise
                 time.sleep(2)
+
+    def replace_running_app(mark_pending) -> None:
+        """Put the target release in place of the running one while the edge keeps
+        answering. The stand-in runs no finance loop: two releases never do."""
+        mark_pending()  # Before the stand-in exists: an interrupted deploy needs `rollback`.
+        try:
+            dc("up", "-d", "--no-deps", "--no-build", "--wait", "--wait-timeout", "180", "app-next")
+            healthy("app-next", "--without-jobs")
+        except subprocess.CalledProcessError:
+            dc("rm", "--stop", "--force", "app-next")
+            pending_file.unlink()
+            raise ValueError(f"release {env['RELEASE_ID']} did not become healthy; the running one still serves") from None
+        edge("touch", "stand-in")
+        drain("app")
+        dc("up", "-d", "--no-deps", "--no-build", "--wait", "--wait-timeout", "180", "app")
+        healthy("app")
+        edge("rm", "stand-in")
+        drain("app-next")
+        dc("rm", "--stop", "--force", "app-next")
+
+    def ready():
+        dc("up", "-d", "--no-build", "--wait", "--wait-timeout", "180", "app", "caddy")
+        healthy("app")
 
     if command == "validate":
         dc("config", "--quiet")
@@ -295,11 +379,13 @@ def operate(resources: ExitStack) -> None:
                 run([*isolated, "down", "--volumes"])
     elif command in {"deploy", "rollback"}:
         previous = {"APP_IMAGE": env["APP_IMAGE"], "RELEASE_ID": env["RELEASE_ID"]}
+        rolling = "--maintenance" not in rest
+        rest = [item for item in rest if item != "--maintenance"]
         if command == "deploy":
-            if pending_file.exists():
-                raise ValueError("recover the unfinished deploy before starting another release")
+            if pending_file.exists() and rolling:
+                raise ValueError("an earlier deploy is unfinished: run `vps rollback`, or deploy a fix with --maintenance")
             if len(rest) != 2 or not immutable(rest[0]) or not re.fullmatch("[0-9a-f]{40}", rest[1]):
-                raise ValueError("deploy IMAGE FULL_REVIEWED_GIT_SHA")
+                raise ValueError("deploy IMAGE FULL_REVIEWED_GIT_SHA [--maintenance]")
             target = {"APP_IMAGE": rest[0], "RELEASE_ID": rest[1]}
             if "@sha256:" not in rest[0] and rest[0].rsplit(":", 1)[1] != rest[1]:
                 raise ValueError("deploy image SHA tag must match its reviewed release SHA")
@@ -310,23 +396,58 @@ def operate(resources: ExitStack) -> None:
                 raise ValueError("no previous reviewed image recorded")
             if rest != ["--schema-compatibility-reviewed"]:
                 raise ValueError("rollback requires --schema-compatibility-reviewed after rehearsal against the current database schema")
+            # After an unfinished deploy it is unknown which container serves.
+            rolling = rolling and not pending
+
+        def mark_pending() -> None:
+            # `source` is what the next `rollback` brings back.
+            pending_file.write_text(json.dumps({"source": previous if command == "deploy" else target, "target": target}))
+
+        def backup_now() -> None:
+            backup("backup")
+            (STATE / "backup-last-success").write_text(str(int(time.time())))
+
         run(["docker", "image", "inspect", "--format", "{{.Id}}", target["APP_IMAGE"]], stdout=subprocess.DEVNULL)
         backup("snapshots")
-        if command == "deploy":
-            pending_file.write_text(json.dumps({"source": previous, "target": target}))
-        dc("stop", "caddy", "app")
-        backup("backup")
-        (STATE / "backup-last-success").write_text(str(int(time.time())))
         env.update(target)
         maintenance("check", "--deploy", "--fail-level", "WARNING")
-        maintenance("migrate", *( ["--noinput"] if command == "deploy" else ["--check"] ))
-        if command == "deploy":
-            maintenance("import_geography", "--skip-if-current")
-        ready()
+        if rolling:
+            refuse_if_not_rolling(migrations=command == "deploy")
+            if command == "deploy":
+                backup_now()
+        else:
+            mark_pending()
+            edge("touch", "maintenance")
+            dc("up", "-d", "--no-deps", "--wait", "caddy")  # Recreated only if its container changes.
+            configure_edge()
+            drain("app")
+            dc("stop", "app", "app-next")
+            backup_now()
+            dc("up", "-d", "--wait", "postgres", "redis")
+        try:
+            maintenance("migrate", *(["--noinput"] if command == "deploy" else ["--check"]))
+        except subprocess.CalledProcessError:
+            if not rolling:
+                raise
+            raise ValueError("migrations did not finish; the running release still serves: read the output, then try again") from None
+        if rolling:
+            replace_running_app(mark_pending)
+        else:
+            ready()
+            edge("rm", "stand-in")  # Left by an interrupted rolling deploy.
+            edge("rm", "maintenance")
+            dc("rm", "--stop", "--force", "app-next")
         temporary = state_file.with_suffix(".tmp")
         temporary.write_text(json.dumps({"current": target, "previous": previous}))
         temporary.replace(state_file)
         pending_file.unlink(missing_ok=True)
+        if command == "deploy":
+            # Several minutes for a new catalogue; one transaction, so the site
+            # shows the old places until it commits.
+            try:
+                maintenance("import_geography", "--skip-if-current")
+            except subprocess.CalledProcessError:
+                raise ValueError("the new release is live, but its place import failed: run `vps catalogue`") from None
     elif command in {"email-audit", "email-review"}:
         maintenance("audit_email_backlog" if command == "email-audit" else "review_email_backlog", *rest)
     elif command == "scheduled":

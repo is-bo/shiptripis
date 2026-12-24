@@ -724,3 +724,15 @@ msgstr "بدون توصيل"
 
 msgid "Page doesn't open? Turn on Tailscale, then tap again. No names or messages in this email, on purpose."
 msgstr "لم تُفتح الصفحة؟ شغّل Tailscale ثم اضغط مجددًا. لا أسماء ولا رسائل في هذا البريد عن قصد."
+
+msgid "Your Wassla account is deleted"
+msgstr "تم حذف حسابك في Wassla"
+
+msgid "Your Wassla account is deleted."
+msgstr "تم حذف حسابك في Wassla."
+
+msgid "Your Wassla account is deleted. If you did not ask for this, contact support."
+msgstr "تم حذف حسابك في Wassla. إذا لم تطلب ذلك، فاتصل بالدعم."
+
+msgid "Reference"
+msgstr "المرجع"

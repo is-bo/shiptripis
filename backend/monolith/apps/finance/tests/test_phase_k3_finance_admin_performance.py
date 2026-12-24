@@ -26,11 +26,19 @@ from apps.admin_panel.permissions import (
 from apps.finance.control_plane.attention import attention_projection
 from apps.finance.control_plane.filters import Scope
 from apps.finance.control_plane.operations import build_operational_snapshot
-from apps.finance.control_plane.snapshot import build_snapshot, consistent_read
+from apps.finance.control_plane.queries import OWED_FIGURES, Queries
+from apps.finance.control_plane.reconciliation import CHECKED_METRICS
+from apps.finance.control_plane.snapshot import (
+    build_snapshot,
+    consistent_read,
+    payout_groups,
+)
+from apps.finance.models import FinanceHold
 from apps.finance.tests.factories import make_user
 from apps.parcels.models import DeliveryRequest, ParcelRequest
 from apps.trips.models import Journey, JourneyLeg
 
+from .test_manual_cancel import _drive
 from .test_phase8fh4_manual import build_manual, configured_h4  # noqa: F401
 from .test_phase8fh5_control_plane import no_provider_network  # noqa: F401
 from .test_phase_j12_finance_route_performance import (
@@ -99,6 +107,92 @@ def test_operational_snapshot_is_an_exact_subset_of_reconciliation(configured_h4
     assert comprehensive["providers"]
 
 
+def _payouts_in_several_states():
+    """Owed and ready, not delivered, on hold and paid."""
+
+    build_manual(prefix="k3-ready")
+    build_manual(prefix="k3-open", delivered=False)
+    _scenario, held, _profile = build_manual(prefix="k3-held")
+    FinanceHold.objects.create(
+        payout=held, kind="manual", reason_code="qa", source_reference="qa"
+    )
+    scenario, paid, _profile = build_manual(prefix="k3-paid")
+    _drive(paid, scenario.admin, "paid")
+
+
+def test_one_payout_read_gives_every_owed_figure_its_own_rows_total(configured_h4):  # noqa: F811
+    _payouts_in_several_states()
+    counted = set()
+    for filters in (
+        {},
+        {"held": "true"},
+        {"held": "false"},
+        {"rail": "manual_dzd"},
+        {"provider": "chargily"},
+        {"provider": "stripe"},
+        {"mode": "live"},
+    ):
+        with consistent_read():
+            queries = Queries(
+                Scope.parse({"mode": "test", **filters}), as_of=timezone.now()
+            )
+            for name in OWED_FIGURES:
+                total = queries.total(name)
+                assert total == queries.metric(name).aggregate(), (filters, name)
+                assert type(total["amount_eur_cents"]) is int  # it goes out as JSON
+                if total["count"]:
+                    counted.add(name)
+    assert {
+        "traveler_outstanding",
+        "held_payouts",
+        "liability_eligible",
+        "liability_pre_delivery",
+        "liability_held",
+    } <= counted
+
+
+def test_the_books_page_reads_the_same_books_without_the_work_queues(configured_h4):  # noqa: F811
+    _payouts_in_several_states()
+    whole = build_snapshot(scope())
+    books = build_snapshot(scope(), metric_names=("liability_held",))
+
+    assert "payout_attention" not in books and "rail_operations" not in books
+    assert books["metrics"] == {
+        name: whole["metrics"][name] for name in (*CHECKED_METRICS, "liability_held")
+    }
+    assert books["integrity"] == whole["integrity"]
+    assert books["providers"] == whole["providers"]
+    assert {row["bucket"]: row["amount_dzd"] for row in books["payouts"]} == {
+        "eligible": 15_600,
+        "pre_delivery": 15_600,
+        "held": 15_600,
+    }
+
+
+def test_a_group_with_one_unknown_dinar_amount_has_no_dinar_total():
+    def fact(rail, minor_total, minor_known, payouts=1):
+        return {
+            "rail": rail,
+            "bucket": "eligible",
+            "funding_mix": "chargily",
+            "owed": True,
+            "payouts": payouts,
+            "payable_total": 6_000 * payouts,
+            "minor_total": minor_total,
+            "minor_known": minor_known,
+        }
+
+    facts = [
+        fact("manual_dzd", 15_600, 1),
+        fact("manual_dzd", None, 0),
+        fact("stripe_eur", 6_000, 1),
+    ]
+    dinars, euros = payout_groups(SimpleNamespace(payout_facts=facts))
+    assert (dinars["count"], dinars["amount_eur_cents"]) == (2, 12_000)
+    assert (dinars["amount_dzd"], dinars["dzd_missing_count"]) == (None, 1)
+    assert "amount_dzd" not in euros and "dzd_missing_count" not in euros
+
+
 def test_finance_and_admin_routes_have_explicit_query_ceilings(configured_h4):  # noqa: F811
     scenario, payout, _profile = build_manual(prefix="k3-budgets")
     _review_scenario, pending_profile = build_profile(
@@ -139,7 +233,7 @@ def test_finance_and_admin_routes_have_explicit_query_ceilings(configured_h4):  
         "Reconciliation": (
             reverse("admin_console:finance-reconciliation"),
             {"mode": "test"},
-            95,
+            36,
         ),
         "People": (reverse("admin_console:users"), {}, 8),
         "Person detail": (

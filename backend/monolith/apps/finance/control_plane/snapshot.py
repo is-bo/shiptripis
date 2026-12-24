@@ -4,13 +4,15 @@ from contextlib import contextmanager
 from dataclasses import asdict
 
 from django.db import connection, transaction
-from django.db.models import Count, Q, Sum
+from django.db.models import Count, Sum
 from django.utils import timezone
 
 from .definitions import VERSION, definitions
 from .attention import snapshot_attention
-from .queries import MetricQuery, Queries
-from .reconciliation import reconcile
+from .queries import OWED_FIGURES, Queries
+from .reconciliation import CHECKED_METRICS, reconcile
+
+PROVIDERS = ("stripe", "chargily")
 
 
 class FinanceSnapshotUnavailable(RuntimeError):
@@ -30,60 +32,91 @@ def consistent_read():
         yield
 
 
-def payout_groups(queries):
-    """One GROUP BY query, not a queryset evaluation per payout."""
-    rows = (
-        queries.payouts.exclude(payable=0)
-        .values("rail", "bucket", "funding_mix")
-        .annotate(
-            count=Count("pk"),
-            amount_eur_cents=Sum("payable"),
-            amount_dzd=Sum("payout_amount_minor", filter=Q(rail="manual_dzd")),
-            dzd_known=Count("payout_amount_minor", filter=Q(rail="manual_dzd")),
-        )
-    )
-    result = []
+def _grouped(rows, keys, amount):
+    """Payout facts added up by ``keys``; dinars only where every one of them is known."""
+    groups = {}
     for row in rows:
-        row["amount_eur_cents"] = int(row["amount_eur_cents"] or 0)
-        known = row.pop("dzd_known")
-        if row["rail"] == "manual_dzd":
-            row["dzd_missing_count"] = row["count"] - known
-            if known != row["count"]:
-                row["amount_dzd"] = None
-            else:
-                row["amount_dzd"] = int(row["amount_dzd"] or 0)
-        else:
-            row.pop("amount_dzd")
-        result.append(row)
-    return result
+        group = groups.setdefault(
+            tuple(row[key] for key in keys),
+            {
+                **{key: row[key] for key in keys},
+                "count": 0,
+                "amount_eur_cents": 0,
+                "amount_dzd": 0,
+                "dzd_missing_count": 0,
+            },
+        )
+        group["count"] += row["payouts"]
+        group["amount_eur_cents"] += int(row[amount])
+        group["amount_dzd"] += int(row["minor_total"] or 0)
+        group["dzd_missing_count"] += row["payouts"] - row["minor_known"]
+    for group in groups.values():
+        if group["rail"] != "manual_dzd":
+            del group["amount_dzd"], group["dzd_missing_count"]
+        elif group["dzd_missing_count"]:
+            group["amount_dzd"] = None
+    return list(groups.values())
+
+
+def payout_groups(queries):
+    """Money still owed, by way of paying, state and funding source."""
+    return _grouped(
+        [row for row in queries.payout_facts if row["owed"]],
+        ("rail", "bucket", "funding_mix"),
+        "payable_total",
+    )
 
 
 def operational_groups(queries):
     """Orthogonal rail states, including settled rows and local commitment."""
-    groups = (
-        queries.payouts.exclude(status="cancelled")
-        .values("rail", "operation_stage")
-        .annotate(
-            count=Count("pk"),
-            amount_eur_cents=Sum("amount_eur_cents"),
-            amount_dzd=Sum("payout_amount_minor"),
-            known=Count("payout_amount_minor"),
-        )
+    return _grouped(
+        [row for row in queries.payout_facts if row["status"] != "cancelled"],
+        ("rail", "operation_stage"),
+        "amount_total",
     )
-    result = []
-    for row in groups:
-        row["amount_eur_cents"] = int(row["amount_eur_cents"] or 0)
-        known = row.pop("known")
-        if row["rail"] == "manual_dzd":
-            row["dzd_missing_count"] = row["count"] - known
-            if known != row["count"]:
-                row["amount_dzd"] = None
-            else:
-                row["amount_dzd"] = int(row["amount_dzd"] or 0)
-        else:
-            row.pop("amount_dzd")
-        result.append(row)
-    return result
+
+
+def _by_provider(rows, field):
+    """One figure for each payment provider; one with no rows reads zero."""
+    found = {
+        row[field]: row
+        for row in rows.values(field).annotate(
+            count=Count("pk"), amount=Sum("amount_eur_cents")
+        )
+    }
+    return {
+        name: {
+            "count": found[name]["count"] if name in found else 0,
+            "amount_eur_cents": int(found[name]["amount"]) if name in found else 0,
+            "status": "available",
+        }
+        for name in PROVIDERS
+    }
+
+
+def provider_split(queries):
+    """Funding and refunds by their actual source provider, independent of how the
+    traveler is paid. A mixed-source payout cohort is explicitly non-additive."""
+    figures = {
+        name: _by_provider(queries.figures[name].rows, field)
+        for name, field in (
+            ("gross_funded", "attempt__provider"),
+            ("refunds_outstanding", "provider"),
+            ("refunds_finalized", "provider"),
+            ("source_reserved", "provider"),
+        )
+    }
+    return {
+        name: {
+            **{key: split[name] for key, split in figures.items()},
+            "balance": {
+                "status": "unavailable",
+                "amount": None,
+                "retrieved_at": None,
+            },
+        }
+        for name in PROVIDERS
+    }
 
 
 def snapshot_metadata(scope, *, as_of):
@@ -102,59 +135,41 @@ def snapshot_metadata(scope, *, as_of):
     }
 
 
-def build_snapshot(scope):
+def build_snapshot(scope, *, metric_names=None):
+    """The books in one consistent read.
+
+    ``metric_names`` keeps it to the figures a page shows, and leaves the work
+    queues out: the integrity checks and everything they need are always read.
+    """
     with consistent_read():
         as_of = timezone.now()
         queries = Queries(scope, as_of=as_of)
-        registry = queries.metrics()
-        metrics = {key: query.aggregate() for key, query in registry.items()}
-        metrics["net_funded"] = {
-            "count": None,
-            "amount_eur_cents": metrics["gross_funded"]["amount_eur_cents"]
-            - metrics["refunds_applied"]["amount_eur_cents"],
-            "status": "available",
-            "components": ["gross_funded", "refunds_applied"],
-        }
-        providers = {}
-        # Funding/refunds use actual source provider, independent of outgoing
-        # rail. A mixed-source payout cohort is explicitly non-additive.
-        for provider in ("stripe", "chargily"):
-            captures = scope.period(
-                queries.captures().filter(provider=provider), "succeeded_at"
-            )
-            rows = registry["gross_funded"].rows.filter(
-                attempt_id__in=captures.values("pk")
-            )
-            providers[provider] = {
-                "gross_funded": MetricQuery(rows).aggregate(),
-                "refunds_outstanding": MetricQuery(
-                    queries.refunds().filter(
-                        provider=provider, status__in=("pending", "processing")
-                    )
-                ).aggregate(),
-                "refunds_finalized": MetricQuery(
-                    scope.period(
-                        queries.refunds().filter(provider=provider, status="succeeded"),
-                        "succeeded_at",
-                    )
-                ).aggregate(),
-                "source_reserved": MetricQuery(
-                    registry["source_reserved"].rows.filter(provider=provider)
-                ).aggregate(),
-                "balance": {
-                    "status": "unavailable",
-                    "amount": None,
-                    "retrieved_at": None,
-                },
+        names = (
+            (*queries.figures, *OWED_FIGURES)
+            if metric_names is None
+            else {*CHECKED_METRICS, *metric_names}
+        )
+        metrics = {name: queries.total(name) for name in names}
+        queues = {}
+        if metric_names is None:
+            metrics["net_funded"] = {
+                "count": None,
+                "amount_eur_cents": metrics["gross_funded"]["amount_eur_cents"]
+                - metrics["refunds_applied"]["amount_eur_cents"],
+                "status": "available",
+                "components": ["gross_funded", "refunds_applied"],
+            }
+            queues = {
+                "rail_operations": operational_groups(queries),
+                "payout_attention": snapshot_attention(queries.payouts),
             }
         return {
             **snapshot_metadata(scope, as_of=as_of),
             "metrics": metrics,
             "definitions": definitions(),
             "payouts": payout_groups(queries),
-            "rail_operations": operational_groups(queries),
-            "payout_attention": snapshot_attention(queries.payouts),
-            "providers": providers,
+            **queues,
+            "providers": provider_split(queries),
             "integrity": reconcile(queries, metrics),
             "provider_costs": {"status": "unavailable", "amount_eur_cents": None},
             "revenue_categories": {

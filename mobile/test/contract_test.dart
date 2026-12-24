@@ -559,6 +559,26 @@ void main() {
       );
       expect(error.code.isRetiredSurface, isTrue);
     });
+
+    test('edge proxy maintenance 503 parses as retryable server failure', () {
+      final error = ApiException.fromResponse(
+        Response<dynamic>(
+          requestOptions: RequestOptions(path: '/api/x'),
+          statusCode: 503,
+          headers: Headers.fromMap({
+            'retry-after': ['120'],
+          }),
+          data: const {
+            'code': 'maintenance',
+            'detail': 'Wassla is being updated. Try again in a few minutes.',
+          },
+        ),
+      );
+      expect(error.kind, ApiFailureKind.server);
+      expect(error.code, ApiErrorCode.maintenance);
+      expect(error.isRetryable, isTrue);
+      expect(error.retryAfter, const Duration(seconds: 120));
+    });
   });
 
   group('discovery', () {
