@@ -1,4 +1,4 @@
-/// Public reviews and reports (L13A contract, `docs/PHASE_L13A_REVIEWS.md`).
+/// Public reviews and reports (L13A).
 ///
 /// Everything here is a server projection. Which ratings count, which are
 /// hidden or removed, and whether a viewer may read or report a review is

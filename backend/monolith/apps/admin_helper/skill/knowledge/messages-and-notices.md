@@ -210,7 +210,7 @@ Every email is tied to a durable record (visible in Django admin "Outbound messa
 - `email`: reads the email queue and sends ordinary (non-secret) emails through Sender.net's API (or an SMTP relay in development), records delivery receipts. Gated by `EMAIL_ENABLED`. Code-bearing emails (verification, reset, invitation, recipient delivery code) are sent by Django directly so codes never go through the queue.
 - `kyc`: accepts identity-document uploads (JPEG or PNG, max 8 MiB per image, rate-limited), stores them in object storage and records the submission in Django. See accounts-and-verification.md.
 - Shared libraries (pkg) cover login-token checks, config, database, health checks, retries, metrics, Redis and storage.
-<!-- src: backend/services/cmd/*, internal/*, HANDOVER.md -->
+<!-- src: backend/services/cmd/*, internal/*, README.md -->
 
 ## What does the public website contain?
 Static site in `web/` (the server has no build step). Routes: `/en/`, `/fr/`, `/ar/` (Arabic is right-to-left), plus `/terms.html`, `/privacy.html`, `/prohibited-items.html`, `/support.html`, `/delete-account.html`. The root shows the English home page. The legal and support pages are in English (account deletion also in French and Arabic); their language links open the home page in that language.

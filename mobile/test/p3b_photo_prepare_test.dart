@@ -10,8 +10,7 @@
 /// the removal of the encoder's metadata (`JpegMetadata`) use no Android type,
 /// and their tests are the **real code under JUnit**, not a Dart copy of it:
 /// `android/app/src/test/kotlin/eu/wassla/app`, run by
-/// `tools/test_android_pure.sh` (and by CI). The device checks that cover the
-/// rest are listed in `docs/PHASE_P3B_PROFILE_PHOTOS_APP.md`.
+/// `tools/test_android_pure.sh` (and by CI). The rest needs a real phone.
 library;
 
 import 'dart:io';

@@ -13,8 +13,6 @@ production view, serializer and SQL) and runs ``EXPLAIN (ANALYZE, BUFFERS)`` on
 every SELECT it captured. Reported per surface: request wall time (median of
 warm runs), query count, the slowest statement's server execution time, and
 whether that statement sequentially scans the searched table.
-
-Findings: ``docs/k7-notes/data-scale.md``.
 """
 
 from __future__ import annotations

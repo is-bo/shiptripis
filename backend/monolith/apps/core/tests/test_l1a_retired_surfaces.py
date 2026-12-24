@@ -2,8 +2,7 @@
 
 Every route L1A removed is simply not routed any more and answers ``404``,
 including the six paths that used to answer ``410``: the app was never
-released, so no stale client needs an explicit refusal. The inventory
-(``docs/WASSLA_L1_CLEANUP_INVENTORY.md``) lists the evidence for each removal.
+released, so no stale client needs an explicit refusal.
 
 Literal paths, never ``reverse()``: the names of removed routes no longer exist.
 """

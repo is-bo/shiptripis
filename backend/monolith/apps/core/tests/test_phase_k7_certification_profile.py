@@ -8,8 +8,7 @@ master plan section 15.10 is read through its real endpoint.
 
 The ceilings are broad regression guards, as in K3/K4.  Set
 ``SHIPTRIP_K7_PROFILE=1`` to print the measured latency (median of six warmed
-reads), query count, summed DB time and rendered payload bytes recorded in
-``docs/k7-notes/certification.md``.
+reads), query count, summed DB time and rendered payload bytes.
 """
 
 from __future__ import annotations

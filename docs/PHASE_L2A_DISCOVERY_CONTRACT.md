@@ -1,7 +1,7 @@
 # L2A: Discovery backend and marketplace policy (contract)
 
-Package L2A of `docs/WASSLA_DISCOVERY_PRO_PLAN.md`; the product rules are `docs/WASSLA_DISCOVERY_PRO_SPEC.md`
-sections 2.1 and 4. This is the contract the L2B mobile work builds against.
+The product rules are `docs/WASSLA_DISCOVERY_PRO_SPEC.md`
+sections 2.1 and 4. This is the contract the app reads.
 
 ## 1. What exists after L2A
 
@@ -45,8 +45,7 @@ Only the three `discovery` keys are read in L2A. The rest are read by the packag
 
 ## 2. Common rules for every endpoint
 
-- **Who may call** (changed by package EGS on 2026-11-18, plan `docs/WASSLA_EMAIL_GUEST_SOCIAL_PLAN.md`
-  decision 10; L2A shipped every endpoint authenticated):
+- **Who may call**:
   - **Public reads, open to a guest** (`AllowAny`): `GET /api/discovery/trips`,
     `GET /api/discovery/requests`, `GET /api/discovery/people`, `GET /api/discovery/people/<uuid>`,
     `GET /api/discovery/people/<uuid>/reviews` and `GET /api/discovery/trips/<id>/reviews` (both added
@@ -82,7 +81,7 @@ Only the three `discovery` keys are read in L2A. The rest are read by the packag
 ### `GET /api/discovery/matches?role=sender|traveler`
 
 Since 2026-12-23 a group carries `"fits"` (0 to 3, the count) in place of `"results"`: no screen shows
-the rows any more, and ranking 200 trips for a number was Home's heaviest read (`PHASE_PF_PERFORMANCE.md`).
+the rows any more, and ranking 200 trips for a number was Home's heaviest read.
 
 Fan-in over the existing engines. It does not evaluate compatibility itself.
 

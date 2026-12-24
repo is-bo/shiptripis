@@ -5,9 +5,6 @@ Go realtime relays **on a workstation**. It never targets a hosted environment: 
 component binds to `127.0.0.1`, and the seeded world uses
 `@loadtest.shiptrip.invalid` accounts in a dedicated database.
 
-Findings from the first runs, and the capacity model built on them, are in
-[`docs/k6-notes/capacity.md`](../../docs/k6-notes/capacity.md).
-
 Nothing here is a production dependency. Locust lives in its own virtualenv
 (`backend/loadtest/.venv`), Waitress is a dev-only install in the monolith dev
 venv, and the Go tools are a separate module (`tools/`) that

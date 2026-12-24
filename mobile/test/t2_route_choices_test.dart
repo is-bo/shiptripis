@@ -1,7 +1,7 @@
 /// T2: the routes a trip offers, the biggest parcel it takes, and the airport
 /// choices that follow a city.
 ///
-/// The rules under test are the contract in `T2_CONTRACT.md`: pairs are kept
+/// The rules under test: pairs are kept
 /// by stop identity so reordering never moves a choice, a trip always keeps
 /// one route on, the wire takes positions rather than identities, and an
 /// airport pick opens on the city's own airports before anything is typed.

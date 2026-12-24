@@ -596,9 +596,3 @@ a visibly synthetic placeholder.
 database and explicitly synthetic evidence. It refuses an existing file-backed
 database. See the preview README for the command. No live provider activation
 or email delivery is involved.
-
-The Phase 8D SQLite task/regression slice is green. PostgreSQL admin, staff,
-settings and verification checks pass, but wider finance/dispute integration
-remains blocked by the existing nullable-join lock in matching offer creation;
-see the Phase 8D handoff in `IMPLEMENTATION_STATUS.md`. This is not a release
-approval and Phase 8E has not started.

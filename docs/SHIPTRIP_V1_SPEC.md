@@ -12,8 +12,7 @@ For the topics it covers (Home discovery, sea legs and ticket proof, per-leg cap
 pricing, progress reminders; professional transporters, custody and courier handoff were parked on
 13 November 2026 and are not overridden) it overrides
 this specification, including the "no ferry or sea" and "flight only between Algeria and Europe"
-rules in section 6. Everything it does not mention stays as written here. The code implements the
-addendum only as each L-series package in `docs/WASSLA_DISCOVERY_PRO_PLAN.md` is merged.
+rules in section 6. Everything it does not mention stays as written here.
 
 **Locked:** 24 August 2026  
 **Market:** EU ↔ Algeria  

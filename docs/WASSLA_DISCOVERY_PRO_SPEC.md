@@ -5,7 +5,6 @@ Ismail on 2026-11-12 (sections 16 to 20, and the no-show reports in section 12);
 Ismail on 2026-11-13 (professional transporters and courier handoff parked, see "Scope change of
 2026-11-13" below).** Baseline: `feature/wassla-v3-baseline` at `dd7f820`.
 Working branch: `feature/discovery-professional-delivery`.
-Build order and work packages: `docs/WASSLA_DISCOVERY_PRO_PLAN.md`.
 
 This document is an addendum to `docs/SHIPTRIP_V1_SPEC.md`. Where the two differ, **this document wins
 for the topics it covers**, because the owner explicitly overrode the V1 specification for them. Everything

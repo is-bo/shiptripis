@@ -4,8 +4,7 @@ Every switch the L-series added, turned off on the server the way staff turn
 it off (a new settings revision), each in the same world: the capability
 refuses on the server with its stable code, or simply stops happening when it
 is a background effect. The app's unavailable states are proved by the Flutter
-suites named in `docs/WASSLA_L_SERIES_RELEASE_REPORT.md`. Sea legs ship off and
-are covered with their "on" run in `test_l10_same_day`.
+suites. Sea legs ship off and are covered with their "on" run in `test_l10_same_day`.
 """
 
 from __future__ import annotations

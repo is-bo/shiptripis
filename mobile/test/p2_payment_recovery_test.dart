@@ -192,7 +192,7 @@ Future<void> _screenshot(
         boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
     final image = await box.toImage(pixelRatio: 2);
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-    final file = File('../docs/screenshots/p2/$name.png');
+    final file = File('build/screenshots/p2/$name.png');
     await file.parent.create(recursive: true);
     await file.writeAsBytes(bytes!.buffer.asUint8List());
     image.dispose();

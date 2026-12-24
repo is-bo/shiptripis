@@ -1,8 +1,7 @@
 # Wassla admin helper skill
 
 The skill an admin's own AI assistant uses to do Wassla admin work and to answer questions about the
-app. Product rules: `docs/WASSLA_DISCOVERY_PRO_SPEC.md` section 20. Build: plan packages L15, L16, L17;
-phase doc `docs/PHASE_L17_ADMIN_HELPER_SKILL.md`.
+app. Product rules: `docs/WASSLA_DISCOVERY_PRO_SPEC.md` section 20.
 
 ## Files
 
