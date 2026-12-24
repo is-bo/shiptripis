@@ -12,6 +12,7 @@ from apps.admin_panel.permissions import assign_admin_roles
 from apps.core import channels
 from apps.discovery.models import PublicProfile, RouteAlert, TravelerInterest
 from apps.notifications.push import _PUSH_SPECS
+from apps.notifications.wording import _COPY
 
 from .support import STATIC_STORES, DiscoveryWorld, client_for
 from apps.admin_panel.tests.two_step_helpers import staff_login
@@ -109,8 +110,8 @@ class PushSpecTests(TestCase):
     def test_both_new_channels_have_marketplace_push_copy(self):
         for channel in (channels.DISCOVERY_ROUTE_ALERT, channels.DISCOVERY_TRAVELER_INTERESTED):
             with self.subTest(channel):
-                category, android_channel, _, copy = _PUSH_SPECS[channel]
+                category, android_channel = _PUSH_SPECS[channel]
                 # Non-essential: honours the member's marketplace switch.
                 self.assertEqual(category, "marketplace")
                 self.assertEqual(android_channel, "deliveries")
-                self.assertEqual(set(copy), {"en", "fr", "ar"})
+                self.assertEqual(set(_COPY[channel]), {"en", "fr", "ar"})

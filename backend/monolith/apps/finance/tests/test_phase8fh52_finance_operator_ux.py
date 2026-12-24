@@ -356,7 +356,7 @@ def test_finance_navigation_and_custom_role_fallbacks():
         assert len(set(urls)) == len(urls)
         assert nav["Payouts"]["By hand"] == DZD
         assert nav["Payouts"]["Stopped"] == EXCEPTIONS
-        assert nav["Accounting"]["Do the books agree?"] == RECONCILIATION
+        assert nav["Accounting"]["Summary"] == RECONCILIATION
         assert nav["Accounting"]["Ledger"] == reverse("admin_console:ledger")
         assert nav["Accounting"]["Exports"] == reverse("admin_console:finance-exports")
         assert finance(limited) == {
@@ -818,8 +818,8 @@ def test_reconciliation_keeps_every_comparison_and_a_mismatch_escalates(
 
     real = ops.build_snapshot
 
-    def broken(scope):
-        snap = real(scope)
+    def broken(scope, **options):
+        snap = real(scope, **options)
         snap["integrity"]["status"] = "mismatch"
         comparison = snap["integrity"]["comparisons"]["applied_funding"]
         comparison["difference_eur_cents"] = 1234
@@ -829,6 +829,9 @@ def test_reconciliation_keeps_every_comparison_and_a_mismatch_escalates(
     monkeypatch.setattr(ops, "build_snapshot", broken)
     audit = main(get(client, RECONCILIATION))
     assert "Disagrees" in audit and format_eur(1234) in audit
+    # The checks are closed while they agree, and never when one does not.
+    assert '<details class="more" id="checks">' in markup
+    assert '<details class="more" id="checks" open>' in audit
 
     # The narrow Overview does not publish a stale or uncomputed alarm. The
     # mismatch and its evidence remain explicit on Reconciliation.
@@ -836,6 +839,29 @@ def test_reconciliation_keeps_every_comparison_and_a_mismatch_escalates(
     assert "investigation required" not in overview
     assert "Lines that differ" not in overview
     assert "Check the books" in overview
+
+
+def test_accounting_opens_on_what_moved_and_what_is_owed(world):
+    s, _, _, _ = world
+    markup = main(get(signed_in(s.admin), RECONCILIATION, period="7d"))
+    metrics = build_snapshot(Scope.parse({"mode": "test", "period": "7d"}))["metrics"]
+    summary, detail = markup.split('id="more"')
+
+    moved, now = summary.split('id="now"')
+    for part, figures in ((moved, ops.BOOKS_PERIOD), (now, ops.BOOKS_NOW)):
+        for key, _picture, label, _says in figures:
+            row = re.search(
+                rf'<a href="([^"]*metric={key})">(.*?)</a>', part, re.S
+            )
+            assert row, key
+            assert "mode=test" in row[1] and "period=7d" in row[1]
+            assert label in row[2]
+            assert format_eur(metrics[key]["amount_eur_cents"]) in row[2]
+    # Only the states that hold money are listed.
+    for bucket, label in words.LIABILITY_LABELS.items():
+        listed = f"<b>{label}</b>" in now
+        assert listed == bool(metrics[f"liability_{bucket}"]["count"]), bucket
+    assert "Lines that differ" in detail and "Lines that differ" not in summary
 
 
 def test_reconciliation_speaks_plainly_and_keeps_the_servers_own_sentences(world):

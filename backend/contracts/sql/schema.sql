@@ -244,6 +244,9 @@ CREATE TABLE public.accounts_deletion_request (
     updated_at timestamp with time zone NOT NULL,
     completed_at timestamp with time zone,
     user_id bigint NOT NULL,
+    apple_token_sealed text DEFAULT ''::text NOT NULL,
+    banned_email_hash character varying(64) DEFAULT ''::character varying NOT NULL,
+    retained_name_sealed text DEFAULT ''::text NOT NULL,
     CONSTRAINT accounts_deletion_request_completed_at CHECK ((((completed_at IS NULL) AND ((status)::text = 'open'::text)) OR ((completed_at IS NOT NULL) AND ((status)::text = 'completed'::text))))
 );
 
@@ -489,6 +492,7 @@ CREATE TABLE public.accounts_user (
     deleted_at timestamp with time zone,
     session_epoch integer NOT NULL,
     terms_version character varying(32) NOT NULL,
+    deletion_confirmed_at timestamp with time zone,
     CONSTRAINT accounts_user_session_epoch_check CHECK ((session_epoch >= 0))
 );
 
@@ -4343,6 +4347,7 @@ CREATE TABLE public.trips_journey (
     excluded_routes jsonb NOT NULL,
     max_parcel_size character varying(8) NOT NULL,
     category_exceptions jsonb DEFAULT '{}'::jsonb NOT NULL,
+    auto_publish boolean DEFAULT false NOT NULL,
     CONSTRAINT journey_canonical_endpoints CHECK (((destination_place_id IS NOT NULL) AND (start_place_id IS NOT NULL))),
     CONSTRAINT journey_distinct_endpoints CHECK ((((start_location_id IS NULL) OR (destination_location_id IS NULL) OR (NOT ((start_location_id = destination_location_id) AND (start_location_id IS NOT NULL) AND (destination_location_id IS NOT NULL)))) AND ((start_place_id IS NULL) OR (destination_place_id IS NULL) OR (NOT ((start_place_id = destination_place_id) AND (start_place_id IS NOT NULL) AND (destination_place_id IS NOT NULL)))))),
     CONSTRAINT journey_max_parcel_size_valid CHECK (((max_parcel_size)::text = ANY ((ARRAY[''::character varying, 'small'::character varying, 'medium'::character varying])::text[]))),
@@ -6572,6 +6577,20 @@ ALTER TABLE ONLY public.trips_journey_stop_detail
 --
 
 CREATE INDEX accounts_block_rev_idx ON public.accounts_user_block USING btree (blocked_id, blocker_id);
+
+
+--
+-- Name: accounts_deletion_request_banned_email_hash_449cfb61; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX accounts_deletion_request_banned_email_hash_449cfb61 ON public.accounts_deletion_request USING btree (banned_email_hash);
+
+
+--
+-- Name: accounts_deletion_request_banned_email_hash_449cfb61_like; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX accounts_deletion_request_banned_email_hash_449cfb61_like ON public.accounts_deletion_request USING btree (banned_email_hash varchar_pattern_ops);
 
 
 --

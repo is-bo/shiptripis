@@ -269,9 +269,19 @@ def _held_users():
     disputes = Deal.objects.filter(
         disputes__status__in=Dispute.ACTIVE_STATUSES
     ).order_by()
+    problems = Deal.objects.filter(
+        problems__status__in=(
+            ShipmentProblem.Status.ESCALATED,
+            ShipmentProblem.Status.ACKNOWLEDGED,
+        )
+    ).order_by()
     orders = RetentionHold.objects.filter(released_at__isnull=True)
     return orders.values("user_id").union(
-        disputes.values("sender_id"), disputes.values("traveler_id"), all=True
+        disputes.values("sender_id"),
+        disputes.values("traveler_id"),
+        problems.values("sender_id"),
+        problems.values("traveler_id"),
+        all=True,
     )
 
 
@@ -377,8 +387,46 @@ def purge_expired_access(*, now=None) -> None:
 
     The latest code of an account decides which one is valid, so the day keeps
     an older code from becoming the latest while it could still be alive.
+    Also scrubs finished account-deleted completion email addresses and clears
+    expired banned-email hashes in bounded updates.
     """
-    cutoff = (now or timezone.now()) - timedelta(days=1)
+    from apps.accounts.deletion import BANNED_EMAIL_BLOCK_DURATION, DELETED_EMAIL_DOMAIN
+    from apps.accounts.models import AccountDeletionRequest
+    from apps.notifications.models import OutboundMessage
+
+    now = now or timezone.now()
+    cutoff = now - timedelta(days=1)
     for model in (PasswordResetCode, EmailVerificationCode, EmailChallenge):
         model.objects.filter(expires_at__lt=cutoff).delete()
     Session.objects.filter(expire_date__lt=cutoff).delete()
+
+    scrub_ids = list(
+        OutboundMessage.objects.filter(
+            kind=OutboundMessage.Kind.SECURITY_EVENT,
+            context__event="account_deleted",
+        )
+        .filter(
+            Q(status__in=(OutboundMessage.Status.DISPATCHED, OutboundMessage.Status.CANCELLED))
+            | Q(status=OutboundMessage.Status.FAILED, updated_at__lt=now - timedelta(days=7))
+        )
+        .exclude(to_email__endswith=f"@{DELETED_EMAIL_DOMAIN}")
+        .order_by("pk")
+        .values_list("pk", flat=True)[:500]
+    )
+    if scrub_ids:
+        OutboundMessage.objects.filter(pk__in=scrub_ids).update(
+            to_email=f"deleted@{DELETED_EMAIL_DOMAIN}"
+        )
+
+    expired_ban_ids = list(
+        AccountDeletionRequest.objects.filter(
+            completed_at__lt=now - BANNED_EMAIL_BLOCK_DURATION
+        )
+        .exclude(banned_email_hash="")
+        .order_by("pk")
+        .values_list("pk", flat=True)[:500]
+    )
+    if expired_ban_ids:
+        AccountDeletionRequest.objects.filter(pk__in=expired_ban_ids).update(
+            banned_email_hash=""
+        )

@@ -56,7 +56,7 @@ keys are never displayed. Trust-capable staff choose one of three decisions:
 
 | Decision | Use it when | What the person is told |
 | --- | --- | --- |
-| **Approve** | The evidence is good. | Approved; they can publish, or the leg can be matched. |
+| **Approve** | The evidence is good. | Approved. When it was the last check and the traveler chose "Go live automatically", the trip goes live at once and they are told so; otherwise they are told what is missing or that they can publish it. |
 | **Ask for a new upload** | It is unreadable, incomplete or the wrong document. | "We need a new upload", with your reason. |
 | **Reject** | It cannot be accepted. | It "needs attention", with your reason. |
 

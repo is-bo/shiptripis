@@ -106,7 +106,7 @@ def _drilldown(
     ):
         queries = Queries(scope, as_of=as_of)
         refinements = set()
-    query = queries.metrics().get(
+    query = queries.metric(
         "payout_operations" if metric == "payout_attention" else metric
     )
     if query is not None and refinements:

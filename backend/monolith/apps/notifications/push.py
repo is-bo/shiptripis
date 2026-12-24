@@ -25,6 +25,7 @@ from apps.accounts.models import SignInSession
 from apps.core import channels
 from apps.core.languages import normalize_communication_language
 
+from . import wording
 from .models import (
     Notification,
     NotificationPreference,
@@ -60,796 +61,62 @@ _SAFE_DATA_FIELDS = frozenset(
     }
 )
 
-# category, Android channel, offline collapse key, localized (title, body).
-# Every line says what happened and what to do in plain words, never a name,
-# city, amount or code: a lock screen is not a trusted surface.
-# Delivery-code issuance is deliberately absent: its event payload can contain
-# the plaintext handover code.
-_PUSH_SPECS: dict[str, tuple[str, str, str, dict[str, tuple[str, str]]]] = {
-    "parcel.created": (
-        "marketplace",
-        "deliveries",
-        "shiptrip_activity",
-        {
-            "en": (
-                "Your request is live",
-                "Open Wassla to find a traveler.",
-            ),
-            "fr": (
-                "Votre demande est en ligne",
-                "Ouvrez Wassla pour trouver un voyageur.",
-            ),
-            "ar": ("طلبك منشور الآن", "افتح Wassla للعثور على مسافر."),
-        },
-    ),
-    "parcel.cancelled": (
-        "essential",
-        "deliveries",
-        "",
-        {
-            "en": (
-                "Your request was cancelled",
-                "No traveler can see it any more.",
-            ),
-            "fr": (
-                "Votre demande a été annulée",
-                "Les voyageurs ne la voient plus.",
-            ),
-            "ar": ("تم إلغاء طلبك", "لم يعد المسافرون يرونه."),
-        },
-    ),
-    "parcel.deadline_passed": (
-        "essential",
-        "deliveries",
-        "",
-        {
-            "en": (
-                "No traveler by your deadline",
-                "Open Wassla to extend the deadline or get a full refund.",
-            ),
-            "fr": (
-                "Aucun voyageur avant votre date limite",
-                "Ouvrez Wassla pour prolonger le délai ou être remboursé.",
-            ),
-            "ar": (
-                "لم يتقدّم أي مسافر قبل الموعد",
-                "افتح Wassla لتمديد الموعد أو استرداد المبلغ كاملًا.",
-            ),
-        },
-    ),
-    "offer.created": (
-        "marketplace",
-        "deliveries",
-        "shiptrip_activity",
-        {
-            "en": (
-                "A sender asks you to carry a parcel",
-                "Open Wassla to accept or decline.",
-            ),
-            "fr": (
-                "Un expéditeur vous demande de transporter un colis",
-                "Ouvrez Wassla pour accepter ou refuser.",
-            ),
-            "ar": (
-                "يطلب منك أحد المُرسِلين نقل طرد",
-                "افتح Wassla للقبول أو الرفض.",
-            ),
-        },
-    ),
-    "offer.updated": (
-        "marketplace",
-        "deliveries",
-        "shiptrip_activity",
-        {
-            "en": (
-                "The offer changed",
-                "Open Wassla to see the latest.",
-            ),
-            "fr": (
-                "L’offre a changé",
-                "Ouvrez Wassla pour voir les dernières nouvelles.",
-            ),
-            "ar": ("تغيّر العرض", "افتح Wassla لمعرفة آخر المستجدات."),
-        },
-    ),
-    # L12A. Sent once to the person who must answer a pending offer, before
-    # its deadline. Same class as the offer itself.
-    "offer.response_reminder": (
-        "marketplace",
-        "deliveries",
-        "shiptrip_activity",
-        {
-            "en": (
-                "An offer is waiting for your answer",
-                "Open Wassla to accept or decline before it expires.",
-            ),
-            "fr": (
-                "Une offre attend votre réponse",
-                "Ouvrez Wassla pour accepter ou refuser avant son expiration.",
-            ),
-            "ar": (
-                "عرض بانتظار ردّك",
-                "افتح Wassla للقبول أو الرفض قبل انتهاء صلاحيته.",
-            ),
-        },
-    ),
-    "offer.accepted": (
-        "essential",
-        "deliveries",
-        "",
-        {
-            "en": (
-                "Your offer was accepted",
-                "Open Wassla to pay and confirm the delivery.",
-            ),
-            "fr": (
-                "Votre offre a été acceptée",
-                "Ouvrez Wassla pour payer et confirmer la livraison.",
-            ),
-            "ar": ("تم قبول عرضك", "افتح Wassla للدفع وتأكيد التوصيل."),
-        },
-    ),
-    "payment.captured": (
-        "essential",
-        "payments",
-        "",
-        {
-            "en": ("Payment confirmed", "Open Wassla to see your delivery."),
-            "fr": ("Paiement confirmé", "Ouvrez Wassla pour voir votre livraison."),
-            "ar": ("تم تأكيد الدفع", "افتح Wassla لرؤية التوصيل."),
-        },
-    ),
-    "payment.refunded": (
-        "essential",
-        "payments",
-        "",
-        {
-            "en": ("Refund sent", "Open Wassla to check your payments."),
-            "fr": (
-                "Remboursement envoyé",
-                "Ouvrez Wassla pour vérifier vos paiements.",
-            ),
-            "ar": ("تم إرسال الاسترداد", "افتح Wassla لمراجعة مدفوعاتك."),
-        },
-    ),
-    "payment.failed": (
-        "essential",
-        "payments",
-        "",
-        {
-            "en": (
-                "Payment failed",
-                "Open Wassla to try again or choose another method.",
-            ),
-            "fr": (
-                "Paiement échoué",
-                "Ouvrez Wassla pour réessayer ou choisir un autre moyen.",
-            ),
-            "ar": (
-                "تعذّر الدفع",
-                "افتح Wassla لإعادة المحاولة أو اختيار طريقة أخرى.",
-            ),
-        },
-    ),
-    "match.in_transit": (
-        "essential",
-        "deliveries",
-        "",
-        {
-            "en": ("Parcel collected", "Open Wassla to follow the delivery."),
-            "fr": ("Colis récupéré", "Ouvrez Wassla pour suivre la livraison."),
-            "ar": ("تم استلام الطرد", "افتح Wassla لمتابعة التوصيل."),
-        },
-    ),
-    "match.completed": (
-        "essential",
-        "deliveries",
-        "",
-        {
-            "en": (
-                "Delivery complete",
-                "Open Wassla to see the finished delivery.",
-            ),
-            "fr": (
-                "Livraison terminée",
-                "Ouvrez Wassla pour voir la livraison terminée.",
-            ),
-            "ar": ("اكتمل التوصيل", "افتح Wassla لرؤية التوصيل المكتمل."),
-        },
-    ),
-    "handover.delivery_code_available": (
-        "essential",
-        "deliveries",
-        "",
-        {
-            "en": (
-                "Delivery code ready",
-                "Open Wassla when the recipient is ready.",
-            ),
-            "fr": (
-                "Code de livraison prêt",
-                "Ouvrez Wassla lorsque le destinataire est prêt.",
-            ),
-            "ar": ("رمز التسليم جاهز", "افتح Wassla عندما يكون المستلم جاهزًا."),
-        },
-    ),
-    "handover.delivery_confirmed": (
-        "essential",
-        "deliveries",
-        "",
-        {
-            "en": ("Parcel delivered", "Open Wassla to see the delivery."),
-            "fr": ("Colis livré", "Ouvrez Wassla pour voir la livraison."),
-            "ar": ("تم تسليم الطرد", "افتح Wassla لرؤية التوصيل."),
-        },
-    ),
-    "kyc.status_changed": (
-        "essential",
-        "account",
-        "",
-        {
-            "en": (
-                "Identity check updated",
-                "Open Wassla to see the decision.",
-            ),
-            "fr": (
-                "Vérification d'identité mise à jour",
-                "Ouvrez Wassla pour voir la décision.",
-            ),
-            "ar": ("تم تحديث التحقق من الهوية", "افتح Wassla لرؤية القرار."),
-        },
-    ),
-    "leg_proof.status_changed": (
-        "essential",
-        "account",
-        "",
-        {
-            "en": ("Ticket updated", "Open Wassla to see the decision."),
-            "fr": (
-                "Billet mis à jour",
-                "Ouvrez Wassla pour voir la décision.",
-            ),
-            "ar": ("تم تحديث التذكرة", "افتح Wassla لرؤية القرار."),
-        },
-    ),
-    # L5A. The traveler's statement about a leg carrying the sender's parcel.
-    # Essential: the sender is following the parcel. Ids only, so no city or
-    # schedule reaches a lock screen.
-    "deal.progress_reported": (
-        "essential",
-        "deliveries",
-        "",
-        {
-            "en": (
-                "Progress reported by your traveler",
-                "Open Wassla to see where your parcel is.",
-            ),
-            "fr": (
-                "Avancement signalé par votre voyageur",
-                "Ouvrez Wassla pour voir où en est votre colis.",
-            ),
-            "ar": (
-                "أبلغ مسافرُك عن تقدّم الرحلة",
-                "افتح Wassla لمعرفة مكان طردك.",
-            ),
-        },
-    ),
-    # L5A. Asked of the traveler: did the leg depart or arrive. Essential,
-    # because a funded parcel is waiting on the answer.
-    "journey.leg_reminder": (
-        "essential",
-        "deliveries",
-        "",
-        {
-            "en": (
-                "How is your trip going?",
-                "Open Wassla to share your progress with senders.",
-            ),
-            "fr": (
-                "Où en est votre trajet ?",
-                "Ouvrez Wassla pour partager votre avancement avec les expéditeurs.",
-            ),
-            "ar": (
-                "كيف تسير رحلتك؟",
-                "افتح Wassla لمشاركة تقدّمك مع المُرسِلين.",
-            ),
-        },
-    ),
-    # The sender must say yes before the pickup code works: both people are
-    # standing there. Ids only.
-    "handover.pickup_difference": (
-        "essential",
-        "deliveries",
-        "",
-        {
-            "en": (
-                "Is this your parcel?",
-                "The traveler took a new photo of it. Open Wassla to confirm.",
-            ),
-            "fr": (
-                "Est-ce bien votre colis ?",
-                "Le voyageur en a pris une nouvelle photo. Ouvrez Wassla pour confirmer.",
-            ),
-            "ar": (
-                "هل هذا طردك؟",
-                "التقط المسافر صورة جديدة له. افتح Wassla للتأكيد.",
-            ),
-        },
-    ),
-    # L9A. The other party of a delivery reported a problem. Essential: a
-    # no-show report or a damaged parcel needs an answer. Ids only.
-    "deal.problem_reported": (
-        "essential",
-        "deliveries",
-        "",
-        {
-            "en": (
-                "A problem was reported",
-                "Open Wassla to see it and reply in chat.",
-            ),
-            "fr": (
-                "Un problème a été signalé",
-                "Ouvrez Wassla pour le voir et répondre dans la discussion.",
-            ),
-            "ar": ("تم الإبلاغ عن مشكلة", "افتح Wassla للاطلاع عليها والرد في المحادثة."),
-        },
-    ),
-    # L9A schedule changes. Essential: a parcel's times are moving, and the
-    # sender may have to answer. Ids only, never a time or a place.
-    "journey.schedule_change_proposed": (
-        "essential",
-        "deliveries",
-        "",
-        {
-            "en": (
-                "New trip times need your answer",
-                "Open Wassla to accept or decline the change.",
-            ),
-            "fr": (
-                "De nouveaux horaires attendent votre réponse",
-                "Ouvrez Wassla pour accepter ou refuser le changement.",
-            ),
-            "ar": ("مواعيد جديدة تحتاج إلى ردّك", "افتح Wassla لقبول التغيير أو رفضه."),
-        },
-    ),
-    "journey.schedule_change_answered": (
-        "essential",
-        "deliveries",
-        "",
-        {
-            "en": (
-                "A sender answered the new times",
-                "Open Wassla to see what happens next.",
-            ),
-            "fr": (
-                "Un expéditeur a répondu aux nouveaux horaires",
-                "Ouvrez Wassla pour voir la suite.",
-            ),
-            "ar": (
-                "ردّ أحد المُرسِلين على المواعيد الجديدة",
-                "افتح Wassla لمعرفة الخطوة التالية.",
-            ),
-        },
-    ),
-    "journey.schedule_change_applied": (
-        "essential",
-        "deliveries",
-        "",
-        {
-            "en": (
-                "New trip times applied",
-                "Open Wassla to see the updated trip.",
-            ),
-            "fr": (
-                "Nouveaux horaires appliqués",
-                "Ouvrez Wassla pour voir le trajet mis à jour.",
-            ),
-            "ar": ("تم تطبيق المواعيد الجديدة", "افتح Wassla لرؤية الرحلة المحدّثة."),
-        },
-    ),
-    "journey.schedule_change_withdrawn": (
-        "essential",
-        "deliveries",
-        "",
-        {
-            "en": (
-                "New times were withdrawn",
-                "Open Wassla to see your trip.",
-            ),
-            "fr": (
-                "Les nouveaux horaires ont été retirés",
-                "Ouvrez Wassla pour voir votre trajet.",
-            ),
-            "ar": ("تم سحب المواعيد الجديدة", "افتح Wassla لرؤية رحلتك."),
-        },
-    ),
-    "deal.cancelled": (
-        "essential",
-        "deliveries",
-        "",
-        {
-            "en": (
-                "Delivery cancelled",
-                "Open Wassla to see the details and any refund.",
-            ),
-            "fr": (
-                "Livraison annulée",
-                "Ouvrez Wassla pour voir les détails et un éventuel remboursement.",
-            ),
-            "ar": (
-                "تم إلغاء التوصيل",
-                "افتح Wassla لرؤية التفاصيل وأي استرداد.",
-            ),
-        },
-    ),
-    "dispute.opened": (
-        "essential",
-        "deliveries",
-        "",
-        {
-            "en": (
-                "Dispute opened",
-                "Payout is paused while the dispute is reviewed. Open Wassla to see the case.",
-            ),
-            "fr": (
-                "Litige ouvert",
-                "Le versement est suspendu pendant l'examen du litige. Ouvrez Wassla pour voir le dossier.",
-            ),
-            "ar": (
-                "تم فتح نزاع",
-                "يُعلَّق تحويل الأرباح أثناء مراجعة النزاع. افتح Wassla لرؤية الملف.",
-            ),
-        },
-    ),
-    "dispute.resolved": (
-        "essential",
-        "deliveries",
-        "",
-        {
-            "en": ("Dispute resolved", "Open Wassla to see the outcome."),
-            "fr": ("Litige résolu", "Ouvrez Wassla pour voir le résultat."),
-            "ar": ("تم حل النزاع", "افتح Wassla لمعرفة النتيجة."),
-        },
-    ),
-    "payout.status_changed": (
-        "essential",
-        "payments",
-        "",
-        {
-            "en": ("Payout updated", "Open Wassla to check your payout."),
-            "fr": (
-                "Versement mis à jour",
-                "Ouvrez Wassla pour vérifier votre versement.",
-            ),
-            "ar": ("تم تحديث تحويل الأرباح", "افتح Wassla لمراجعة تحويل أرباحك."),
-        },
-    ),
-    # L2A. Non-essential marketplace signals: a member who turned marketplace
-    # push off still finds both in the bell inbox.
-    "discovery.route_alert": (
-        "marketplace",
-        "deliveries",
-        "shiptrip_activity",
-        {
-            "en": (
-                "A new listing matches your route alert",
-                "Open Wassla to see the trip or parcel.",
-            ),
-            "fr": (
-                "Une nouvelle annonce correspond à votre alerte",
-                "Ouvrez Wassla pour voir le trajet ou le colis.",
-            ),
-            "ar": (
-                "إعلان جديد يطابق تنبيه مسارك",
-                "افتح Wassla لرؤية الرحلة أو الطرد.",
-            ),
-        },
-    ),
-    "discovery.traveler_interested": (
-        "marketplace",
-        "deliveries",
-        "shiptrip_activity",
-        {
-            "en": (
-                "A traveler wants to carry your parcel",
-                "Open Wassla to see their trip and ask them.",
-            ),
-            "fr": (
-                "Un voyageur souhaite transporter votre colis",
-                "Ouvrez Wassla pour voir son trajet et lui proposer.",
-            ),
-            "ar": (
-                "مسافر يرغب في حمل طردك",
-                "افتح Wassla لرؤية رحلته وطلب حمله.",
-            ),
-        },
-    ),
-    # L12A trip-fit alert (spec 17.2). Ids only, so a lock screen never shows
-    # a route; the app reads the request's public preview.
-    "discovery.request_fits_trip": (
-        "marketplace",
-        "deliveries",
-        "shiptrip_activity",
-        {
-            "en": (
-                "A parcel fits your trip",
-                "Open Wassla to see it. The sender contacts you first.",
-            ),
-            "fr": (
-                "Un colis correspond à votre trajet",
-                "Ouvrez Wassla pour le voir. L'expéditeur vous contacte en premier.",
-            ),
-            "ar": (
-                "طرد يناسب رحلتك",
-                "افتح Wassla لرؤيته. يتواصل معك المُرسِل أولًا.",
-            ),
-        },
-    ),
-    "chat.message.new": (
-        "messages",
-        "messages",
-        "shiptrip_messages",
-        {
-            "en": ("New message", "Open Wassla to read it and reply."),
-            "fr": ("Nouveau message", "Ouvrez Wassla pour le lire et répondre."),
-            "ar": ("رسالة جديدة", "افتح Wassla لقراءتها والردّ عليها."),
-        },
-    ),
-    "support.message.new": (
-        "messages",
-        "messages",
-        "shiptrip_messages",
-        {
-            "en": ("Wassla Support answered you", "Open Wassla to read the answer."),
-            "fr": (
-                "Le support Wassla vous a répondu",
-                "Ouvrez Wassla pour lire la réponse.",
-            ),
-            "ar": ("ردّ عليك دعم Wassla", "افتح Wassla لقراءة الردّ."),
-        },
-    ),
+# Preference category and Android channel of every event that reaches a phone.
+# The words live in `wording`. Delivery-code issuance is deliberately absent:
+# its event payload can contain the plaintext handover code.
+_PUSH_SPECS: dict[str, tuple[str, str]] = {
+    channels.PARCEL_CREATED: ("marketplace", "deliveries"),
+    channels.PARCEL_CANCELLED: ("essential", "deliveries"),
+    channels.PARCEL_DEADLINE_PASSED: ("essential", "deliveries"),
+    channels.OFFER_CREATED: ("marketplace", "deliveries"),
+    channels.OFFER_UPDATED: ("marketplace", "deliveries"),
+    channels.OFFER_RESPONSE_REMINDER: ("marketplace", "deliveries"),
+    channels.OFFER_ACCEPTED: ("essential", "deliveries"),
+    channels.PAYMENT_CAPTURED: ("essential", "payments"),
+    channels.PAYMENT_REFUNDED: ("essential", "payments"),
+    channels.PAYMENT_FAILED: ("essential", "payments"),
+    channels.MATCH_IN_TRANSIT: ("essential", "deliveries"),
+    channels.MATCH_COMPLETED: ("essential", "deliveries"),
+    channels.HANDOVER_DELIVERY_CODE_AVAILABLE: ("essential", "deliveries"),
+    channels.HANDOVER_DELIVERY_CONFIRMED: ("essential", "deliveries"),
+    channels.HANDOVER_PICKUP_DIFFERENCE: ("essential", "deliveries"),
+    channels.KYC_STATUS_CHANGED: ("essential", "account"),
+    channels.LEG_PROOF_STATUS_CHANGED: ("essential", "account"),
+    channels.DEAL_PROGRESS_REPORTED: ("essential", "deliveries"),
+    channels.JOURNEY_LEG_REMINDER: ("essential", "deliveries"),
+    channels.DEAL_PROBLEM_REPORTED: ("essential", "deliveries"),
+    channels.JOURNEY_SCHEDULE_CHANGE_PROPOSED: ("essential", "deliveries"),
+    channels.JOURNEY_SCHEDULE_CHANGE_ANSWERED: ("essential", "deliveries"),
+    channels.JOURNEY_SCHEDULE_CHANGE_APPLIED: ("essential", "deliveries"),
+    channels.JOURNEY_SCHEDULE_CHANGE_WITHDRAWN: ("essential", "deliveries"),
+    channels.DEAL_CANCELLED: ("essential", "deliveries"),
+    channels.DISPUTE_OPENED: ("essential", "deliveries"),
+    channels.DISPUTE_RESOLVED: ("essential", "deliveries"),
+    channels.PAYOUT_STATUS_CHANGED: ("essential", "payments"),
+    channels.DISCOVERY_ROUTE_ALERT: ("marketplace", "deliveries"),
+    channels.DISCOVERY_TRAVELER_INTERESTED: ("marketplace", "deliveries"),
+    channels.DISCOVERY_REQUEST_FITS_TRIP: ("marketplace", "deliveries"),
+    channels.CHAT_MESSAGE_NEW: ("messages", "messages"),
+    channels.SUPPORT_MESSAGE_NEW: ("messages", "messages"),
 }
 
-_CHAT_PHOTO_PUSH_COPY: dict[str, tuple[str, str]] = {
-    "en": ("New message", "Photo"),
-    "fr": ("Nouveau message", "Photo"),
-    "ar": ("رسالة جديدة", "صورة"),
-}
 
-_STATUS_PUSH_COPY: dict[
-    tuple[str, str], dict[str, tuple[str, str]]
-] = {
-    # L12A: an offer reached its deadline unanswered. Told to both people;
-    # neutral, because expiry leaves no mark on anyone (spec 17.1).
-    ("offer.updated", "expired"): {
-        "en": (
-            "Offer expired",
-            "It was not answered in time. Open Wassla to see your request.",
-        ),
-        "fr": (
-            "Offre expirée",
-            "Elle n'a pas reçu de réponse à temps. Ouvrez Wassla pour voir votre demande.",
-        ),
-        "ar": (
-            "انتهت صلاحية العرض",
-            "لم يُجب عليه في الوقت المحدد. افتح Wassla لرؤية طلبك.",
-        ),
-    },
-    ("offer.updated", "offer_total_changed"): {
-        "en": (
-            "The sender lowered the Boost",
-            "Open Wassla to review the new total before you answer.",
-        ),
-        "fr": (
-            "L'expéditeur a réduit le Boost",
-            "Ouvrez Wassla pour vérifier le nouveau total avant de répondre.",
-        ),
-        "ar": (
-            "خفّض المُرسِل قيمة التعزيز",
-            "افتح Wassla لمراجعة المجموع الجديد قبل الرد.",
-        ),
-    },
-    ("kyc.status_changed", "approved"): {
-        "en": ("Identity verified", "You can now publish trips on Wassla."),
-        "fr": (
-            "Identité vérifiée",
-            "Vous pouvez maintenant publier des trajets sur Wassla.",
-        ),
-        "ar": ("تم التحقق من هويتك", "يمكنك الآن نشر الرحلات على Wassla."),
-    },
-    ("kyc.status_changed", "rejected"): {
-        "en": (
-            "Identity check needs attention",
-            "Open Wassla to see the decision and what to do next.",
-        ),
-        "fr": (
-            "Vérification d'identité : action requise",
-            "Ouvrez Wassla pour voir la décision et la prochaine étape.",
-        ),
-        "ar": (
-            "التحقق من الهوية يحتاج إلى إجراء",
-            "افتح Wassla لرؤية القرار والخطوة التالية.",
-        ),
-    },
-    # L6A: staff asked for a new upload rather than rejecting (spec 13). The
-    # stored status is still rejected; the payload's `outcome` says which.
-    ("kyc.status_changed", "resubmission_requested"): {
-        "en": (
-            "A new ID upload is needed",
-            "Open Wassla to see why and upload your ID again.",
-        ),
-        "fr": (
-            "Un nouvel envoi est nécessaire",
-            "Ouvrez Wassla pour voir pourquoi et renvoyer votre pièce d'identité.",
-        ),
-        "ar": (
-            "يلزم رفع وثيقة هوية جديدة",
-            "افتح Wassla لمعرفة السبب وإعادة رفع وثيقة هويتك.",
-        ),
-    },
-    ("parcel.cancelled", "rejected"): {
-        "en": (
-            "Your request was not approved",
-            "A full refund has been started. Open Wassla to see the details.",
-        ),
-        "fr": (
-            "Votre demande n'a pas été approuvée",
-            "Un remboursement complet a été lancé. Ouvrez Wassla pour voir les détails.",
-        ),
-        "ar": (
-            "لم تتم الموافقة على طلبك",
-            "بدأ استرداد المبلغ كاملًا. افتح Wassla لمعرفة التفاصيل.",
-        ),
-    },
-    ("payment.captured", "pending_approval"): {
-        "en": (
-            "Payment received",
-            "Your request is paid and awaiting staff review. Open Wassla to follow it.",
-        ),
-        "fr": (
-            "Paiement reçu",
-            "Votre demande est payée et en attente de l'examen de notre équipe. Ouvrez Wassla pour suivre son état.",
-        ),
-        "ar": (
-            "تم استلام الدفع",
-            "تم دفع طلبك وهو بانتظار مراجعة فريقنا. افتح Wassla لمتابعة حالته.",
-        ),
-    },
-}
-
-_VERIFICATION_CHANNELS = frozenset(
-    {channels.KYC_STATUS_CHANGED, channels.LEG_PROOF_STATUS_CHANGED}
+#: The reminders the app draws with answer buttons.
+_BUTTONED_REMINDERS = frozenset(
+    (kind, mode) for kind in ("departed", "arrived") for mode in ("FLIGHT", "DRIVE", "SEA")
 )
 
-#: Ticket review copy names the mode it is about (L3A): a traveler with a
-#: flight and a ferry on one journey must be told which ticket was decided.
-_TICKET_PUSH_COPY: dict[tuple[str, str], dict[str, tuple[str, str]]] = {
-    ("FLIGHT", "approved"): {
-        "en": (
-            "Flight ticket approved",
-            "Open Wassla to see your verified journey.",
-        ),
-        "fr": (
-            "Billet d'avion approuvé",
-            "Ouvrez Wassla pour voir votre trajet vérifié.",
-        ),
-        "ar": (
-            "تمت الموافقة على تذكرة الطيران",
-            "افتح Wassla لرؤية رحلتك الموثّقة.",
-        ),
-    },
-    ("FLIGHT", "rejected"): {
-        "en": (
-            "Flight ticket needs attention",
-            "Open Wassla to see the decision.",
-        ),
-        "fr": (
-            "Votre billet d'avion nécessite votre attention",
-            "Ouvrez Wassla pour voir la décision.",
-        ),
-        "ar": (
-            "تذكرة الطيران تتطلب إجراءً",
-            "افتح Wassla لرؤية القرار.",
-        ),
-    },
-    ("SEA", "approved"): {
-        "en": (
-            "Ferry ticket approved",
-            "Open Wassla to see your verified journey.",
-        ),
-        "fr": (
-            "Billet de ferry approuvé",
-            "Ouvrez Wassla pour voir votre trajet vérifié.",
-        ),
-        "ar": (
-            "تمت الموافقة على تذكرة العبّارة",
-            "افتح Wassla لرؤية رحلتك الموثّقة.",
-        ),
-    },
-    ("SEA", "rejected"): {
-        "en": (
-            "Ferry ticket needs attention",
-            "Open Wassla to see the decision.",
-        ),
-        "fr": (
-            "Votre billet de ferry nécessite votre attention",
-            "Ouvrez Wassla pour voir la décision.",
-        ),
-        "ar": (
-            "تذكرة العبّارة تتطلب إجراءً",
-            "افتح Wassla لرؤية القرار.",
-        ),
-    },
-    ("FLIGHT", "resubmission_requested"): {
-        "en": (
-            "We need a new flight ticket",
-            "Open Wassla to see why and upload it again.",
-        ),
-        "fr": (
-            "Nous avons besoin d'un nouveau billet d'avion",
-            "Ouvrez Wassla pour voir pourquoi et le renvoyer.",
-        ),
-        "ar": (
-            "نحتاج إلى تذكرة طيران جديدة",
-            "افتح Wassla لمعرفة السبب وإعادة رفعها.",
-        ),
-    },
-    ("SEA", "resubmission_requested"): {
-        "en": (
-            "We need a new ferry ticket",
-            "Open Wassla to see why and upload it again.",
-        ),
-        "fr": (
-            "Nous avons besoin d'un nouveau billet de ferry",
-            "Ouvrez Wassla pour voir pourquoi et le renvoyer.",
-        ),
-        "ar": (
-            "نحتاج إلى تذكرة عبّارة جديدة",
-            "افتح Wassla لمعرفة السبب وإعادة رفعها.",
-        ),
-    },
-}
 
-#: R3. The leg reminder is worded for the mode and the moment it asks about:
-#: "Have you boarded?" is not "Have you set off?". No city, time or amount on
-#: the lock screen; the app reads those.
-_REMINDER_BODY = {
-    "en": "Open Wassla to confirm it so senders can follow their parcel. Running late? Tell them the new time.",
-    "fr": "Ouvrez Wassla pour confirmer afin que les expéditeurs suivent leur colis. En retard ? Indiquez-leur la nouvelle heure.",
-    "ar": "افتح Wassla للتأكيد ليتمكن المُرسِلون من متابعة طرودهم. تأخرت؟ أخبرهم بالموعد الجديد.",
-}
-_REMINDER_PUSH_COPY: dict[tuple[str, str], dict[str, tuple[str, str]]] = {
-    ("departed", "FLIGHT"): {
-        "en": ("Have you boarded your flight?", _REMINDER_BODY["en"]),
-        "fr": ("Avez-vous embarqué dans votre avion ?", _REMINDER_BODY["fr"]),
-        "ar": ("هل صعدت إلى طائرتك؟", _REMINDER_BODY["ar"]),
-    },
-    ("arrived", "FLIGHT"): {
-        "en": ("Have you landed?", _REMINDER_BODY["en"]),
-        "fr": ("Avez-vous atterri ?", _REMINDER_BODY["fr"]),
-        "ar": ("هل هبطت؟", _REMINDER_BODY["ar"]),
-    },
-    ("departed", "DRIVE"): {
-        "en": ("Have you set off?", _REMINDER_BODY["en"]),
-        "fr": ("Êtes-vous parti ?", _REMINDER_BODY["fr"]),
-        "ar": ("هل انطلقت؟", _REMINDER_BODY["ar"]),
-    },
-    ("arrived", "DRIVE"): {
-        "en": ("Have you arrived?", _REMINDER_BODY["en"]),
-        "fr": ("Êtes-vous arrivé ?", _REMINDER_BODY["fr"]),
-        "ar": ("هل وصلت؟", _REMINDER_BODY["ar"]),
-    },
-    ("departed", "SEA"): {
-        "en": ("Has your ferry left?", _REMINDER_BODY["en"]),
-        "fr": ("Votre ferry est-il parti ?", _REMINDER_BODY["fr"]),
-        "ar": ("هل غادرت العبّارة؟", _REMINDER_BODY["ar"]),
-    },
-    ("arrived", "SEA"): {
-        "en": ("Has your ferry arrived?", _REMINDER_BODY["en"]),
-        "fr": ("Votre ferry est-il arrivé ?", _REMINDER_BODY["fr"]),
-        "ar": ("هل وصلت العبّارة؟", _REMINDER_BODY["ar"]),
-    },
-}
+def _collapse_key(channel: str, payload: dict[str, Any]) -> str:
+    """Which waiting notifications replace one another on a phone that is offline.
+
+    Only the messages of one conversation do: every other notice names its own
+    person and parcel, so none may stand in for another.
+    """
+
+    if channel == channels.CHAT_MESSAGE_NEW:
+        return f"shiptrip_messages.{payload.get('match_id')}"
+    return "shiptrip_support" if channel == channels.SUPPORT_MESSAGE_NEW else ""
 
 
 class PushBindingSuperseded(Exception):
@@ -1155,37 +422,28 @@ def enqueue_fcm_for_event(
     for device in devices:
         by_user[device.user_id].append(device)
 
-    category, android_channel, collapse_key, localized = spec
-    status = str(payload.get("status", "")).strip().lower()
-    if channel in _VERIFICATION_CHANNELS:
-        # A verification decision is worded by its outcome: "ask for more"
-        # stores the rejected status but must not read as a rejection (L6A).
-        status = str(payload.get("outcome") or status).strip().lower()
-    elif channel == channels.PAYMENT_CAPTURED:
-        # Awaiting-review wording follows the request, not the payment event.
-        status = str(payload.get("request_status", "")).strip().lower()
-    localized = _STATUS_PUSH_COPY.get((channel, status), localized)
-    if channel == channels.LEG_PROOF_STATUS_CHANGED:
-        mode = str(payload.get("mode", "")).strip().upper()
-        localized = _TICKET_PUSH_COPY.get((mode, status), localized)
-    if channel == channels.JOURNEY_LEG_REMINDER:
-        progress_kind = str(payload.get("progress_kind", "")).strip().lower()
-        mode = str(payload.get("mode", "")).strip().upper()
-        localized = _REMINDER_PUSH_COPY.get((progress_kind, mode), localized)
-    if (
-        channel == channels.CHAT_MESSAGE_NEW
-        and payload.get("has_photo")
-        and not payload.get("body")
-    ):
-        localized = _CHAT_PHOTO_PUSH_COPY
-    pending_entries: list[dict[str, str]] = []
-    for user_id, user_devices in by_user.items():
-        if not _preference_allows(user_id, category, preferences):
-            continue
-        language = normalize_communication_language(
-            user_devices[0].user.preferred_language
+    category, android_channel = spec
+    collapse_key = _collapse_key(channel, payload)
+    progress_kind = str(payload.get("progress_kind", "")).strip().lower()
+    mode = str(payload.get("mode", "")).strip().upper()
+    readers = [
+        user_id for user_id in by_user if _preference_allows(user_id, category, preferences)
+    ]
+    languages = {
+        user_id: normalize_communication_language(
+            by_user[user_id][0].user.preferred_language
         )
-        title, body = localized.get(language, localized["en"])
+        for user_id in readers
+    }
+    notices = wording.write(
+        [wording.Event(user_id, channel, payload, languages[user_id]) for user_id in readers],
+        lock_screen=True,
+    )
+    pending_entries: list[dict[str, str]] = []
+    for user_id, notice in zip(readers, notices, strict=True):
+        user_devices = by_user[user_id]
+        language = languages[user_id]
+        title, body = notice.title, notice.body
         notification_id = notification_ids.get(user_id)
         data = _safe_data(
             channel=channel,
@@ -1198,7 +456,7 @@ def enqueue_fcm_for_event(
             and notification_id is not None
             # Only a step the app draws with buttons carries a tag: the app
             # replaces the system-drawn notification with its own buttoned one.
-            and (progress_kind, mode) in _REMINDER_PUSH_COPY
+            and (progress_kind, mode) in _BUTTONED_REMINDERS
         ):
             # One stream entry per phone: each carries its own signed answer
             # token, which names that notification and that device. The token

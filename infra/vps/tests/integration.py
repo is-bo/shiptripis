@@ -6,16 +6,22 @@ Images must already be built (see README). No deployed endpoint is accepted.
 """
 from __future__ import annotations
 
+import collections
+import gzip
+from importlib.machinery import SourceFileLoader
 import json
 import http.client
 import os
 from pathlib import Path
 import secrets
+import select
 import socket
 import ssl
 import subprocess
 import tempfile
+import threading
 import time
+from unittest.mock import patch
 import urllib.error
 import urllib.request
 import uuid
@@ -26,6 +32,56 @@ import redis
 
 HERE = Path(__file__).resolve().parents[1]
 REPO = HERE.parents[1]
+
+
+class Traffic:
+    """Members using the site during an update: every answer, and every failure to get one."""
+
+    PATHS = (("GET", "/readyz"), ("GET", "/api/matches"), ("GET", "/en/"), ("POST", "/api/auth/sign-in"))
+
+    def __init__(self, ca: Path):
+        self.context = ssl.create_default_context(cafile=str(ca))
+        self.answers = collections.Counter()
+        self.codes = set()
+        self.slowest = 0.0
+        self.done = threading.Event()
+        self.threads = [threading.Thread(target=self.member, args=(number,)) for number in range(8)]
+
+    def member(self, number):
+        connection = None
+        while not self.done.is_set():
+            method, path = self.PATHS[number % len(self.PATHS)]
+            started = time.monotonic()
+            # The edge closes idle connections when it reloads. Like the app and a
+            # browser, notice that before sending on one.
+            if connection and connection.sock and select.select([connection.sock], [], [], 0)[0]:
+                connection = None
+            try:
+                connection = connection or http.client.HTTPSConnection("localhost", 18443, timeout=30, context=self.context)
+                connection.request(method, path, body="{}" if method == "POST" else None, headers={"Content-Type": "application/json"})
+                response = connection.getresponse()
+                body = response.read()
+                self.answers[response.status] += 1
+                if response.status == 503 and path.startswith("/api"):
+                    self.codes.add(json.loads(body)["code"])
+            except (OSError, http.client.HTTPException) as error:
+                self.answers[type(error).__name__] += 1
+                connection = None
+            self.slowest = max(self.slowest, time.monotonic() - started)
+            time.sleep(0.05)
+
+    def __enter__(self):
+        for thread in self.threads:
+            thread.start()
+        return self
+
+    def __exit__(self, *_error):
+        self.done.set()
+        for thread in self.threads:
+            thread.join()
+
+    def failures(self):
+        return {answer: count for answer, count in self.answers.items() if not isinstance(answer, int) or answer >= 500}
 
 
 def main():
@@ -241,15 +297,19 @@ print(json.dumps(statuses))
             "from apps.accounts.models import SignInSession, User; "
             "user = User.objects.create_user('edge-probe', 'edge-probe@example.test'); "
             "print(user.pk, SignInSession.objects.create(user=user).pk.hex)").split()
-        token = jwt.encode({"user_id": user_id, "sid": sign_in, "typ": "access", "role": "sender", "exp": int(time.time()) + 60}, payload["JWT_HS256_SECRET"], algorithm="HS256")
         context = ssl.create_default_context(cafile=str(ca))
+
+        def live_connection(path):
+            token = jwt.encode({"user_id": user_id, "sid": sign_in, "typ": "access", "role": "sender", "exp": int(time.time()) + 60}, payload["JWT_HS256_SECRET"], algorithm="HS256")
+            connection = context.wrap_socket(socket.create_connection(("127.0.0.1", 18443), timeout=10), server_hostname="localhost")
+            frame = f"GET {path} HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer {token}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nOrigin: https://localhost\r\n\r\n"
+            connection.sendall(frame.encode())
+            response = connection.recv(8192)
+            assert b"101 Switching Protocols" in response, response[:100]
+            return connection
+
         for path in ("/ws/chat", "/ws/notifications"):
-            with socket.create_connection(("127.0.0.1", 18443), timeout=10) as raw:
-                with context.wrap_socket(raw, server_hostname="localhost") as connection:
-                    frame = f"GET {path} HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer {token}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nOrigin: https://localhost\r\n\r\n"
-                    connection.sendall(frame.encode())
-                    response = connection.recv(8192)
-                    assert b"101 Switching Protocols" in response, response[:100]
+            live_connection(path).close()
         passed.append("Trusted local TLS, public/legal/API/KYC/Admin routes, browser-origin refusal and both WebSocket upgrades")
         # A failed child must take down the entire unit; no hidden missing workers.
         app_id = captured("ps", "-q", "app")
@@ -345,6 +405,91 @@ else: raise RuntimeError('email worker not found')
             subprocess.run([*restore, "down", "--volumes"], check=True)
             dump.unlink(missing_ok=True)
         passed.append("Encrypted backup, checksums, full repository read verification, isolated restore and restored value")
+        # The operator's own `vps deploy` on this stack, under traffic.
+        cli = SourceFileLoader("vps_cli", str(HERE / "vps")).load_module()
+        state = root / "state"
+
+        def vps(*arguments):
+            with patch.multiple(cli, PROJECT=project, CONFIG=envfile, STATE=state, validate=lambda _config: None,
+                                COMPOSE_FILES=[HERE / "compose.yml", HERE / "compose.local.yml", override]), \
+                 patch.object(os.sys, "argv", ["vps", *arguments]):
+                cli.main()
+
+        def release(letter, *lines, **files):
+            """A next release: the tested image and what `lines` add to it."""
+            context_directory = root / letter
+            context_directory.mkdir()
+            for name, text in files.items():
+                (context_directory / name).write_text(text)
+            # The real catalogue takes minutes to import; its own tests cover it.
+            (context_directory / "places").write_bytes(gzip.compress(json.dumps({"format_version": 1, "source_version": "test",
+                "countries": [{"code": "FR", "name": "France", "source": "test", "source_id": "FR"}]}).encode()))
+            image = "wacla-v1-test:" + letter * 40
+            subprocess.run(["docker", "build", "--quiet", "-t", image, "-f", "-", str(context_directory)], check=True,
+                           input="\n".join([f"FROM {config['APP_IMAGE']}", f"COPY places {manifest}", *lines]) + "\n", text=True)
+            return image, letter * 40
+
+        def serving():
+            return json.load(request("/healthz"))["release"]
+
+        def migration(operation, dependency):
+            return ("from django.db import migrations, models\n"
+                    "class Migration(migrations.Migration):\n"
+                    f"    dependencies = [('core', '{dependency}')]\n"
+                    f"    operations = [{operation}]\n")
+
+        manifest = "/app/apps/locations/data/geography_manifest_2026.json.gz"
+        core_migrations = "/app/apps/core/migrations"
+        latest = sorted(path.stem for path in (REPO / "backend/monolith/apps/core/migrations").glob("0*.py"))[-1]
+        additive = release("b", f"COPY next {core_migrations}/9998_next.py", next=migration(
+            "migrations.CreateModel('Rolling', [('id', models.BigAutoField(primary_key=True))])", latest))
+        live = [live_connection(path) for path in ("/ws/chat", "/ws/notifications")]
+        started = time.monotonic()
+        with Traffic(ca) as traffic:
+            vps("deploy", *additive)
+        assert time.monotonic() - started < cli.DRAIN_SECONDS, "a live connection must not hold the deploy"
+        for connection in live:
+            while connection.recv(8192):  # Until the stopped container closes it.
+                pass
+            connection.close()
+            live_connection("/ws/chat").close()
+        assert not traffic.failures(), traffic.answers
+        assert traffic.answers[200] > 100
+        assert serving() == additive[1]
+        assert sql("SELECT to_regclass('core_rolling') IS NOT NULL") == "t"
+        assert sql("SELECT count(*) FROM locations_geography_catalogue_import") == "1"
+        assert not captured("ps", "--all", "-q", "app-next")
+        print(f"Rolling deploy: {dict(traffic.answers)}, slowest answer {traffic.slowest:.1f} s", flush=True)
+
+        breaking = release("c", f"COPY next {core_migrations}/9998_next.py", f"COPY breaking {core_migrations}/9999_breaking.py",
+                           next=(root / "b" / "next").read_text(),
+                           breaking=migration("migrations.DeleteModel('Rolling')", "9998_next"))
+        broken = release("d", 'CMD ["serve"]', 'RUN rm /app/apps/core/migrations/9998_next.py; echo "raise SystemExit(1)" > /app/config/wsgi.py')
+        for image, reason in ((breaking, "need the application stopped"), (broken, "did not become healthy")):
+            with Traffic(ca) as traffic:
+                try:
+                    vps("deploy", *image)
+                except ValueError as error:
+                    assert reason in str(error), error
+                else:
+                    raise AssertionError(f"{reason}: the deploy must be refused")
+            assert not traffic.failures(), traffic.answers
+            assert serving() == additive[1]
+            assert not (state / "deployment-pending.json").exists()
+        assert sql("SELECT to_regclass('core_rolling') IS NOT NULL") == "t"
+
+        with Traffic(ca) as traffic:
+            vps("deploy", *breaking, "--maintenance")
+        assert set(traffic.failures()) == {503}, traffic.answers
+        assert traffic.codes == {"maintenance"}
+        assert serving() == breaking[1]
+        print(f"Maintenance deploy: {dict(traffic.answers)}", flush=True)
+
+        with Traffic(ca) as traffic:
+            vps("rollback", "--schema-compatibility-reviewed")
+        assert not traffic.failures(), traffic.answers
+        assert serving() == additive[1]
+        passed.append("Rolling deploy and rollback without one failed request, both refusals, and the maintenance answer")
         # Corrupt ONLY the freshly created test repository after successful restore.
         dc("run", "--rm", "--no-deps", "--entrypoint", "sh", "backup", "-c",
            "find /repository/data -type f -exec sh -c 'chmod u+w \"$1\" && printf corrupted > \"$1\"' _ {} \\;")

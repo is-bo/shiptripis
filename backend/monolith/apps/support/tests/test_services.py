@@ -21,7 +21,8 @@ from apps.core.tests.business_settings_seed import seed_business_settings
 from apps.core.tests.test_stored_images_without_metadata import metadata_left, photo_with_gps
 from apps.disputes.models import DisputeEvidence
 from apps.notifications.models import Notification, PushDevice
-from apps.notifications.push import _PUSH_SPECS, enqueue_fcm_for_event
+from apps.notifications.push import enqueue_fcm_for_event
+from apps.notifications.wording import _COPY
 from apps.notifications.resolution import resolved_notifications
 from apps.notifications.tests.factories import push_device
 from apps.notifications.tests.test_push import _RedisRecorder
@@ -435,7 +436,7 @@ class SupportEventBellPushAndPolicyTests(SupportServiceTestBase):
     def test_push_copy_in_three_languages_has_no_content(self, get_client):
         recorder = _RedisRecorder()
         get_client.return_value = recorder
-        spec_copy = _PUSH_SPECS[channels.SUPPORT_MESSAGE_NEW][3]
+        spec_copy = _COPY[channels.SUPPORT_MESSAGE_NEW]
         for lang in ("en", "fr", "ar"):
             member = make_member(f"push-{lang}", language=lang)
             push_device(

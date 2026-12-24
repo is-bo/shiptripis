@@ -208,6 +208,11 @@ void main() {
 
     test('account and payment events use safe fallback destinations', () {
       expect(pushLocation({'channel': 'kyc.status_changed'}), '/kyc');
+      // An approval that touched a trip opens that trip.
+      expect(
+        pushLocation({'channel': 'kyc.status_changed', 'journey_id': '7'}),
+        '/journeys/7',
+      );
       expect(
         pushLocation({'channel': 'payout.status_changed'}),
         '/profile/payouts',

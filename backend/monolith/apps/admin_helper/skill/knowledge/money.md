@@ -193,7 +193,7 @@ All are in the console's Finance menu (path under the console).
 | Payouts, By hand tab (finance/manual-dzd) | Manual DZD and EUR payouts waiting for a person | view_finance_summary + flag |
 | Payout methods, Paid by hand tab (finance/payout-reviews) | DZD payout profile queue | review_payout_profiles (always shown) |
 | Payouts, Stopped tab (finance/exceptions) | Refund and dispute exceptions | view_finance_summary + flag |
-| Accounting, Do the books agree? tab (finance/reconciliation) | Integrity checks | view_finance_summary + flag |
+| Accounting, Summary tab (finance/reconciliation) | Integrity checks | view_finance_summary + flag |
 | Accounting, Exports tab (finance/exports) | CSV: transactions, commissions, payouts | export_finance (always shown) |
 | Payments (finance/payments) | Every payment attempt; reconcile, resolve, refund | view_payment_attempts or view_payment_orders |
 | Refunds (finance/refunds) | Refund list | issue_refunds or settle_manual_refunds |

@@ -12,7 +12,12 @@ from apps.admin_helper import console as helper_console
 
 from . import console_two_step as two_step
 from . import console_views as views
-from .console_account import account_ban, account_delete, preservation_order
+from .console_account import (
+    account_ban,
+    account_delete,
+    preservation_order,
+    retained_name_reveal,
+)
 from .console_catalogue import catalogue, catalogue_edit, catalogue_new
 from .console_discovery import profile_visibility
 from .console_exports import finance_exports
@@ -153,6 +158,12 @@ urlpatterns = [
         "users/<int:pk>/delete/",
         capability_required("manage_users")(account_delete),
         name="user-delete",
+    ),
+    # Audited Finance reveal of a deleted account's name kept for accounting.
+    path(
+        "users/<int:pk>/retained-name/",
+        capability_required("view_payout_sensitive")(retained_name_reveal),
+        name="user-retained-name",
     ),
     # L16. An internal note on a delivery, a dispute or a person; the view
     # checks the capability of the page the note is for.

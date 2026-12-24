@@ -35,7 +35,11 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.accounts.blocks import not_blocked_with
-from apps.accounts.permissions import EmailVerifiedToWrite, TermsAcceptedToWrite
+from apps.accounts.permissions import (
+    AccountNotLeavingToWrite,
+    EmailVerifiedToWrite,
+    TermsAcceptedToWrite,
+)
 from apps.core import channels, redis_bus
 from apps.core.business_settings import NoActiveBusinessSettings
 from apps.core.pagination import paginated_array_response
@@ -366,7 +370,12 @@ class DeliveryV1CreateView(APIView):
     # permission refuses before anything is validated or written; a Google
     # account arrives verified, and `POST /api/auth/verify-email/resend` sends
     # a new code.
-    permission_classes = (IsAuthenticated, EmailVerifiedToWrite, TermsAcceptedToWrite)
+    permission_classes = (
+        IsAuthenticated,
+        AccountNotLeavingToWrite,
+        EmailVerifiedToWrite,
+        TermsAcceptedToWrite,
+    )
 
     def post(self, request: Request) -> Response:
         serializer = DeliveryV1CreateSerializer(
@@ -435,11 +444,12 @@ class DeliveryV1CreateView(APIView):
         delivery_location,
     ) -> Response:
         with transaction.atomic():
-            from apps.accounts.deletion import hold_active_member
+            from apps.accounts.deletion import refuse_leaving
 
             # Account deletion waits for open requests: holding the member's
             # row means this one commits before deletion looks, or not at all.
-            if not hold_active_member(request.user.pk):
+            member = refuse_leaving(request.user.pk)
+            if member is None or not member.is_active:
                 return Response(
                     {"detail": "This account is no longer active.", "code": "account_inactive"},
                     status=status.HTTP_403_FORBIDDEN,
@@ -635,13 +645,13 @@ def may_read_parcel(user, parcel: ParcelRequest) -> bool:
 
 
 class ParcelDetailView(APIView):
-    permission_classes = (IsAuthenticated,)
+    permission_classes = (IsAuthenticated, AccountNotLeavingToWrite)
 
     def get_permissions(self):
         if self.request.method == "PATCH":
             # Updating a parcel is posting to it again, so the same email
             # gate applies (L18A). Reads stay open.
-            return [IsAuthenticated(), EmailVerifiedToWrite()]
+            return [IsAuthenticated(), AccountNotLeavingToWrite(), EmailVerifiedToWrite()]
         return super().get_permissions()
 
     def get(self, request: Request, pk: int) -> Response:
@@ -741,7 +751,7 @@ class ParcelItemPhotoStageView(APIView):
     the bucket for every dropped connection.
     """
 
-    permission_classes = (IsAuthenticated,)
+    permission_classes = (IsAuthenticated, AccountNotLeavingToWrite)
     parser_classes = (MultiPartParser,)
     throttle_classes = (ScopedRateThrottle,)
     throttle_scope = "media_upload"
@@ -802,7 +812,7 @@ class ParcelMediaUploadView(APIView):
     `attachment` so nothing can mistake it for the required one.
     """
 
-    permission_classes = (IsAuthenticated,)
+    permission_classes = (IsAuthenticated, AccountNotLeavingToWrite)
     parser_classes = (MultiPartParser,)
     throttle_classes = (ScopedRateThrottle,)
     throttle_scope = "media_upload"

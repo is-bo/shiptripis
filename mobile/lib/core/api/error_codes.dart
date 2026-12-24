@@ -114,6 +114,11 @@ class ApiErrorCode {
     'account_deletion_blocked',
   );
 
+  /// A limited account (deletion confirmed) tried to start something new.
+  static const accountDeletionRestricted = ApiErrorCode(
+    'account_deletion_restricted',
+  );
+
   static const googleAuthorizationRequired = ApiErrorCode(
     'google_authorization_required',
   );
@@ -550,6 +555,10 @@ class ApiErrorCode {
   static const invalidPaymentPolicy = ApiErrorCode('invalid_payment_policy');
   static const invalidPhase2Policy = ApiErrorCode('invalid_phase2_policy');
   static const internalError = ApiErrorCode('internal_error');
+
+  /// The edge proxy stopped requests for a server update (HTTP 503).
+  /// Nothing was processed; try again in a few minutes.
+  static const maintenance = ApiErrorCode('maintenance');
 
   // ---------------------------------------------------------------------------
   // Classification

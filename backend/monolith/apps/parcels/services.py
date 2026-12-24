@@ -227,7 +227,7 @@ def cancel_delivery_request(
     for match in pending_matches:
         redis_bus.publish_after_commit(
             channels.OFFER_UPDATED,
-            match_resources(match),
+            {**match_resources(match), "reason": "parcel_cancelled"},
             targets=[match.sender_id, match.traveler_id],
             actor_id=actor_id,
         )
@@ -385,7 +385,7 @@ def update_delivery_request(
         for match in pending_matches:
             redis_bus.publish_after_commit(
                 channels.OFFER_UPDATED,
-                match_resources(match),
+                {**match_resources(match), "reason": "parcel_changed"},
                 targets=[match.sender_id, match.traveler_id],
                 actor_id=actor_id,
             )

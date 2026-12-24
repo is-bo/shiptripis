@@ -34,7 +34,7 @@ from rest_framework.throttling import ScopedRateThrottle, UserRateThrottle
 from rest_framework.views import APIView
 
 from apps.accounts.blocks import not_blocked_with
-from apps.accounts.permissions import TermsAcceptedToWrite
+from apps.accounts.permissions import AccountNotLeavingToWrite, TermsAcceptedToWrite
 from apps.core.pagination import paginated_array_response
 from apps.core.prepared import attach_children, prepared_read
 from apps.core.storage import (
@@ -58,6 +58,7 @@ from .models import (
     JourneyStopDetail,
 )
 from .serializers import (
+    JourneyAutoPublishSerializer,
     JourneyCreateSerializer,
     JourneyEstimateSerializer,
     JourneyListSerializer,
@@ -96,6 +97,7 @@ from .services import (
     pause_own_journey,
     publish_journey,
     resume_own_journey,
+    set_auto_publish,
     validate_journey_verification_gates,
 )
 from .transport_rules import unavailable_sea_legs
@@ -203,7 +205,7 @@ def _journey_or_404(pk: int, viewer, *, include_open: bool = False) -> Journey:
 class JourneyListCreateView(APIView):
     """List the caller's journeys or create a new nested-leg draft."""
 
-    permission_classes = (IsAuthenticated, TermsAcceptedToWrite)
+    permission_classes = (IsAuthenticated, AccountNotLeavingToWrite, TermsAcceptedToWrite)
     throttle_scope = "journey_routes"
 
     def get_throttles(self):
@@ -252,7 +254,7 @@ class JourneyListCreateView(APIView):
 
 
 class JourneyDetailView(APIView):
-    permission_classes = (IsAuthenticated,)
+    permission_classes = (IsAuthenticated, AccountNotLeavingToWrite)
 
     def get(self, request: Request, pk: int) -> Response:
         # Draft and verification details belong to their traveler. Active
@@ -350,7 +352,7 @@ class JourneyDetailView(APIView):
 
 
 class JourneyPublishView(APIView):
-    permission_classes = (IsAuthenticated, TermsAcceptedToWrite)
+    permission_classes = (IsAuthenticated, AccountNotLeavingToWrite, TermsAcceptedToWrite)
 
     def post(self, request: Request, pk: int) -> Response:
         journey = get_object_or_404(Journey, pk=pk)
@@ -365,6 +367,34 @@ class JourneyPublishView(APIView):
             return Response(
                 {"code": exc.code, "detail": exc.message},
                 status=response_status,
+            )
+        journey = _journey_or_404(journey.pk, request.user)
+        return Response(JourneySerializer(journey, context={"request": request}).data)
+
+
+class JourneyAutoPublishView(APIView):
+    """`POST`: whether the trip goes live by itself once its checks are approved."""
+
+    permission_classes = (IsAuthenticated, AccountNotLeavingToWrite)
+
+    def post(self, request: Request, pk: int) -> Response:
+        journey = get_object_or_404(Journey, pk=pk)
+        body = JourneyAutoPublishSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        try:
+            set_auto_publish(
+                journey=journey,
+                actor=request.user,
+                enabled=body.validated_data["enabled"],
+            )
+        except JourneyDomainError as exc:
+            return Response(
+                {"code": exc.code, "detail": exc.message},
+                status=(
+                    status.HTTP_403_FORBIDDEN
+                    if exc.code == "journey_not_owned"
+                    else status.HTTP_409_CONFLICT
+                ),
             )
         journey = _journey_or_404(journey.pk, request.user)
         return Response(JourneySerializer(journey, context={"request": request}).data)
@@ -428,6 +458,7 @@ class JourneyPauseView(_JourneyPauseView):
 
 
 class JourneyResumeView(_JourneyPauseView):
+    permission_classes = (IsAuthenticated, AccountNotLeavingToWrite)
     action = staticmethod(resume_own_journey)
 
 
@@ -440,7 +471,7 @@ class JourneyLegProofCreateView(APIView):
     which is exactly what the Phase 8F-A device QA found.
     """
 
-    permission_classes = (IsAuthenticated,)
+    permission_classes = (IsAuthenticated, AccountNotLeavingToWrite)
     parser_classes = (MultiPartParser,)
     throttle_classes = (ScopedRateThrottle,)
     throttle_scope = "media_upload"

@@ -5,6 +5,9 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
+    # The previous release writes no reason and always a note, which both
+    # constraints accept.
+    works_with_previous_release = True
 
     dependencies = [
         ("admin_panel", "0016_audit_actor_protected"),

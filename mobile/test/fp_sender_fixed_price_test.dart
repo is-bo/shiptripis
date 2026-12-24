@@ -172,21 +172,9 @@ void main() {
       expect((notification.destination! as OpenRequest).requestId, 9);
     });
 
-    test('the copy exists in English, French and Arabic without "deposit"', () {
-      for (final locale in const [Locale('en'), Locale('fr'), Locale('ar')]) {
-        final copy = lookupL(locale).notificationParcelDeadlinePassed;
-        expect(copy.trim(), isNotEmpty);
-        final lower = copy.toLowerCase();
-        for (final banned in ['deposit', 'acompte', 'dépôt', 'عربون']) {
-          expect(lower, isNot(contains(banned)), reason: '$locale: $copy');
-        }
-      }
-      final en = lookupL(const Locale('en')).notificationParcelDeadlinePassed;
-      expect(en, contains('No traveler by your deadline'));
-      expect(en, contains('full refund'));
-    });
-
-    testWidgets('the inbox row shows the deadline-passed copy', (tester) async {
+    testWidgets('the inbox row shows the server deadline-passed copy', (
+      tester,
+    ) async {
       final backend = discoveryBackend()
         ..on(
           'GET',
@@ -198,6 +186,9 @@ void main() {
               {
                 'id': 1,
                 'channel': 'parcel.deadline_passed',
+                'title': 'No traveler took your parcel in time',
+                'about': 'Winter shoes · Paris → Algiers',
+                'next_step': 'Extend the deadline or get a full refund.',
                 'payload': {
                   'parcel_id': 42,
                   'auto_refund_at': '2026-12-24T09:00:00Z',
@@ -216,8 +207,12 @@ void main() {
         routed: true,
       );
       await tester.pumpAndSettle();
-      final l = lookupL(const Locale('en'));
-      expect(find.text(l.notificationParcelDeadlinePassed), findsOneWidget);
+      expect(find.text('No traveler took your parcel in time'), findsOneWidget);
+      expect(find.text('Winter shoes · Paris → Algiers'), findsOneWidget);
+      expect(
+        find.text('Extend the deadline or get a full refund.'),
+        findsOneWidget,
+      );
     });
   });
 

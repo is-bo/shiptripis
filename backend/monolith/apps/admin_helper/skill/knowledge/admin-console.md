@@ -53,7 +53,7 @@ Global search is read only and filters results by role. It returns up to ten mat
 | Dispute chat | `disputes/<id>/chat/` | view_disputes and view_evidence | Trust, Super | Read the sender and traveler's chat while the dispute is active (read-only, audited, never own case) |
 | Messages | `support/` | answer_support | Support, Trust, Super | Answer member support conversations, take over, send buttons, mark as solved (never own chat) |
 | Problems | `disputes/problems/` | view_disputes | same | Acknowledge or close reports (manage_disputes) |
-| Finance overview; Payouts (By hand, By Stripe, Stopped tabs); Accounting (Do the books agree? tab) | `finance/dashboard/`, `finance/payouts-hub/`, `finance/manual-dzd/`, `finance/exceptions/`, `finance/reconciliation/` | view_finance_summary AND the server flag FINANCE_DASHBOARD_ENABLED | Finance, Super | Read-only workspace; the flag defaults to off (page then answers 404 and is hidden from the menu) |
+| Finance overview; Payouts (By hand, By Stripe, Stopped tabs); Accounting (Summary tab) | `finance/dashboard/`, `finance/payouts-hub/`, `finance/manual-dzd/`, `finance/exceptions/`, `finance/reconciliation/` | view_finance_summary AND the server flag FINANCE_DASHBOARD_ENABLED | Finance, Super | Read-only workspace; the flag defaults to off (page then answers 404 and is hidden from the menu) |
 | Payout methods, Paid by hand tab | `finance/payout-reviews/` | review_payout_profiles; always in the menu, but works only when the server flag PAYOUT_PROFILES_ENABLED is on (default off; the page then says "Payout method reviews are not enabled") | Finance, Super | Approve, reject, ask correction |
 | Accounting, Exports tab | `finance/exports/` | export_finance | Finance, Super | Download CSV |
 | Payments | `finance/payments/` | view_payment_attempts or view_payment_orders | Finance, Super | Read; reconcile, resolve |
@@ -70,7 +70,7 @@ Global search is read only and filters results by role. It returns up to ten mat
 | Places and routes | `system/geography/` | view_operational_incidents or view_journeys | Ops, Support, Super | Read; sea crossings (Super) |
 | Audit log | `audit/` | view_audit_log | Ops, Support, Finance, Trust, Super | Search who did what |
 | Technical records | `technical/` | Super Admin (superuser) only | Super | Django model admin |
-When the Finance flag is off, the menu leaves out Finance overview, the By hand, By Stripe and Stopped tabs of Payouts, and the Do the books agree? and Behind a figure tabs of Accounting.
+When the Finance flag is off, the menu leaves out Finance overview, the By hand, By Stripe and Stopped tabs of Payouts, and the Summary and Line by line tabs of Accounting.
 <!-- src: backend/monolith/apps/admin_panel/console_urls.py, apps/admin_panel/console_menu.py, config/settings/base.py -->
 
 ## How does staff password recovery work?
@@ -130,7 +130,7 @@ Items are shown only if the staff member can open the page the item links to. Ra
 | Reported chat messages | Messages with an open report | Today, then Urgent after 24 hours |
 | Reported listings | Profiles, trips or requests with an open report | Today, then Urgent after 24 hours |
 | Paid parcels awaiting approval | Fully paid requests requiring a category review, excluding your own requests | Always Urgent |
-| Account deletion requests | Open requests for account deletion | Today, then Urgent after 24 hours |
+| Account deletion requests | Open requests for account deletion | Today, then Urgent after 25 days |
 | Payout methods awaiting approval | DZD payout methods waiting for review | Today; Urgent after 48 hours |
 | Payout identity checks assigned to you | Open checks assigned to this person | Today; Urgent after 48 hours |
 | Payments needing finance review | Payment attempts needing attention (unapplied captures, amount or currency anomalies) | Always Urgent |
@@ -157,14 +157,14 @@ Under Administration, open Work emails and choose **New work right away, and a d
 ## How does search and filtering work in the console lists?
 - Each list has a search box (max 200 characters) and a state filter. Lists show 50 rows per page.
 - Searches match: People by name or email; Tickets by traveler name, email or flight number; Trips by traveler name or email; Parcels by sender email or tracking number; Deliveries by sender or traveler email or tracking number; Disputes by dispute reference, party emails or tracking number; Payments by order reference, payer email, guest email, provider reference or tracking number; Refunds, Payouts by tracking number; Problems by participant email or tracking number; Audit log by action, record type, record id, reason, reference or actor email; Jobs by key, error code or result; Email by message key, kind or number.
-- People filter: Active or Restricted (disabled or banned). Disputes have an "attention" filter (active disputes only). Payments, Payouts, Refunds, Problems, Jobs have an attention view of what needs a person.
+- People filter: Active, Restricted (disabled or banned), or Asked to leave (accounts Being deleted and older open deletion requests). Disputes have an "attention" filter (active disputes only). Payments, Payouts, Refunds, Problems, Jobs have an attention view of what needs a person.
 <!-- src: backend/monolith/apps/admin_panel/console_views.py, console_problems.py -->
 
 ## What does the Person profile show?
 Tabs appear only if the role may read that data: Overview; Identity (view_users, view_kyc, review_payout_profiles or attest_payout_identity); Activity (Sending · Parcels, Carrying · Trips, Requests to carry); Deliveries (view_deals); Payments (view_payment_orders or attempts); Payouts (view_payouts, view_finance_summary or review_payout_profiles); Trust & support (disputes, ratings, notifications); Discovery (view_users); Audit (view_audit_log). Lists load separately, with 20 rows per page. Deliveries can be filtered by sending or carrying role and state.
-- Header shows the member's profile photo in place of their initials when they have one, account state (Active, Banned, Sign-in disabled), ID state (ID approved, ID waiting for review, ID rejected, ID expired, No ID submitted) and staff role if any. The Overview's Account card has a "Profile photo" line: Shown to everyone, Not shown while the account is restricted, Removed by Wassla (when, by whom, the reason), or None.
-- Header actions: "Review payout method", "Review ID", "Remove photo" (moderate_profile_photos: Trust, Super), "Ban account" or "Restore account" (Super only).
-- No payout account number, ID image or chat content is on this page. Ratings appear only once the product's blind rule has revealed them.
+- Header shows the member's profile photo in place of their initials when they have one, account state (Active, Being deleted, Asked to leave, Banned, Sign-in disabled, Deleted), ID state (ID approved, ID waiting for review, ID rejected, ID expired, No ID submitted) and staff role if any. The Overview's Account card has a "Profile photo" line: Shown to everyone, Not shown while the account is restricted, Removed by Wassla (when, by whom, the reason), or None.
+- Header actions: "Review payout method", "Review ID", "Remove photo" (moderate_profile_photos: Trust, Super), "Ban account" or "Restore account" (Super only), "Delete account" (Super only, hidden once Being deleted or Deleted).
+- No payout account number, ID image or chat content is on this page. Ratings appear only once the product's blind rule has revealed them. On the Payments tab of a deleted account with payment history, Finance (`view_payout_sensitive`) can reveal "Name kept for the accounts" with a required reason (audited); staff without that capability see nothing.
 - Discovery tab: public profile state (Visible, Hidden by staff, Turned off by the member, Never set up). "Hide profile" / "Show profile again" needs manage_users (Super) and a reason (max 500); the member is not shown the reason. Hiding overrides their choice until lifted.
 <!-- src: backend/monolith/apps/admin_panel/console_people.py, console_discovery.py, people_links.py -->
 
@@ -194,7 +194,7 @@ Tabs appear only if the role may read that data: Overview; Identity (view_users,
 - Three decisions: Approve; Ask for a new upload (stored as rejected, shown as "New upload requested"); Reject. Ask and Reject need a reason; the person reads it exactly as written ("Say what is wrong, so the person knows what to send next time."). A confirm tick is required.
 - Only a pending item can be decided. Repeating the same decision is accepted silently; a different decision on a decided item is refused ("Only a pending KYC submission may be reviewed." / "Only a pending ticket proof may be reviewed.").
 - Capabilities: view to open, review_kyc / review_flight_proofs to decide (Trust, Super). Seeing the document images needs view_evidence; if storage cannot be reached the page shows evidence "temporarily unavailable".
-- Effects: the member is emailed and notified. Approval of ID sets the member verified (while the approval has not expired).
+- Effects: the member is emailed and notified. Approval of ID sets the member verified (while the approval has not expired). Approving the last missing check (ID or ticket) also puts the trip live at once when the traveler left "Go live automatically" on; the audit row says so.
 - Payout identity check: Finance assigns a Trust or Super reviewer; the reviewer confirms the traveler's legal name from their approved ID; the name is stored encrypted and never shown back.
 <!-- src: backend/monolith/apps/admin_panel/verification_inbox.py, services.py, console_identity_checks.py -->
 

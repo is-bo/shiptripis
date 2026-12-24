@@ -43,6 +43,11 @@ void main() {
         ),
         ('chat.message.new', {'match_id': 2}, const LiveResource.chat(2)),
         ('kyc.status_changed', const {}, const LiveResource.account()),
+        (
+          'kyc.status_changed',
+          {'journey_id': 5},
+          const LiveResource.journey(5),
+        ),
       ];
 
       for (final (type, data, expected) in cases) {

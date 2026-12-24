@@ -191,6 +191,13 @@ class LEn extends L {
       'This isn\'t your fault. Try again in a moment.';
 
   @override
+  String get stateMaintenanceTitle => 'Wassla is being updated';
+
+  @override
+  String get stateMaintenanceBody =>
+      'It will be back in a few minutes. Nothing was lost: try again shortly.';
+
+  @override
   String get stateNotFoundTitle => 'Not found';
 
   @override
@@ -739,6 +746,10 @@ class LEn extends L {
       'Nothing is visible to senders yet. Publish it when your flight proof is approved.';
 
   @override
+  String get journeyDraftNextStepsAuto =>
+      'Nothing is visible to senders yet. Your trip goes live by itself once every check is approved.';
+
+  @override
   String get journeyPublishBlockedProof =>
       'Every flight and ferry leg needs an approved ticket before this can go live.';
 
@@ -943,6 +954,10 @@ class LEn extends L {
   @override
   String get proofExplainerFlight =>
       'Boarding pass or booking. We check it, then you can publish your trip.';
+
+  @override
+  String get proofExplainerFlightAuto =>
+      'Boarding pass or booking. Once every check is approved, your trip goes live by itself.';
 
   @override
   String get proofDriveNotRequired =>
@@ -1188,9 +1203,6 @@ class LEn extends L {
   @override
   String get offerTravelerMustConfirm =>
       'The traveler must confirm the new total first.';
-
-  @override
-  String get notificationOfferTotalChanged => 'The sender lowered the Boost';
 
   @override
   String get offerAccept => 'Accept';
@@ -2533,12 +2545,6 @@ class LEn extends L {
   @override
   String get kycUnavailable =>
       'Verification is temporarily unavailable. Please try again shortly.';
-
-  @override
-  String get notificationChat => 'New message';
-
-  @override
-  String get notificationOther => 'Update from Wassla';
 
   @override
   String get chatBlockedPayAction => 'Go to payment';
@@ -4651,13 +4657,6 @@ class LEn extends L {
       'This is what others would see if you turn it on.';
 
   @override
-  String get notificationRouteAlert => 'A new listing matches your route alert';
-
-  @override
-  String get notificationTravelerInterested =>
-      'A traveler is interested in carrying your parcel';
-
-  @override
   String get journeyModeSea => 'Ferry';
 
   @override
@@ -4948,6 +4947,10 @@ class LEn extends L {
   @override
   String get proofExplainerSea =>
       'Ferry ticket or booking. We check it, then you can publish your trip.';
+
+  @override
+  String get proofExplainerSeaAuto =>
+      'Ferry ticket or booking. Once every check is approved, your trip goes live by itself.';
 
   @override
   String get proofChecklistTitle => 'Can you read it all?';
@@ -5363,17 +5366,6 @@ class LEn extends L {
       'Times on each city\'s clock. Enter the recipient\'s code at delivery to mark it delivered.';
 
   @override
-  String get notificationProgressReported =>
-      'Progress reported by your traveler';
-
-  @override
-  String get notificationProgressEstimate =>
-      'Expected time reported by your traveler';
-
-  @override
-  String get notificationLegReminder => 'Share your trip progress';
-
-  @override
   String get problemsTitle => 'Problems reported';
 
   @override
@@ -5581,23 +5573,6 @@ class LEn extends L {
   @override
   String get noShowAgainstTravelerBody =>
       'If there is a mix-up, tell them in chat. Wassla staff will look at it. Nothing is cancelled or refunded yet.';
-
-  @override
-  String get notificationProblemReported => 'A problem was reported';
-
-  @override
-  String get notificationScheduleChangeProposed =>
-      'New trip times need your answer';
-
-  @override
-  String get notificationScheduleChangeAnswered =>
-      'A sender answered your new times';
-
-  @override
-  String get notificationScheduleChangeApplied => 'New trip times applied';
-
-  @override
-  String get notificationScheduleChangeWithdrawn => 'New times were withdrawn';
 
   @override
   String get scheduleDeparture => 'Departure';
@@ -5947,12 +5922,6 @@ class LEn extends L {
 
   @override
   String get offerExpiredActionTraveler => 'Browse parcels';
-
-  @override
-  String get notificationOfferReminder => 'A sender is waiting for your answer';
-
-  @override
-  String get notificationFitsTrip => 'A parcel fits your trip';
 
   @override
   String requestFitsTripHint(String route) {
@@ -6433,19 +6402,37 @@ class LEn extends L {
 
   @override
   String get deleteAccountKeptBody =>
-      'The records other people and the law rely on stay, without your contact details: past deliveries, payments, payouts, ID check decisions, reviews, disputes and chat messages.';
+      'The records other people and the law rely on stay, without your contact details: past deliveries, payments, payouts, ID check decisions, reviews, disputes and chat messages. If you ever paid or were paid, your name stays locked with those payment records for ten years.';
 
   @override
-  String get deleteAccountBlockedTitle => 'Finish these first';
+  String get deleteAccountBeingDeletedTitle => 'Your account is being deleted';
 
   @override
-  String get deleteAccountBlockedBody =>
-      'Your account can be deleted once nothing is still open.';
+  String get deleteAccountHomeNoticeBody =>
+      'Your profile is hidden and you can’t start anything new. Your account deletes itself once everything open finishes.';
 
   @override
-  String deleteAccountRequestSaved(String reference, String date) {
-    return 'Your deletion request is saved (reference $reference, $date). Finish or cancel what is listed below, then come back here to delete your account. Our team can see your request.';
+  String get deleteAccountViewDetails => 'See status';
+
+  @override
+  String get deleteAccountRestrictedBody =>
+      'Your account is being deleted, so you can’t start anything new.';
+
+  @override
+  String get deleteAccountFinishOpenTitle => 'What happens when you confirm';
+
+  @override
+  String get deleteAccountFinishOpenBody =>
+      'Your profile disappears and nothing new can be started. Parcels nobody has accepted are cancelled, and paid ones are refunded in full. Trips without a delivery are cancelled. Deliveries under way must be finished. Then your account deletes itself.';
+
+  @override
+  String deleteAccountConfirmedNotice(String reference, String date) {
+    return 'Started on $date.\nReference: $reference';
   }
+
+  @override
+  String get deleteAccountFinishingSoon =>
+      'Everything is finished. Your account will be deleted within an hour.';
 
   @override
   String get deleteAccountCopyReference => 'Copy reference';
@@ -6458,34 +6445,76 @@ class LEn extends L {
       'A delivery that hasn’t finished';
 
   @override
+  String get deleteAccountBlockerDeliveriesStep =>
+      'Finish or cancel it from My parcels or My trips.';
+
+  @override
   String get deleteAccountBlockerDisputes => 'A dispute that is still open';
+
+  @override
+  String get deleteAccountBlockerDisputesStep =>
+      'Waiting for our team to close it.';
+
+  @override
+  String get deleteAccountBlockerProblems => 'A report our team is reviewing';
+
+  @override
+  String get deleteAccountBlockerProblemsStep =>
+      'Waiting for our team to finish reviewing it.';
 
   @override
   String get deleteAccountBlockerPayouts =>
       'A payout that hasn’t reached you yet';
 
   @override
+  String get deleteAccountBlockerPayoutsStep =>
+      'Waiting for it to reach your account.';
+
+  @override
   String get deleteAccountBlockerRefunds =>
       'A refund that hasn’t reached you yet';
 
   @override
+  String get deleteAccountBlockerRefundsStep => 'Waiting for it to go through.';
+
+  @override
+  String get deleteAccountBlockerPayments =>
+      'A payment still being processed or disputed';
+
+  @override
+  String get deleteAccountBlockerPaymentsStep =>
+      'Waiting for the payment provider to settle it.';
+
+  @override
   String get deleteAccountBlockerRequests =>
-      'A parcel request that is still open. Cancel it from My parcels.';
+      'A parcel request that is still open';
+
+  @override
+  String get deleteAccountBlockerRequestsStep => 'Cancel it from My parcels.';
 
   @override
   String get deleteAccountBlockerJourneys =>
-      'A trip that is published or under way. Cancel or finish it from My trips.';
+      'A trip that is published or under way';
+
+  @override
+  String get deleteAccountBlockerJourneysStep =>
+      'Cancel or finish it from My trips.';
 
   @override
   String get deleteAccountBlockerPreservation =>
-      'We must keep your records for now. Contact support for help.';
+      'We must keep your records for now';
+
+  @override
+  String get deleteAccountBlockerPreservationStep =>
+      'Contact support if you have questions.';
 
   @override
   String get deleteAccountBlockerOther =>
       'Something still open on your account';
 
   @override
-  String get deleteAccountOpenDeliveries => 'Open My parcels';
+  String get deleteAccountBlockerOtherStep =>
+      'Contact support if you need help.';
 
   @override
   String get deleteAccountCheckAgain => 'Check again';
@@ -6528,6 +6557,10 @@ class LEn extends L {
       'This can’t be undone. You will be signed out on every device.';
 
   @override
+  String get deleteAccountConfirmOpenBody =>
+      'This can’t be undone. Your access is limited now, and your account will be deleted when everything open finishes.';
+
+  @override
   String get deleteAccountConfirm => 'Delete';
 
   @override
@@ -6548,25 +6581,6 @@ class LEn extends L {
 
   @override
   String get deleteAccountDone => 'Your account is deleted.';
-
-  @override
-  String get notificationFlightTicketApproved => 'Flight ticket approved';
-
-  @override
-  String get notificationFlightTicketRejected =>
-      'Flight ticket needs attention';
-
-  @override
-  String get notificationFlightTicketResubmit => 'We need a new flight ticket';
-
-  @override
-  String get notificationFerryTicketApproved => 'Ferry ticket approved';
-
-  @override
-  String get notificationFerryTicketRejected => 'Ferry ticket needs attention';
-
-  @override
-  String get notificationFerryTicketResubmit => 'We need a new ferry ticket';
 
   @override
   String get payoutHistoryLoadMore => 'Load more payouts';
@@ -6890,10 +6904,6 @@ class LEn extends L {
   @override
   String get payResultPaymentNext =>
       'Find a traveler going your way and ask them to carry it.';
-
-  @override
-  String get notificationParcelDeadlinePassed =>
-      'No traveler by your deadline. Extend it or get a full refund.';
 
   @override
   String get offerPaymentCurrencyTitle =>
@@ -7433,166 +7443,6 @@ class LEn extends L {
   String get notificationActionNeeded => 'Action needed';
 
   @override
-  String get notificationOfferCreated => 'A sender asks you to carry a parcel';
-
-  @override
-  String get notificationOfferChanged => 'The offer changed';
-
-  @override
-  String get notificationOfferAccepted => 'Your offer was accepted';
-
-  @override
-  String notificationOfferAcceptedNamed(String name) {
-    return '$name accepted your offer';
-  }
-
-  @override
-  String get notificationOfferDeclined => 'Your request was declined';
-
-  @override
-  String notificationOfferDeclinedNamed(String name) {
-    return '$name declined your request';
-  }
-
-  @override
-  String get notificationOfferWithdrawn => 'The offer was withdrawn';
-
-  @override
-  String get notificationOfferCancelled => 'The offer was cancelled';
-
-  @override
-  String get notificationOfferExpired => 'Proposal expired';
-
-  @override
-  String get notificationOfferBoostChanged => 'The Boost changed';
-
-  @override
-  String notificationOfferReminderNamed(String name) {
-    return '$name is waiting for your answer';
-  }
-
-  @override
-  String get notificationPaymentCaptured => 'Payment confirmed';
-
-  @override
-  String get notificationPaymentReceived => 'The sender paid for the delivery';
-
-  @override
-  String get notificationPaymentRefunded => 'Refund sent';
-
-  @override
-  String get notificationPaymentFailed => 'Payment failed';
-
-  @override
-  String notificationChatFrom(String name) {
-    return 'New message from $name';
-  }
-
-  @override
-  String get notificationParcelCreated => 'Your request is live';
-
-  @override
-  String get notificationParcelCancelled => 'Your request was cancelled';
-
-  @override
-  String get notificationParcelCollected => 'Parcel collected';
-
-  @override
-  String notificationParcelCollectedNamed(String name) {
-    return '$name collected your parcel';
-  }
-
-  @override
-  String get notificationDeliveryComplete => 'Delivery complete';
-
-  @override
-  String get notificationDeliveryCodeReady => 'Delivery code ready';
-
-  @override
-  String get notificationDelivered => 'Your parcel was delivered';
-
-  @override
-  String get notificationDeliveryConfirmed => 'Delivery confirmed';
-
-  @override
-  String get notificationDealUpdated => 'Delivery details updated';
-
-  @override
-  String get notificationDealCancelled => 'Delivery cancelled';
-
-  @override
-  String get notificationDisputeOpened => 'A dispute was opened';
-
-  @override
-  String notificationDisputeOpenedNamed(String name) {
-    return '$name opened a dispute';
-  }
-
-  @override
-  String get notificationDisputeResolved => 'Dispute resolved';
-
-  @override
-  String get notificationPayoutReady => 'Your payout is ready';
-
-  @override
-  String get notificationPayoutSetupNeeded => 'Payout setup needed';
-
-  @override
-  String get notificationPayoutNeedsAttention => 'Your payout needs attention';
-
-  @override
-  String get notificationPayoutProcessing => 'Payout is being processed';
-
-  @override
-  String get notificationPayoutSent => 'Payout sent';
-
-  @override
-  String get notificationPayoutPaid => 'Payout paid';
-
-  @override
-  String get notificationPayoutReturned => 'Payout returned';
-
-  @override
-  String get notificationPayoutMethodReady => 'Payout method ready';
-
-  @override
-  String get notificationPayoutMethodNeedsAttention =>
-      'Payout method needs attention';
-
-  @override
-  String get notificationPayoutUpdated => 'Payout updated';
-
-  @override
-  String notificationProgressReportedNamed(String name) {
-    return '$name reported progress';
-  }
-
-  @override
-  String notificationProgressEstimateNamed(String name) {
-    return '$name reported a new expected time';
-  }
-
-  @override
-  String notificationProblemReportedNamed(String name) {
-    return '$name reported a problem';
-  }
-
-  @override
-  String get notificationKycApproved => 'Identity verified';
-
-  @override
-  String get notificationKycRejected => 'Identity check needs attention';
-
-  @override
-  String get notificationKycResubmit => 'A new ID upload is needed';
-
-  @override
-  String get notificationKycUpdated => 'Identity check updated';
-
-  @override
-  String get notificationTicketUpdated => 'Ticket updated';
-
-  @override
   String get profileNoReviewsYet => 'No reviews yet';
 
   @override
@@ -7654,6 +7504,21 @@ class LEn extends L {
   @override
   String get tripPublishChecklistBody =>
       'Your trip is saved. Complete these steps, then publish it.';
+
+  @override
+  String get tripAutoPublishTitle => 'Go live automatically';
+
+  @override
+  String get tripAutoPublishOn =>
+      'As soon as every check is approved, senders can see your trip. We\'ll tell you.';
+
+  @override
+  String get tripAutoPublishOff =>
+      'You publish it yourself once every check is approved.';
+
+  @override
+  String get tripAutoPublishChecklistBody =>
+      'Your trip is saved. Once these steps are approved, it goes live by itself.';
 
   @override
   String get tripPublishTripDetails => 'Trip details';
@@ -9868,9 +9733,6 @@ class LEn extends L {
       'This name can\'t be used. Please use your own name.';
 
   @override
-  String get notificationSupportMessage => 'Wassla Support answered you';
-
-  @override
   String get nextActionCheckNewPhoto => 'Check the new photo';
 
   @override
@@ -9879,14 +9741,6 @@ class LEn extends L {
   @override
   String situationNewPhotoNamed(String name) {
     return '$name took a new photo';
-  }
-
-  @override
-  String get notificationPickupDifference => 'New parcel photo to confirm';
-
-  @override
-  String notificationPickupDifferenceNamed(String name) {
-    return '$name took a new photo of your parcel';
   }
 
   @override

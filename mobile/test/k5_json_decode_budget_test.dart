@@ -235,6 +235,9 @@ Map<String, dynamic> _notificationRow(int id) => {
     'payout.status_changed',
   ][id % 4],
   'event_id': '3f1c9a2e-7b4d-4e8a-9c21-${id.toString().padLeft(12, '0')}',
+  'title': 'Wassla update $id',
+  'about': 'Winter shoes · Paris → Algiers',
+  'next_step': 'See the delivery.',
   'payload': {
     'event': 'deal.updated',
     'deal_id': 100 + id,

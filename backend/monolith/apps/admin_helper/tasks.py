@@ -103,10 +103,13 @@ TASKS: tuple[Task, ...] = (
             "Check that the email came from the address of the account. Sender addresses can be faked: "
             "write back to that address and wait for their answer.",
             "Open the person's page from People and press Delete account at the top.",
-            "If something is still open, the page names it. Record the request: the person then shows in "
-            "People, Asked to leave, until nothing is open.",
-            "Otherwise enter the address the request came from and the reason, then press Delete account. It cannot be undone.",
-            "Answer their email to tell them it is done. Staff and banned accounts cannot be deleted here.",
+            "Enter the address the request came from and the reason, then press Delete account. It cannot be undone.",
+            "If nothing is open, the account is erased at once. If something is still open, the account is limited at once "
+            "(parcels without a traveler are cancelled and refunded, trips without a delivery cancelled), shows as Being deleted "
+            "in People, Asked to leave, and deletes itself within an hour of the last open item finishing.",
+            "Answer their email to tell them it is done or started; if anything was still open, they also get an email when "
+            "deletion finishes. Staff and already-leaving accounts cannot be started here. A banned account may be deleted "
+            "here; its email address stays blocked for 3 years.",
         ),
         permission=("manage_users",),
         route="admin_console:users",
@@ -548,8 +551,8 @@ TASKS: tuple[Task, ...] = (
         title="Reconcile the books",
         asks=("Do the books balance?",),
         steps=(
-            "Open Finance, then Accounting, the Do the books agree? tab.",
-            "Each check says whether it matches; open a row that does not to see the records behind it.",
+            "Open Finance, then Accounting, the Summary tab.",
+            "The first line says whether the books agree. Press The six checks, lower on the page, to see each one.",
         ),
         permission=("view_finance_summary",),
         route="admin_console:finance-reconciliation",
@@ -750,6 +753,7 @@ NO_TASK: dict[str, str] = {
     "support-photo": "Wassla Support photos: chat contents and photos never reach an assistant.",
     "dispute-chat": "Dispute chat: chat contents never reach an assistant.",
     "dispute-chat-photo": "Dispute chat photos: chat contents and photos never reach an assistant.",
+    "user-retained-name": "Audited Finance reveal of a deleted account's accounting name, never through the helper.",
 }
 
 BY_CODE = {task.code: task for task in TASKS}

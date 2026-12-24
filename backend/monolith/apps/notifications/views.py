@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.db.models import Count, Q
 from django.utils import timezone
+from django.utils.translation import get_language
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.generics import ListAPIView
@@ -11,8 +12,10 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from apps.core.languages import normalize_communication_language
 from apps.core.pagination import OnePagePaginator
 
+from . import wording
 from .models import Notification, NotificationPreference
 from .push import (
     PushBindingSuperseded,
@@ -34,6 +37,18 @@ class _Pagination(PageNumberPagination):
     page_size = 30
     page_size_query_param = "page_size"
     max_page_size = 100
+
+
+def _worded(rows: list[Notification]) -> list[Notification]:
+    """Give inbox rows their text, in the language of this request."""
+
+    language = normalize_communication_language(get_language())
+    events = [
+        wording.Event(row.recipient_id, row.channel, row.payload, language) for row in rows
+    ]
+    for row, notice in zip(rows, wording.write(events, lock_screen=False), strict=True):
+        row.notice = notice
+    return rows
 
 
 class NotificationListView(ListAPIView):
@@ -65,6 +80,9 @@ class NotificationListView(ListAPIView):
             qs = qs.filter(Q(channel=ch) | Q(channel__startswith=f"{ch}."))
         return qs.order_by("-created_at", "-id")
 
+    def paginate_queryset(self, queryset):
+        return _worded(super().paginate_queryset(queryset))
+
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
@@ -78,7 +96,8 @@ def mark_read(request: Request, pk: int) -> Response:
         n.read_at = timezone.now()
         n.save(update_fields=("read_at",))
     from .resolution import resolved_notifications
-    return Response(NotificationSerializer(resolved_notifications(request.user).get(pk=n.pk)).data)
+    [row] = _worded([resolved_notifications(request.user).get(pk=n.pk)])
+    return Response(NotificationSerializer(row).data)
 
 
 @api_view(["POST"])

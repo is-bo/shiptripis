@@ -406,6 +406,18 @@ msgstr "تتطلب تذكرة العبّارة الخاصة بك اتخاذ إج
 msgid "The verified sea leg can be used for matching."
 msgstr "يمكن استخدام المرحلة البحرية المعتمدة في المطابقة."
 
+msgid "Your trip is now live. Senders on this route can ask you to carry their parcel."
+msgstr "رحلتك منشورة الآن. يمكن للمُرسِلين على هذا المسار أن يطلبوا منك نقل طرودهم."
+
+msgid "Everything is approved. Open the Wassla app to publish your trip."
+msgstr "تمت الموافقة على كل شيء. افتح تطبيق Wassla لنشر رحلتك."
+
+msgid "Your trip was not posted, because its departure time has passed."
+msgstr "لم تُنشر رحلتك لأن موعد المغادرة قد فات."
+
+msgid "Your trip is not live yet. Open the Wassla app to see what is missing."
+msgstr "لم تُنشر رحلتك بعد. افتح تطبيق Wassla لمعرفة ما ينقص."
+
 msgid "Please review the reason and submit updated proof."
 msgstr "راجع السبب وأرسل إثباتًا محدّثًا."
 
@@ -727,3 +739,15 @@ msgstr "بدون توصيل"
 
 msgid "Page doesn't open? Turn on Tailscale, then tap again. No names or messages in this email, on purpose."
 msgstr "لم تُفتح الصفحة؟ شغّل Tailscale ثم اضغط مجددًا. لا أسماء ولا رسائل في هذا البريد عن قصد."
+
+msgid "Your Wassla account is deleted"
+msgstr "تم حذف حسابك في Wassla"
+
+msgid "Your Wassla account is deleted."
+msgstr "تم حذف حسابك في Wassla."
+
+msgid "Your Wassla account is deleted. If you did not ask for this, contact support."
+msgstr "تم حذف حسابك في Wassla. إذا لم تطلب ذلك، فاتصل بالدعم."
+
+msgid "Reference"
+msgstr "المرجع"

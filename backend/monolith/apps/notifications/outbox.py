@@ -362,6 +362,23 @@ def _reason(context: dict) -> str:
     return _("Reason: %(reason)s") % {"reason": context["reason"]}
 
 
+def _trip_after_approval(context: dict) -> str:
+    """What the approval did for the trip (`apps.trips.services`), if anything."""
+
+    trip = context.get("trip")
+    if not trip:
+        return ""
+    if trip == "live":
+        return _(
+            "Your trip is now live. Senders on this route can ask you to carry their parcel."
+        )
+    if trip == "ready":
+        return _("Everything is approved. Open the Wassla app to publish your trip.")
+    if trip == "departed":
+        return _("Your trip was not posted, because its departure time has passed.")
+    return _("Your trip is not live yet. Open the Wassla app to see what is missing.")
+
+
 def _facts(context: dict, *extra: tuple[str, str]) -> tuple[tuple[str, str], ...]:
     """Reference rows. Deliberately a small allow-list of context keys.
 
@@ -709,7 +726,8 @@ def _build_document(message: OutboundMessage) -> EmailDocument:
             ),
             paragraphs=(
                 (
-                    _("You can now publish a journey after its other checks pass.")
+                    _trip_after_approval(context)
+                    or _("You can now publish a journey after its other checks pass.")
                     if approved
                     else _("Please review the reason and submit updated documents.")
                 ),
@@ -777,7 +795,7 @@ def _build_document(message: OutboundMessage) -> EmailDocument:
             heading=heading,
             paragraphs=(
                 (
-                    usable
+                    _trip_after_approval(context) or usable
                     if approved
                     else _("Please review the reason and submit updated proof.")
                 ),
@@ -956,6 +974,19 @@ def _build_document(message: OutboundMessage) -> EmailDocument:
                 callout=(
                     "If you did not make this change, contact Wassla support immediately."
                 ),
+            )
+        if context.get("event") == "account_deleted":
+            return EmailDocument(
+                subject=_("Your Wassla account is deleted"),
+                preheader=_("Your Wassla account is deleted."),
+                eyebrow=_("Account"),
+                heading=_("Your Wassla account is deleted"),
+                paragraphs=(
+                    _(
+                        "Your Wassla account is deleted. If you did not ask for this, contact support."
+                    ),
+                ),
+                facts=_facts({}, (_("Reference"), str(context.get("reference", "")))),
             )
         password_reset = context.get("event") == "password_reset_completed"
         return EmailDocument(

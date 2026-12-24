@@ -368,6 +368,9 @@ void main() {
             {
               'id': 8,
               'channel': 'support.message.new',
+              'title': 'Wassla Support answered you',
+              'about': '',
+              'next_step': '',
               'payload': {'message_id': 5},
               'read_at': null,
               'created_at': '2026-12-23T10:00:00Z',

@@ -1,9 +1,9 @@
-/// N2: the bell names the ticket decision.
+/// N2: the bell displays the server-written ticket decision text.
 ///
-/// The server publishes `leg_proof.status_changed` with the journey, the mode,
-/// the stored status and, for "ask for a new upload", an `outcome`. The row
-/// says what was decided ("Flight ticket approved") from those fields alone,
-/// and falls back to the generic label when they are missing or unknown.
+/// The server writes `title`, `about` and `next_step` for
+/// `leg_proof.status_changed` in the reader's language. The bell shows those
+/// strings without reading reasons or document ids from the payload, and a tap
+/// still opens the journey from the structured payload.
 library;
 
 import 'package:flutter/material.dart';
@@ -15,9 +15,18 @@ import 'support/discovery_harness.dart';
 import 'support/fake_api.dart';
 import 'support/harness.dart';
 
-Map<String, dynamic> _row(int id, Map<String, dynamic> payload) => {
+Map<String, dynamic> _row(
+  int id,
+  Map<String, dynamic> payload, {
+  String title = 'Your ticket was checked',
+  String about = 'Paris → Algiers',
+  String nextStep = 'See the decision and what to do next.',
+}) => {
   'id': id,
   'channel': 'leg_proof.status_changed',
+  'title': title,
+  'about': about,
+  'next_step': nextStep,
   'payload': payload,
   'read_at': null,
   'created_at': '2026-11-26T09:00:00Z',
@@ -45,79 +54,28 @@ FakeBackend _inbox(List<Map<String, dynamic>> rows) => discoveryBackend()
   );
 
 void main() {
-  group('the decision read from the payload', () {
-    final cases =
-        <String, (Map<String, dynamic>, TicketMode?, TicketDecision?)>{
-          'approved flight': (
-            _payload('FLIGHT', 'approved', 'approved'),
-            TicketMode.flight,
-            TicketDecision.approved,
-          ),
-          'rejected flight': (
-            _payload('FLIGHT', 'rejected', 'rejected'),
-            TicketMode.flight,
-            TicketDecision.rejected,
-          ),
-          'new upload asked, stored as rejected': (
-            _payload('FLIGHT', 'rejected', 'resubmission_requested'),
-            TicketMode.flight,
-            TicketDecision.resubmissionRequested,
-          ),
-          'approved ferry': (
-            _payload('SEA', 'approved', 'approved'),
-            TicketMode.ferry,
-            TicketDecision.approved,
-          ),
-          'no outcome: the stored status decides': (
-            _payload('FLIGHT', 'approved'),
-            TicketMode.flight,
-            TicketDecision.approved,
-          ),
-          'a drive has no ticket': (
-            _payload('DRIVE', 'approved', 'approved'),
-            null,
-            TicketDecision.approved,
-          ),
-          'unknown outcome': (
-            _payload('FLIGHT', 'approved', 'banana'),
-            TicketMode.flight,
-            null,
-          ),
-          'nothing but the journey': ({'journey_id': 11}, null, null),
-        };
-
-    cases.forEach((name, spec) {
-      test(name, () {
-        final n = AppNotification.fromJson(_row(1, spec.$1));
-        expect(n.ticketMode, spec.$2);
-        expect(n.ticketDecision, spec.$3);
-      });
-    });
-
-    test('another channel never reads a ticket decision', () {
-      final n = AppNotification.fromJson({
-        'id': 1,
-        'channel': 'kyc.status_changed',
-        'payload': _payload('FLIGHT', 'approved'),
-      });
-      expect(n.ticketMode, isNull);
-      expect(n.ticketDecision, isNull);
-    });
-  });
-
   group('the bell row', () {
     final english = <(Map<String, dynamic>, String)>[
-      (_payload('FLIGHT', 'approved', 'approved'), 'Flight ticket approved'),
+      (
+        _payload('FLIGHT', 'approved', 'approved'),
+        'Your flight ticket is approved',
+      ),
       (
         _payload('FLIGHT', 'rejected', 'rejected'),
-        'Flight ticket needs attention',
+        'Your flight ticket was not accepted',
       ),
       (
         _payload('FLIGHT', 'rejected', 'resubmission_requested'),
         'We need a new flight ticket',
       ),
-      (_payload('SEA', 'approved', 'approved'), 'Ferry ticket approved'),
-      (_payload('SEA', 'rejected', 'rejected'), 'Ferry ticket needs attention'),
+      (
+        _payload('SEA', 'approved', 'approved'),
+        'Your ferry ticket is approved',
+      ),
+      (
+        _payload('SEA', 'rejected', 'rejected'),
+        'Your ferry ticket was not accepted',
+      ),
       (
         _payload('SEA', 'rejected', 'resubmission_requested'),
         'We need a new ferry ticket',
@@ -125,34 +83,22 @@ void main() {
     ];
 
     for (final (payload, title) in english) {
-      testWidgets('says "$title"', (tester) async {
+      testWidgets('shows the server title "$title"', (tester) async {
         await pumpDiscovery(
           tester,
           const NotificationsScreen(),
-          _inbox([_row(1, payload)]),
+          _inbox([_row(1, payload, title: title)]),
           device: DeviceProfile.smallAndroid,
         );
 
         expect(find.text(title), findsOneWidget);
-        expect(find.text('Ticket updated'), findsNothing);
+        expect(find.text('Paris → Algiers'), findsOneWidget);
+        expect(
+          find.text('See the decision and what to do next.'),
+          findsOneWidget,
+        );
       });
     }
-
-    testWidgets('keeps the generic label when the fields are unknown', (
-      tester,
-    ) async {
-      await pumpDiscovery(
-        tester,
-        const NotificationsScreen(),
-        _inbox([
-          _row(1, {'journey_id': 11}),
-          _row(2, _payload('DRIVE', 'approved')),
-          _row(3, _payload('FLIGHT', 'approved', 'banana')),
-        ]),
-      );
-
-      expect(find.text('Ticket updated'), findsNWidgets(3));
-    });
 
     testWidgets('shows no reason, evidence or document identifier', (
       tester,
@@ -165,7 +111,7 @@ void main() {
             ..._payload('FLIGHT', 'rejected', 'rejected'),
             'reason': 'Passport number P1234567 is visible',
             'document_id': 'doc-77',
-          }),
+          }, title: 'Your flight ticket was not accepted'),
         ]),
       );
 
@@ -174,34 +120,75 @@ void main() {
       expect(find.textContaining('rejected'), findsNothing);
     });
 
-    testWidgets('a tap still opens the journey', (tester) async {
-      await pumpDiscovery(
-        tester,
-        const NotificationsScreen(),
-        _inbox([_row(1, _payload('FLIGHT', 'approved', 'approved'))]),
-      );
+    test('an identity decision opens the trip it touched, or the ID page', () {
+      AppNotification parsed(Map<String, dynamic> payload) =>
+          AppNotification.fromJson({
+            ..._row(1, payload, title: 'Your trip to Algiers is live'),
+            'channel': 'kyc.status_changed',
+          });
+      final onTrip = parsed({'status': 'approved', 'journey_id': 11});
+      expect((onTrip.destination! as OpenJourney).journeyId, 11);
+      expect(parsed({'status': 'approved'}).destination, isA<OpenKyc>());
+    });
 
-      await tester.tap(find.text('Flight ticket approved'));
+    testWidgets('parses server wording and opens the journey on tap', (
+      tester,
+    ) async {
+      final json = _row(
+        1,
+        _payload('FLIGHT', 'approved', 'approved'),
+        title: 'Your flight ticket is approved',
+        about: 'Paris → Algiers',
+        nextStep: 'Your trip is verified for this flight.',
+      );
+      final parsed = AppNotification.fromJson(json);
+      expect(parsed.title, 'Your flight ticket is approved');
+      expect(parsed.about, 'Paris → Algiers');
+      expect(parsed.nextStep, 'Your trip is verified for this flight.');
+      expect((parsed.destination! as OpenJourney).journeyId, 11);
+
+      await pumpDiscovery(tester, const NotificationsScreen(), _inbox([json]));
+
+      await tester.tap(find.text('Your flight ticket is approved'));
       await tester.pumpAndSettle();
 
       expect(find.textContaining('at journey-detail'), findsOneWidget);
     });
 
-    for (final (locale, title, other) in [
-      ('fr', 'Billet d’avion approuvé', 'Mise à jour de la vérification'),
-      ('ar', 'تمت الموافقة على تذكرة الطيران', 'تحديث التحقق'),
+    for (final (locale, title, about, nextStep) in [
+      (
+        'fr',
+        'Votre billet d’avion est approuvé',
+        'Paris → Alger',
+        'Votre trajet est vérifié pour ce vol.',
+      ),
+      (
+        'ar',
+        'تمت الموافقة على تذكرة الطيران',
+        'من باريس إلى الجزائر',
+        'تم توثيق رحلتك لهذه الطائرة.',
+      ),
     ]) {
-      testWidgets('is translated into $locale', (tester) async {
+      testWidgets('displays $locale server copy', (tester) async {
         await pumpDiscovery(
           tester,
           const NotificationsScreen(),
-          _inbox([_row(1, _payload('FLIGHT', 'approved', 'approved'))]),
+          _inbox([
+            _row(
+              1,
+              _payload('FLIGHT', 'approved', 'approved'),
+              title: title,
+              about: about,
+              nextStep: nextStep,
+            ),
+          ]),
           locale: Locale(locale),
           device: DeviceProfile.smallAndroid,
         );
 
         expect(find.text(title), findsOneWidget);
-        expect(find.text(other), findsNothing);
+        expect(find.text(about), findsOneWidget);
+        expect(find.text(nextStep), findsOneWidget);
         if (locale == 'ar') {
           expect(
             Directionality.of(tester.element(find.text(title))),

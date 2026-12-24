@@ -54,7 +54,11 @@ from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.accounts.deletion import blockers_for
+from apps.accounts.deletion import (
+    DELETION_FOLLOWUP_AFTER,
+    DELETION_FOLLOWUP_NOTICE,
+    blockers_for,
+)
 from apps.accounts.models import AccountDeletionRequest
 from apps.core.admin_display import format_eur, humanize_action, humanize_object
 from apps.core.templatetags.console import day_label, parcel_icon, when
@@ -352,6 +356,8 @@ def _account_state(person, leaving: bool) -> dict:
         if person.is_banned
         else ("Sign-in disabled", "bad", "off")
         if not person.is_active
+        else ("Being deleted", "on", "")
+        if person.deletion_confirmed_at is not None
         else ("Asked to leave", "on", "")
         if leaving
         else ("Active", "ok", "")
@@ -572,8 +578,10 @@ def _deletion_record(person):
 BLOCKER_TABS = {
     "open_deliveries": ("box", "deliveries"),
     "open_disputes": ("scales", "trust"),
+    "open_problems": ("warn", "trust"),
     "pending_payouts": ("wallet", "payouts"),
     "pending_refunds": ("refund", "payments"),
+    "pending_payments": ("card", "payments"),
     "open_requests": ("box", "activity"),
     "active_journeys": ("trip", "activity"),
     "preservation_order": ("lock", "overview"),
@@ -586,6 +594,8 @@ def _deletion_request(person, record, tab_keys, source):
     if record is None:
         return None
     is_open = record.status == AccountDeletionRequest.Status.OPEN
+    confirmed_at = person.deletion_confirmed_at
+    being_deleted = is_open and confirmed_at is not None
     codes = blockers_for(person) if is_open else ()
     rows = []
     for code in codes:
@@ -595,10 +605,15 @@ def _deletion_request(person, record, tab_keys, source):
             picture, words[0].upper() + words[1:], "Still open",
             _tab_url(person, tab, source=source) if tab in tab_keys else "",
         ))
+    overdue = is_open and (timezone.now() - record.created_at) > DELETION_FOLLOWUP_AFTER
     return {
         "reference": record.reference,
         "open": is_open,
-        "state": record.get_status_display(),
+        "being_deleted": being_deleted,
+        "confirmed_at": confirmed_at,
+        "overdue": overdue,
+        "overdue_notice": DELETION_FOLLOWUP_NOTICE if overdue else "",
+        "state": "Being deleted" if being_deleted else record.get_status_display(),
         "tone": "wait" if is_open else "mute",
         "requested_at": record.created_at,
         "completed_at": record.completed_at,
@@ -1171,7 +1186,7 @@ def _has_terms(deal):
 # ---------------------------------------------------------------------------
 
 
-def build_payments(request, person, caps, header, source, tab_keys):
+def build_payments(request, person, caps, header, source, tab_keys, retained_name=None):
     queryset = (
         PaymentOrder.objects.filter(owner=person)
         .select_related("delivery_request", "deal__delivery_request")
@@ -1228,7 +1243,23 @@ def build_payments(request, person, caps, header, source, tab_keys):
                 )
                 for attempt in attempts[:5]
             )
+    accounting_name = None
+    if (
+        caps("view_payout_sensitive")
+        and person.deleted_at is not None
+        and AccountDeletionRequest.objects.filter(
+            user=person, status=AccountDeletionRequest.Status.COMPLETED
+        )
+        .exclude(retained_name_sealed="")
+        .exists()
+    ):
+        accounting_name = {
+            "reveal_url": reverse("admin_console:user-retained-name", args=(person.pk,)),
+            "hide_url": _tab_url(person, "payments", source=source),
+            "revealed": retained_name,
+        }
     return {
+        "retained_name": accounting_name,
         "references": references,
         "list": _list(
             ("Payment", "Amount", "What came in", "How", "State", "Created"), rows, page_obj=page,
@@ -1679,7 +1710,7 @@ def person_profile(request, pk: int):
     return person_page(request, person)
 
 
-def person_page(request, person, *, tab="", ask=None, forms=None):
+def person_page(request, person, *, tab="", ask=None, forms=None, retained_name=None):
     """The page of one person. ``tab``, ``ask`` and ``forms`` are for the action
     addresses (ban, photo, profile), which put their question or their errors on it."""
 
@@ -1696,7 +1727,13 @@ def person_page(request, person, *, tab="", ask=None, forms=None):
         if tab not in keys:
             tab = "overview"
     header = _header(request, person, caps, source=source)
-    extra = {"forms": forms} if tab == "discovery" else {}
+    extra = (
+        {"forms": forms}
+        if tab == "discovery"
+        else {"retained_name": retained_name}
+        if tab == "payments"
+        else {}
+    )
     body = BUILDERS[tab](request, person, caps, header, source, keys, **extra)
     directory = directory_url(person._directory_params) if person._directory_params else ""
     return _render(

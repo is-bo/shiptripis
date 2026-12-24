@@ -1129,6 +1129,9 @@ void main() {
         {
           'id': 1,
           'channel': 'journey.leg_reminder',
+          'title': 'Have you boarded your flight?',
+          'about': 'Paris → Algiers',
+          'next_step': 'Confirm it so senders can follow their parcel.',
           'payload': {
             'journey_id': 9,
             'leg_id': 100,
@@ -1141,6 +1144,9 @@ void main() {
         {
           'id': 2,
           'channel': 'journey.leg_reminder',
+          'title': 'Has your ferry arrived?',
+          'about': 'Marseille → Algiers',
+          'next_step': 'Confirm it so senders can follow their parcel.',
           'payload': {
             'journey_id': 9,
             'leg_id': 100,
@@ -1153,6 +1159,9 @@ void main() {
         {
           'id': 3,
           'channel': 'journey.leg_reminder',
+          'title': 'Have you set off?',
+          'about': 'Lyon → Marseille',
+          'next_step': 'Confirm it so senders can follow their parcel.',
           'payload': {
             'journey_id': 9,
             'leg_id': 100,
@@ -1165,6 +1174,9 @@ void main() {
         {
           'id': 4,
           'channel': 'deal.progress_reported',
+          'title': 'Karim gave a new time for the trip',
+          'about': 'Winter shoes · Paris → Algiers',
+          'next_step': 'See the new time.',
           'payload': {'deal_id': 7, 'progress_kind': 'estimate'},
           'read_at': null,
           'created_at': '2026-12-02T09:00:00Z',
@@ -1186,12 +1198,11 @@ void main() {
         backend,
         device: _tall,
       );
-      final l = _l(tester);
 
-      expect(find.text(l.progressQuestionFlightDepartedBare), findsOneWidget);
-      expect(find.text(l.progressQuestionSeaArrivedBare), findsOneWidget);
-      expect(find.text(l.progressQuestionDriveDepartedBare), findsOneWidget);
-      expect(find.text(l.notificationProgressEstimate), findsOneWidget);
+      expect(find.text('Have you boarded your flight?'), findsOneWidget);
+      expect(find.text('Has your ferry arrived?'), findsOneWidget);
+      expect(find.text('Have you set off?'), findsOneWidget);
+      expect(find.text('Karim gave a new time for the trip'), findsOneWidget);
     });
   });
 
