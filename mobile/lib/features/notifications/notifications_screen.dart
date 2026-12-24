@@ -1036,6 +1036,10 @@ class _Row extends StatelessWidget {
         l.notificationFitsTrip,
         Icons.inventory_2_outlined,
       ),
+      NotificationChannel.discoveryTripFitsRequest => (
+        l.notificationTripFitsRequest,
+        Icons.flight_takeoff_rounded,
+      ),
       NotificationChannel.dealProgressReported =>
         n.isTravelerEstimate
             ? (

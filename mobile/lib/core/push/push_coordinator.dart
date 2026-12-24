@@ -787,7 +787,8 @@ String? pushLocation(Map<String, String> data) {
     return '/chat/support';
   }
   if (channel == 'discovery.route_alert') return _routeAlertLocation(data);
-  if (channel == 'discovery.traveler_interested') {
+  if (channel == 'discovery.traveler_interested' ||
+      channel == 'discovery.trip_fits_request') {
     // The sender's own request, with the traveler's trip in focus.
     final requestId = positive('request_id');
     final journeyId = positive('journey_id');

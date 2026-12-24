@@ -97,8 +97,8 @@ void main() {
 
     test('translated counts print Western digits', () async {
       final l = await L.delegate.load(_arabic);
-      expect(l.findTravelersCount(12), '12 مسافرًا');
-      _expectAlgerian(l.findTravelersCount(1250));
+      expect(l.findTravelersDeliveries(12), '12 توصيلة');
+      _expectAlgerian(l.findTravelersDeliveries(1250));
     });
   });
 

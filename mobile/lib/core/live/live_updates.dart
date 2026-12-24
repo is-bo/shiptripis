@@ -312,6 +312,7 @@ Set<LiveResource> resourcesForLiveEvent(
     // trip-fit alert only adds a row to the bell inbox.
     'offer.response_reminder',
     'discovery.request_fits_trip',
+    'discovery.trip_fits_request',
     'payment.captured',
     'payment.failed',
     'payment.refunded',

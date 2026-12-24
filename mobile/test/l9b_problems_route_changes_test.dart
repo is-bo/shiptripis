@@ -548,7 +548,7 @@ void main() {
       final l = _l(tester);
       expect(find.text(l.problemReportAction), findsNothing);
       await tester.tap(
-        find.widgetWithText(AppButton, l.readyWith(l.dealTheSender)),
+        find.widgetWithText(AppButton, l.readyWithTraveler(l.dealTheSender)),
       );
       await tester.pumpAndSettle();
       expect(find.widgetWithText(AppButton, l.collectYes), findsOneWidget);

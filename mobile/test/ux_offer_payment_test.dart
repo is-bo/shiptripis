@@ -715,7 +715,12 @@ void main() {
       final l = _offerL(tester);
 
       expect(find.text(l.offerAcceptedTitle), findsOneWidget);
-      await tester.tap(find.text(l.offerAcceptedOpenAction));
+      expect(find.text(l.offerAgreeWhereWhen), findsOneWidget);
+      expect(
+        find.widgetWithText(AppButton, l.chatWith('Sarah')),
+        findsOneWidget,
+      );
+      await tester.tap(find.text(l.offerSeeDelivery));
       await tester.pumpAndSettle();
       expect(find.textContaining('at deal {id: 7}'), findsOneWidget);
     });
@@ -980,8 +985,15 @@ void main() {
 
       expect(find.text(l.recipientTitle), findsOneWidget);
       expect(l.recipientTitle, 'Who receives it?');
-      expect(find.text(l.recipientExplainer), findsOneWidget);
-      expect(l.recipientExplainer, 'We email them the secret code.');
+      expect(find.text(l.recipientStepEmailTitle), findsOneWidget);
+      await tester.drag(find.byType(ListView).first, const Offset(0, -400));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(l.recipientNeverGiveToTraveler('Karim')),
+        findsOneWidget,
+      );
+      await tester.drag(find.byType(ListView).first, const Offset(0, 400));
+      await tester.pumpAndSettle();
 
       await tester.enterText(_recipientField(l.recipientName), 'Yacine Haddad');
       await tester.enterText(
@@ -996,7 +1008,7 @@ void main() {
       expect(find.byType(RecipientScreen), findsNothing);
       expect(find.byType(DealScreen), findsOneWidget);
       expect(find.text(l.readyGive('Karim')), findsOneWidget);
-      expect(find.text(l.readyWith('Karim')), findsOneWidget);
+      expect(find.text(l.readyWithSender('Karim')), findsOneWidget);
       expect(backend.to('GET', '/api/deals/7').length, greaterThanOrEqualTo(2));
     });
   });
@@ -1109,7 +1121,7 @@ void main() {
           Directionality.of(tester.element(title)),
           rtl ? TextDirection.rtl : TextDirection.ltr,
         );
-        expect(find.text(l.recipientExplainer), findsOneWidget);
+        expect(find.text(l.recipientStepEmailTitle), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     }

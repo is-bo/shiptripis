@@ -2598,21 +2598,22 @@ void main() {
             );
             await tester.pumpAndSettle();
             expect(find.byType(DeliveryScreen), findsOneWidget);
+            await tester.scrollUntilVisible(
+              find.text(title),
+              200,
+              scrollable: find.byType(Scrollable).first,
+            );
             expect(find.text(title), findsWidgets);
+            await tester.ensureVisible(find.byType(TextField));
+            await tester.pumpAndSettle();
             await tester.enterText(find.byType(TextField), code);
             await tester.pumpAndSettle();
             await tester.tap(
               find.widgetWithText(AppButton, l.deliveryConfirmAction),
             );
             await tester.pumpAndSettle();
-            expect(
-              find.textContaining(l.arrivedWellDoneNoName),
-              findsOneWidget,
-            );
-            final back = find.widgetWithText(
-              AppButton,
-              l.handoverBackToTripAction,
-            );
+            expect(find.text(l.codeAcceptedTitle), findsOneWidget);
+            final back = find.widgetWithText(AppButton, l.actionDone);
             await tester.ensureVisible(back);
             await tester.pumpAndSettle();
             await tester.tap(back);

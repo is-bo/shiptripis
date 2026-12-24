@@ -471,7 +471,13 @@ void main() {
         recipient: recipientFixture(communicationLanguage: 'ar'),
       );
 
-      await tester.enterText(_field('Phone (optional)'), '+213770999888');
+      final phone = _field('Phone (optional)');
+      await tester.scrollUntilVisible(
+        phone,
+        120,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.enterText(phone, '+213770999888');
       await _save(tester);
 
       expect(
@@ -840,7 +846,17 @@ Future<void> _save(WidgetTester tester) async {
 
 /// Opens the language list from the field and picks [label] in it.
 Future<void> _pickLanguage(WidgetTester tester, String label) async {
-  await tester.tap(find.byType(AppSelectField));
+  final field = find.byType(AppSelectField);
+  if (field.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      field,
+      120,
+      scrollable: find.byType(Scrollable).first,
+    );
+  }
+  await tester.ensureVisible(field);
+  await tester.pumpAndSettle();
+  await tester.tap(field);
   await tester.pumpAndSettle();
   await tester.tap(find.text(label).last);
   await tester.pumpAndSettle();
