@@ -236,8 +236,9 @@ def operate(resources: ExitStack) -> None:
 
     def edge(change: str, flag: str) -> None:
         """`touch` or `rm` a file the edge looks for at each request (Caddyfile):
-        `stand-in` sends them to app-next, `maintenance` answers for the application."""
-        dc("exec", "-T", "caddy", change, f"/tmp/{flag}")
+        `stand-in` sends them to app-next, `maintenance` answers for the application.
+        In its volume, so that a restarted or recreated edge still sees it."""
+        dc("run", "--rm", "--no-deps", "-T", "caddy", change, "-f", f"/data/{flag}")
 
     def drain(service: str) -> None:
         """Wait until the edge has no request in progress on `service`. Its live
@@ -245,7 +246,7 @@ def operate(resources: ExitStack) -> None:
         deadline = time.monotonic() + DRAIN_SECONDS
         while time.monotonic() < deadline:
             upstreams = json.loads(captured("exec", "-T", "caddy", "wget", "-Y", "off", "-q", "-O", "-",
-                                            "http://localhost:2019/reverse_proxy/upstreams"))
+                                            "http://127.0.0.1:2019/reverse_proxy/upstreams"))
             if not any(row["address"] == f"{service}:8080" and row["num_requests"] for row in upstreams):
                 return
             time.sleep(1)
@@ -262,6 +263,11 @@ def operate(resources: ExitStack) -> None:
                          if line.startswith("MemAvailable:"))
         if available < STAND_IN_MEMORY_BYTES:
             raise ValueError("not enough free memory for a second application container: deploy with --maintenance")
+        if migrations:
+            try:
+                maintenance("check_rolling_migrations")
+            except subprocess.CalledProcessError:
+                raise ValueError("pending migrations need the application stopped: deploy with --maintenance") from None
         try:
             # Read here: the container's mount still shows the file it started with.
             # Does nothing when the running edge has this configuration already.
@@ -269,11 +275,6 @@ def operate(resources: ExitStack) -> None:
                 dc("exec", "-T", "caddy", "caddy", "reload", "--config", "-", "--adapter", "caddyfile", stdin=caddyfile)
         except subprocess.CalledProcessError:
             raise ValueError("the running edge refuses this Caddyfile: deploy with --maintenance") from None
-        if migrations:
-            try:
-                maintenance("check_rolling_migrations")
-            except subprocess.CalledProcessError:
-                raise ValueError("pending migrations need the application stopped: deploy with --maintenance") from None
 
     def replace_running_app(mark_pending) -> None:
         """Put the target release in place of the running one while the edge keeps
@@ -284,7 +285,7 @@ def operate(resources: ExitStack) -> None:
         except subprocess.CalledProcessError:
             dc("rm", "--stop", "--force", "app-next")
             pending_file.unlink()
-            raise ValueError("the new release did not become healthy; the running one still serves") from None
+            raise ValueError(f"release {env['RELEASE_ID']} did not become healthy; the running one still serves") from None
         edge("touch", "stand-in")
         drain("app")
         dc("up", "-d", "--no-deps", "--no-build", "--wait", "--wait-timeout", "180", "app")
@@ -370,8 +371,8 @@ def operate(resources: ExitStack) -> None:
         rolling = "--maintenance" not in rest
         rest = [item for item in rest if item != "--maintenance"]
         if command == "deploy":
-            if pending_file.exists():
-                raise ValueError("an earlier deploy is unfinished: run `vps rollback` first")
+            if pending_file.exists() and rolling:
+                raise ValueError("an earlier deploy is unfinished: run `vps rollback`, or deploy a fix with --maintenance")
             if len(rest) != 2 or not immutable(rest[0]) or not re.fullmatch("[0-9a-f]{40}", rest[1]):
                 raise ValueError("deploy IMAGE FULL_REVIEWED_GIT_SHA [--maintenance]")
             target = {"APP_IMAGE": rest[0], "RELEASE_ID": rest[1]}
@@ -398,20 +399,19 @@ def operate(resources: ExitStack) -> None:
         run(["docker", "image", "inspect", "--format", "{{.Id}}", target["APP_IMAGE"]], stdout=subprocess.DEVNULL)
         backup("snapshots")
         env.update(target)
+        maintenance("check", "--deploy", "--fail-level", "WARNING")
         if rolling:
             refuse_if_not_rolling(migrations=command == "deploy")
-            maintenance("check", "--deploy", "--fail-level", "WARNING")
             if command == "deploy":
                 backup_now()
         else:
             mark_pending()
+            edge("touch", "maintenance")
             # Recreated, so that it runs this checkout's configuration.
             dc("up", "-d", "--no-deps", "--force-recreate", "--wait", "caddy")
-            edge("touch", "maintenance")
-            drain("app")
             dc("stop", "app", "app-next")
             backup_now()
-            maintenance("check", "--deploy", "--fail-level", "WARNING")
+            dc("up", "-d", "--wait", "postgres", "redis")
         try:
             maintenance("migrate", *(["--noinput"] if command == "deploy" else ["--check"]))
         except subprocess.CalledProcessError:
@@ -422,6 +422,7 @@ def operate(resources: ExitStack) -> None:
             replace_running_app(mark_pending)
         else:
             ready()
+            edge("rm", "stand-in")  # Left by an interrupted rolling deploy.
             edge("rm", "maintenance")
             dc("rm", "--stop", "--force", "app-next")
         temporary = state_file.with_suffix(".tmp")

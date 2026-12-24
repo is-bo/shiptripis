@@ -51,6 +51,8 @@ class CheckRollingMigrationsTests(TestCase):
                 name, "d", models.ForeignKey("accounts.User", models.CASCADE, null=True)
             ),
             migrations.AddField(name, "e", models.ManyToManyField("accounts.User")),
+            migrations.AddField(name, "f", models.PositiveIntegerField(db_default=0)),
+            migrations.AddField(name, "g", models.TextField(null=True, unique=True)),
             migrations.AddIndex(name, models.Index(fields=["id"], name="rolling_ix")),
             migrations.AlterModelOptions(name, {"ordering": ["id"]}),
         ):
@@ -62,6 +64,7 @@ class CheckRollingMigrationsTests(TestCase):
         for operation in (
             migrations.AddField(name, "a", models.TextField(default="")),
             migrations.AddField(name, "b", models.DateTimeField(db_default=Now())),
+            migrations.AddField(name, "c", models.TextField(db_default="", unique=True)),
             migrations.RemoveField(name, "status"),
             migrations.RenameField(name, "status", "state"),
             migrations.AlterField(name, "status", models.IntegerField()),
@@ -109,11 +112,29 @@ class CheckRollingMigrationsTests(TestCase):
             "",
         )
 
-    def test_an_index_on_a_large_table_is_refused(self):
+    def test_what_reads_every_row_of_a_large_table_is_refused(self):
         with patch(f"{COMMAND}._rows", return_value=100_001):
+            self.assertEqual(
+                self.check(
+                    migrations.AddField(
+                        "parcelrequest", "note", models.TextField(db_default="")
+                    )
+                ),
+                "",
+            )
             for operation in (
                 migrations.AddIndex(
                     "parcelrequest", models.Index(fields=["id"], name="big_ix")
+                ),
+                migrations.AddField(
+                    "parcelrequest", "count", models.PositiveIntegerField(null=True)
+                ),
+                migrations.AddField(
+                    "parcelrequest",
+                    "user",
+                    models.ForeignKey(
+                        "accounts.User", models.CASCADE, null=True, db_index=False
+                    ),
                 ),
                 migrations.AddField(
                     "parcelrequest",

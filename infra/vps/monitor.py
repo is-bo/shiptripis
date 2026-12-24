@@ -10,6 +10,11 @@ import sys
 import time
 
 
+# Longer than a rolling deploy and its longest waits; a deploy with a long
+# migration alerts, as the application is then down for that long.
+DEPLOY_SECONDS = 20 * 60
+
+
 def capture(*args):
     return subprocess.check_output(args, text=True, timeout=15)
 
@@ -29,9 +34,13 @@ def main():
     rows = capture(*compose, "ps", "--all", "--format", "json")
     rows = json.loads(rows) if rows.strip().startswith("[") else [json.loads(r) for r in rows.splitlines()]
     by_service = {r["Service"]: r for r in rows}
+    unfinished = Path(os.environ.get("WACLA_STATE", "/var/lib/wacla")) / "deployment-pending.json"
+    deploying = unfinished.exists() and time.time() - unfinished.stat().st_mtime < DEPLOY_SECONDS
+    if unfinished.exists() and not deploying:
+        problems.append("deploy_unfinished")
     for service in ("app", "caddy", "postgres", "redis"):
         row = by_service.get(service, {})
-        if service == "app" and row.get("Health") != "healthy":
+        if service == "app" and deploying and row.get("Health") != "healthy":
             # The stand-in serves while `vps deploy` replaces `app`.
             row = by_service.get("app-next", row)
         if row.get("State") != "running" or row.get("Health") != "healthy":
@@ -62,7 +71,7 @@ def main():
     info = dict(r.strip().split(":", 1) for r in persistence.splitlines() if ":" in r and not r.startswith("#"))
     if info.get("aof_enabled") != "1" or info.get("aof_last_write_status") != "ok" or info.get("rdb_last_bgsave_status") != "ok":
         problems.append("redis_persistence_unhealthy")
-    logs = capture(*compose, "logs", "--no-log-prefix", "--since", "5m", "app")
+    logs = capture(*compose, "logs", "--no-log-prefix", "--since", "5m", "app", "app-next")
     statuses = []
     snapshots = 0
     for line in logs.splitlines():

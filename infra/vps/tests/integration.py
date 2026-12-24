@@ -457,7 +457,7 @@ else: raise RuntimeError('email worker not found')
         assert traffic.answers[200] > 100
         assert serving() == additive[1]
         assert sql("SELECT to_regclass('core_rolling') IS NOT NULL") == "t"
-        assert sql("SELECT count(*) FROM locations_geographycatalogueimport") == "1"
+        assert sql("SELECT count(*) FROM locations_geography_catalogue_import") == "1"
         assert not captured("ps", "--all", "-q", "app-next")
         print(f"Rolling deploy: {dict(traffic.answers)}, slowest answer {traffic.slowest:.1f} s", flush=True)
 

@@ -176,9 +176,9 @@ class ReleaseRecoveryTests(unittest.TestCase):
         steps = []
         for args, _env in self.calls:
             text = " ".join(args)
-            for name, mark in (("edge configuration", "caddy reload"),
-                               ("maintenance on", "touch /tmp/maintenance"), ("maintenance off", "rm /tmp/maintenance"),
-                               ("to stand-in", "touch /tmp/stand-in"), ("to app", "rm /tmp/stand-in"),
+            for name, mark in (("edge configuration", "caddy reload"), ("recreate edge", "--force-recreate"),
+                               ("maintenance on", "touch -f /data/maintenance"), ("maintenance off", "rm -f /data/maintenance"),
+                               ("to stand-in", "touch -f /data/stand-in"), ("to app", "rm -f /data/stand-in"),
                                ("backup", "-T backup backup"),
                                ("migrate", "maintenance migrate"), ("import", "import_geography"), ("stop", " stop app app-next"),
                                ("start stand-in", "180 app-next"), ("start app", "180 app"), ("remove stand-in", "--force app-next")):
@@ -218,7 +218,7 @@ class ReleaseRecoveryTests(unittest.TestCase):
                 self.calls.clear()
                 with self.assertRaisesRegex(ValueError, f"{reason}.*--maintenance"):
                     self.execute(self.DEPLOY, **options)
-                self.assertLessEqual(set(self.steps()), {"edge configuration"})
+                self.assertEqual(self.steps(), ["edge configuration"] if "Caddyfile" in reason else [])
                 self.assertFalse((self.state / "deployment-pending.json").exists())
 
     def test_a_failure_before_the_switch_leaves_the_running_release_serving(self):
@@ -244,7 +244,28 @@ class ReleaseRecoveryTests(unittest.TestCase):
     def test_maintenance_deploy_says_so_before_it_stops_the_application(self):
         self.execute([*self.DEPLOY, "--maintenance"])
         self.assertEqual(self.steps(), [
-            "maintenance on", "stop", "backup", "migrate", "start app", "maintenance off", "remove stand-in", "import"])
+            "maintenance on", "recreate edge", "stop", "backup", "migrate", "start app",
+            "to app", "maintenance off", "remove stand-in", "import"])
+
+    def test_the_checks_run_before_a_maintenance_deploy_stops_anything(self):
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.execute([*self.DEPLOY, "--maintenance"], fails=lambda args: "--fail-level" in args)
+        self.assertEqual(self.steps(), [])
+        self.assertFalse((self.state / "deployment-pending.json").exists())
+
+    def test_an_unfinished_deploy_accepts_a_fix_and_still_knows_what_ran_before(self):
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.execute([*self.DEPLOY, "--maintenance"], fail_ready=True)
+        with self.assertRaisesRegex(ValueError, "unfinished"):
+            self.execute(self.DEPLOY)
+        fix = ("deploy", "wacla:" + "d" * 40, "d" * 40, "--maintenance")
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.execute(fix, fail_ready=True)
+        self.assertEqual(json.loads((self.state / "deployment-pending.json").read_text())["source"], self.old)
+        self.execute(fix)
+        self.assertEqual(self.current()["RELEASE_ID"], "d" * 40)
+        self.assertEqual(json.loads((self.state / "release.json").read_text())["previous"], self.old)
+        self.assertFalse((self.state / "deployment-pending.json").exists())
 
     def test_rollback_moves_traffic_without_a_new_backup(self):
         self.execute(["rollback", "--schema-compatibility-reviewed"])
@@ -257,7 +278,7 @@ class ReleaseRecoveryTests(unittest.TestCase):
             self.execute(["rollback", "--schema-compatibility-reviewed"], fail_ready=True)
         self.calls.clear()
         self.execute(["rollback", "--schema-compatibility-reviewed"])
-        self.assertEqual(self.steps()[:2], ["maintenance on", "stop"])
+        self.assertEqual(self.steps()[:3], ["maintenance on", "recreate edge", "stop"])
         self.assertEqual(self.current()["RELEASE_ID"], "c" * 40)
 
     def test_rollback_requires_reviewed_schema_compatibility(self):

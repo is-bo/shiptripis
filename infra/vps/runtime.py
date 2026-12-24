@@ -65,8 +65,10 @@ def v1_guards() -> None:
 def health(jobs: bool = True) -> None:
     # Probes need neither secret injection nor Django imports.
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    for port, path in ((8080, "readyz"), (8081, "readyz"), (8082, "readyz"),
-                       (8083, "healthz"), (8085, "healthz")):
+    probes = [(8080, "readyz"), (8081, "readyz"), (8082, "readyz"), (8083, "healthz")]
+    if jobs:
+        probes.append((8085, "healthz"))
+    for port, path in probes:
         request = urllib.request.Request(f"http://127.0.0.1:{port}/{path}")
         with opener.open(request, timeout=2) as response:
             if response.status != 200:

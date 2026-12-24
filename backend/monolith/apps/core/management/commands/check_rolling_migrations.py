@@ -17,7 +17,8 @@ from django.db import connection, migrations, models
 from django.db.migrations.executor import MigrationExecutor
 from django.db.models.fields import NOT_PROVIDED
 
-#: An index build stops every write to its table: a moment on a table this size.
+#: Building an index or checking a constraint stops every write to the table: a
+#: moment on a table this size.
 SMALL_TABLE_ROWS = 100_000
 
 
@@ -46,10 +47,10 @@ def _problem(app_label, operation, before, after, created) -> str | None:
     if (app_label, model_name) in created:
         return None
 
-    def index_problem() -> str | None:
+    def size_problem() -> str | None:
         table = before.apps.get_model(app_label, model_name)._meta.db_table
         if _rows(table) > SMALL_TABLE_ROWS:
-            return f"builds an index on {table}, which is too large to block"
+            return f"builds an index or checks a constraint on {table}, which is too large to block"
         return None
 
     if isinstance(
@@ -62,9 +63,11 @@ def _problem(app_label, operation, before, after, created) -> str | None:
     ):
         return None
     if isinstance(operation, migrations.AddIndex):
-        return index_problem()
+        return size_problem()
     if isinstance(operation, migrations.AddField):
-        field = operation.field
+        # The model's copy: `db_check` needs the column's name.
+        model = after.apps.get_model(app_label, model_name)
+        field = model._meta.get_field(operation.name)
         if isinstance(field, models.ManyToManyField):
             return None
         if not field.null and field.db_default is NOT_PROVIDED:
@@ -74,7 +77,15 @@ def _problem(app_label, operation, before, after, created) -> str | None:
             and not isinstance(field.db_default, models.Value)
         ):
             return "computes a value for every row, which locks the table"
-        return index_problem() if field.db_index or field.unique else None
+        if field.unique and field.db_default is not NOT_PROVIDED:
+            return "gives every row the previous release adds the same unique value"
+        reads_every_row = (
+            field.db_index
+            or field.unique
+            or field.db_check(connection)
+            or (field.remote_field and field.db_constraint)
+        )
+        return size_problem() if reads_every_row else None
     if isinstance(operation, migrations.AlterField):
         with connection.schema_editor(collect_sql=True, atomic=False) as editor:
             operation.database_forwards(app_label, editor, before, after)

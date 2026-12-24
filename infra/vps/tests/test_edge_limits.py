@@ -11,10 +11,10 @@ import http.client
 import json
 import os
 import re
-from pathlib import Path
 import shutil
 import subprocess
 import unittest
+from unittest.mock import patch
 
 from test_proxy_logs import HERE, _Caddy, _free_port
 
@@ -85,12 +85,11 @@ class EdgeLimitTests(unittest.TestCase):
                 self.assertEqual(self.send(path), 400)
 
 
-@unittest.skipUnless(
-    os.environ.get("CADDY_BIN") or shutil.which("caddy") or shutil.which("docker"),
-    "needs a caddy binary or Docker",
-)
+@unittest.skipUnless(shutil.which("docker"), "needs Docker: the flags are files in the edge's volume")
+@patch.dict(os.environ, {"CADDY_BIN": ""})
+@patch("test_proxy_logs.shutil.which", lambda name: None)
 class DeployFlagTests(unittest.TestCase):
-    """The files `vps deploy` creates in the edge's container."""
+    """The files `vps deploy` creates in the edge's volume."""
 
     def edge(self, flag):
         self.port = _free_port()
@@ -107,11 +106,7 @@ class DeployFlagTests(unittest.TestCase):
         )
         self.addCleanup(caddy.__exit__, None, None, None)
         caddy.__enter__()
-        if caddy.binary:
-            self.addCleanup(Path("/tmp", flag).unlink)
-            Path("/tmp", flag).touch()
-        else:
-            subprocess.run(["docker", "exec", caddy.name, "touch", f"/tmp/{flag}"], check=True)
+        subprocess.run(["docker", "exec", caddy.name, "touch", f"/data/{flag}"], check=True)
 
     def answer(self, method, path, accept="*/*", **headers):
         connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=15)
@@ -134,6 +129,10 @@ class DeployFlagTests(unittest.TestCase):
                 self.assertEqual(response.status, 503)
                 self.assertEqual(response.headers["Retry-After"], "120")
                 self.assertIn("no-store", response.headers["Cache-Control"])
+                self.assertEqual(response.headers["Referrer-Policy"], "no-referrer")
+                self.assertEqual(response.headers["X-Frame-Options"], "DENY")
+                self.assertEqual(response.headers["X-Content-Type-Options"], "nosniff")
+                self.assertNotIn("Server", response.headers)
                 if "text/html" in accept:
                     self.assertIn("text/html", response.headers["Content-Type"])
                     for text in ("being updated", "mise à jour", "يجري تحديث"):

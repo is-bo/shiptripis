@@ -182,12 +182,12 @@ $VPS deploy wacla-app:FULL_NEW_GIT_SHA FULL_NEW_GIT_SHA
 
 The site keeps answering while this runs:
 
-1. It refuses, before changing anything, what needs the application stopped (see below), and
+1. It refuses, before changing anything, what needs the application stopped (see below), then
    applies the Caddyfile if it changed. That reload closes the open connections, so a request
    sent at that very instant can fail; an unchanged file is not reloaded.
 2. It takes the encrypted backup and applies the migrations while the running release serves.
 3. It starts the new release beside it as `app-next`, without the finance and reservation
-   loops: two releases never run them at the same time. If `app-next` does not become
+   loops and the email sender: two releases never run them at the same time. If `app-next` does not become
    healthy it is removed, and the running release was never touched.
 4. It tells the edge (a file it looks for) to send new requests to `app-next`, waits until `app` has no
    request in progress (at most 5 minutes), and recreates `app` on the new release. Then it
@@ -195,9 +195,11 @@ The site keeps answering while this runs:
 5. It imports the place catalogue, if it changed, while the new release serves.
 
 Live chat and notification connections close when their container stops and the app reconnects by itself.
-Money jobs pause for about a minute during step 4; their table is the queue.
+Money jobs and emails pause for about a minute during step 4; their tables are the queue.
 Keep the terminal open until the command ends. If it dies, run it again; when it answers that a
-deploy is unfinished, run `vps rollback`.
+deploy is unfinished, run `vps rollback`, or deploy a fix with `--maintenance`. Until then the
+edge keeps sending requests where it did, also after a reboot, and the monitor reports
+`deploy_unfinished` after 20 minutes.
 
 A deploy is refused, and says so, when it needs `--maintenance`:
 
@@ -216,7 +218,8 @@ $VPS deploy wacla-app:FULL_NEW_GIT_SHA FULL_NEW_GIT_SHA --maintenance
 With `--maintenance` the application stops for the backup, the migrations and the start.
 Meanwhile the edge answers 503: a page in three languages for browsers, the code
 `maintenance` for the app. The first deploy with this script needs it, because the edge
-that runs before it cannot be reloaded.
+that runs before it cannot be reloaded. So does a rollback to a release older than this script.
+The monitor reports the stopped application: stop `wacla-monitor.timer` first and start it after.
 
 A change to `postgresql.conf` or `redis.conf` applies only when that container restarts,
 which no deploy does. Image rollback does not reverse migrations:

@@ -457,8 +457,10 @@ def connection_budget() -> dict[str, int]:
 def run(jobs: bool = True) -> int:
     """Start every child and supervise them until a stop is requested.
 
-    `jobs=False` leaves out the reservation and finance loops: it is the
-    stand-in that serves while a rolling deploy replaces the main container.
+    `jobs=False` leaves out the reservation and finance loops and the email
+    sender, whose send gate lets one container through and delays the other's
+    emails by a minute: it is the stand-in that serves while a rolling deploy
+    replaces the main container.
 
     Migrations and the geography catalogue are deliberately not applied here:
     on the VPS they are explicit, locked maintenance operations
@@ -581,22 +583,19 @@ def run(jobs: bool = True) -> int:
         ),
     )
     kyc = spawn("kyc", ["/usr/local/bin/kyc"], env=kyc_process_env)
-    email = spawn(
-        "email",
-        ["/usr/local/bin/email"],
-        env=child_env(
-            REDIS_URL=redis_url,
-            EMAIL_HTTP_ADDR="127.0.0.1:8085",
-            EMAIL_DB_MAX_CONNS=str(budget["email_max"]),
-        ),
-    )
-    for child, port in (
-        (chat, 8081),
-        (notification, 8082),
-        (kyc, 8083),
-        (email, 8085),
-    ):
+    for child, port in ((chat, 8081), (notification, 8082), (kyc, 8083)):
         wait_for_port(child, port)
+    if jobs:
+        email = spawn(
+            "email",
+            ["/usr/local/bin/email"],
+            env=child_env(
+                REDIS_URL=redis_url,
+                EMAIL_HTTP_ADDR="127.0.0.1:8085",
+                EMAIL_DB_MAX_CONNS=str(budget["email_max"]),
+            ),
+        )
+        wait_for_port(email, 8085)
 
     gateway = spawn(
         "gateway",
