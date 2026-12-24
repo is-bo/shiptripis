@@ -19,6 +19,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/router.dart';
 import '../../core/session/session.dart';
+import '../../design/components/feedback.dart';
 import '../../design/components/primitives.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
@@ -141,16 +142,33 @@ Set<LocalKey> _pushedFlowPages(RouteMatchList stack) {
 /// stack (a notification tapped while it was open).
 Completer<void>? _gateClosed;
 
+/// What the server refuses while an account is being deleted.
+const _startsSomething = {
+  AccountReason.postRequest,
+  AccountReason.postTrip,
+  AccountReason.alert,
+  AccountReason.carry,
+};
+
 /// Answers whether the person has an account, asking a guest to make one.
 ///
-/// A member gets `true` at once. A guest sees the account screen for
+/// A member gets `true` at once, unless their account is being deleted and
+/// [reason] starts something new: they are told so instead of filling a form
+/// the server refuses. A guest sees the account screen for
 /// [reason]; the answer is whether they are signed in when it closes, so
 /// closing it is a plain "no" and the caller does nothing. While the session
 /// is still being restored nothing is asked and the answer is `false`.
 Future<bool> ensureAccount(BuildContext context, AccountReason reason) async {
   final container = ProviderScope.containerOf(context, listen: false);
   final session = container.read(sessionProvider);
-  if (session is SessionSignedIn) return true;
+  if (session is SessionSignedIn) {
+    if (session.account.deletionConfirmedAt == null ||
+        !_startsSomething.contains(reason)) {
+      return true;
+    }
+    AppSnack.info(context, L.of(context).deleteAccountRestrictedBody);
+    return false;
+  }
   if (session is! SessionSignedOut) return false;
 
   final router = GoRouter.of(context);

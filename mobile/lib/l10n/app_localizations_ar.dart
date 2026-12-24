@@ -6434,10 +6434,10 @@ class LAr extends L {
 
   @override
   String get deleteAccountKeptBody =>
-      'تبقى السجلات التي يحتاجها الآخرون ويفرضها القانون، دون بيانات التواصل الخاصة بك: التوصيلات السابقة والمدفوعات وتحويلات الأرباح وقرارات التحقق من الهوية والتقييمات والنزاعات ورسائل المحادثة.';
+      'تبقى السجلات التي يحتاجها الآخرون ويفرضها القانون، دون بيانات التواصل الخاصة بك: التوصيلات السابقة والمدفوعات وتحويلات الأرباح وقرارات التحقق من الهوية والتقييمات والنزاعات ورسائل المحادثة. إذا سبق أن دفعت أو تلقيت أموالًا، يبقى اسمك مقفلًا مع سجلات الدفع هذه لمدة عشر سنوات.';
 
   @override
-  String get deleteAccountBeingDeletedTitle => 'جاري حذف حسابك';
+  String get deleteAccountBeingDeletedTitle => 'جارٍ حذف حسابك';
 
   @override
   String get deleteAccountHomeNoticeBody =>
@@ -6448,7 +6448,7 @@ class LAr extends L {
 
   @override
   String get deleteAccountRestrictedBody =>
-      'جاري حذف حسابك، لذا لا يمكنك بدء أي شيء جديد.';
+      'جارٍ حذف حسابك، لذا لا يمكنك بدء أي شيء جديد.';
 
   @override
   String get deleteAccountFinishOpenTitle => 'ما سيحدث عند التأكيد';

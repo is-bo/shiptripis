@@ -6528,7 +6528,7 @@ class LFr extends L {
 
   @override
   String get deleteAccountKeptBody =>
-      'Les données dont les autres membres et la loi ont besoin restent, sans vos coordonnées : livraisons passées, paiements, versements, décisions de vérification d’identité, avis, litiges et messages.';
+      'Les données dont les autres membres et la loi ont besoin restent, sans vos coordonnées : livraisons passées, paiements, versements, décisions de vérification d’identité, avis, litiges et messages. Si vous avez déjà payé ou été payé, votre nom reste verrouillé avec ces données de paiement pendant dix ans.';
 
   @override
   String get deleteAccountBeingDeletedTitle =>

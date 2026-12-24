@@ -663,6 +663,11 @@ void main() {
         locale: 'ar',
         size: const Size(360, 800),
       );
+      await tester.scrollUntilVisible(
+        find.text(_ar.deleteAccountFinishOpenTitle),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(
         Directionality.of(
           tester.element(find.text(_ar.deleteAccountFinishOpenTitle)),
@@ -729,6 +734,19 @@ void main() {
       await tester.tap(find.text(_en.deleteAccountBeingDeletedTitle));
       await _settle(tester);
       expect(find.byType(DeleteAccountScreen), findsOneWidget);
+    });
+
+    testWidgets('while limited, sending a parcel says why it cannot start '
+        'and opens no form', (tester) async {
+      final server = _DeletionServer()
+        ..deletionConfirmedAt = _DeletionServer.requestedAt;
+      final container = await _openHome(tester, server);
+      final home = container.read(routerProvider).state.uri;
+      await tester.ensureVisible(find.text(_en.homeCreateRequest));
+      await tester.tap(find.text(_en.homeCreateRequest));
+      await _settle(tester);
+      expect(find.text(_en.deleteAccountRestrictedBody), findsOneWidget);
+      expect(container.read(routerProvider).state.uri, home);
     });
 
     testWidgets('403 account_deletion_restricted maps to one sentence and '
@@ -1195,6 +1213,8 @@ Future<ProviderContainer> _openHome(
   tester.view.physicalSize = size;
   addTearDown(tester.view.reset);
   final tokens = _Store(locale: locale);
+  // As main() does: the stored language and appearance are read before the
+  // first frame.
   final settings = DeviceSettings();
   await loadDeviceSettings(settings, tokens);
   final signIn = social ?? FakeSocialSignIn();

@@ -3335,7 +3335,7 @@
   "deleteAccountTitle": "Delete your account",
   "deleteAccountIntro": "Deleting your account is permanent. You can’t sign in to it again, and we erase your name, email, phone number, sign-in methods, notifications, alerts and public profile.",
   "deleteAccountKeptTitle": "What we keep",
-  "deleteAccountKeptBody": "The records other people and the law rely on stay, without your contact details: past deliveries, payments, payouts, ID check decisions, reviews, disputes and chat messages.",
+  "deleteAccountKeptBody": "The records other people and the law rely on stay, without your contact details: past deliveries, payments, payouts, ID check decisions, reviews, disputes and chat messages. If you ever paid or were paid, your name stays locked with those payment records for ten years.",
   "deleteAccountBeingDeletedTitle": "Your account is being deleted",
   "deleteAccountHomeNoticeBody": "Your profile is hidden and you can’t start anything new. Your account deletes itself once everything open finishes.",
   "deleteAccountViewDetails": "See status",

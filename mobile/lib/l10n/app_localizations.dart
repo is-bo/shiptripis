@@ -11099,7 +11099,7 @@ abstract class L {
   /// No description provided for @deleteAccountKeptBody.
   ///
   /// In en, this message translates to:
-  /// **'The records other people and the law rely on stay, without your contact details: past deliveries, payments, payouts, ID check decisions, reviews, disputes and chat messages.'**
+  /// **'The records other people and the law rely on stay, without your contact details: past deliveries, payments, payouts, ID check decisions, reviews, disputes and chat messages. If you ever paid or were paid, your name stays locked with those payment records for ten years.'**
   String get deleteAccountKeptBody;
 
   /// No description provided for @deleteAccountBeingDeletedTitle.

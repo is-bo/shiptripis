@@ -1832,7 +1832,7 @@
   "deleteAccountTitle": "Supprimer votre compte",
   "deleteAccountIntro": "La suppression de votre compte est définitive. Vous ne pourrez plus vous y connecter, et nous effaçons votre nom, votre e-mail, votre numéro de téléphone, vos moyens de connexion, vos notifications, vos alertes et votre profil public.",
   "deleteAccountKeptTitle": "Ce que nous conservons",
-  "deleteAccountKeptBody": "Les données dont les autres membres et la loi ont besoin restent, sans vos coordonnées : livraisons passées, paiements, versements, décisions de vérification d’identité, avis, litiges et messages.",
+  "deleteAccountKeptBody": "Les données dont les autres membres et la loi ont besoin restent, sans vos coordonnées : livraisons passées, paiements, versements, décisions de vérification d’identité, avis, litiges et messages. Si vous avez déjà payé ou été payé, votre nom reste verrouillé avec ces données de paiement pendant dix ans.",
   "deleteAccountBeingDeletedTitle": "Votre compte est en cours de suppression",
   "deleteAccountHomeNoticeBody": "Votre profil est masqué et vous ne pouvez rien commencer de nouveau. Votre compte se supprime dès que tout ce qui est en cours est terminé.",
   "deleteAccountViewDetails": "Voir l’état",

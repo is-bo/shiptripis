@@ -6447,7 +6447,7 @@ class LEn extends L {
 
   @override
   String get deleteAccountKeptBody =>
-      'The records other people and the law rely on stay, without your contact details: past deliveries, payments, payouts, ID check decisions, reviews, disputes and chat messages.';
+      'The records other people and the law rely on stay, without your contact details: past deliveries, payments, payouts, ID check decisions, reviews, disputes and chat messages. If you ever paid or were paid, your name stays locked with those payment records for ten years.';
 
   @override
   String get deleteAccountBeingDeletedTitle => 'Your account is being deleted';
