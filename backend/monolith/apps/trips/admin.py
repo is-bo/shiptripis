@@ -143,6 +143,7 @@ class JourneyLegProofAdmin(admin.ModelAdmin):
         "reviewed_at",
         "created_at",
     )
+    list_select_related = ("leg", "reviewer")
     list_filter = ("status", "kind", "content_type")
     search_fields = (
         "leg__journey__traveler__email",

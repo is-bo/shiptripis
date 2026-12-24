@@ -884,20 +884,22 @@ class PausedJourneyTests(MatchingWorld, APITestCase):
         assert response.status_code == 200, response.data
         return response.data
 
+    def sender_fits(self) -> list[int]:
+        groups = self.matches_tier(self.sender, "sender")["groups"]
+        return [group["fits"] for group in groups]
+
     def test_a_paused_journey_leaves_every_discovery_surface(self):
         pending = self.propose(self.parcel, self.journey, first=0, last=0)
         other = self.request_over(self.sender, self.journey, 0, 0)
         traveler_groups = self.matches_tier(self.traveler, "traveler")["groups"]
         assert [group["journey"]["id"] for group in traveler_groups] == [self.journey.pk]
-        sender_before = json.dumps(self.matches_tier(self.sender, "sender"), default=str)
-        assert f'"journey_id": {self.journey.pk}' in sender_before
+        assert self.sender_fits() == [1, 1]
 
         pause_own_journey(journey=self.journey, actor=self.traveler)
 
         # Matches, on both sides of the marketplace.
         assert self.matches_tier(self.traveler, "traveler")["groups"] == []
-        sender_after = json.dumps(self.matches_tier(self.sender, "sender"), default=str)
-        assert f'"journey_id": {self.journey.pk}' not in sender_after
+        assert self.sender_fits() == [0, 0]
 
         assert self.candidate(self.parcel, self.journey) is None
         assert "journey_not_paused" in self.evaluate(self.parcel, self.journey).rejection_codes

@@ -50,6 +50,7 @@ class MatchEventInline(admin.TabularInline):
 @admin.register(Match)
 class MatchAdmin(_ReadOnlyAdmin):
     list_display = ("id", "parcel", "journey", "sender", "traveler", "status", "created_at")
+    list_select_related = ("parcel", "journey", "sender", "traveler")
     list_filter = ("status",)
     search_fields = ("parcel__id", "journey__id", "sender__email", "traveler__email")
     readonly_fields = (
@@ -75,6 +76,7 @@ class OfferAdmin(_ReadOnlyAdmin):
         "total_dzd",
         "created_at",
     )
+    list_select_related = ("match",)
     list_filter = ("status", "proposed_by")
     search_fields = ("match__id", "proposer__email")
     readonly_fields = (
@@ -95,6 +97,7 @@ class OfferAdmin(_ReadOnlyAdmin):
 @admin.register(MatchEvent)
 class MatchEventAdmin(admin.ModelAdmin):
     list_display = ("id", "match", "kind", "actor", "offer", "created_at")
+    list_select_related = ("match", "actor", "offer")
     list_filter = ("kind",)
     search_fields = ("match__id",)
     readonly_fields = ("match", "offer", "actor", "kind", "payload", "created_at")

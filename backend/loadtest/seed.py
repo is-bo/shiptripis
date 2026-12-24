@@ -47,6 +47,7 @@ from django.utils import timezone  # noqa: E402
 from rest_framework_simplejwt.tokens import AccessToken  # noqa: E402
 
 from apps.accounts.models import User  # noqa: E402
+from apps.accounts.sessions import start_session  # noqa: E402
 from apps.admin_panel.permissions import AdminRole, assign_admin_roles  # noqa: E402
 from apps.chat.models import ChatMessage  # noqa: E402
 from apps.deals.models import Deal  # noqa: E402
@@ -141,7 +142,6 @@ def _bulk_users(prefix: str, count: int, password_hash: str) -> list[User]:
 def _journey(traveler, *, origin, arrival, arrival_locality, destination, depart, now, reviewer):
     journey = Journey.objects.create(
         traveler=traveler,
-        schema_version=2,
         start_place=origin,
         destination_place=destination,
         status=Journey.Status.ACTIVE,
@@ -182,10 +182,10 @@ def _journey(traveler, *, origin, arrival, arrival_locality, destination, depart
 
 
 def _request(sender, *, pickup, delivery, depart, title):
-    return DeliveryRequest.objects.create(
+    parcel = DeliveryRequest.objects.create(
         sender=sender,
         kind=ParcelRequest.Kind.DELIVERY,
-        schema_version=3,
+        status=ParcelRequest.Status.AWAITING_DEPOSIT,
         pickup_place=pickup,
         delivery_place=delivery,
         ready_window_start=depart - timedelta(days=1),
@@ -206,8 +206,12 @@ def _request(sender, *, pickup, delivery, depart, title):
         no_prohibited_goods=True,
         declared_value_is_accurate=True,
         customs_responsibilities_understood=True,
-        base_amount_dzd=None,
     )
+    # Published the way the server does it: the fixed price is paid in full.
+    from apps.finance.tests.factories import pay_posting_in_full
+
+    pay_posting_in_full(parcel)
+    return parcel
 
 
 def _admin_session(user: User) -> str:
@@ -283,6 +287,11 @@ def seed_world(args: argparse.Namespace) -> int:
         )
         for admin in admins:
             assign_admin_roles(admin, (AdminRole.SUPER_ADMIN,), elevate_super_admin=True)
+        # A traveler carries a paid parcel only when a payout method can pay them.
+        from apps.finance.tests.factories import ready_for_test_eur
+
+        for traveler in travelers:
+            ready_for_test_eur(traveler)
     print(f"users: {len(travelers)} travelers, {len(senders)} senders, {len(admins)} admins")
 
     # Journeys: each traveler publishes a few departures over the next weeks.
@@ -364,7 +373,6 @@ def seed_world(args: argparse.Namespace) -> int:
                     journey=target["journey"],
                     start_leg_id=target["flight"].pk,
                     end_leg_id=target["drive"].pk,
-                    traveler_reward_eur_cents=REWARD_EUR_CENTS,
                 )
                 accepted = None
                 if len(deals) < args.deals:
@@ -450,7 +458,9 @@ def seed_world(args: argparse.Namespace) -> int:
         journeys_by_traveler.setdefault(row["journey"].traveler_id, []).append(row["journey"].pk)
 
     def token(user: User) -> str:
-        return str(AccessToken.for_user(user))
+        access = AccessToken.for_user(user)
+        access["sid"] = start_session(user).pk.hex  # the realtime services require a live one
+        return str(access)
 
     world = {
         "generated_at": now.isoformat(),

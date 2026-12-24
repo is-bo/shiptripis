@@ -88,15 +88,8 @@ FakeResponse _travelerMatches(List<Map<String, dynamic>> groups) =>
 /// Parcel 5 has two travelers; trip 3 has one parcel.
 FakeBackend _bothSides() =>
     _matchesBackend(
-        sender: senderMatches([
-          senderMatchGroup(5, [
-            travelerCandidateFixture(101, name: 'Karim'),
-            travelerCandidateFixture(102, name: 'Lina'),
-          ]),
-        ]),
-        traveler: _travelerMatches([
-          travelerMatchGroup(3, [compatibleRequestFixture(21)]),
-        ]),
+        sender: senderMatches([senderMatchGroup(5, 2)]),
+        traveler: _travelerMatches([travelerMatchGroup(3, 1)]),
       )
       ..on(
         'GET',
@@ -180,22 +173,14 @@ void main() {
 
       await _pumpHome(
         tester,
-        _matchesBackend(
-          sender: senderMatches([
-            senderMatchGroup(5, [travelerCandidateFixture(101)]),
-          ]),
-        ),
+        _matchesBackend(sender: senderMatches([senderMatchGroup(5, 1)])),
       );
       expect(_colorOf(tester, _en.homeLookTravelersFits), success);
       expect(_colorOf(tester, _en.homeLookParcelsHint), isNot(success));
 
       await _pumpHome(
         tester,
-        _matchesBackend(
-          traveler: _travelerMatches([
-            travelerMatchGroup(3, [compatibleRequestFixture(21)]),
-          ]),
-        ),
+        _matchesBackend(traveler: _travelerMatches([travelerMatchGroup(3, 1)])),
       );
       expect(_colorOf(tester, _en.homeLookParcelsFits), success);
       expect(_colorOf(tester, _en.homeLookTravelersHint), isNot(success));
@@ -206,7 +191,7 @@ void main() {
     ) async {
       await _pumpHome(
         tester,
-        _matchesBackend(sender: senderMatches([senderMatchGroup(5, const [])])),
+        _matchesBackend(sender: senderMatches([senderMatchGroup(5, 0)])),
       );
 
       expect(find.text(_en.homeLookTravelersHint), findsOneWidget);
@@ -220,9 +205,7 @@ void main() {
         tester,
         _matchesBackend(
           sender: _boom,
-          traveler: _travelerMatches([
-            travelerMatchGroup(3, [compatibleRequestFixture(21)]),
-          ]),
+          traveler: _travelerMatches([travelerMatchGroup(3, 1)]),
         ),
       );
 

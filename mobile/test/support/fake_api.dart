@@ -860,7 +860,7 @@ FakeResponse senderMatches(List<Map<String, dynamic>> groups) => FakeResponse(
 /// A sender's open request with the travelers that fit it.
 Map<String, dynamic> senderMatchGroup(
   int requestId,
-  List<Map<String, dynamic>> travelers, {
+  int travelers, {
   bool more = false,
 }) => {
   'request': {
@@ -869,14 +869,14 @@ Map<String, dynamic> senderMatchGroup(
     'delivery': discoveryPlace(1, 'Paris'),
     'deadline_at': '2026-12-20T18:00:00Z',
   },
-  'results': travelers,
+  'fits': travelers,
   'more_available': more,
 };
 
 /// A traveler's journey with the requests that fit it.
 Map<String, dynamic> travelerMatchGroup(
   int journeyId,
-  List<Map<String, dynamic>> requests, {
+  int requests, {
   bool more = false,
 }) => {
   'journey': {
@@ -885,7 +885,7 @@ Map<String, dynamic> travelerMatchGroup(
     'destination': discoveryPlace(2, 'Algiers', 'DZ'),
     'next_departure_at': '2026-12-02T10:00:00Z',
   },
-  'results': requests,
+  'fits': requests,
   'more_available': more,
 };
 

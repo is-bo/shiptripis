@@ -330,20 +330,28 @@ class ParcelThumb extends ConsumerWidget {
 
   final int? requestId;
 
-  /// The request's item photo id, to fetch its short-lived URL when not yet
-  /// cached. Lazy lists pass this only for rows being built on screen.
+  /// The request's item photo id. Lazy lists pass this only for rows being
+  /// built on screen.
   final int? mediaId;
   final double size;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
-    if (requestId != null && mediaId != null) {
-      ref.watch(
-        parcelPhotoUrlProvider((requestId: requestId!, mediaId: mediaId!)),
-      );
-    }
-    final url = ref.watch(parcelPhotoCacheProvider)[requestId];
+    final photoId =
+        mediaId ??
+        ref.watch(seenParcelPhotosProvider.select((seen) => seen[requestId]));
+    final photo = requestId == null || photoId == null
+        ? null
+        : ref
+              .watch(
+                parcelPhotoProvider((
+                  requestId: requestId!,
+                  mediaId: photoId,
+                  small: true,
+                )),
+              )
+              .value;
     final fallback = Container(
       width: size,
       height: size,
@@ -357,14 +365,14 @@ class ParcelThumb extends ConsumerWidget {
         size: math.max(AppIconSize.large, size * 0.4),
       ),
     );
-    if (url == null) return fallback;
+    if (photo == null) return fallback;
     return Stack(
       clipBehavior: Clip.none,
       children: [
         ClipRRect(
           borderRadius: AppRadius.rMd,
-          child: Image.network(
-            url,
+          child: Image.file(
+            photo,
             width: size,
             height: size,
             fit: BoxFit.cover,

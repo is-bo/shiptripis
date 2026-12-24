@@ -121,6 +121,8 @@ services:
       # the host supplies an outbound HTTP proxy (e.g. managed cloud tests).
       NO_PROXY: app,localhost,127.0.0.1,::1
       no_proxy: app,localhost,127.0.0.1,::1
+      # Clean up before the limit below, which stops the process.
+      GOMEMLIMIT: 1200MiB
     ports: ['${BIND_IP:-0.0.0.0}:80:80', '${BIND_IP:-0.0.0.0}:443:443']
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
@@ -129,8 +131,10 @@ services:
     networks: [egress]
     depends_on:
       app: {condition: service_healthy}
-    mem_limit: 512m
-    cpus: 0.5
+    # Every open app holds two live connections here, and up to twelve others
+    # for a minute after it is opened.
+    mem_limit: 1536m
+    cpus: 1
     pids_limit: 128
     restart: unless-stopped
     stop_grace_period: 30s

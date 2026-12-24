@@ -3889,6 +3889,7 @@ CREATE TABLE public.parcels_media (
     idempotency_key character varying(64) NOT NULL,
     purpose character varying(16) NOT NULL,
     uploaded_by_id bigint,
+    small_object_key character varying(255) DEFAULT ''::character varying NOT NULL,
     CONSTRAINT parcels_media_bytes_check CHECK ((bytes >= 0)),
     CONSTRAINT parcels_media_owned CHECK (((parcel_id IS NOT NULL) OR (uploaded_by_id IS NOT NULL)))
 );
@@ -9423,6 +9424,13 @@ CREATE INDEX handover_release_idx ON public.handover_deal_code USING btree (stat
 --
 
 CREATE INDEX journey_endpoints_idx ON public.trips_journey USING btree (start_location_id, destination_location_id, status);
+
+
+--
+-- Name: journey_leg_departure_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX journey_leg_departure_idx ON public.trips_journey_leg USING btree (depart_at, journey_id);
 
 
 --

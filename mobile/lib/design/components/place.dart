@@ -24,13 +24,13 @@
 /// into CDG does not need to be told that CDG resolves to Paris.
 library;
 
-import 'package:country_flags/country_flags.dart';
 import 'package:flutter/material.dart';
 
 import '../../domain/canonical_place.dart';
 import '../../l10n/app_localizations.dart';
 import '../tokens.dart';
 import '../typography.dart';
+import 'flag.dart';
 import 'primitives.dart';
 
 // ---------------------------------------------------------------------------
@@ -314,7 +314,7 @@ class CountryChoiceTile extends StatelessWidget {
                     child: SizedBox(
                       height: 16,
                       width: 24,
-                      child: CountryFlag.fromCountryCode(code),
+                      child: CountryFlag(code),
                     ),
                   ),
                   const SizedBox(width: AppSpace.sm),

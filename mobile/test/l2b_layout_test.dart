@@ -98,13 +98,7 @@ FakeBackend _full() {
     ..on(
       'GET',
       '/api/discovery/matches',
-      senderMatches([
-        senderMatchGroup(5, [
-          travelerCandidateFixture(101, name: 'Karim'),
-          travelerCandidateFixture(102, name: 'Nadia'),
-        ]),
-        senderMatchGroup(6, [travelerCandidateFixture(103, name: 'Omar')]),
-      ]),
+      senderMatches([senderMatchGroup(5, 2), senderMatchGroup(6, 1)]),
     )
     ..on(
       'GET',

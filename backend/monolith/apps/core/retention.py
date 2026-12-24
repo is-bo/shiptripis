@@ -170,7 +170,10 @@ def _purge_parcel_file(model, pk, cutoff, now):
     if not row:
         return None
     store = store_for_bucket(row.bucket, default="proof" if model is ParcelProof else "parcel")
-    if not _delete_files(row, store, [row.object_key]):
+    keys = [row.object_key]
+    if model is ParcelMedia:
+        keys.append(row.small_object_key)
+    if not _delete_files(row, store, keys):
         return False
     row.delete()
     return True

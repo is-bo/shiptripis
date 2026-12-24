@@ -462,7 +462,7 @@ void main() {
       );
       var catchUps = 0;
       await socket.start(
-        accessToken: ({required refresh}) async => 'access',
+        accessToken: ({required refresh, expiring}) async => 'access',
         onEvent: (_, _) {},
         onConnected: (_) => catchUps++,
       );
@@ -501,7 +501,7 @@ void main() {
           },
         );
         await socket.start(
-          accessToken: ({required refresh}) async => 'access',
+          accessToken: ({required refresh, expiring}) async => 'access',
           onEvent: (_, _) {},
           onConnected: (_) {},
         );

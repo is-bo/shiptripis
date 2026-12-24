@@ -219,7 +219,9 @@ jobs:
           APPLE_SIGN_IN_ENABLED: ${{ vars.APPLE_SIGN_IN_ENABLED }}
         run: |
           set -euo pipefail
-          build_args=(--release "--export-options-plist=$EXPORT_OPTIONS")
+          # The names a crash trace is read with stay in the artifact, not on the
+          # phone: flutter symbolize -d <the architecture's file>.
+          build_args=(--release --split-debug-info=build/symbols "--export-options-plist=$EXPORT_OPTIONS")
           if [ -n "$BUILD_NUMBER" ]; then
             build_args+=("--build-number=$BUILD_NUMBER")
           fi
@@ -253,6 +255,7 @@ jobs:
           fi
           mkdir -p build/ios-artifacts
           cp "$ipa" "build/ios-artifacts/$FILE_STEM.ipa"
+          tar -czf "build/ios-artifacts/$FILE_STEM-symbols.tar.gz" -C build/symbols .
           cd build/ios-artifacts
           shasum -a 256 * > SHA256SUMS.txt
           echo "ipa=$PWD/$FILE_STEM.ipa" >> "$GITHUB_OUTPUT"

@@ -3,12 +3,12 @@ library;
 
 import 'dart:math' as math;
 
-import 'package:country_flags/country_flags.dart';
 import 'package:flutter/material.dart';
 
 import '../../domain/transport_mode.dart';
 import '../tokens.dart';
 import '../typography.dart';
+import 'flag.dart';
 
 /// A country's flag, small and squared off, always paired with the place name.
 /// Draws nothing for a place whose country the server did not name.
@@ -33,7 +33,7 @@ class CountryMark extends StatelessWidget {
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(width * 0.15),
-          child: CountryFlag.fromCountryCode(code!.trim().toUpperCase()),
+          child: CountryFlag(code!.trim()),
         ),
       ),
     );

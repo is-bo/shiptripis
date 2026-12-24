@@ -627,7 +627,7 @@ class _MyParcelsMatches extends ConsumerWidget {
       title: l.browseForParcels,
       all: l.browseAllTravelers,
       rows: [
-        for (final group in groups?.withResults ?? const <SenderMatchGroup>[])
+        for (final group in groups?.withFits ?? const <SenderMatchGroup>[])
           (
             name: requests
                 .where((request) => request.id == group.requestId)
@@ -636,7 +636,7 @@ class _MyParcelsMatches extends ConsumerWidget {
             stops: placeStops([group.pickup, group.delivery]),
             fits: group.moreAvailable
                 ? l.browseTravelersFitMany
-                : l.browseTravelersFit(group.results.length),
+                : l.browseTravelersFit(group.fits),
             onTap: () => context.openDiscovery(group.requestId),
           ),
       ],
@@ -657,13 +657,13 @@ class _MyTripsMatches extends ConsumerWidget {
       title: l.browseForTrips,
       all: l.browseAllParcels,
       rows: [
-        for (final group in groups?.withResults ?? const <TravelerMatchGroup>[])
+        for (final group in groups?.withFits ?? const <TravelerMatchGroup>[])
           (
             name: null,
             stops: placeStops([group.origin, group.destination]),
             fits: group.moreAvailable
                 ? l.browseParcelsFitMany
-                : l.browseParcelsFit(group.results.length),
+                : l.browseParcelsFit(group.fits),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) =>

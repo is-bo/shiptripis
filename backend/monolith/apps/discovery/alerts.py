@@ -29,6 +29,7 @@ from django.utils import timezone
 from apps.accounts.blocks import not_blocked_with
 from apps.core import channels, redis_bus
 from apps.core.marketplace_policy import marketplace_policy
+from apps.matching.discovery import ranked_journeys
 from apps.trips.models import Journey
 
 from .errors import DiscoveryError
@@ -76,13 +77,13 @@ def handle_route_alert_fanout(payload: dict) -> str:
     at = timezone.now()
     told_trip_fit: frozenset[int] = frozenset()
     if journey_id is not None:
-        journey = (
-            listable_journeys(at=at, sea_legs_enabled=policy.sea_legs_enabled)
-            .filter(pk=journey_id)
-            .first()
-        )
-        if journey is None:
+        listed = listable_journeys(
+            at=at, sea_legs_enabled=policy.sea_legs_enabled
+        ).filter(pk=journey_id)
+        journeys = ranked_journeys(listed.values_list("pk", flat=True), at=at)
+        if not journeys:
             return "not_listed"
+        [journey] = journeys
         owner_id = journey.traveler_id
         pairs = _journey_pairs(journey)
         watches = RouteAlert.Watches.TRIPS

@@ -52,6 +52,11 @@ const (
 
 	// SignInCheckTimeout bounds one read of the sign-in's row.
 	SignInCheckTimeout = 5 * time.Second
+
+	// TypeAuthExpiring tells the app, renewLead before this connection ends
+	// with its token, to open the next one with a fresh token first.
+	TypeAuthExpiring = "auth.expiring"
+	renewLead        = time.Minute
 )
 
 // signInCheckInterval is how soon a socket closes after its sign-in ends.
@@ -161,13 +166,16 @@ func Upgrade(
 // stops being valid, or its sign-in ends (signed out, banned, new password).
 // The handshake checks both once; without this a socket would keep receiving
 // the account's events for as long as it stayed up. The app reconnects with
-// a fresh token, which a live sign-in can always get.
+// a fresh token, which a live sign-in can always get; told a minute ahead, it
+// does so before this one closes and misses nothing.
 //
 // A failed read of the sign-in keeps the connection: a database restart must
 // not drop every member, and the token's expiry still bounds the socket.
 func (c *Conn) closeWithSignIn(claims *auth.Claims, live auth.SignInCheck) {
 	expiry := time.NewTimer(time.Until(claims.ValidUntil()))
 	defer expiry.Stop()
+	expiring := time.NewTimer(time.Until(claims.ValidUntil()) - renewLead)
+	defer expiring.Stop()
 	check := time.NewTicker(signInCheckInterval)
 	defer check.Stop()
 	for {
@@ -177,6 +185,8 @@ func (c *Conn) closeWithSignIn(claims *auth.Claims, live auth.SignInCheck) {
 		case <-expiry.C:
 			c.Close(websocket.StatusPolicyViolation, "token expired")
 			return
+		case <-expiring.C:
+			c.Send(Envelope{Type: TypeAuthExpiring})
 		case <-check.C:
 			ctx, cancel := context.WithTimeout(c.connCtx, SignInCheckTimeout)
 			ok, err := live(ctx, claims)

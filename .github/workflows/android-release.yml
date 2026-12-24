@@ -139,8 +139,10 @@ jobs:
             "--dart-define=API_BASE_URL=$API_BASE_URL"
             "--dart-define=GOOGLE_SERVER_CLIENT_ID=$GOOGLE_SERVER_CLIENT_ID"
           )
-          flutter build apk --release "${apk_target[@]}" "${firebase_args[@]}" "${app_args[@]}"
-          flutter build appbundle --release "${firebase_args[@]}" "${app_args[@]}"
+          # The names a crash trace is read with stay in the artifact, not on the
+          # phone (1.7 MB): flutter symbolize -d <the architecture's file>.
+          flutter build apk --release --split-debug-info=build/symbols/apk "${apk_target[@]}" "${firebase_args[@]}" "${app_args[@]}"
+          flutter build appbundle --release --split-debug-info=build/symbols/aab "${firebase_args[@]}" "${app_args[@]}"
 
       # PRIVATE PROFILE ARM64 — a device-performance artifact, never a
       # distributable one. Profile is Flutter's measurement mode: Dart is
@@ -218,6 +220,7 @@ jobs:
             fi
             cp "$apk_source" "build/android-artifacts/$FILE_STEM.apk"
             cp "$aab_source" "build/android-artifacts/$FILE_STEM.aab"
+            tar -czf "build/android-artifacts/$FILE_STEM-symbols.tar.gz" -C build/symbols .
           elif [ "$BUILD_TYPE" = "profile" ]; then
             apk_source=build/app/outputs/flutter-apk/app-profile.apk
             # Prove the artifact is profile before it leaves the runner: AOT

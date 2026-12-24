@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from django.core.exceptions import ObjectDoesNotExist
 from django.utils import timezone
+from django.utils.functional import cached_property
 from rest_framework import serializers
 
 from apps.accounts.photos import public_photo
@@ -424,24 +425,27 @@ class MatchSerializer(serializers.ModelSerializer):
         except ObjectDoesNotExist:
             return None
 
-    def _offer_context(self, obj: Match) -> dict:
-        # Reuse the already-loaded Match so the nested offer never re-queries
-        # it just to compute allowed_actions. The economics reader is created
-        # on this serializer's own context first, so every row of a list
-        # shares one reader rather than each nested offer starting a new one.
+    @cached_property
+    def _offers(self) -> OfferSerializer:
+        # One nested serializer and one economics reader for every row of a
+        # list: building a serializer's fields costs more than filling them.
         offer_economics_reader(self.context)
-        return {**self.context, "match": obj}
+        return self.offer_serializer_class(context={**self.context})
+
+    def _offer_data(self, offer: Offer | None, match: Match) -> dict | None:
+        if offer is None:
+            return None
+        # Reuse the already-loaded Match so the nested offer never re-queries
+        # it just to compute allowed_actions.
+        self._offers.context["match"] = match
+        return self._offers.to_representation(offer)
 
     def get_latest_offer(self, obj: Match) -> dict | None:
         offers = getattr(obj, "_ordered_offers", None)
         offer = offers[0] if offers else None
         if offers is None:
             offer = obj.offers.order_by("-created_at").first()
-        if offer is None:
-            return None
-        return self.offer_serializer_class(
-            offer, context=self._offer_context(obj)
-        ).data
+        return self._offer_data(offer, obj)
 
     def get_accepted_offer(self, obj: Match) -> dict | None:
         offers = getattr(obj, "_ordered_offers", None)
@@ -453,11 +457,7 @@ class MatchSerializer(serializers.ModelSerializer):
             if offers is not None
             else obj.offers.filter(status=Offer.Status.ACCEPTED).first()
         )
-        if offer is None:
-            return None
-        return self.offer_serializer_class(
-            offer, context=self._offer_context(obj)
-        ).data
+        return self._offer_data(offer, obj)
 
 
 class MatchListSerializer(MatchSerializer):

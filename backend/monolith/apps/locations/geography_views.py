@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import math
+from hashlib import sha256
 
+from django.core.cache import caches
 from django.db.models import Case, IntegerField, Prefetch, Q, Subquery, When
+from django.utils.translation import get_language
 from rest_framework import status
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import AllowAny
@@ -11,6 +14,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.core.http_cache import public_catalog_response
+from apps.core.pagination import OnePagePaginator
 from apps.core.throttles import PUBLIC_READ_THROTTLES
 
 from .geography import normalize_search_name
@@ -38,6 +42,7 @@ NEARBY_AIRPORT_MAX_DISTANCE_KM = 100.0
 # asked and reads as though ShipTrip believes all three serve the place.
 NEARBY_AIRPORT_FALLBACK_LIMIT = 1
 EARTH_MEAN_RADIUS_KM = 6_371.0088
+CATALOGUE_CACHE_SECONDS = 600
 
 
 def _haversine_km(
@@ -236,6 +241,7 @@ def _airport_recommendations(
 
 
 class GeographyPagination(PageNumberPagination):
+    django_paginator_class = OnePagePaginator
     page_size = 25
     page_size_query_param = "page_size"
     max_page_size = 100
@@ -260,6 +266,21 @@ class GeographyPlaceSearchView(APIView):
     pagination_class = GeographyPagination
 
     def get(self, request: Request) -> Response:
+        # A public reference catalogue, the same for everyone in one language,
+        # typed at letter by letter. Only a catalogue import changes it, and the
+        # server checks the chosen place again on every write.
+        key = sha256(
+            f"{get_language()} {request.build_absolute_uri()}".encode()
+        ).hexdigest()
+        cache = caches["catalogue"]
+        if (data := cache.get(key)) is not None:
+            return Response(data)
+        response = self._search(request)
+        if response.status_code == status.HTTP_200_OK:
+            cache.set(key, response.data, CATALOGUE_CACHE_SECONDS)
+        return response
+
+    def _search(self, request: Request) -> Response:
         query = request.query_params.get("q", "").strip()
         country = request.query_params.get("country", "").strip().upper()
         place_type = request.query_params.get("place_type", "").strip()

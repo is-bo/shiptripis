@@ -48,8 +48,14 @@ ARABIC = (
     "U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0898-08E1,U+08E3-08FF,"
     "U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FEFF"
 )
-# The home page sets Arabic with its own two faces: titles in the app's El Messiri, and a Noto cut to
-# the weights and letters it uses, with the figures, which the shared Noto leaves to DM Sans.
+# The home page is the first thing a visitor waits for, so it has cuts of its own: the weights it sets and
+# the letters of its words, French and the names of its cities. home/build.py stops at a letter that is missing.
+HOME_LATIN = (
+    "U+0020-007E,U+00A0,U+00A9,U+00AB,U+00B7,U+00BB,U+00C0-00C2,U+00C7-00CB,U+00CD-00CF,U+00D4,U+00D9,U+00DB-00DC,"
+    "U+00E0-00E4,U+00E7-00EB,U+00ED-00EF,U+00F1,U+00F3-00F6,U+00F9-00FC,U+0152-0153,U+2013-2014,U+2018-2019,U+2026,U+20AC"
+)
+# Arabic there has titles in the app's El Messiri, and a Noto with the figures, which the shared Noto
+# leaves to DM Sans.
 HOME_ARABIC = (
     "U+0020-0021,U+0028-0029,U+002C,U+002E-003A,U+00A0,U+00AB,U+00BB,"
     "U+060C,U+061B,U+061F,U+0621-063A,U+0640-0652,U+0670-0671,U+200E-200F,U+20AC"
@@ -60,6 +66,8 @@ JOBS = (
     ("Fraunces-Variable.ttf", OUT / "fraunces.woff2", ("SOFT=0", "WONK=1"), LATIN),
     ("DMSans-Variable.ttf", OUT / "dmsans.woff2", ("opsz=14",), LATIN),
     ("NotoSansArabic-Variable.ttf", OUT / "notosansarabic.woff2", ("wdth=100",), ARABIC),
+    ("Fraunces-Variable.ttf", HOME_OUT / "fraunces.woff2", ("SOFT=0", "WONK=1", "wght=600"), HOME_LATIN),
+    ("DMSans-Variable.ttf", HOME_OUT / "dmsans.woff2", ("opsz=14", "wght=400:700"), HOME_LATIN),
     ("NotoSansArabic-Variable.ttf", HOME_OUT / "notosansarabic.woff2", ("wdth=100", "wght=400:700"), HOME_ARABIC),
     ("ElMessiri-Variable.ttf", HOME_OUT / "elmessiri.woff2", ("wght=600",), HOME_ARABIC),
 )

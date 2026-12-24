@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
 from decimal import Decimal
+from functools import partial
+from itertools import chain, islice
 
 from django.db.models import (
     BooleanField,
@@ -11,32 +14,33 @@ from django.db.models import (
     Exists,
     IntegerField,
     OuterRef,
-    Prefetch,
     Q,
+    QuerySet,
     Subquery,
     Sum,
     Value,
     When,
 )
-from django.db.models.functions import Coalesce
+from django.db.models.functions import Cast, Coalesce
 from django.utils import timezone
 from django.conf import settings
 
 from apps.accounts.blocks import not_blocked_with
 from apps.core.business_settings import get_active_business_settings
+from apps.core.prepared import prepared_read
 from apps.deals.models import Deal, DealLegAllocation
 from apps.kyc.models import KycSubmission
 from apps.locations.city_names import card_place
 from apps.locations.models import (
     AirportLocalityMapping,
     Place,
-    active_served_mapping_queryset,
-    attach_served_mappings,
+    attach_places,
 )
 from apps.locations.serializers import PublicLocationSerializer
 from apps.parcels.models import DeliveryRequest, ParcelRequest
 from apps.parcels.projection import parcel_category_keys
 from apps.routing.providers import RouteProvider, get_route_provider
+from apps.trips.lifecycle import discoverable
 from apps.trips.models import Journey, JourneyLeg, JourneyLegProof, JourneyStopDetail
 from apps.trips.transport_rules import sea_crossing_active_exists, sea_legs_enabled
 
@@ -173,8 +177,8 @@ class CandidateEvaluation:
 
         The owner's rule (P2): cards and list rows show cities, detail pages
         the catalogue place. The compatible-requests list (the traveler's
-        journey screen and "Matches for you") renders this, so every place in
-        it, covered legs included, is the card projection
+        journey screen) renders this, so every place in it, covered legs
+        included, is the card projection
         (`apps.locations.city_names.card_place`), and a preferred map point
         never stands in for a catalogue place. The recommendation is withheld,
         as on every traveler-facing list.
@@ -283,25 +287,49 @@ def phase2_policy() -> Phase2Policy:
     return Phase2Policy.from_settings(get_active_business_settings())
 
 
-def _place_matching_prefetches(*relations: str) -> list[Prefetch]:
-    """Prefetch the active served mapping `_matching_locality_id` reads.
+def ranked_rows(loader: QuerySet, ids) -> list:
+    """The rows of a ranked, already cut list of ids, in that order.
 
-    Without it every airport place in a payload costs one mapping query. The
-    filter is the same one `_matching_locality_id` falls back to, and at most
-    one active primary mapping can exist per airport. `locality__parent` is
-    there because a Find Travelers stop is labelled with the served locality's
-    `display_label` (K7-E).
+    Ranking reads every candidate, so it runs on ids alone: with the joined
+    member, place and photo columns in the sort, Postgres carries them for
+    thousands of rows it then throws away. `loader` only loads what a row needs;
+    the ids were filtered in the query that ranked them, a moment before.
     """
 
-    active_mapping = active_served_mapping_queryset()
-    return [
-        Prefetch(
-            f"{relation}__airport_mappings",
-            queryset=active_mapping,
-            to_attr="_active_matching_mappings",
-        )
-        for relation in relations
-    ]
+    ids = list(ids)
+    rows = loader.in_bulk(ids)
+    return [rows[pk] for pk in ids if pk in rows]
+
+
+def ranked_journeys(ids, *, at) -> list[Journey]:
+    """Trips as matching reads them, with their legs and places, in this order."""
+
+    ids = list(ids)
+    if not ids:
+        return []
+    rows = {journey.pk: journey for journey in _journey_rows(ids=ids, at=at)}
+    for journey in rows.values():
+        journey._matching_legs = []
+    for leg in _leg_rows(journey_ids=ids, at=at):
+        if leg.journey_id in rows:
+            leg.journey = rows[leg.journey_id]
+            leg.journey._matching_legs.append(leg)
+    journeys = [rows[pk] for pk in ids if pk in rows]
+    attach_places(
+        (journeys, "start_place", "destination_place"),
+        (
+            [leg for journey in journeys for leg in journey._matching_legs],
+            "origin_place",
+            "destination_place",
+        ),
+    )
+    return journeys
+
+
+def _matching_journey(pk: int, *, at) -> Journey:
+    for journey in ranked_journeys([pk], at=at):
+        return journey
+    raise Journey.DoesNotExist
 
 
 def _stop_value(field: str, *, offset: int):
@@ -321,7 +349,8 @@ def _stop_flag(field: str, *, offset: int):
     )
 
 
-def _matching_leg_queryset(*, at):
+@prepared_read
+def _leg_rows(journey_ids, at):
     approved_proof = JourneyLegProof.objects.filter(
         leg_id=OuterRef("pk"),
         status=JourneyLegProof.Status.APPROVED,
@@ -342,17 +371,8 @@ def _matching_leg_queryset(*, at):
     )[:1]
     decimal_field = DecimalField(max_digits=10, decimal_places=3)
     return (
-        # K7-E: `__parent` because `Place.display_label` reads the parent for
-        # every leg stop a payload renders (one query per stop otherwise).
-        JourneyLeg.objects.select_related(
-            "origin",
-            "destination",
-            "origin_place__parent",
-            "destination_place__parent",
-        )
-        .prefetch_related(
-            *_place_matching_prefetches("origin_place", "destination_place")
-        )
+        JourneyLeg.objects.filter(journey_id__in=journey_ids)
+        .select_related("origin", "destination")
         .annotate(
             has_approved_proof_value=Exists(approved_proof),
             reserved_capacity_value=Coalesce(
@@ -384,30 +404,30 @@ def _matching_leg_queryset(*, at):
     )
 
 
-def _matching_journey_queryset(*, at):
-    approved_kyc = KycSubmission.objects.filter(
-        user_id=OuterRef("traveler_id"),
-        status=KycSubmission.Status.APPROVED,
-    ).filter(Q(expires_at__isnull=True) | Q(expires_at__gt=at))
+def current_id_check(member: str, *, at) -> Exists:
+    """Whether the member `member` names on the row has a current ID check."""
+
+    return Exists(
+        KycSubmission.objects.filter(
+            user_id=OuterRef(member), status=KycSubmission.Status.APPROVED
+        ).filter(Q(expires_at__isnull=True) | Q(expires_at__gt=at))
+    )
+
+
+@prepared_read
+def _journey_rows(ids, at):
     return (
-        Journey.objects.select_related(
+        Journey.objects.filter(pk__in=ids)
+        .select_related(
             "traveler",
             # The traveler's photo rides on the same row (spec 21), so a card
             # or a Find Travelers row publishes it without a query of its own.
             "traveler__profile_photo",
             "start_location",
             "destination_location",
-            "start_place__parent",
-            "destination_place__parent",
         )
-        .annotate(has_current_kyc_value=Exists(approved_kyc))
-        .prefetch_related(
-            Prefetch(
-                "legs",
-                queryset=_matching_leg_queryset(at=at),
-                to_attr="_matching_legs",
-            )
-        )
+        .annotate(has_current_kyc_value=current_id_check("traveler_id", at=at))
+        .order_by()
     )
 
 
@@ -429,78 +449,30 @@ def _attach_sea_switch(journeys: list[Journey]) -> None:
         journey.sea_legs_enabled_value = enabled
 
 
-def _adopt_leg_place_mappings(journey: Journey) -> None:
-    """Give the Journey's endpoints the served mappings its legs already hold.
+@prepared_read
+def _airports_serving(locality_ids):
+    """Airports whose active primary served mapping is one of these."""
 
-    A Journey's `start_place`/`destination_place` is normally the same catalogue
-    row as a leg's origin or destination, whose active served mapping the leg
-    prefetch has loaded. Reusing it avoids one mapping query per airport
-    endpoint per candidate (K7-E) without a Journey-level prefetch, which would
-    cost two fixed queries on every Find Travelers read. An endpoint that is not
-    a leg place keeps `_matching_locality_id`'s direct lookup. The prefetch
-    filter is the one that lookup runs, so the resolved locality is identical.
+    return AirportLocalityMapping.objects.filter(
+        locality_id__in=locality_ids,
+        active=True,
+        is_primary=True,
+        relationship_type=AirportLocalityMapping.RelationshipType.SERVED,
+        locality__active=True,
+    ).values_list("locality_id", "airport_id")
+
+
+def places_of_localities(*locality_ids: int) -> dict[int, list[int]]:
+    """Every catalogue row that resolves to each of these cities, for a SQL filter.
+
+    Read before the search and not inside it: with the ids in hand Postgres
+    knows how few rows they match and starts from those.
     """
 
-    loaded = {}
-    for leg in getattr(journey, "_matching_legs", ()):
-        for place in (leg.origin_place, leg.destination_place):
-            if place is not None and hasattr(place, "_active_matching_mappings"):
-                loaded[place.pk] = place._active_matching_mappings
-    for place in (journey.start_place, journey.destination_place):
-        if (
-            place is not None
-            and place.pk in loaded
-            and not hasattr(place, "_active_matching_mappings")
-        ):
-            place._active_matching_mappings = loaded[place.pk]
-
-
-def _load_endpoint_mappings(journeys: list[Journey]) -> None:
-    """Load, in one query, the served mappings no leg could lend an endpoint.
-
-    A Journey may name one airport in its header and another serving the same
-    city on its first leg (ORY and CDG both serve Paris), so
-    `_adopt_leg_place_mappings` has nothing to lend and each such endpoint
-    would cost its own mapping query per candidate. The filter is the one
-    `_place_matching_prefetches` applies, so the resolved locality is the same.
-    """
-
-    attach_served_mappings(
-        place
-        for journey in journeys
-        for place in (journey.start_place, journey.destination_place)
-    )
-
-
-def _canonical_node_mapping_q(*, relation: str, locality_id: int) -> Q:
-    """Match an airport node only through its active primary served mapping."""
-
-    mapping = f"{relation}__airport_mappings"
-    return Q(
-        **{
-            f"{mapping}__locality_id": locality_id,
-            f"{mapping}__active": True,
-            f"{mapping}__is_primary": True,
-            f"{mapping}__relationship_type": AirportLocalityMapping.RelationshipType.SERVED,
-            f"{mapping}__locality__active": True,
-        }
-    )
-
-
-def _canonical_place_in_localities_q(
-    *, field: str, locality_ids: set[int]
-) -> Q:
-    """Match a canonical place directly or through an active served airport map."""
-
-    return Q(**{f"{field}_id__in": locality_ids}) | Q(
-        **{
-            f"{field}__airport_mappings__locality_id__in": locality_ids,
-            f"{field}__airport_mappings__active": True,
-            f"{field}__airport_mappings__is_primary": True,
-            f"{field}__airport_mappings__relationship_type": AirportLocalityMapping.RelationshipType.SERVED,
-            f"{field}__airport_mappings__locality__active": True,
-        }
-    )
+    places = {pk: [pk] for pk in locality_ids}
+    for locality_id, airport_id in _airports_serving(locality_ids=[*places]):
+        places[locality_id].append(airport_id)
+    return places
 
 
 def evaluate_candidate(
@@ -568,37 +540,142 @@ def evaluate_candidate(
     )
 
 
-def compatible_journeys_for_request(
+def _flag(condition: Q) -> Case:
+    # Cast: a condition no row can meet leaves only the 0, and `ORDER BY 0` is an error.
+    return Case(When(condition, then=Value(1)), default=Cast(Value(0), IntegerField()))
+
+
+def _on_a_leg(condition: Q) -> Q:
+    """Trips with a leg like this. As a list of ids, which Postgres reads once;
+    an `Exists` in the ordering is run again for every trip."""
+
+    return Q(pk__in=JourneyLeg.objects.filter(condition).values("journey_id"))
+
+
+def _stops_at(place_ids: list[int]) -> Q:
+    return _on_a_leg(Q(origin_place_id__in=place_ids) | Q(destination_place_id__in=place_ids))
+
+
+@prepared_read
+def _journey_candidates(
+    *,
+    at,
+    pickup_places,
+    pickup_country,
+    delivery_places,
+    delivery_country,
+    sender_id,
+    target_traveler_id,
+    ready_from,
+    deadline_at,
+    likeliest,
+):
+    """Ids of the trips to judge for a request, likeliest fits first.
+
+    `ready_from` is when the parcel is ready, `None` once its pickup window has
+    passed: no departure fits its dates any more. `likeliest` keeps the head of
+    that order: the trips that touch both cities and leave in time.
+    """
+
+    legs = JourneyLeg.objects.filter(journey_id=OuterRef("pk"))
+    possible_timing_fit = (
+        Q(pk__in=[])
+        if ready_from is None
+        else _on_a_leg(
+            Q(depart_at__gt=at, depart_at__gte=ready_from, depart_at__lt=deadline_at)
+        )
+    )
+    found = Journey.objects.all()
+    if likeliest:
+        # First, so that Postgres starts from the few trips between the two cities.
+        found = found.filter(
+            _stops_at(pickup_places), _stops_at(delivery_places), possible_timing_fit
+        )
+    queryset = (
+        discoverable(found, at=at)
+        # A direct or alternative fit boards and leaves inside the parcel's two
+        # countries, so no other journey can carry it.
+        .filter(
+            Exists(legs.filter(origin_place__country_id__in=pickup_country)),
+            Exists(legs.filter(destination_place__country_id__in=delivery_country)),
+        )
+        .filter(
+            current_id_check("traveler_id", at=at),
+            traveler__is_active=True,
+            traveler__is_banned=False,
+        )
+        .exclude(traveler_id=sender_id)
+        .filter(not_blocked_with(sender_id, "traveler_id"))
+        .annotate(
+            has_exact_pickup_node=_flag(_stops_at(pickup_places)),
+            has_exact_delivery_node=_flag(_stops_at(delivery_places)),
+            has_possible_timing_fit=_flag(possible_timing_fit),
+        )
+    )
+    if target_traveler_id is not None:
+        queryset = queryset.filter(traveler_id=target_traveler_id)
+    return queryset.order_by(
+        "-has_exact_pickup_node",
+        "-has_exact_delivery_node",
+        "-has_possible_timing_fit",
+        "-published_at",
+        "pk",
+    ).values_list("pk", flat=True)
+
+
+#: The best-ranked candidates `count_fits` reads before the rest of the scan.
+#: Where many fit, these answer it.
+FIRST_LOOK = 10
+
+
+def _looks(candidates, *, first: int | None, limit: int) -> Iterator[list[int]]:
+    """The candidates' ids in their order, up to `limit`.
+
+    With `first`, in up to three parts, each read when asked for: that many of
+    the likeliest ones, found without sorting every candidate, then as many of
+    the others, then the rest.
+    """
+
+    seen = candidates(likeliest=True)[: min(first, limit)] if first else []
+    if seen:
+        yield seen
+    others = [pk for pk in candidates(likeliest=False)[:limit] if pk not in seen]
+    yield others[:first]
+    if first:
+        yield others[first:]
+
+
+def count_fits(evaluations: Iterator[CandidateEvaluation], *, most: int) -> int:
+    """How many of these candidates fit, reading no further than `most`."""
+
+    fits = (row for row in evaluations if row.compatibility.discoverable)
+    return sum(1 for _ in islice(fits, most))
+
+
+def journey_evaluations(
     *,
     delivery_request: DeliveryRequest,
     policy: Phase2Policy,
-    at=None,
-) -> list[CandidateEvaluation]:
-    at = at or timezone.now()
+    at,
+    first: int | None = None,
+) -> Iterator[CandidateEvaluation]:
+    """Every scanned trip, judged for this request, likeliest fits first.
+
+    With `first`, trips are loaded and judged that many at a time to begin with,
+    for a caller that may stop early.
+    """
+
     if (
         delivery_request.ready_window_start is None
         or delivery_request.ready_window_end is None
         or delivery_request.deadline_at is None
     ):
-        return []
+        return
     delivery_request.has_active_deal_value = delivery_request.deals.filter(
         status__in=ACTIVE_DEAL_STATUSES
     ).exists()
     route_provider = get_route_provider(
         external_call_budget=settings.ROUTE_PROVIDER_MAX_EXTERNAL_CALLS_PER_MATCHING_REQUEST
-    )
-    # Preserve room for potential direct fits inside the capped scan.
-    possible_timing_fit = (
-        Exists(
-            JourneyLeg.objects.filter(
-                journey_id=OuterRef("pk"),
-                depart_at__gt=at,
-                depart_at__gte=delivery_request.ready_window_start,
-                depart_at__lt=delivery_request.deadline_at,
-            )
-        )
-        if delivery_request.ready_window_end > at
-        else Value(False)
     )
     pickup_locality = delivery_request.pickup_place
     delivery_locality = delivery_request.delivery_place
@@ -619,80 +696,48 @@ def compatible_journeys_for_request(
         ).first()
         delivery_locality = mapping.locality if mapping else None
     if pickup_locality is None or delivery_locality is None:
-        return []
-    pickup_node = JourneyLeg.objects.filter(journey_id=OuterRef("pk")).filter(
-        _canonical_node_mapping_q(relation="origin_place", locality_id=pickup_locality.pk)
-        | _canonical_node_mapping_q(
-            relation="destination_place", locality_id=pickup_locality.pk
-        )
-        | Q(origin_place_id=pickup_locality.pk)
-        | Q(destination_place_id=pickup_locality.pk)
+        return
+    places = places_of_localities(pickup_locality.pk, delivery_locality.pk)
+    candidates = partial(
+        _journey_candidates,
+        at=at,
+        pickup_places=places[pickup_locality.pk],
+        pickup_country=[pickup_locality.country_id],
+        delivery_places=places[delivery_locality.pk],
+        delivery_country=[delivery_locality.country_id],
+        sender_id=delivery_request.sender_id,
+        target_traveler_id=delivery_request.target_traveler_id,
+        # Preserve room for potential direct fits inside the capped scan.
+        ready_from=(
+            delivery_request.ready_window_start
+            if delivery_request.ready_window_end > at
+            else None
+        ),
+        deadline_at=delivery_request.deadline_at,
     )
-    delivery_node = JourneyLeg.objects.filter(journey_id=OuterRef("pk")).filter(
-        _canonical_node_mapping_q(
-            relation="origin_place", locality_id=delivery_locality.pk
-        )
-        | _canonical_node_mapping_q(
-            relation="destination_place", locality_id=delivery_locality.pk
-        )
-        | Q(origin_place_id=delivery_locality.pk)
-        | Q(destination_place_id=delivery_locality.pk)
+    for chunk in _looks(candidates, first=first, limit=policy.candidate_scan_limit):
+        journeys = ranked_journeys(chunk, at=at)
+        _attach_sea_switch(journeys)
+        for journey in journeys:
+            yield evaluate_candidate(
+                delivery_request=delivery_request,
+                journey=journey,
+                policy=policy,
+                at=at,
+                route_provider=route_provider,
+                alternatives=True,
+            )
+
+
+def compatible_journeys_for_request(
+    *,
+    delivery_request: DeliveryRequest,
+    policy: Phase2Policy,
+    at=None,
+) -> list[CandidateEvaluation]:
+    evaluations = journey_evaluations(
+        delivery_request=delivery_request, policy=policy, at=at or timezone.now()
     )
-    # A direct or alternative fit boards and leaves inside the parcel's two
-    # countries, so no other journey can carry it.
-    pickup_country_leg = JourneyLeg.objects.filter(
-        journey_id=OuterRef("pk"),
-        origin_place__country_id=pickup_locality.country_id,
-    )
-    delivery_country_leg = JourneyLeg.objects.filter(
-        journey_id=OuterRef("pk"),
-        destination_place__country_id=delivery_locality.country_id,
-    )
-    from apps.trips.lifecycle import discoverable
-    queryset = (
-        discoverable(_matching_journey_queryset(at=at), at=at)
-        .filter(
-            Exists(pickup_country_leg),
-            Exists(delivery_country_leg),
-        )
-        .filter(
-            traveler__is_active=True,
-            traveler__is_banned=False,
-            has_current_kyc_value=True,
-        )
-        .exclude(traveler_id=delivery_request.sender_id)
-        .filter(not_blocked_with(delivery_request.sender_id, "traveler_id"))
-        .annotate(
-            has_exact_pickup_node=Exists(pickup_node),
-            has_exact_delivery_node=Exists(delivery_node),
-            has_possible_timing_fit=possible_timing_fit,
-        )
-    )
-    if delivery_request.target_traveler_id is not None:
-        queryset = queryset.filter(traveler_id=delivery_request.target_traveler_id)
-    queryset = queryset.order_by(
-        "-has_exact_pickup_node",
-        "-has_exact_delivery_node",
-        "-has_possible_timing_fit",
-        "-published_at",
-        "pk",
-    )[: policy.candidate_scan_limit]
-    journeys = list(queryset)
-    for journey in journeys:
-        _adopt_leg_place_mappings(journey)
-    _load_endpoint_mappings(journeys)
-    _attach_sea_switch(journeys)
-    evaluations = [
-        evaluate_candidate(
-            delivery_request=delivery_request,
-            journey=journey,
-            policy=policy,
-            at=at,
-            route_provider=route_provider,
-            alternatives=True,
-        )
-        for journey in journeys
-    ]
     discoverable_rows = [row for row in evaluations if row.compatibility.discoverable]
     discoverable_rows.sort(
         key=lambda row: (
@@ -706,54 +751,54 @@ def compatible_journeys_for_request(
     return discoverable_rows[: policy.result_limit]
 
 
-def compatible_requests_for_journey(
-    *,
-    journey: Journey,
-    policy: Phase2Policy,
-    at=None,
-) -> list[CandidateEvaluation]:
-    at = at or timezone.now()
-    journey = _matching_journey_queryset(at=at).get(pk=journey.pk)
-    route_provider = get_route_provider(
-        external_call_budget=settings.ROUTE_PROVIDER_MAX_EXTERNAL_CALLS_PER_MATCHING_REQUEST
-    )
-    legs = list(journey._matching_legs)
-    future_departures = [leg.depart_at for leg in legs if leg.depart_at > at]
-    if not future_departures:
-        return []
-    _attach_sea_switch([journey])
-    route_nodes = [legs[0].origin_place, *[leg.destination_place for leg in legs]]
-    route_localities = {
-        locality_id
-        for locality_id in (_matching_locality_id(place) for place in route_nodes)
-        if locality_id is not None
-    }
-    active_deal = Deal.objects.filter(
-        delivery_request_id=OuterRef("pk"),
-        status__in=ACTIVE_DEAL_STATUSES,
-    )
-    # A direct or alternative fit boards and leaves inside this trip's own stop
-    # countries, so no other request can ride it.
-    boarding_countries = {
-        leg.origin_place.country_id for leg in legs if leg.origin_place is not None
-    }
-    arrival_countries = {
-        leg.destination_place.country_id
-        for leg in legs
-        if leg.destination_place is not None
-    }
-    queryset = (
-        # K7-E: the places (with parents and served mappings) are read for
-        # every candidate by compatibility and by the request block.
-        DeliveryRequest.objects.select_related(
-            "sender",
-            "pickup_location",
-            "delivery_location",
-            "pickup_place__parent",
-            "delivery_place__parent",
+def _has_active_deal() -> Exists:
+    return Exists(
+        Deal.objects.filter(
+            delivery_request_id=OuterRef("pk"), status__in=ACTIVE_DEAL_STATUSES
         )
-        .prefetch_related(*_place_matching_prefetches("pickup_place", "delivery_place"))
-        .filter(
+    )
+
+
+@prepared_read
+def _request_rows(ids):
+    return (
+        DeliveryRequest.objects.filter(pk__in=ids)
+        .select_related("sender", "pickup_location", "delivery_location")
+        .annotate(has_active_deal_value=_has_active_deal())
+        .order_by()
+    )
+
+
+@prepared_read
+def _request_candidates(
+    *,
+    at,
+    traveler_id,
+    boarding_countries,
+    arrival_countries,
+    route_places,
+    first_departure,
+    last_departure,
+    likeliest,
+):
+    """Ids of the requests to judge for a trip, likeliest fits first.
+
+    `likeliest` keeps the head of that order: the requests between two of the
+    trip's cities, ready in time.
+    """
+
+    pickup_on_route = Q(pickup_place_id__in=route_places)
+    delivery_on_route = Q(delivery_place_id__in=route_places)
+    in_time = Q(
+        ready_window_start__lte=last_departure,
+        ready_window_end__gt=at,
+        deadline_at__gt=first_departure,
+    )
+    queryset = (
+        DeliveryRequest.objects.filter(
+            Q(target_traveler__isnull=True) | Q(target_traveler_id=traveler_id),
+            not_blocked_with(traveler_id, "sender_id"),
+            ~_has_active_deal(),
             status=ParcelRequest.Status.OPEN,
             sender__is_active=True,
             sender__is_banned=False,
@@ -766,64 +811,72 @@ def compatible_requests_for_journey(
             pickup_place__country_id__in=boarding_countries,
             delivery_place__country_id__in=arrival_countries,
         )
-        .filter(
-            Q(target_traveler__isnull=True) | Q(target_traveler_id=journey.traveler_id)
-        )
-        .exclude(sender_id=journey.traveler_id)
-        .filter(not_blocked_with(journey.traveler_id, "sender_id"))
-        .annotate(has_active_deal_value=Exists(active_deal))
-        .filter(has_active_deal_value=False)
-        .annotate(
-            has_possible_timing_fit=Case(
-                When(
-                    ready_window_start__lte=max(future_departures),
-                    ready_window_end__gt=at,
-                    deadline_at__gt=min(future_departures),
-                    then=Value(1),
-                ),
-                default=Value(0),
-                output_field=IntegerField(),
-            ),
-            has_exact_pickup_node=Case(
-                When(
-                    _canonical_place_in_localities_q(
-                        field="pickup_place", locality_ids=route_localities
-                    ),
-                    then=Value(1),
-                ),
-                default=Value(0),
-                output_field=IntegerField(),
-            ),
-            has_exact_delivery_node=Case(
-                When(
-                    _canonical_place_in_localities_q(
-                        field="delivery_place", locality_ids=route_localities
-                    ),
-                    then=Value(1),
-                ),
-                default=Value(0),
-                output_field=IntegerField(),
-            ),
-        )
-        .order_by(
-            "-has_exact_pickup_node",
-            "-has_exact_delivery_node",
-            "-has_possible_timing_fit",
-            "-created_at",
-            "pk",
-        )[: policy.candidate_scan_limit]
+        .exclude(sender_id=traveler_id)
     )
-    evaluations = [
-        evaluate_candidate(
-            delivery_request=delivery_request,
-            journey=journey,
-            policy=policy,
-            at=at,
-            route_provider=route_provider,
-            alternatives=True,
-        )
-        for delivery_request in queryset
-    ]
+    if likeliest:
+        queryset = queryset.filter(pickup_on_route, delivery_on_route, in_time)
+    return queryset.order_by(
+        _flag(pickup_on_route).desc(),
+        _flag(delivery_on_route).desc(),
+        _flag(in_time).desc(),
+        "-created_at",
+        "pk",
+    ).values_list("pk", flat=True)
+
+
+def request_evaluations(
+    *, journey: Journey, policy: Phase2Policy, at, first: int | None = None
+) -> Iterator[CandidateEvaluation]:
+    """Every scanned request, judged for this trip, as `journey_evaluations`."""
+
+    journey = _matching_journey(journey.pk, at=at)
+    route_provider = get_route_provider(
+        external_call_budget=settings.ROUTE_PROVIDER_MAX_EXTERNAL_CALLS_PER_MATCHING_REQUEST
+    )
+    legs = list(journey._matching_legs)
+    future_departures = [leg.depart_at for leg in legs if leg.depart_at > at]
+    if not future_departures:
+        return
+    _attach_sea_switch([journey])
+    route_nodes = [legs[0].origin_place, *[leg.destination_place for leg in legs]]
+    localities = {_matching_locality_id(place) for place in route_nodes} - {None}
+    # A direct or alternative fit boards and leaves inside this trip's own stop
+    # countries, so no other request can ride it.
+    candidates = partial(
+        _request_candidates,
+        at=at,
+        traveler_id=journey.traveler_id,
+        boarding_countries=[leg.origin_place.country_id for leg in legs if leg.origin_place],
+        arrival_countries=[
+            leg.destination_place.country_id for leg in legs if leg.destination_place
+        ],
+        route_places=sorted(chain.from_iterable(places_of_localities(*localities).values())),
+        first_departure=min(future_departures),
+        last_departure=max(future_departures),
+    )
+    for chunk in _looks(candidates, first=first, limit=policy.candidate_scan_limit):
+        requests = {row.pk: row for row in _request_rows(ids=chunk)} if chunk else {}
+        attach_places((requests.values(), "pickup_place", "delivery_place"))
+        for delivery_request in (requests[pk] for pk in chunk if pk in requests):
+            yield evaluate_candidate(
+                delivery_request=delivery_request,
+                journey=journey,
+                policy=policy,
+                at=at,
+                route_provider=route_provider,
+                alternatives=True,
+            )
+
+
+def compatible_requests_for_journey(
+    *,
+    journey: Journey,
+    policy: Phase2Policy,
+    at=None,
+) -> list[CandidateEvaluation]:
+    evaluations = request_evaluations(
+        journey=journey, policy=policy, at=at or timezone.now()
+    )
     discoverable_rows = [row for row in evaluations if row.compatibility.discoverable]
     discoverable_rows.sort(
         key=lambda row: (
@@ -858,7 +911,7 @@ def explain_candidate(*, delivery_request_id: int, journey_id: int, at=None):
         )
         .get(pk=delivery_request_id)
     )
-    journey = _matching_journey_queryset(at=at).get(pk=journey_id)
+    journey = _matching_journey(journey_id, at=at)
     route_provider = get_route_provider(
         external_call_budget=settings.ROUTE_PROVIDER_MAX_EXTERNAL_CALLS_PER_MATCHING_REQUEST
     )

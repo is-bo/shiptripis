@@ -607,6 +607,10 @@ class JourneyLeg(models.Model):
                 fields=["journey", "depart_at", "arrive_at"],
                 name="journey_leg_time_window_idx",
             ),
+            models.Index(
+                fields=["depart_at", "journey"],
+                name="journey_leg_departure_idx",
+            ),
         ]
         constraints = [
             models.UniqueConstraint(

@@ -1,25 +1,29 @@
-"""The Matches tier: real compatible matches for the caller's own items.
+"""The Matches tier: how many real matches each of the caller's own items has.
 
-It is a fan-in over the two existing engines and nothing else (spec 4.1: "No
-second matching implementation may exist"). A sender's group is the first page
-of `find_travelers` for one of their open requests; a traveler's group is the
-head of `compatible_requests_for_journey` for one of their journeys, in that
-endpoint's own public shape. Both are bounded: at most three items, at most
-three results each.
+It counts over the two existing engines and nothing else (spec 4.1: "No second
+matching implementation may exist"): the trips `find_travelers` would show for
+one of a sender's open requests, the parcels `compatible-requests` would show
+for one of a traveler's journeys. Home and the browse screens show the count and
+open those screens for the rows, so counting stops one past the last number a
+screen names. At most three items.
 """
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from datetime import datetime
 
 from django.db.models import OuterRef, Subquery
 
+from apps.core.prepared import prepared_read
+from apps.locations.models import attach_places
 from apps.matching.discovery import (
-    _place_matching_prefetches,
-    compatible_journeys_for_request,
-    compatible_requests_for_journey,
+    FIRST_LOOK,
+    CandidateEvaluation,
+    count_fits,
+    journey_evaluations,
+    request_evaluations,
 )
-from apps.matching.find_travelers import find_travelers
 from apps.matching.policy import Phase2Policy
 from apps.parcels.models import DeliveryRequest, ParcelRequest
 from apps.trips.lifecycle import discoverable
@@ -28,7 +32,7 @@ from apps.trips.models import Journey, JourneyLeg
 from .places import locality_block
 
 MAX_ITEMS = 3
-MAX_RESULTS_PER_ITEM = 3
+MAX_FITS_PER_ITEM = 3
 
 STATE_RESULTS = "results"
 STATE_NONE = "none"
@@ -38,42 +42,58 @@ STATE_NO_ACTIVE_ITEMS = "no_active_items"
 def _envelope(groups: list[dict]) -> dict:
     if not groups:
         state = STATE_NO_ACTIVE_ITEMS
-    elif any(group["results"] for group in groups):
+    elif any(group["fits"] for group in groups):
         state = STATE_RESULTS
     else:
         state = STATE_NONE
     return {"state": state, "groups": groups}
 
 
-def sender_matches(*, user, policy: Phase2Policy, at: datetime) -> dict:
-    requests = list(
+def _fits(evaluations: Iterator[CandidateEvaluation], policy: Phase2Policy) -> dict:
+    found = count_fits(evaluations, most=min(MAX_FITS_PER_ITEM + 1, policy.result_limit))
+    fits = min(found, MAX_FITS_PER_ITEM)
+    return {"fits": fits, "more_available": found > fits}
+
+
+@prepared_read
+def _open_requests(*, sender_id, at):
+    return (
         DeliveryRequest.objects.select_related(
             "sender",
             "pickup_location",
             "delivery_location",
-            "pickup_place__parent",
-            "delivery_place__parent",
         )
-        .prefetch_related(*_place_matching_prefetches("pickup_place", "delivery_place"))
         .filter(
-            sender=user,
+            sender_id=sender_id,
             kind=ParcelRequest.Kind.DELIVERY,
             status=ParcelRequest.Status.OPEN,
             deadline_at__gt=at,
         )
-        .order_by("-created_at", "-pk")[:MAX_ITEMS]
+        .order_by("-created_at", "-pk")
     )
+
+
+@prepared_read
+def _departing_journeys(*, traveler_id, at):
+    next_departure = (
+        JourneyLeg.objects.filter(journey_id=OuterRef("pk"), depart_at__gt=at)
+        .order_by("depart_at", "pk")
+        .values("depart_at")[:1]
+    )
+    return (
+        discoverable(Journey.objects.all(), at=at)
+        .filter(traveler_id=traveler_id)
+        .annotate(next_departure=Subquery(next_departure))
+        .filter(next_departure__isnull=False)
+        .order_by("next_departure", "pk")
+    )
+
+
+def sender_matches(*, user, policy: Phase2Policy, at: datetime) -> dict:
+    requests = _open_requests(sender_id=user.pk, at=at)[:MAX_ITEMS]
+    attach_places((requests, "pickup_place", "delivery_place"))
     groups = []
     for delivery_request in requests:
-        page, _ = find_travelers(
-            delivery_request=delivery_request,
-            candidates=compatible_journeys_for_request(
-                delivery_request=delivery_request, policy=policy, at=at
-            ),
-            limit=min(MAX_RESULTS_PER_ITEM, policy.result_limit),
-            offset=0,
-            at=at,
-        )
         groups.append(
             {
                 "request": {
@@ -82,36 +102,25 @@ def sender_matches(*, user, policy: Phase2Policy, at: datetime) -> dict:
                     "delivery": locality_block(delivery_request.delivery_place),
                     "deadline_at": delivery_request.deadline_at.isoformat(),
                 },
-                "results": list(page.results),
-                "more_available": page.total > len(page.results),
+                **_fits(
+                    journey_evaluations(
+                        delivery_request=delivery_request,
+                        policy=policy,
+                        at=at,
+                        first=FIRST_LOOK,
+                    ),
+                    policy,
+                ),
             }
         )
     return _envelope(groups)
 
 
 def traveler_matches(*, user, policy: Phase2Policy, at: datetime) -> dict:
-    next_departure = (
-        JourneyLeg.objects.filter(journey_id=OuterRef("pk"), depart_at__gt=at)
-        .order_by("depart_at", "pk")
-        .values("depart_at")[:1]
-    )
-    journeys = list(
-        discoverable(
-            Journey.objects.select_related(
-                "start_place__parent", "destination_place__parent"
-            ).prefetch_related(
-                *_place_matching_prefetches("start_place", "destination_place")
-            ),
-            at=at,
-        )
-        .filter(traveler=user)
-        .annotate(next_departure=Subquery(next_departure))
-        .filter(next_departure__isnull=False)
-        .order_by("next_departure", "pk")[:MAX_ITEMS]
-    )
+    journeys = _departing_journeys(traveler_id=user.pk, at=at)[:MAX_ITEMS]
+    attach_places((journeys, "start_place", "destination_place"))
     groups = []
     for journey in journeys:
-        rows = compatible_requests_for_journey(journey=journey, policy=policy, at=at)
         groups.append(
             {
                 "journey": {
@@ -120,10 +129,12 @@ def traveler_matches(*, user, policy: Phase2Policy, at: datetime) -> dict:
                     "destination": locality_block(journey.destination_place),
                     "next_departure_at": journey.next_departure.isoformat(),
                 },
-                # The compatible-requests endpoint's own card rows: cities
-                # only, and the detour-bearing recommendation withheld.
-                "results": [row.as_card_row() for row in rows[:MAX_RESULTS_PER_ITEM]],
-                "more_available": len(rows) > MAX_RESULTS_PER_ITEM,
+                **_fits(
+                    request_evaluations(
+                        journey=journey, policy=policy, at=at, first=FIRST_LOOK
+                    ),
+                    policy,
+                ),
             }
         )
     return _envelope(groups)

@@ -20,7 +20,7 @@ from django.utils import timezone
 from apps.locations.models import Country
 from apps.matching.compatibility import suggested_parcel_update
 from apps.matching.discovery import (
-    _matching_journey_queryset,
+    _matching_journey,
     compatible_journeys_for_request,
     compatible_requests_for_journey,
     evaluate_candidate,
@@ -193,7 +193,7 @@ class RouteAlternativeFixture(RouteMatchingFixture):
         )
 
     def evaluated(self, delivery_request, journey, *, alternatives=True):
-        loaded = _matching_journey_queryset(at=timezone.now()).get(pk=journey.pk)
+        loaded = _matching_journey(journey.pk, at=timezone.now())
         return evaluate_candidate(
             delivery_request=delivery_request,
             journey=loaded,

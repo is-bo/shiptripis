@@ -184,6 +184,7 @@ pending approvals, migrations and app compatibility.
 | UP | New version message and forced update | Opus | high | merged | `claude/project-thread-cnbkuy` | [#269](https://github.com/is-bo/shiptripis/pull/269) | `a68664f2` | [App update](PHASE_UP_APP_UPDATE.md) |
 | SH | Hardening before the release | Opus | high, extra-high for money and rights | merged | `claude/project-thread-withqd` | [#275](https://github.com/is-bo/shiptripis/pull/275) | `eba6a77e` | [Hardening](PHASE_SH_HARDENING.md) |
 | WH | The new home page of the public site | Opus | high | merged | `claude/project-thread-xh6ejw` | [#278](https://github.com/is-bo/shiptripis/pull/278) | `b14f9444` | [Web home](PHASE_WH_WEB_HOME.md) |
+| PF | Faster and lighter: phone, web and server, with a stress test | Opus | extra-high | in_review | `claude/project-thread-fascer` | [#279](https://github.com/is-bo/shiptripis/pull/279) | | [Faster and lighter](PHASE_PF_PERFORMANCE.md) |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and
