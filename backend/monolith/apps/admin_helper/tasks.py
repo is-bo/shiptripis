@@ -548,7 +548,7 @@ TASKS: tuple[Task, ...] = (
         asks=("Do the books balance?",),
         steps=(
             "Open Finance, then Accounting, the Summary tab.",
-            "The first line says whether the books agree. Open The six checks below to see each one.",
+            "The first line says whether the books agree. Press The six checks, lower on the page, to see each one.",
         ),
         permission=("view_finance_summary",),
         route="admin_console:finance-reconciliation",
