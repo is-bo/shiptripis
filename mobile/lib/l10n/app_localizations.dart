@@ -1455,6 +1455,12 @@ abstract class L {
   /// **'Nothing is visible to senders yet. Publish it when your flight proof is approved.'**
   String get journeyDraftNextSteps;
 
+  /// No description provided for @journeyDraftNextStepsAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is visible to senders yet. Your trip goes live by itself once every check is approved.'**
+  String get journeyDraftNextStepsAuto;
+
   /// No description provided for @journeyPublishBlockedProof.
   ///
   /// In en, this message translates to:
@@ -1772,6 +1778,12 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Boarding pass or booking. We check it, then you can publish your trip.'**
   String get proofExplainerFlight;
+
+  /// No description provided for @proofExplainerFlightAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Boarding pass or booking. Once every check is approved, your trip goes live by itself.'**
+  String get proofExplainerFlightAuto;
 
   /// No description provided for @proofDriveNotRequired.
   ///
@@ -8564,6 +8576,12 @@ abstract class L {
   /// **'Ferry ticket or booking. We check it, then you can publish your trip.'**
   String get proofExplainerSea;
 
+  /// No description provided for @proofExplainerSeaAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Ferry ticket or booking. Once every check is approved, your trip goes live by itself.'**
+  String get proofExplainerSeaAuto;
+
   /// No description provided for @proofChecklistTitle.
   ///
   /// In en, this message translates to:
@@ -12673,6 +12691,30 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Your trip is saved. Complete these steps, then publish it.'**
   String get tripPublishChecklistBody;
+
+  /// No description provided for @tripAutoPublishTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Go live automatically'**
+  String get tripAutoPublishTitle;
+
+  /// No description provided for @tripAutoPublishOn.
+  ///
+  /// In en, this message translates to:
+  /// **'As soon as every check is approved, senders can see your trip. We\'ll tell you.'**
+  String get tripAutoPublishOn;
+
+  /// No description provided for @tripAutoPublishOff.
+  ///
+  /// In en, this message translates to:
+  /// **'You publish it yourself once every check is approved.'**
+  String get tripAutoPublishOff;
+
+  /// No description provided for @tripAutoPublishChecklistBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your trip is saved. Once these steps are approved, it goes live by itself.'**
+  String get tripAutoPublishChecklistBody;
 
   /// No description provided for @tripPublishTripDetails.
   ///

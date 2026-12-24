@@ -126,23 +126,6 @@ class _JourneyCreateScreenState extends ConsumerState<JourneyCreateScreen> {
     await context.openKyc();
   }
 
-  Future<void> _openLegProof(JourneyLeg leg) async {
-    final journey = _saved;
-    if (journey == null) return;
-    await context.openLegProof(journey.id, leg.id);
-    if (!mounted) return;
-    // A ticket uploaded or reviewed on the proof screen changes the checklist.
-    try {
-      final updated = await ref
-          .read(journeyRepositoryProvider)
-          .byId(journey.id);
-      if (mounted) setState(() => _saved = updated);
-    } on Object {
-      // Keep showing the checklist the create call returned; the server will
-      // still decide when Publish is pressed.
-    }
-  }
-
   Future<void> _publish() async {
     final journey = _saved;
     if (journey == null || _publishing) return;
@@ -174,14 +157,25 @@ class _JourneyCreateScreenState extends ConsumerState<JourneyCreateScreen> {
     final l = L.of(context);
     final saved = _saved;
     if (saved != null) {
-      if (_published) return _PublishedTripView(journey: saved);
+      // A ticket sent or approved meanwhile changes the checklist, and the
+      // last approval can put the trip live while it is open. Until the read
+      // answers, the checklist shows what the create call returned.
+      final journey = _published
+          ? saved
+          : ref.watch(journeyDetailProvider(saved.id)).value ?? saved;
+      if (journey.status.isLive) {
+        return _PublishedTripView(journey: journey);
+      }
       final account = ref.watch(accountProvider);
       return _TripPublishChecklist(
-        journey: saved,
+        journey: journey,
         kycVerified: account?.isKycVerified ?? false,
         publishing: _publishing,
         onOpenKyc: _openKyc,
-        onOpenLegProof: _openLegProof,
+        onOpenLegProof: (leg) async {
+          await context.openLegProof(journey.id, leg.id);
+          if (mounted) ref.invalidate(journeyDetailProvider(journey.id));
+        },
         onPublish: _publish,
       );
     }
@@ -219,20 +213,28 @@ class _TripPublishChecklist extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-    final canPublish = kycVerified && journey.legsNeedingProof.isEmpty;
+    final waiting = journey.awaitsChecks(kycVerified: kycVerified);
+    // A trip that goes live by itself has nothing to press meanwhile.
+    final byItself = waiting && journey.autoPublish;
     return AppScaffold(
       topBar: AppTopBar(
         title: l.tripPublishChecklistTitle,
-        subtitle: l.tripPublishChecklistBody,
+        subtitle: byItself
+            ? l.tripAutoPublishChecklistBody
+            : l.tripPublishChecklistBody,
         showBack: true,
       ),
-      footer: AppButton(
-        label: l.journeyPublish,
-        isLoading: publishing,
-        onPressed: canPublish ? onPublish : null,
-      ),
+      footer: byItself
+          ? null
+          : AppButton(
+              label: l.journeyPublish,
+              isLoading: publishing,
+              onPressed: waiting ? null : onPublish,
+            ),
       body: ListView(
-        padding: AppScrollPadding.pageWithFooter(context),
+        padding: byItself
+            ? AppScrollPadding.page(context)
+            : AppScrollPadding.pageWithFooter(context),
         children: [
           AppCard(
             child: TripMomentTimes(
@@ -250,7 +252,90 @@ class _TripPublishChecklist extends StatelessWidget {
             onOpenKyc: onOpenKyc,
             onOpenLegProof: onOpenLegProof,
           ),
+          if (waiting) ...[
+            const SizedBox(height: AppSpace.md),
+            AutoPublishChoice(journey: journey),
+          ],
         ],
+      ),
+    );
+  }
+}
+
+/// Whether the trip goes live by itself once every check is approved. Shown
+/// beside the checks, so the traveler sees it before sending a ticket.
+class AutoPublishChoice extends ConsumerStatefulWidget {
+  const AutoPublishChoice({required this.journey, super.key});
+
+  final Journey journey;
+
+  @override
+  ConsumerState<AutoPublishChoice> createState() => _AutoPublishChoiceState();
+}
+
+class _AutoPublishChoiceState extends ConsumerState<AutoPublishChoice> {
+  /// What was just chosen, until the refreshed trip says the same.
+  bool? _chosen;
+  bool _busy = false;
+
+  @override
+  void didUpdateWidget(AutoPublishChoice old) {
+    super.didUpdateWidget(old);
+    if (widget.journey.autoPublish == _chosen) _chosen = null;
+  }
+
+  Future<void> _choose(bool enabled) async {
+    final l = L.of(context);
+    setState(() {
+      _busy = true;
+      _chosen = enabled;
+    });
+    try {
+      final updated = await ref
+          .read(journeyRepositoryProvider)
+          .setAutoPublish(widget.journey.id, enabled: enabled);
+      if (!mounted) return;
+      refreshVolatileState(ref);
+      if (updated.status.isLive) {
+        AppSnack.success(context, l.journeyPublished);
+      }
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() => _chosen = null);
+      AppSnack.failure(
+        context,
+        error,
+        fallback: journeyRouteFailure(context, error),
+      );
+      // The last check may have been approved a moment before.
+      if (error.isStale) refreshVolatileState(ref);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final text = Theme.of(context).textTheme;
+    final on = _chosen ?? widget.journey.autoPublish;
+    return AppCard(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
+      child: Material(
+        type: MaterialType.transparency,
+        child: SwitchListTile.adaptive(
+          key: const ValueKey('trip-auto-publish'),
+          contentPadding: EdgeInsets.zero,
+          value: on,
+          onChanged: _busy ? null : _choose,
+          title: Text(l.tripAutoPublishTitle, style: text.titleSmall),
+          subtitle: Text(
+            on ? l.tripAutoPublishOn : l.tripAutoPublishOff,
+            style: text.bodyMedium?.copyWith(
+              color: context.colors.textSecondary,
+            ),
+          ),
+        ),
       ),
     );
   }

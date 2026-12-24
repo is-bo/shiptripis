@@ -230,6 +230,7 @@ Related files: admin-console.md, money.md, trips-and-matching.md, deliveries.md,
 ## What is ID verification and who needs it?
 - A traveler must have a current approved ID before a journey can be published, listed, matched or accepted. App text: "You need to be verified before you can publish a journey." and "You're verified. You can publish journeys and carry parcels."
 - Senders do not need ID verification: no sender action checks it.
+- Approving an ID also posts the traveler's saved journeys whose "Go live automatically" switch is on, when nothing else is missing. The traveler gets one message per journey: live, or what is still missing.
 - It is rechecked when offers are created or accepted, not only at publish. If the approval expires, the journey stops matching. Error code `traveler_kyc_not_approved`: "Current traveler KYC approval is required for this journey."
 - Payout identity checks (below) also need an approved ID.
 
@@ -280,6 +281,7 @@ If a trip leg changed during review, reload the ticket and verify the updated de
 - Publish refusal if a leg lacks an approved proof: `flight_proof_not_approved` "Every flight leg requires a currently approved ticket proof." or `sea_proof_not_approved` (same, "sea leg"). Rechecked on offers and acceptance.
 - If the traveler changes what the ticket proves (mode, from/to place, flight number, departure or arrival time) an approved or pending proof goes back to pending and must be reviewed again. Changing only capacity does not. A rejected proof stays rejected.
 - Staff: IDs and tickets, Tickets tab. Filters: status, mode (Flight, Sea), search traveler or flight number. Same three decisions, same reason rule, permission `review_flight_proofs`. The page shows route nodes and "Flight ticket" or "Ferry ticket".
+- Approving the last missing check posts the journey when its "Go live automatically" switch is on: senders see it at once. An edited journey whose ticket is checked again follows the same switch.
 
 ## What does "verified" unlock and show?
 - ID verified: travelers can publish and match journeys (see above).
@@ -538,7 +540,7 @@ Tabs appear only if the role may read that data: Overview; Identity (view_users,
 - Three decisions: Approve; Ask for a new upload (stored as rejected, shown as "New upload requested"); Reject. Ask and Reject need a reason; the person reads it exactly as written ("Say what is wrong, so the person knows what to send next time."). A confirm tick is required.
 - Only a pending item can be decided. Repeating the same decision is accepted silently; a different decision on a decided item is refused ("Only a pending KYC submission may be reviewed." / "Only a pending ticket proof may be reviewed.").
 - Capabilities: view to open, review_kyc / review_flight_proofs to decide (Trust, Super). Seeing the document images needs view_evidence; if storage cannot be reached the page shows evidence "temporarily unavailable".
-- Effects: the member is emailed and notified. Approval of ID sets the member verified (while the approval has not expired).
+- Effects: the member is emailed and notified. Approval of ID sets the member verified (while the approval has not expired). Approving the last missing check (ID or ticket) also puts the trip live at once when the traveler left "Go live automatically" on; the audit row says so.
 - Payout identity check: Finance assigns a Trust or Super reviewer; the reviewer confirms the traveler's legal name from their approved ID; the name is stored encrypted and never shown back.
 
 ## How do I handle Deliveries, no-shows, Trips and Parcels?
@@ -757,7 +759,8 @@ Home > "Add a journey" (or Deliveries > "Post a trip"). Screen "Add a journey".
 - "What you carry": switch off item kinds you won't take; fragile can be refused; at least one kind must stay on.
 - Notes: "Anything senders should know". Button "Save journey" saves a **Draft** ("Nothing is visible to senders yet").
 - **Tickets**: every flight and ferry leg needs an approved ticket. On the journey page "Tickets to check" > "Upload proof" (Ticket, Boarding pass or Booking; JPEG, PNG, WebP up to 10 MB). Proof status: Not uploaded, Being reviewed, Approved, Not accepted (with "Reason: ..."). Driving legs need none.
-- **Publish**: button "Publish journey" needs identity verified and all tickets approved ("Every flight and ferry leg needs an approved ticket before this can go live."). Then "Your journey is live." Journey statuses: Draft, Being checked, **Live**, Under way, Completed, Cancelled, Expired.
+- **Going live by itself**: a new journey has the switch "Go live automatically" on, shown under the checks before any ticket is sent. When staff approve the last check (ticket or identity, whichever comes second), the journey is posted and the traveler is told "Your trip to Algiers is live". Switched off, they publish it themselves once every check is approved. If something else is still missing, the message says what. Journeys saved before this choice existed have it off.
+- **Publish**: button "Publish journey" (shown when "Go live automatically" is off, or when every check is approved and the journey is still not live) needs identity verified and all tickets approved ("Every flight and ferry leg needs an approved ticket before this can go live."). Then "Your journey is live." Journey statuses: Draft, Being checked, **Live**, Under way, Completed, Cancelled, Expired.
 - **Edit**: only while the journey is a Draft (or Being checked), never once published ("This journey can no longer be edited because it is already published. Cancel it and create a new one if the route has changed."), and not if a sender is already proposing on it or a delivery is attached. Editing a flight leg's places, number or times sends its approved ticket back to review.
 - **Pause / Resume**: "Pause journey": senders stop finding it, pending offers cannot be accepted, paid deliveries carry on. If staff paused it: "Wassla paused this journey. Contact support to have it resumed." with a "Contact support" button (just "Wassla paused this journey." while the server has no support address).
 - **Cancel journey**: "Senders stop seeing it and any space they were holding is released. This can't be undone." Refused if a paid delivery depends on it ("A paid delivery is riding on this journey.").
@@ -1625,8 +1628,8 @@ Every email is tied to a durable record (visible in Django admin "Outbound messa
 | Reset your Wassla password (code) | user | password reset request |
 | Wassla security notice | user | after password reset completes |
 | You have been invited to Wassla Operations (private one-time link) | invited staff | admin invites staff |
-| Wassla identity verification update | traveler | staff approve, reject, or ask for new upload of ID |
-| Wassla flight ticket update / Wassla ferry ticket update | traveler | staff decide on a ticket proof |
+| Wassla identity verification update | traveler | staff approve, reject, or ask for new upload of ID; says when the approval put a trip live |
+| Wassla flight ticket update / Wassla ferry ticket update | traveler | staff decide on a ticket proof; an approval also says whether the trip is now live or not yet |
 | Your Wassla payment needs attention (failed) | payer account | a payment attempt truly failed (not expiry/cancel); withdrawn if later success is proven |
 | Your Wassla payment receipt / Your Wassla guest payment needs attention | guest payer (no account) | guest-link payment succeeded or failed |
 | Wassla refund update | account owner (+ guest payer if they paid) | refund started or completed |
@@ -2005,7 +2008,7 @@ Staff roles (slugs in brackets):
 
 A worked example. Sender in Paris wants a parcel carried to Algiers. A traveler flies Paris to Algiers.
 
-1. Traveler publishes a journey (legs, dates, optional stops). Publishing needs an approved identity check (KYC) and an approved ticket for every flight and ferry leg, so staff review those first (IDs and tickets). A published journey goes straight from `draft` to `active`.
+1. Traveler publishes a journey (legs, dates, optional stops). Publishing needs an approved identity check (KYC) and an approved ticket for every flight and ferry leg, so staff review those first (IDs and tickets); the journey then goes live by itself unless the traveler chose to publish it later. A published journey goes straight from `draft` to `active`.
 2. Sender posts a delivery request. The server fixes one price: a traveler reward (say 16.50 EUR) plus Wassla's commission on top (25%, 2,500 bps, rounded up to a cent = 4.13 EUR), sender total 20.63 EUR. The sender sees price, fee and total before posting and cannot change them. The request starts `awaiting_deposit` ("Payment needed") and is not visible until the whole amount is paid.
 3. Sender pays the full posting payment by Stripe (EUR) or Chargily (DZD shown, converted from EUR at a frozen rate). The request becomes `open` after provider confirmation and any required staff approval. The price is frozen on that payment.
 4. Match and offer. Sender asks a traveler to carry the parcel at the fixed price. Offers wait for an answer for 6 hours by default (or until pickup time if sooner). The traveler accepts or declines; there is no counter-offer, and a decline closes that parcel for that trip.
@@ -3225,6 +3228,7 @@ Journey statuses (field `status`):
    - The first/last leg match the journey start/end (`journey_endpoints_mismatch`).
    - Only `draft`, `pending_verification` or already `active` journeys can be published (`journey_status_not_publishable`). Only the owner can publish (`journey_not_owned`).
 4. On publish: status becomes `active`, route alerts are queued, and "did you depart/arrive" reminders are queued for each leg.
+5. The traveler rarely has to press Publish: a journey saved with "Go live automatically" on (`auto_publish`, on for every new journey from the app) is published by the server when staff approve its last check, under exactly the rules of step 3. If one fails, the journey stays a draft and the traveler is told what is missing. A journey a staff member paused, one that has departed, or one whose traveler must accept new Terms is never posted this way.
 - KYC and ticket approval are checked again at every new offer and acceptance. If KYC expires or a ticket is later rejected the journey stops being offerable/listed.
 
 ## What can a leg contain? (modes, capacity, limits)

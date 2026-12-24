@@ -349,6 +349,7 @@ class Journey {
     this.acceptsFragile = true,
     this.maxParcelSize = ParcelSizeLimit.any,
     this.pause,
+    this.autoPublish = false,
     this.lastProgress,
   });
 
@@ -394,6 +395,7 @@ class Journey {
     pause: readObject(json['pause']) == null
         ? null
         : JourneyPause.fromJson(readObject(json['pause'])!),
+    autoPublish: json['auto_publish'] == true,
     lastProgress: LastProgress.maybe(json['last_progress']),
   );
 
@@ -440,6 +442,10 @@ class Journey {
   /// Owner only; null for anyone else, who never sees a paused journey.
   final JourneyPause? pause;
 
+  /// The traveler lets this trip go live by itself once its last check is
+  /// approved. The server posts it; the app only shows and changes the choice.
+  final bool autoPublish;
+
   /// Latest confirmed step from the list row; null when none or absent.
   final LastProgress? lastProgress;
 
@@ -456,6 +462,10 @@ class Journey {
   /// the journey cannot go live.
   List<JourneyLeg> get legsNeedingProof =>
       legs.where((l) => l.needsProof).toList(growable: false);
+
+  /// Not live yet, and an identity or ticket check still stands in the way.
+  bool awaitsChecks({required bool kycVerified}) =>
+      status.isEditable && (!kycVerified || legsNeedingProof.isNotEmpty);
 }
 
 /// What one route edit did, as the server reports it.

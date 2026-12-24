@@ -734,6 +734,10 @@ class LAr extends L {
       'لا شيء مرئي للمُرسِلين بعد. انشرها عند الموافقة على إثبات رحلتك الجوية.';
 
   @override
+  String get journeyDraftNextStepsAuto =>
+      'لا شيء مرئي للمُرسِلين بعد. ستُنشر رحلتك تلقائيًا بعد الموافقة على كل شيء.';
+
+  @override
   String get journeyPublishBlockedProof =>
       'تحتاج كل مرحلة بالطائرة أو الباخرة إلى تذكرة معتمدة قبل النشر.';
 
@@ -943,6 +947,10 @@ class LAr extends L {
   @override
   String get proofExplainerFlight =>
       'بطاقة الصعود أو تأكيد الحجز. نتحقق من المستند ثم يمكنك نشر رحلتك.';
+
+  @override
+  String get proofExplainerFlightAuto =>
+      'بطاقة الصعود أو تأكيد الحجز. ستُنشر رحلتك تلقائيًا بعد الموافقة على كل شيء.';
 
   @override
   String get proofDriveNotRequired => 'تقود في هذه المرحلة، فلا شيء لإرساله.';
@@ -4935,6 +4943,10 @@ class LAr extends L {
       'تذكرة العبّارة أو تأكيد الحجز. نتحقق من المستند ثم يمكنك نشر رحلتك.';
 
   @override
+  String get proofExplainerSeaAuto =>
+      'تذكرة العبّارة أو تأكيد الحجز. ستُنشر رحلتك تلقائيًا بعد الموافقة على كل شيء.';
+
+  @override
   String get proofChecklistTitle => 'هل كل شيء واضح؟';
 
   @override
@@ -7429,6 +7441,20 @@ class LAr extends L {
   @override
   String get tripPublishChecklistBody =>
       'تم حفظ رحلتك. أكمل هذه الخطوات ثم انشرها.';
+
+  @override
+  String get tripAutoPublishTitle => 'النشر التلقائي';
+
+  @override
+  String get tripAutoPublishOn =>
+      'تظهر رحلتك للمُرسِلين فور الموافقة على كل شيء، وسنُعلمك بذلك.';
+
+  @override
+  String get tripAutoPublishOff => 'تنشرها بنفسك بعد الموافقة على كل شيء.';
+
+  @override
+  String get tripAutoPublishChecklistBody =>
+      'تم حفظ رحلتك. ستُنشر تلقائيًا بعد الموافقة على هذه الخطوات.';
 
   @override
   String get tripPublishTripDetails => 'تفاصيل الرحلة';

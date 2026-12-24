@@ -81,6 +81,10 @@ class Journey(models.Model):
         db_index=True,
     )
     published_at = models.DateTimeField(null=True, blank=True)
+    #: The traveler lets the trip go live by itself once its last check is
+    #: approved. Off until they have seen that choice: older apps never show it.
+    # The database default keeps the previous release able to insert after a rollback.
+    auto_publish = models.BooleanField(default=False, db_default=False)
     notes = models.TextField(blank=True, default="", max_length=2000)
     #: What the traveler accepts (spec 5.6): `DeliveryRequest.category` codes
     #: this journey refuses, sorted and unique, and whether it takes fragile

@@ -66,6 +66,8 @@ Only **flight legs require transport proof**. Drive legs do not require car/lice
 
 If a journey contains a flight leg, required flight proof must be approved before the journey becomes matchable.
 
+A journey goes live by itself when its last check (ticket or identity) is approved, unless the traveler chose to publish it themselves (owner, 24 December 2026).
+
 ### Sender
 
 Sender launch verification is **email-only** unless future risk logic triggers additional checks.

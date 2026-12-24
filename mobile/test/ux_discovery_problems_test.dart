@@ -8,8 +8,10 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart' show XFile;
+import 'package:shiptrip/app/app_state.dart';
 import 'package:shiptrip/app/router.dart';
 import 'package:shiptrip/core/format/locale_formats.dart';
 import 'package:shiptrip/design/components/primitives.dart';
@@ -304,6 +306,7 @@ Map<String, dynamic> _legJson({
 Map<String, dynamic> _journeyJson({
   String status = 'draft',
   String proofState = 'missing',
+  bool autoPublish = false,
 }) {
   final jijel = _place(1, 'Jijel', 'DZ');
   final algiers = _place(2, 'Algiers', 'DZ');
@@ -337,6 +340,7 @@ Map<String, dynamic> _journeyJson({
     'status': status,
     'notes': '',
     'editable': status == 'draft',
+    'auto_publish': autoPublish,
     'published_at': status == 'active' ? '2026-12-01T08:00:00Z' : null,
     'start_place': jijel,
     'destination_place': paris,
@@ -371,7 +375,6 @@ Map<String, dynamic> _journeyJson({
 FakeBackend _publishBackend({
   required bool verified,
   required Map<String, dynamic> created,
-  Map<String, dynamic>? refreshed,
 }) => FakeBackend()
   ..on(
     'GET',
@@ -388,7 +391,7 @@ FakeBackend _publishBackend({
     const FakeResponse(200, {'enabled': false, 'crossings': <Object>[]}),
   )
   ..on('POST', '/api/journeys', FakeResponse(201, created))
-  ..on('GET', '/api/journeys/7', FakeResponse(200, refreshed ?? created))
+  ..on('GET', '/api/journeys/7', FakeResponse(200, created))
   ..on('GET', '/api/parcels', const FakeResponse(200, <Object>[]));
 
 Future<void> _saveJourney(
@@ -821,11 +824,7 @@ void main() {
     testWidgets('saved trip shows the checklist, open actions and Publish', (
       tester,
     ) async {
-      final backend = _publishBackend(
-        verified: false,
-        created: _journeyJson(),
-        refreshed: _journeyJson(proofState: 'pending'),
-      );
+      final backend = _publishBackend(verified: false, created: _journeyJson());
       await _saveJourney(tester, backend);
       final l = L.of(tester.element(find.byType(JourneyCreateScreen)));
 
@@ -850,6 +849,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('at leg-proof'), findsOneWidget);
       expect(find.textContaining('102'), findsOneWidget);
+      backend.on(
+        'GET',
+        '/api/journeys/7',
+        FakeResponse(200, _journeyJson(proofState: 'pending')),
+      );
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.text(l.proofStatusPending), findsOneWidget);
@@ -860,6 +864,113 @@ void main() {
       await tester.tap(identity);
       await tester.pumpAndSettle();
       expect(find.textContaining('at kyc'), findsOneWidget);
+    });
+
+    testWidgets('a new trip goes live by itself, and the traveler can choose '
+        'to publish it later', (tester) async {
+      final backend = _publishBackend(
+        verified: false,
+        created: _journeyJson(autoPublish: true),
+      );
+      backend.handle('POST', '/api/journeys/7/auto-publish', (request) {
+        final enabled = (request.body! as Map)['enabled'] == true;
+        final answer = FakeResponse(200, _journeyJson(autoPublish: enabled));
+        backend.on('GET', '/api/journeys/7', answer);
+        return answer;
+      });
+      await _saveJourney(tester, backend);
+      final l = L.of(tester.element(find.byType(JourneyCreateScreen)));
+      final created = backend.lastTo('POST', '/api/journeys')!.body! as Map;
+      expect(created['auto_publish'], isTrue);
+
+      final choice = find.byKey(const ValueKey('trip-auto-publish'));
+      final publish = find.widgetWithText(AppButton, l.journeyPublish);
+      expect(find.text(l.tripAutoPublishChecklistBody), findsOneWidget);
+      expect(publish, findsNothing);
+      await tester.scrollUntilVisible(
+        choice,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(tester.widget<SwitchListTile>(choice).value, isTrue);
+      expect(find.text(l.tripAutoPublishOn), findsOneWidget);
+
+      await tester.tap(choice);
+      await tester.pumpAndSettle();
+      expect(backend.lastTo('POST', '/api/journeys/7/auto-publish')!.body, {
+        'enabled': false,
+      });
+      expect(tester.widget<SwitchListTile>(choice).value, isFalse);
+      expect(find.text(l.tripAutoPublishOff), findsOneWidget);
+      expect(find.text(l.tripPublishChecklistBody), findsOneWidget);
+      expect(tester.widget<AppButton>(publish).onPressed, isNull);
+
+      // A choice the server did not save is not shown as saved.
+      backend.on(
+        'POST',
+        '/api/journeys/7/auto-publish',
+        const FakeResponse(500, {'code': 'server_error'}),
+      );
+      await tester.scrollUntilVisible(
+        choice,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(choice);
+      await tester.pumpAndSettle();
+      expect(tester.widget<SwitchListTile>(choice).value, isFalse);
+      expect(publish, findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the checklist becomes the published page when the last '
+        'approval posts the trip', (tester) async {
+      final backend = _publishBackend(
+        verified: true,
+        created: _journeyJson(proofState: 'pending', autoPublish: true),
+      )..emptyDiscovery();
+      await _saveJourney(tester, backend);
+      final page = tester.element(find.byType(JourneyCreateScreen));
+      final l = L.of(page);
+      expect(find.text(l.tripAutoPublishChecklistBody), findsOneWidget);
+
+      backend.on(
+        'GET',
+        '/api/journeys/7',
+        FakeResponse(
+          200,
+          _journeyJson(
+            status: 'active',
+            proofState: 'approved',
+            autoPublish: true,
+          ),
+        ),
+      );
+      ProviderScope.containerOf(page).invalidate(journeyDetailProvider(7));
+      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(find.text(l.tripPublishedTitle), findsWidgets);
+      expect(find.widgetWithText(AppButton, l.tripFindParcels), findsOneWidget);
+      expect(backend.to('POST', '/api/journeys/7/publish'), isEmpty);
+    });
+
+    testWidgets('every check approved and still not live: the traveler '
+        'publishes it', (tester) async {
+      await _saveJourney(
+        tester,
+        _publishBackend(
+          verified: true,
+          created: _journeyJson(proofState: 'approved', autoPublish: true),
+        ),
+      );
+      final l = L.of(tester.element(find.byType(JourneyCreateScreen)));
+      final publish = find.widgetWithText(AppButton, l.journeyPublish);
+      expect(tester.widget<AppButton>(publish).onPressed, isNotNull);
+      expect(find.text(l.tripPublishChecklistBody), findsOneWidget);
+      expect(find.byKey(const ValueKey('trip-auto-publish')), findsNothing);
     });
 
     testWidgets('published trip confirms and offers the next two places', (
@@ -1546,14 +1657,21 @@ List<UxMatrixScreen> uxDiscoveryProblemsMatrixScreens() => [
   UxMatrixScreen(
     name: 'Trip publication checklist',
     pump: (tester, device, locale) async {
-      final backend = _publishBackend(
-        verified: false,
-        created: _journeyJson(),
-        refreshed: _journeyJson(proofState: 'pending'),
-      );
+      final backend = _publishBackend(verified: false, created: _journeyJson());
       await _saveJourney(tester, backend, locale: locale, device: device);
     },
     primary: (_, l, _) => find.widgetWithText(AppButton, l.journeyPublish),
+  ),
+  UxMatrixScreen(
+    name: 'Trip that goes live by itself',
+    pump: (tester, device, locale) async {
+      final backend = _publishBackend(
+        verified: false,
+        created: _journeyJson(autoPublish: true),
+      );
+      await _saveJourney(tester, backend, locale: locale, device: device);
+    },
+    primary: (_, _, _) => find.byKey(const ValueKey('trip-auto-publish')),
   ),
   UxMatrixScreen(
     name: 'Help sheet',

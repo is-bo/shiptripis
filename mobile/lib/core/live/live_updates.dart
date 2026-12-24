@@ -468,6 +468,7 @@ Set<LiveResource> resourcesForLiveEvent(
     resources.add(const LiveResource.supportChat());
   } else if (type.startsWith('kyc.')) {
     resources.add(const LiveResource.account());
+    if (journeyId != null) addJourney();
   }
 
   if (matchId != null &&

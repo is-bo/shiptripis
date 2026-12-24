@@ -194,7 +194,7 @@ Tabs appear only if the role may read that data: Overview; Identity (view_users,
 - Three decisions: Approve; Ask for a new upload (stored as rejected, shown as "New upload requested"); Reject. Ask and Reject need a reason; the person reads it exactly as written ("Say what is wrong, so the person knows what to send next time."). A confirm tick is required.
 - Only a pending item can be decided. Repeating the same decision is accepted silently; a different decision on a decided item is refused ("Only a pending KYC submission may be reviewed." / "Only a pending ticket proof may be reviewed.").
 - Capabilities: view to open, review_kyc / review_flight_proofs to decide (Trust, Super). Seeing the document images needs view_evidence; if storage cannot be reached the page shows evidence "temporarily unavailable".
-- Effects: the member is emailed and notified. Approval of ID sets the member verified (while the approval has not expired).
+- Effects: the member is emailed and notified. Approval of ID sets the member verified (while the approval has not expired). Approving the last missing check (ID or ticket) also puts the trip live at once when the traveler left "Go live automatically" on; the audit row says so.
 - Payout identity check: Finance assigns a Trust or Super reviewer; the reviewer confirms the traveler's legal name from their approved ID; the name is stored encrypted and never shown back.
 <!-- src: backend/monolith/apps/admin_panel/verification_inbox.py, services.py, console_identity_checks.py -->
 

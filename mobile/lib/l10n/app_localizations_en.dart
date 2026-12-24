@@ -739,6 +739,10 @@ class LEn extends L {
       'Nothing is visible to senders yet. Publish it when your flight proof is approved.';
 
   @override
+  String get journeyDraftNextStepsAuto =>
+      'Nothing is visible to senders yet. Your trip goes live by itself once every check is approved.';
+
+  @override
   String get journeyPublishBlockedProof =>
       'Every flight and ferry leg needs an approved ticket before this can go live.';
 
@@ -943,6 +947,10 @@ class LEn extends L {
   @override
   String get proofExplainerFlight =>
       'Boarding pass or booking. We check it, then you can publish your trip.';
+
+  @override
+  String get proofExplainerFlightAuto =>
+      'Boarding pass or booking. Once every check is approved, your trip goes live by itself.';
 
   @override
   String get proofDriveNotRequired =>
@@ -4934,6 +4942,10 @@ class LEn extends L {
       'Ferry ticket or booking. We check it, then you can publish your trip.';
 
   @override
+  String get proofExplainerSeaAuto =>
+      'Ferry ticket or booking. Once every check is approved, your trip goes live by itself.';
+
+  @override
   String get proofChecklistTitle => 'Can you read it all?';
 
   @override
@@ -7435,6 +7447,21 @@ class LEn extends L {
   @override
   String get tripPublishChecklistBody =>
       'Your trip is saved. Complete these steps, then publish it.';
+
+  @override
+  String get tripAutoPublishTitle => 'Go live automatically';
+
+  @override
+  String get tripAutoPublishOn =>
+      'As soon as every check is approved, senders can see your trip. We\'ll tell you.';
+
+  @override
+  String get tripAutoPublishOff =>
+      'You publish it yourself once every check is approved.';
+
+  @override
+  String get tripAutoPublishChecklistBody =>
+      'Your trip is saved. Once these steps are approved, it goes live by itself.';
 
   @override
   String get tripPublishTripDetails => 'Trip details';

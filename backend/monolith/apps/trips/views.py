@@ -58,6 +58,7 @@ from .models import (
     JourneyStopDetail,
 )
 from .serializers import (
+    JourneyAutoPublishSerializer,
     JourneyCreateSerializer,
     JourneyEstimateSerializer,
     JourneyListSerializer,
@@ -96,6 +97,7 @@ from .services import (
     pause_own_journey,
     publish_journey,
     resume_own_journey,
+    set_auto_publish,
     validate_journey_verification_gates,
 )
 from .transport_rules import unavailable_sea_legs
@@ -365,6 +367,34 @@ class JourneyPublishView(APIView):
             return Response(
                 {"code": exc.code, "detail": exc.message},
                 status=response_status,
+            )
+        journey = _journey_or_404(journey.pk, request.user)
+        return Response(JourneySerializer(journey, context={"request": request}).data)
+
+
+class JourneyAutoPublishView(APIView):
+    """`POST`: whether the trip goes live by itself once its checks are approved."""
+
+    permission_classes = (IsAuthenticated,)
+
+    def post(self, request: Request, pk: int) -> Response:
+        journey = get_object_or_404(Journey, pk=pk)
+        body = JourneyAutoPublishSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        try:
+            set_auto_publish(
+                journey=journey,
+                actor=request.user,
+                enabled=body.validated_data["enabled"],
+            )
+        except JourneyDomainError as exc:
+            return Response(
+                {"code": exc.code, "detail": exc.message},
+                status=(
+                    status.HTTP_403_FORBIDDEN
+                    if exc.code == "journey_not_owned"
+                    else status.HTTP_409_CONFLICT
+                ),
             )
         journey = _journey_or_404(journey.pk, request.user)
         return Response(JourneySerializer(journey, context={"request": request}).data)

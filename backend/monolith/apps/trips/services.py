@@ -10,6 +10,7 @@ from django.db import transaction
 from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 
+from apps.accounts.terms import has_accepted
 from apps.core import channels, redis_bus
 from apps.core.event_resources import match_resources
 from apps.kyc.models import KycSubmission
@@ -23,7 +24,10 @@ from .constraints import (
 )
 from .models import Journey, JourneyLeg, JourneyLegProof, JourneyStopDetail
 from .proofs import (
+    PROOF_GAP_CODES,
+    STATE_PENDING,
     journey_proof_gaps,
+    leg_proof_state,
     leg_requires_proof,
     proof_gap_code,
     proof_gap_message,
@@ -220,14 +224,8 @@ def validate_leg_times(legs) -> None:
             )
 
 
-@transaction.atomic
-def publish_journey(*, journey: Journey, actor) -> Journey:
-    """Publish ``journey`` after enforcing every V1 verification gate.
-
-    Locking the aggregate makes concurrent publish attempts idempotent. The
-    returned instance is the locked, freshly loaded row rather than a stale
-    caller-provided object.
-    """
+def _lock_publishable(journey: Journey, *, actor, at) -> Journey:
+    """Lock ``journey`` and refuse it unless every V1 publication gate is met."""
 
     locked = Journey.objects.select_for_update(no_key=True).get(pk=journey.pk)
     if locked.traveler_id != actor.pk:
@@ -253,13 +251,12 @@ def publish_journey(*, journey: Journey, actor) -> Journey:
         .select_for_update(no_key=True)
         .order_by("position", "pk")
     )
-    at = timezone.now()
     _validate_leg_sequence(locked, legs, at=at)
     validate_journey_verification_gates(locked, at=at)
+    return locked
 
-    if locked.status == Journey.Status.ACTIVE:
-        return locked
 
+def _go_live(locked: Journey, *, at) -> None:
     locked.status = Journey.Status.ACTIVE
     locked.published_at = locked.published_at or at
     locked.save(update_fields=["status", "published_at", "updated_at"])
@@ -272,6 +269,21 @@ def publish_journey(*, journey: Journey, actor) -> Journey:
     from .progress import schedule_leg_reminders
 
     schedule_leg_reminders(locked)
+
+
+@transaction.atomic
+def publish_journey(*, journey: Journey, actor) -> Journey:
+    """Publish ``journey`` after enforcing every V1 verification gate.
+
+    Locking the aggregate makes concurrent publish attempts idempotent. The
+    returned instance is the locked, freshly loaded row rather than a stale
+    caller-provided object.
+    """
+
+    at = timezone.now()
+    locked = _lock_publishable(journey, actor=actor, at=at)
+    if locked.status != Journey.Status.ACTIVE:
+        _go_live(locked, at=at)
     return locked
 
 
@@ -772,6 +784,105 @@ def replace_journey_route(
         proofs_reset_for_review=reset_for_review,
         proofs_discarded=discarded,
     )
+
+
+# ---------------------------------------------------------------------------
+# Going live by itself once the last check is approved
+# ---------------------------------------------------------------------------
+
+#: What an approval did to a trip, or what still keeps it from going live.
+#: `apps.notifications.wording` says each one to the traveler.
+TRIP_LIVE = "live"
+TRIP_READY = "ready"
+TRIP_NEEDS_ID = "id_missing"
+TRIP_ID_IN_REVIEW = "id_review"
+TRIP_NEEDS_TICKET = "ticket_missing"
+TRIP_TICKET_IN_REVIEW = "ticket_review"
+TRIP_NEEDS_ARRIVAL = "arrival_missing"
+TRIP_DEPARTED = "departed"
+TRIP_BLOCKED = "blocked"
+
+
+def lock_unpublished_journeys(traveler_id: int) -> list[Journey]:
+    """The traveler's trips that are not live yet, locked in one fixed order.
+
+    An identity decision takes these locks before its own row, because every
+    other path locks the journey first.
+    """
+
+    return list(
+        Journey.objects.select_for_update(no_key=True)
+        .filter(traveler_id=traveler_id, status__in=EDITABLE_JOURNEY_STATUSES)
+        .order_by("pk")
+    )
+
+
+def _what_is_missing(journey: Journey, code: str) -> str:
+    if code == DEPARTURE_NOT_FUTURE_CODE:
+        return TRIP_DEPARTED
+    if code == "journey_leg_arrival_required":
+        return TRIP_NEEDS_ARRIVAL
+    if code == "traveler_kyc_not_approved":
+        in_review = KycSubmission.objects.filter(
+            user_id=journey.traveler_id, status=KycSubmission.Status.PENDING
+        ).exists()
+        return TRIP_ID_IN_REVIEW if in_review else TRIP_NEEDS_ID
+    if code in PROOF_GAP_CODES.values():
+        gaps = journey_proof_gaps(JourneyLeg.objects.filter(journey=journey))
+        in_review = all(leg_proof_state(leg) == STATE_PENDING for leg in gaps)
+        return TRIP_TICKET_IN_REVIEW if in_review else TRIP_NEEDS_TICKET
+    return TRIP_BLOCKED
+
+
+def settle_after_approval(journey: Journey) -> str:
+    """Post a trip that waited only for the check just approved.
+
+    Every rule of `publish_journey` holds. The trip is posted only when its
+    traveler left `auto_publish` on; otherwise it stays theirs to publish.
+    Returns what became of the trip, or ``""`` when it was not waiting to go
+    live. Runs in the caller's transaction, with the journey row locked.
+    """
+
+    if journey.status not in EDITABLE_JOURNEY_STATUSES:
+        return ""
+    at = timezone.now()
+    try:
+        locked = _lock_publishable(journey, actor=journey.traveler, at=at)
+    except JourneyDomainError as exc:
+        return _what_is_missing(journey, exc.code)
+    # Staff can pause a trip before it is live; posting it would show nobody.
+    if locked.paused_at is not None:
+        return TRIP_BLOCKED
+    # Publishing asks for the current Terms, which only the traveler can accept.
+    if not locked.auto_publish or not has_accepted(locked.traveler):
+        return TRIP_READY
+    _go_live(locked, at=at)
+    return TRIP_LIVE
+
+
+@transaction.atomic
+def set_auto_publish(*, journey: Journey, actor, enabled: bool) -> None:
+    """The traveler chooses whether the trip goes live by itself. Idempotent.
+
+    Turning it on posts a trip whose last check was approved a moment before,
+    so the choice never waits for an approval that already happened.
+    """
+
+    locked = _lock_journey(journey.pk)
+    if locked.traveler_id != actor.pk:
+        raise JourneyDomainError(
+            "journey_not_owned", "Only the journey owner can change this."
+        )
+    if locked.status not in EDITABLE_JOURNEY_STATUSES:
+        raise JourneyDomainError(
+            "journey_not_editable",
+            f"A journey in status '{locked.status}' can no longer be edited.",
+        )
+    if locked.auto_publish != enabled:
+        locked.auto_publish = enabled
+        locked.save(update_fields=["auto_publish", "updated_at"])
+    if enabled:
+        settle_after_approval(locked)
 
 
 # ---------------------------------------------------------------------------

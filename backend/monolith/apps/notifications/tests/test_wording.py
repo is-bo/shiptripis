@@ -25,6 +25,7 @@ from apps.notifications.models import Notification, PushDevice
 from apps.notifications.push import _PUSH_SPECS, enqueue_fcm_for_event
 from apps.parcels.models import ParcelRequest
 from apps.problems.models import ShipmentProblem
+from apps.trips import services as trips
 from apps.trips.models import Journey
 
 from .factories import push_device
@@ -165,7 +166,14 @@ class EverySentenceTests(WordingWorld, TestCase):
                 )
                 for outcome in ("approved", "rejected", "resubmission_requested")
             },
+            "kyc.status_changed:trip_live": (
+                traveler, {**ticket, "status": "approved", "outcome": "approved", "trip": "live"},
+            ),
             "leg_proof.status_changed": (traveler, {**ticket, "status": "approved"}),
+            "leg_proof.status_changed:trip_live": (
+                traveler,
+                {**ticket, "mode": "FLIGHT", "status": "approved", "outcome": "approved", "trip": "live"},
+            ),
             **{
                 f"leg_proof.status_changed:{mode}:{outcome}": (
                     traveler, {**ticket, "mode": mode, "status": "rejected", "outcome": outcome},
@@ -211,6 +219,8 @@ class EverySentenceTests(WordingWorld, TestCase):
             "deal.progress_reported:departed": "Alger",
             "deal.progress_reported:boarded": "Paris",
             "deal.progress_reported:arrived": "Alger",
+            "kyc.status_changed:trip_live": "Jijel",
+            "leg_proof.status_changed:trip_live": "Jijel",
         }
         for key, (reader, payload) in cases.items():
             channel = ":".join(key.split(":")[:1]) or "something.new"
@@ -220,9 +230,12 @@ class EverySentenceTests(WordingWorld, TestCase):
                     notice = self.write(reader, channel, payload, language=language)
                     plain = re.sub("[\u2068\u2069]", "", f"{notice.title}|{notice.next_step}")
                     title, next_step = wording._COPY[key][language]
+                    city = cities.get(key, "")
+                    if language == "ar" and city == "Jijel":
+                        city = self.jijel.parent.name_ar
                     self.assertEqual(
                         plain,
-                        f"{title}|{next_step}".format(who=name, city=cities.get(key, "")),
+                        f"{title}|{next_step}".format(who=name, city=city),
                     )
 
     def test_every_event_that_reaches_a_phone_has_its_own_sentence(self):
@@ -243,6 +256,34 @@ class EverySentenceTests(WordingWorld, TestCase):
                 self.assertTrue(all(copy[language][0] for language in LANGUAGES))
                 # The price is paid in full: no text speaks of a deposit.
                 self.assertNotRegex(str(copy).lower(), "deposit|acompte|dépôt|عربون")
+
+    def test_an_approval_says_what_the_trip_still_needs(self):
+        self.assertEqual(
+            set(wording._TRIPS) | {trips.TRIP_LIVE},
+            {value for name, value in vars(trips).items() if name.startswith("TRIP_")},
+        )
+        for trip, words in wording._TRIPS.items():
+            for channel, title in (
+                (channels.LEG_PROOF_STATUS_CHANGED, "Your flight ticket is approved"),
+                (channels.KYC_STATUS_CHANGED, "Your ID is verified"),
+            ):
+                payload = {
+                    "journey_id": self.journey.pk, "mode": "FLIGHT", "status": "approved",
+                    "outcome": "approved", "trip": trip,
+                }
+                with self.subTest(trip=trip, channel=channel):
+                    notice = self.write(self.traveler, channel, payload)
+                    self.assertEqual(notice, (title, "Paris → Jijel", words["en"]))
+                    for language in LANGUAGES:
+                        self.assertEqual(
+                            self.write(self.traveler, channel, payload, language=language).next_step,
+                            words[language],
+                        )
+
+    def test_a_live_trip_whose_city_has_no_name_is_still_announced(self):
+        payload = {"journey_id": 10**9, "mode": "FLIGHT", "status": "approved", "trip": "live"}
+        notice = self.write(self.traveler, channels.LEG_PROOF_STATUS_CHANGED, payload)
+        self.assertEqual(notice.title, "Your trip is live")
 
     def test_a_problem_report_says_what_the_problem_is(self):
         self.assertEqual(
