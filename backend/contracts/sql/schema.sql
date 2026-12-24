@@ -2,10 +2,10 @@
 -- PostgreSQL database dump
 --
 
-\restrict MbUzU09D7PZPLpj8PupOJM8lHn03LrjbdY9hZ1xXsAPS4bL8cxRtmmdBj0gnjbT
+\restrict nrl1AAqk5UDyM0ZIc4oeilePxfjjop8RqV4TDeiSOZVxbHbzmIEeeYpbeaFZAsm
 
--- Dumped from database version 16.2
--- Dumped by pg_dump version 16.13
+-- Dumped from database version 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)
+-- Dumped by pg_dump version 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)
 
 SET statement_timeout = 0;
 SET lock_timeout = 0;
@@ -3860,6 +3860,8 @@ CREATE TABLE public.parcels_delivery (
     hidden_by_id bigint,
     hidden_reason character varying(500) NOT NULL,
     products jsonb DEFAULT '[]'::jsonb NOT NULL,
+    traveler_alerted_at timestamp with time zone,
+    traveler_alerts boolean DEFAULT true NOT NULL,
     CONSTRAINT parcels_delivery_boost_eur_cents_check CHECK ((boost_eur_cents >= 0)),
     CONSTRAINT parcels_delivery_declared_value_eur_cents_check CHECK ((declared_value_eur_cents >= 0)),
     CONSTRAINT parcels_delivery_dimensions CHECK ((((length_cm IS NULL) AND (width_cm IS NULL) AND (height_cm IS NULL)) OR ((length_cm > (0)::numeric) AND (length_cm <= (500)::numeric) AND (width_cm > (0)::numeric) AND (width_cm <= (500)::numeric) AND (height_cm > (0)::numeric) AND (height_cm <= (500)::numeric)))),
@@ -13437,5 +13439,5 @@ ALTER TABLE ONLY public.trips_journey
 -- PostgreSQL database dump complete
 --
 
-\unrestrict MbUzU09D7PZPLpj8PupOJM8lHn03LrjbdY9hZ1xXsAPS4bL8cxRtmmdBj0gnjbT
+\unrestrict nrl1AAqk5UDyM0ZIc4oeilePxfjjop8RqV4TDeiSOZVxbHbzmIEeeYpbeaFZAsm
 

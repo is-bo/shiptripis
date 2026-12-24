@@ -564,6 +564,25 @@ _PUSH_SPECS: dict[str, tuple[str, str, str, dict[str, tuple[str, str]]]] = {
             ),
         },
     ),
+    "discovery.trip_fits_request": (
+        "marketplace",
+        "deliveries",
+        "shiptrip_activity",
+        {
+            "en": (
+                "A traveler can take your parcel",
+                "Open Wassla to see their trip and ask them.",
+            ),
+            "fr": (
+                "Un voyageur peut prendre votre colis",
+                "Ouvrez Wassla pour voir son trajet et lui demander.",
+            ),
+            "ar": (
+                "مسافر يمكنه حمل طردك",
+                "افتح Wassla لرؤية رحلته وطلب حمله.",
+            ),
+        },
+    ),
     "chat.message.new": (
         "messages",
         "messages",

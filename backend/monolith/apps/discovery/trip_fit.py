@@ -21,6 +21,10 @@ derived from the request and the journey as a second guard.
 
 The alert is not an offer: it carries the request and journey ids only,
 reserves nothing, and the sender still proposes first.
+
+`notify_fitting_senders` is the same alert the other way, run by a published
+journey's fan-out: "a traveler can take your parcel", for the senders whose
+open request the trip really fits and who left the switch on.
 """
 
 from __future__ import annotations
@@ -30,16 +34,24 @@ from datetime import datetime, timedelta
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
+from django.db.models import Q
 
 from apps.core import channels, redis_bus
 from apps.core.marketplace_policy import MarketplacePolicy
-from apps.matching.discovery import compatible_journeys_for_request, phase2_policy
+from apps.matching.discovery import (
+    compatible_journeys_for_request,
+    compatible_requests_for_journey,
+    phase2_policy,
+)
 from apps.parcels.models import DeliveryRequest
+from apps.trips.models import Journey
 
 from .models import TripFitAlert
 
 #: The daily cap is counted over the last 24 hours, like "I can carry this".
 CAP_WINDOW = timedelta(hours=24)
+#: A sender hears about one request at most once in this time.
+SENDER_QUIET_PERIOD = timedelta(hours=6)
 
 
 def notify_fitting_travelers(
@@ -115,3 +127,43 @@ def _notify(delivery_request: DeliveryRequest, *, policy: MarketplacePolicy, at)
                 targets=[alert.traveler_id],
                 idempotency_key=f"trip_fit:{delivery_request.pk}:{alert.journey_id}",
             )
+
+
+def notify_fitting_senders(
+    journey: Journey, *, policy: MarketplacePolicy, at: datetime
+) -> frozenset[int]:
+    """Tell the senders whose request this trip fits; return all of them.
+
+    A sender with several fitting requests is told once, about the best ranked
+    one. The returned ids include those kept quiet, so the route-alert step
+    never says the same thing twice.
+    """
+
+    if not policy.discovery.trip_fit_alerts_enabled:
+        return frozenset()
+    ranked: dict[int, int] = {}  # sender id -> best ranked request id
+    for evaluation in compatible_requests_for_journey(
+        journey=journey, policy=phase2_policy(), at=at
+    ):
+        request = evaluation.delivery_request
+        if evaluation.compatibility.compatible and request.traveler_alerts:
+            ranked.setdefault(request.sender_id, request.pk)
+    for sender_id, request_id in ranked.items():
+        with transaction.atomic():
+            # One guarded UPDATE, so two trips published together cannot both pass.
+            claimed = (
+                DeliveryRequest.objects.filter(pk=request_id, traveler_alerts=True)
+                .filter(
+                    Q(traveler_alerted_at__isnull=True)
+                    | Q(traveler_alerted_at__lte=at - SENDER_QUIET_PERIOD)
+                )
+                .update(traveler_alerted_at=at)
+            )
+            if claimed:
+                redis_bus.publish_after_commit(
+                    channels.DISCOVERY_TRIP_FITS_REQUEST,
+                    {"request_id": request_id, "journey_id": journey.pk},
+                    targets=[sender_id],
+                    idempotency_key=f"trip_fits_request:{request_id}:{journey.pk}",
+                )
+    return frozenset(ranked)

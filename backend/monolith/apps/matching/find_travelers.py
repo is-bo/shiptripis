@@ -54,6 +54,7 @@ from django.db.models import Count, F, Q
 from django.utils import timezone
 
 from apps.accounts.photos import public_photo
+from apps.core.marketplace_policy import marketplace_policy
 from apps.core.models import BusinessSettingsVersion
 from apps.core.prepared import prepared_read
 from apps.deals.models import Deal
@@ -814,6 +815,12 @@ def request_block(delivery_request: DeliveryRequest, *, pricing: dict | None) ->
         # The cities a `parcel_update` would replace, named as the rows name theirs.
         "pickup_place": card_place(delivery_request.pickup_place),
         "delivery_place": card_place(delivery_request.delivery_place),
+        # "Tell me if someone fits". Null while those alerts are switched off.
+        "traveler_alerts": (
+            delivery_request.traveler_alerts
+            if marketplace_policy().discovery.trip_fit_alerts_enabled
+            else None
+        ),
         # The Sender's own posted economics. Present for the propose sheet, not
         # for the browse row: a Sender already knows what they offered, and
         # repeating it on every card is the density the owner objected to.
