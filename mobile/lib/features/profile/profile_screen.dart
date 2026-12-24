@@ -182,11 +182,17 @@ class ProfileScreen extends ConsumerWidget {
                 ),
                 AppRow(
                   leading: Icon(
-                    Icons.delete_outline_rounded,
+                    account.deletionConfirmedAt != null
+                        ? Icons.pending_actions_rounded
+                        : Icons.delete_outline_rounded,
                     size: AppIconSize.large,
-                    color: context.colors.danger,
+                    color: account.deletionConfirmedAt != null
+                        ? context.colors.attention
+                        : context.colors.danger,
                   ),
-                  title: l.profileDeleteAccount,
+                  title: account.deletionConfirmedAt != null
+                      ? l.deleteAccountBeingDeletedTitle
+                      : l.profileDeleteAccount,
                   onTap: () => context.pushNamed(Routes.profileDeleteAccount),
                 ),
               ],

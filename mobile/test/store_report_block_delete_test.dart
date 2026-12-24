@@ -27,18 +27,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/app/app_settings.dart';
 import 'package:shiptrip/app/router.dart';
+import 'package:shiptrip/core/api/api_exception.dart';
+import 'package:shiptrip/core/api/error_codes.dart';
 import 'package:shiptrip/core/auth/social_sign_in.dart';
 import 'package:shiptrip/core/format/locale_formats.dart';
 import 'package:shiptrip/core/push/notification_socket.dart';
 import 'package:shiptrip/core/push/push_coordinator.dart';
 import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/data/repositories.dart';
+import 'package:shiptrip/design/components/feedback.dart';
 import 'package:shiptrip/design/components/primitives.dart';
+import 'package:shiptrip/domain/account.dart';
 import 'package:shiptrip/features/chat/chat_source.dart';
 import 'package:shiptrip/features/chat/chat_thread_controller.dart';
 import 'package:shiptrip/features/chat/chat_thread_screen.dart';
+import 'package:shiptrip/features/home/home_screen.dart';
 import 'package:shiptrip/features/profile/blocked_people_screen.dart';
 import 'package:shiptrip/features/profile/delete_account_screen.dart';
+import 'package:shiptrip/features/profile/profile_screen.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/chat_outbox_store.dart';
@@ -413,35 +419,132 @@ void main() {
   });
 
   group('deleting the account', () {
-    testWidgets('a preservation order blocks deletion without case details', (
-      tester,
-    ) async {
-      final server = _DeletionServer()..blockers = ['preservation_order'];
-      await _openDeletion(tester, server);
-      expect(find.text(_en.deleteAccountBlockerPreservation), findsOneWidget);
-      expect(find.text(_en.deleteAccountAction), findsNothing);
+    test('account snapshot keeps deletion_confirmed_at and parses new '
+        'blockers', () {
+      final account = Account.fromJson(
+        meFixture(deletionConfirmedAt: '2026-12-08T10:00:00Z'),
+      );
+      expect(account.deletionConfirmedAt, isNotNull);
+      expect(
+        account.toSnapshotJson()['deletion_confirmed_at'],
+        '2026-12-08T10:00:00.000Z',
+      );
+      expect(
+        Account.fromJson(meFixture()).toSnapshotJson()['deletion_confirmed_at'],
+        isNull,
+      );
+      final check = AccountDeletionCheck.fromJson(const {
+        'blockers': [
+          'open_deliveries',
+          'open_disputes',
+          'open_problems',
+          'pending_payouts',
+          'pending_refunds',
+          'pending_payments',
+          'open_requests',
+          'active_journeys',
+          'preservation_order',
+        ],
+        'password_required': true,
+        'apple_authorization_required': false,
+        'google_authorization_required': false,
+        'request': null,
+      });
+      expect(check.blockers, [
+        AccountDeletionBlocker.openDeliveries,
+        AccountDeletionBlocker.openDisputes,
+        AccountDeletionBlocker.openProblems,
+        AccountDeletionBlocker.pendingPayouts,
+        AccountDeletionBlocker.pendingRefunds,
+        AccountDeletionBlocker.pendingPayments,
+        AccountDeletionBlocker.openRequests,
+        AccountDeletionBlocker.activeJourneys,
+        AccountDeletionBlocker.preservationOrder,
+      ]);
     });
 
-    testWidgets('what is still open is listed, and nothing can be deleted', (
+    testWidgets('a preservation order explains what happens and still lets '
+        'the member confirm without case details', (tester) async {
+      final server = _DeletionServer()..blockers = ['preservation_order'];
+      await _openDeletion(tester, server);
+      expect(find.text(_en.deleteAccountFinishOpenTitle), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text(_en.deleteAccountBlockerPreservation),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text(_en.deleteAccountBlockerPreservation), findsOneWidget);
+      await tester.scrollUntilVisible(
+        _passwordField(),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text(_en.deleteAccountPasswordLabel), findsOneWidget);
+      expect(find.text(_en.deleteAccountAction), findsOneWidget);
+    });
+
+    testWidgets('something open, not confirmed explains what happens, sends '
+        'finish_open, and 202 refreshes account and shows confirmed state', (
       tester,
     ) async {
       final server = _DeletionServer()
-        ..blockers = ['open_deliveries', 'open_requests'];
-      await _openDeletion(tester, server);
+        ..blockers = [
+          'open_deliveries',
+          'open_problems',
+          'pending_payments',
+          'open_requests',
+        ];
+      final container = await _openDeletion(tester, server);
+      final scroll = find.byType(Scrollable).first;
 
-      expect(find.text(_en.deleteAccountBlockedTitle), findsOneWidget);
-      expect(find.text(_en.deleteAccountBlockerDeliveries), findsOneWidget);
-      expect(find.text(_en.deleteAccountBlockerRequests), findsOneWidget);
-      expect(find.text(_en.deleteAccountAction), findsNothing);
-      expect(find.text(_en.deleteAccountPasswordLabel), findsNothing);
-      // No saved request in the answer: nothing to say about one.
+      expect(find.text(_en.deleteAccountFinishOpenTitle), findsOneWidget);
+      expect(find.text(_en.deleteAccountFinishOpenBody), findsOneWidget);
+      for (final label in [
+        _en.deleteAccountBlockerDeliveries,
+        _en.deleteAccountBlockerProblems,
+        _en.deleteAccountBlockerPayments,
+        _en.deleteAccountBlockerRequests,
+      ]) {
+        await tester.scrollUntilVisible(
+          find.text(label),
+          200,
+          scrollable: scroll,
+        );
+        expect(find.text(label), findsOneWidget);
+      }
       expect(find.text(_en.deleteAccountCopyReference), findsNothing);
+      expect(find.text(_en.deleteAccountAction), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        _passwordField(),
+        200,
+        scrollable: scroll,
+      );
+      await tester.enterText(_passwordField(), server.password);
+      await tester.tap(find.text(_en.deleteAccountAction));
+      await _settle(tester);
+      expect(find.text(_en.deleteAccountConfirmOpenBody), findsOneWidget);
+      await tester.tap(find.text(_en.deleteAccountConfirm));
+      await _settle(tester);
+
+      final sent = server.backend.lastTo('POST', _DeletionServer.path)!;
+      expect(sent.body, {'password': server.password, 'finish_open': true});
+      expect(server.deletionConfirmedAt, isNotNull);
+      expect(container.read(accountProvider)?.deletionConfirmedAt, isNotNull);
+      expect(find.text(_en.deleteAccountBeingDeletedTitle), findsOneWidget);
+      expect(find.text(_en.deleteAccountBlockerDeliveriesStep), findsOneWidget);
+      expect(find.text(_en.deleteAccountBlockerProblemsStep), findsOneWidget);
+      expect(find.text(_en.deleteAccountBlockerPaymentsStep), findsOneWidget);
+      expect(find.text(_en.deleteAccountCopyReference), findsOneWidget);
+      expect(find.text(_en.deleteAccountAction), findsNothing);
+      expect(find.byType(TextFormField), findsNothing);
     });
 
     testWidgets('an open request is shown when the screen opens, and its '
         'reference can be copied', (tester) async {
       final server = _DeletionServer()
         ..blockers = ['open_requests']
+        ..deletionConfirmedAt = _DeletionServer.requestedAt
         ..request = {
           'reference': _DeletionServer.requestReference,
           'requested_at': _DeletionServer.requestedAt,
@@ -451,19 +554,25 @@ void main() {
       _stubClipboard(tester, copied);
       await _openDeletion(tester, server);
 
-      final notice = _en.deleteAccountRequestSaved(
+      final notice = _en.deleteAccountConfirmedNotice(
         '\u2066${_DeletionServer.requestReference}\u2069',
         LocaleFormats.dayMonth(
           const Locale('en'),
           DateTime.parse(_DeletionServer.requestedAt).toLocal(),
         ),
       );
+      expect(find.text(_en.deleteAccountBeingDeletedTitle), findsOneWidget);
       expect(find.text(notice), findsOneWidget);
       expect(
         find.textContaining(_DeletionServer.requestReference),
         findsOneWidget,
       );
       expect(find.text(_en.deleteAccountBlockerRequests), findsOneWidget);
+      expect(find.text(_en.deleteAccountBlockerRequestsStep), findsOneWidget);
+      expect(find.text(_en.deleteAccountCheckAgain), findsOneWidget);
+      expect(find.text(_en.actionContactSupport), findsOneWidget);
+      expect(find.text(_en.deleteAccountAction), findsNothing);
+      expect(find.byType(TextFormField), findsNothing);
 
       await tester.tap(find.text(_en.deleteAccountCopyReference));
       await tester.pumpAndSettle();
@@ -471,12 +580,30 @@ void main() {
       expect(find.text(_en.deleteAccountReferenceCopied), findsOneWidget);
     });
 
-    testWidgets('a deletion blocked by something that opened since the screen '
-        'read the check says the request is saved', (tester) async {
+    testWidgets('confirmed with nothing left open says deletion finishes '
+        'within an hour', (tester) async {
+      final server = _DeletionServer()
+        ..blockers = const []
+        ..deletionConfirmedAt = _DeletionServer.requestedAt
+        ..request = {
+          'reference': _DeletionServer.requestReference,
+          'requested_at': _DeletionServer.requestedAt,
+          'blockers': const <String>[],
+        };
+      await _openDeletion(tester, server);
+      expect(find.text(_en.deleteAccountBeingDeletedTitle), findsOneWidget);
+      expect(find.text(_en.deleteAccountFinishingSoon), findsOneWidget);
+      expect(find.text(_en.deleteAccountCheckAgain), findsOneWidget);
+      expect(find.text(_en.actionContactSupport), findsOneWidget);
+      expect(find.text(_en.deleteAccountAction), findsNothing);
+    });
+
+    testWidgets('a 409 when something opened in between re-reads the list '
+        'and shows the unconfirmed open state', (tester) async {
       final server = _DeletionServer();
       await _openDeletion(tester, server);
-      // Something opened after the check was read: the POST is refused with
-      // the request it kept.
+      // Something opened after the check was read: the POST sends
+      // finish_open: false and is refused with 409 (no request saved).
       server.blockers = ['open_requests'];
 
       await tester.enterText(_passwordField(), server.password);
@@ -485,27 +612,22 @@ void main() {
       await tester.tap(find.text(_en.deleteAccountConfirm));
       await _settle(tester);
 
-      expect(
-        find.text(
-          _en.deleteAccountRequestSaved(
-            '\u2066${_DeletionServer.requestReference}\u2069',
-            LocaleFormats.dayMonth(
-              const Locale('en'),
-              DateTime.parse(_DeletionServer.requestedAt).toLocal(),
-            ),
-          ),
-        ),
-        findsOneWidget,
+      expect(server.request, isNull);
+      expect(find.text(_en.deleteAccountFinishOpenTitle), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text(_en.deleteAccountBlockerRequests),
+        200,
+        scrollable: find.byType(Scrollable).first,
       );
       expect(find.text(_en.deleteAccountBlockerRequests), findsOneWidget);
-      expect(find.text(_en.deleteAccountAction), findsNothing);
+      expect(find.text(_en.deleteAccountAction), findsOneWidget);
+      expect(find.text(_en.deleteAccountCopyReference), findsNothing);
     });
 
-    testWidgets('the saved request fits a small phone in Arabic', (
-      tester,
-    ) async {
+    testWidgets('confirmed state fits a small phone in Arabic', (tester) async {
       final server = _DeletionServer()
         ..blockers = ['open_deliveries']
+        ..deletionConfirmedAt = _DeletionServer.requestedAt
         ..request = {
           'reference': _DeletionServer.requestReference,
           'requested_at': _DeletionServer.requestedAt,
@@ -517,6 +639,7 @@ void main() {
         locale: 'ar',
         size: const Size(320, 640),
       );
+      expect(find.text(_ar.deleteAccountBeingDeletedTitle), findsOneWidget);
       await tester.scrollUntilVisible(
         find.text(_ar.deleteAccountCopyReference),
         200,
@@ -528,6 +651,143 @@ void main() {
       );
       expect(find.text(_ar.deleteAccountCopyReference), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('something open form fits Arabic at 360px with the keyboard '
+        'open', (tester) async {
+      final server = _DeletionServer()
+        ..blockers = ['open_deliveries', 'open_problems', 'pending_payments'];
+      await _openDeletion(
+        tester,
+        server,
+        locale: 'ar',
+        size: const Size(360, 800),
+      );
+      expect(
+        Directionality.of(
+          tester.element(find.text(_ar.deleteAccountFinishOpenTitle)),
+        ),
+        TextDirection.rtl,
+      );
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      addTearDown(tester.view.resetViewInsets);
+      await _settle(tester, 5);
+
+      await tester.scrollUntilVisible(
+        _passwordField(),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(_passwordField(), findsOneWidget);
+      expect(find.text(_ar.deleteAccountAction), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('something open state fits a small phone without overflow', (
+      tester,
+    ) async {
+      final server = _DeletionServer()
+        ..blockers = ['open_deliveries', 'open_requests', 'pending_payments'];
+      await _openDeletion(tester, server, size: const Size(320, 640));
+      await tester.scrollUntilVisible(
+        _passwordField(),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text(_en.deleteAccountAction), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Home and Profile show the deletion notice when limited and '
+        'open the delete screen', (tester) async {
+      final server = _DeletionServer()
+        ..deletionConfirmedAt = _DeletionServer.requestedAt
+        ..blockers = ['open_deliveries']
+        ..request = {
+          'reference': _DeletionServer.requestReference,
+          'requested_at': _DeletionServer.requestedAt,
+          'blockers': ['open_deliveries'],
+        };
+      final container = await _openHome(tester, server);
+      expect(find.byType(HomeScreen), findsOneWidget);
+      expect(find.text(_en.deleteAccountBeingDeletedTitle), findsOneWidget);
+      expect(find.text(_en.deleteAccountHomeNoticeBody), findsOneWidget);
+
+      await tester.tap(find.text(_en.deleteAccountViewDetails));
+      await _settle(tester);
+      expect(find.byType(DeleteAccountScreen), findsOneWidget);
+
+      container.read(routerProvider).goNamed(Routes.profile);
+      await _settle(tester);
+      expect(find.byType(ProfileScreen), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text(_en.deleteAccountBeingDeletedTitle),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text(_en.profileDeleteAccount), findsNothing);
+      await tester.tap(find.text(_en.deleteAccountBeingDeletedTitle));
+      await _settle(tester);
+      expect(find.byType(DeleteAccountScreen), findsOneWidget);
+    });
+
+    testWidgets('403 account_deletion_restricted maps to one sentence and '
+        'refreshes the account when it does not know yet', (tester) async {
+      final server = _DeletionServer();
+      final container = await _openHome(tester, server);
+      final meReadsBefore = server.meReads;
+
+      // Capture the mapped failure copy through describeFailure.
+      final copy = describeFailure(
+        tester.element(find.byType(HomeScreen)),
+        ApiException(
+          kind: ApiFailureKind.forbidden,
+          code: ApiErrorCode.accountDeletionRestricted,
+          statusCode: 403,
+        ),
+      );
+      expect(copy.body, _en.deleteAccountRestrictedBody);
+      expect(copy.canRetry, isFalse);
+
+      server.backend.on(
+        'POST',
+        '/api/gated-delete-test',
+        const FakeResponse(403, {
+          'code': 'account_deletion_restricted',
+          'detail': 'Restricted.',
+        }),
+      );
+      server.deletionConfirmedAt = _DeletionServer.requestedAt;
+
+      Object? caught;
+      unawaited(
+        container
+            .read(apiClientProvider)
+            .postVoid('/api/gated-delete-test')
+            .then<void>((_) {}, onError: (Object error) => caught = error),
+      );
+      await _settle(tester);
+      expect(
+        caught,
+        isA<ApiException>().having(
+          (e) => e.code,
+          'code',
+          ApiErrorCode.accountDeletionRestricted,
+        ),
+      );
+      expect(server.meReads, meReadsBefore + 1);
+      expect(container.read(accountProvider)?.deletionConfirmedAt, isNotNull);
+
+      // Already known on the account: no extra /api/me refresh.
+      final meReadsAfterKnown = server.meReads;
+      unawaited(
+        container
+            .read(apiClientProvider)
+            .postVoid('/api/gated-delete-test')
+            .then<void>((_) {}, onError: (_) {}),
+      );
+      await _settle(tester);
+      expect(server.meReads, meReadsAfterKnown);
     });
 
     // S-4: the member's screens end with the account; the next tree opens on
@@ -808,13 +1068,15 @@ class _DeletionServer {
   _DeletionServer() {
     backend
       ..emptyDiscovery()
-      ..handle(
-        'GET',
-        '/api/me',
-        (_) => deleted
+      ..handle('GET', '/api/me', (_) {
+        meReads++;
+        return deleted
             ? const FakeResponse(401, {'code': 'not_authenticated'})
-            : FakeResponse(200, meFixture()),
-      )
+            : FakeResponse(
+                200,
+                meFixture(deletionConfirmedAt: deletionConfirmedAt),
+              );
+      })
       ..handle(
         'GET',
         path,
@@ -826,16 +1088,29 @@ class _DeletionServer {
           'request': request,
         }),
       )
-      ..handle('POST', path, (request) {
-        if (passwordRequired && request.body['password'] != password) {
+      ..handle('POST', path, (req) {
+        if (passwordRequired && req.body['password'] != password) {
           return const FakeResponse(400, {'code': 'password_incorrect'});
         }
         if (blockers.isNotEmpty) {
-          return FakeResponse(409, {
-            'code': 'account_deletion_blocked',
-            'blockers': blockers,
-            'request_reference': requestReference,
+          if (req.body['finish_open'] != true) {
+            return FakeResponse(409, {
+              'code': 'account_deletion_blocked',
+              'blockers': blockers,
+            });
+          }
+          deletionConfirmedAt = requestedAt;
+          request = {
+            'reference': requestReference,
             'requested_at': requestedAt,
+            'blockers': blockers,
+          };
+          return FakeResponse(202, {
+            'blockers': blockers,
+            'password_required': passwordRequired,
+            'apple_authorization_required': appleRequired,
+            'google_authorization_required': googleRequired,
+            'request': request,
           });
         }
         deleted = true;
@@ -857,6 +1132,8 @@ class _DeletionServer {
   bool appleRequired = false;
   bool googleRequired = false;
   bool deleted = false;
+  String? deletionConfirmedAt;
+  int meReads = 0;
   final String password = 'correct horse battery';
 
   static FakeResponse _memberRead(RecordedRequest r) {
@@ -907,7 +1184,7 @@ Finder _passwordField() => find.descendant(
   matching: find.byType(TextFormField),
 );
 
-Future<ProviderContainer> _openDeletion(
+Future<ProviderContainer> _openHome(
   WidgetTester tester,
   _DeletionServer server, {
   SocialSignIn? social,
@@ -918,8 +1195,6 @@ Future<ProviderContainer> _openDeletion(
   tester.view.physicalSize = size;
   addTearDown(tester.view.reset);
   final tokens = _Store(locale: locale);
-  // As main() does: the stored language and appearance are read before the
-  // first frame.
   final settings = DeviceSettings();
   await loadDeviceSettings(settings, tokens);
   final signIn = social ?? FakeSocialSignIn();
@@ -940,12 +1215,29 @@ Future<ProviderContainer> _openDeletion(
     ),
   );
   await _settle(tester);
-  container.read(routerProvider).goNamed(Routes.profileDeleteAccount);
-  await _settle(tester);
-  expect(find.byType(DeleteAccountScreen), findsOneWidget);
   addTearDown(() async {
     await tester.pumpWidget(const SizedBox.shrink());
     await _settle(tester, 5);
   });
+  return container;
+}
+
+Future<ProviderContainer> _openDeletion(
+  WidgetTester tester,
+  _DeletionServer server, {
+  SocialSignIn? social,
+  String? locale,
+  Size size = const Size(412, 915),
+}) async {
+  final container = await _openHome(
+    tester,
+    server,
+    social: social,
+    locale: locale,
+    size: size,
+  );
+  container.read(routerProvider).goNamed(Routes.profileDeleteAccount);
+  await _settle(tester);
+  expect(find.byType(DeleteAccountScreen), findsOneWidget);
   return container;
 }
