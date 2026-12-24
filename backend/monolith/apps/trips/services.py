@@ -9,6 +9,7 @@ from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
+from rest_framework.exceptions import APIException
 
 from apps.accounts.terms import has_accepted
 from apps.core import channels, redis_bus
@@ -233,9 +234,10 @@ def _lock_publishable(journey: Journey, *, actor, at) -> Journey:
             "journey_not_owned",
             "Only the journey owner can publish it.",
         )
-    from apps.accounts.deletion import hold_active_member
+    from apps.accounts.deletion import refuse_leaving
 
-    if not hold_active_member(actor.pk):
+    member = refuse_leaving(actor.pk)
+    if member is None or not member.is_active:
         raise JourneyDomainError("account_inactive", "This account is no longer active.")
     if locked.status not in {
         Journey.Status.DRAFT,
@@ -850,6 +852,9 @@ def settle_after_approval(journey: Journey) -> str:
         locked = _lock_publishable(journey, actor=journey.traveler, at=at)
     except JourneyDomainError as exc:
         return _what_is_missing(journey, exc.code)
+    except APIException:
+        # The member is deleting their account: nothing of theirs goes live.
+        return ""
     # Staff can pause a trip before it is live; posting it would show nobody.
     if locked.paused_at is not None:
         return TRIP_BLOCKED

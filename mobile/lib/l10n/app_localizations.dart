@@ -441,6 +441,18 @@ abstract class L {
   /// **'This isn\'t your fault. Try again in a moment.'**
   String get stateServerErrorBody;
 
+  /// No description provided for @stateMaintenanceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wassla is being updated'**
+  String get stateMaintenanceTitle;
+
+  /// No description provided for @stateMaintenanceBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It will be back in a few minutes. Nothing was lost: try again shortly.'**
+  String get stateMaintenanceBody;
+
   /// No description provided for @stateNotFoundTitle.
   ///
   /// In en, this message translates to:
@@ -11027,26 +11039,56 @@ abstract class L {
   /// No description provided for @deleteAccountKeptBody.
   ///
   /// In en, this message translates to:
-  /// **'The records other people and the law rely on stay, without your contact details: past deliveries, payments, payouts, ID check decisions, reviews, disputes and chat messages.'**
+  /// **'The records other people and the law rely on stay, without your contact details: past deliveries, payments, payouts, ID check decisions, reviews, disputes and chat messages. If you ever paid or were paid, your name stays locked with those payment records for ten years.'**
   String get deleteAccountKeptBody;
 
-  /// No description provided for @deleteAccountBlockedTitle.
+  /// No description provided for @deleteAccountBeingDeletedTitle.
   ///
   /// In en, this message translates to:
-  /// **'Finish these first'**
-  String get deleteAccountBlockedTitle;
+  /// **'Your account is being deleted'**
+  String get deleteAccountBeingDeletedTitle;
 
-  /// No description provided for @deleteAccountBlockedBody.
+  /// No description provided for @deleteAccountHomeNoticeBody.
   ///
   /// In en, this message translates to:
-  /// **'Your account can be deleted once nothing is still open.'**
-  String get deleteAccountBlockedBody;
+  /// **'Your profile is hidden and you can’t start anything new. Your account deletes itself once everything open finishes.'**
+  String get deleteAccountHomeNoticeBody;
 
-  /// No description provided for @deleteAccountRequestSaved.
+  /// No description provided for @deleteAccountViewDetails.
   ///
   /// In en, this message translates to:
-  /// **'Your deletion request is saved (reference {reference}, {date}). Finish or cancel what is listed below, then come back here to delete your account. Our team can see your request.'**
-  String deleteAccountRequestSaved(String reference, String date);
+  /// **'See status'**
+  String get deleteAccountViewDetails;
+
+  /// No description provided for @deleteAccountRestrictedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account is being deleted, so you can’t start anything new.'**
+  String get deleteAccountRestrictedBody;
+
+  /// No description provided for @deleteAccountFinishOpenTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What happens when you confirm'**
+  String get deleteAccountFinishOpenTitle;
+
+  /// No description provided for @deleteAccountFinishOpenBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your profile disappears and nothing new can be started. Parcels nobody has accepted are cancelled, and paid ones are refunded in full. Trips without a delivery are cancelled. Deliveries under way must be finished. Then your account deletes itself.'**
+  String get deleteAccountFinishOpenBody;
+
+  /// No description provided for @deleteAccountConfirmedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Started on {date}.\nReference: {reference}'**
+  String deleteAccountConfirmedNotice(String reference, String date);
+
+  /// No description provided for @deleteAccountFinishingSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything is finished. Your account will be deleted within an hour.'**
+  String get deleteAccountFinishingSoon;
 
   /// No description provided for @deleteAccountCopyReference.
   ///
@@ -11066,11 +11108,35 @@ abstract class L {
   /// **'A delivery that hasn’t finished'**
   String get deleteAccountBlockerDeliveries;
 
+  /// No description provided for @deleteAccountBlockerDeliveriesStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish or cancel it from My parcels or My trips.'**
+  String get deleteAccountBlockerDeliveriesStep;
+
   /// No description provided for @deleteAccountBlockerDisputes.
   ///
   /// In en, this message translates to:
   /// **'A dispute that is still open'**
   String get deleteAccountBlockerDisputes;
+
+  /// No description provided for @deleteAccountBlockerDisputesStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for our team to close it.'**
+  String get deleteAccountBlockerDisputesStep;
+
+  /// No description provided for @deleteAccountBlockerProblems.
+  ///
+  /// In en, this message translates to:
+  /// **'A report our team is reviewing'**
+  String get deleteAccountBlockerProblems;
+
+  /// No description provided for @deleteAccountBlockerProblemsStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for our team to finish reviewing it.'**
+  String get deleteAccountBlockerProblemsStep;
 
   /// No description provided for @deleteAccountBlockerPayouts.
   ///
@@ -11078,29 +11144,71 @@ abstract class L {
   /// **'A payout that hasn’t reached you yet'**
   String get deleteAccountBlockerPayouts;
 
+  /// No description provided for @deleteAccountBlockerPayoutsStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for it to reach your account.'**
+  String get deleteAccountBlockerPayoutsStep;
+
   /// No description provided for @deleteAccountBlockerRefunds.
   ///
   /// In en, this message translates to:
   /// **'A refund that hasn’t reached you yet'**
   String get deleteAccountBlockerRefunds;
 
+  /// No description provided for @deleteAccountBlockerRefundsStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for it to go through.'**
+  String get deleteAccountBlockerRefundsStep;
+
+  /// No description provided for @deleteAccountBlockerPayments.
+  ///
+  /// In en, this message translates to:
+  /// **'A payment still being processed or disputed'**
+  String get deleteAccountBlockerPayments;
+
+  /// No description provided for @deleteAccountBlockerPaymentsStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the payment provider to settle it.'**
+  String get deleteAccountBlockerPaymentsStep;
+
   /// No description provided for @deleteAccountBlockerRequests.
   ///
   /// In en, this message translates to:
-  /// **'A parcel request that is still open. Cancel it from My parcels.'**
+  /// **'A parcel request that is still open'**
   String get deleteAccountBlockerRequests;
+
+  /// No description provided for @deleteAccountBlockerRequestsStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel it from My parcels.'**
+  String get deleteAccountBlockerRequestsStep;
 
   /// No description provided for @deleteAccountBlockerJourneys.
   ///
   /// In en, this message translates to:
-  /// **'A trip that is published or under way. Cancel or finish it from My trips.'**
+  /// **'A trip that is published or under way'**
   String get deleteAccountBlockerJourneys;
+
+  /// No description provided for @deleteAccountBlockerJourneysStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel or finish it from My trips.'**
+  String get deleteAccountBlockerJourneysStep;
 
   /// No description provided for @deleteAccountBlockerPreservation.
   ///
   /// In en, this message translates to:
-  /// **'We must keep your records for now. Contact support for help.'**
+  /// **'We must keep your records for now'**
   String get deleteAccountBlockerPreservation;
+
+  /// No description provided for @deleteAccountBlockerPreservationStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact support if you have questions.'**
+  String get deleteAccountBlockerPreservationStep;
 
   /// No description provided for @deleteAccountBlockerOther.
   ///
@@ -11108,11 +11216,11 @@ abstract class L {
   /// **'Something still open on your account'**
   String get deleteAccountBlockerOther;
 
-  /// No description provided for @deleteAccountOpenDeliveries.
+  /// No description provided for @deleteAccountBlockerOtherStep.
   ///
   /// In en, this message translates to:
-  /// **'Open My parcels'**
-  String get deleteAccountOpenDeliveries;
+  /// **'Contact support if you need help.'**
+  String get deleteAccountBlockerOtherStep;
 
   /// No description provided for @deleteAccountCheckAgain.
   ///
@@ -11185,6 +11293,12 @@ abstract class L {
   /// In en, this message translates to:
   /// **'This can’t be undone. You will be signed out on every device.'**
   String get deleteAccountConfirmBody;
+
+  /// No description provided for @deleteAccountConfirmOpenBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This can’t be undone. Your access is limited now, and your account will be deleted when everything open finishes.'**
+  String get deleteAccountConfirmOpenBody;
 
   /// No description provided for @deleteAccountConfirm.
   ///

@@ -534,11 +534,11 @@ def review_kyc_submission(*, actor, submission_id: int, decision: str, reason: s
         Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now())
     ).exists()
     User.objects.filter(pk=submission.user_id).update(is_kyc_verified=verified)
-    # A trip left to its traveler, or that has already gone, has no news here.
+    # A trip left to its traveler, already gone, or of a leaving member has no news here.
     trips = {
         journey.pk: settle_after_approval(journey) for journey in waiting if journey.auto_publish
     }
-    trips = {pk: became for pk, became in trips.items() if became != TRIP_DEPARTED}
+    trips = {pk: became for pk, became in trips.items() if became not in ("", TRIP_DEPARTED)}
     live = [pk for pk, became in trips.items() if became == TRIP_LIVE]
     record_admin_action(
         actor=actor,

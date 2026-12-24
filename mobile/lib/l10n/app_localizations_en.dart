@@ -191,6 +191,13 @@ class LEn extends L {
       'This isn\'t your fault. Try again in a moment.';
 
   @override
+  String get stateMaintenanceTitle => 'Wassla is being updated';
+
+  @override
+  String get stateMaintenanceBody =>
+      'It will be back in a few minutes. Nothing was lost: try again shortly.';
+
+  @override
   String get stateNotFoundTitle => 'Not found';
 
   @override
@@ -6409,19 +6416,37 @@ class LEn extends L {
 
   @override
   String get deleteAccountKeptBody =>
-      'The records other people and the law rely on stay, without your contact details: past deliveries, payments, payouts, ID check decisions, reviews, disputes and chat messages.';
+      'The records other people and the law rely on stay, without your contact details: past deliveries, payments, payouts, ID check decisions, reviews, disputes and chat messages. If you ever paid or were paid, your name stays locked with those payment records for ten years.';
 
   @override
-  String get deleteAccountBlockedTitle => 'Finish these first';
+  String get deleteAccountBeingDeletedTitle => 'Your account is being deleted';
 
   @override
-  String get deleteAccountBlockedBody =>
-      'Your account can be deleted once nothing is still open.';
+  String get deleteAccountHomeNoticeBody =>
+      'Your profile is hidden and you can’t start anything new. Your account deletes itself once everything open finishes.';
 
   @override
-  String deleteAccountRequestSaved(String reference, String date) {
-    return 'Your deletion request is saved (reference $reference, $date). Finish or cancel what is listed below, then come back here to delete your account. Our team can see your request.';
+  String get deleteAccountViewDetails => 'See status';
+
+  @override
+  String get deleteAccountRestrictedBody =>
+      'Your account is being deleted, so you can’t start anything new.';
+
+  @override
+  String get deleteAccountFinishOpenTitle => 'What happens when you confirm';
+
+  @override
+  String get deleteAccountFinishOpenBody =>
+      'Your profile disappears and nothing new can be started. Parcels nobody has accepted are cancelled, and paid ones are refunded in full. Trips without a delivery are cancelled. Deliveries under way must be finished. Then your account deletes itself.';
+
+  @override
+  String deleteAccountConfirmedNotice(String reference, String date) {
+    return 'Started on $date.\nReference: $reference';
   }
+
+  @override
+  String get deleteAccountFinishingSoon =>
+      'Everything is finished. Your account will be deleted within an hour.';
 
   @override
   String get deleteAccountCopyReference => 'Copy reference';
@@ -6434,34 +6459,76 @@ class LEn extends L {
       'A delivery that hasn’t finished';
 
   @override
+  String get deleteAccountBlockerDeliveriesStep =>
+      'Finish or cancel it from My parcels or My trips.';
+
+  @override
   String get deleteAccountBlockerDisputes => 'A dispute that is still open';
+
+  @override
+  String get deleteAccountBlockerDisputesStep =>
+      'Waiting for our team to close it.';
+
+  @override
+  String get deleteAccountBlockerProblems => 'A report our team is reviewing';
+
+  @override
+  String get deleteAccountBlockerProblemsStep =>
+      'Waiting for our team to finish reviewing it.';
 
   @override
   String get deleteAccountBlockerPayouts =>
       'A payout that hasn’t reached you yet';
 
   @override
+  String get deleteAccountBlockerPayoutsStep =>
+      'Waiting for it to reach your account.';
+
+  @override
   String get deleteAccountBlockerRefunds =>
       'A refund that hasn’t reached you yet';
 
   @override
+  String get deleteAccountBlockerRefundsStep => 'Waiting for it to go through.';
+
+  @override
+  String get deleteAccountBlockerPayments =>
+      'A payment still being processed or disputed';
+
+  @override
+  String get deleteAccountBlockerPaymentsStep =>
+      'Waiting for the payment provider to settle it.';
+
+  @override
   String get deleteAccountBlockerRequests =>
-      'A parcel request that is still open. Cancel it from My parcels.';
+      'A parcel request that is still open';
+
+  @override
+  String get deleteAccountBlockerRequestsStep => 'Cancel it from My parcels.';
 
   @override
   String get deleteAccountBlockerJourneys =>
-      'A trip that is published or under way. Cancel or finish it from My trips.';
+      'A trip that is published or under way';
+
+  @override
+  String get deleteAccountBlockerJourneysStep =>
+      'Cancel or finish it from My trips.';
 
   @override
   String get deleteAccountBlockerPreservation =>
-      'We must keep your records for now. Contact support for help.';
+      'We must keep your records for now';
+
+  @override
+  String get deleteAccountBlockerPreservationStep =>
+      'Contact support if you have questions.';
 
   @override
   String get deleteAccountBlockerOther =>
       'Something still open on your account';
 
   @override
-  String get deleteAccountOpenDeliveries => 'Open My parcels';
+  String get deleteAccountBlockerOtherStep =>
+      'Contact support if you need help.';
 
   @override
   String get deleteAccountCheckAgain => 'Check again';
@@ -6502,6 +6569,10 @@ class LEn extends L {
   @override
   String get deleteAccountConfirmBody =>
       'This can’t be undone. You will be signed out on every device.';
+
+  @override
+  String get deleteAccountConfirmOpenBody =>
+      'This can’t be undone. Your access is limited now, and your account will be deleted when everything open finishes.';
 
   @override
   String get deleteAccountConfirm => 'Delete';

@@ -212,6 +212,16 @@ class TicketApprovalTests(AutoPublishWorld, TestCase):
 
         self.assert_state(journey, Journey.Status.DRAFT)
 
+    def test_a_member_who_is_leaving_gets_no_trip_posted(self):
+        journey = self.trip()
+        User.objects.filter(pk=self.owner.pk).update(deletion_confirmed_at=timezone.now())
+
+        proof = self.approve_ticket(journey.legs.get())
+
+        self.assertEqual(proof.status, JourneyLegProof.Status.APPROVED)
+        self.assertNotIn("trip", self.told(TICKET)[-1])
+        self.assert_state(journey, Journey.Status.DRAFT)
+
     def test_a_traveler_who_has_not_accepted_the_terms_publishes_it_themselves(self):
         journey = self.trip()
         User.objects.filter(pk=self.owner.pk).update(terms_version="2025-01-01")
@@ -321,6 +331,16 @@ class IdentityApprovalTests(AutoPublishWorld, TestCase):
         [payload] = self.told(KYC)
         self.assertNotIn("trip", payload)
         self.assertEqual(self.says(KYC, payload).title, "Your ID is verified")
+
+    def test_a_member_who_is_leaving_gets_no_trip_posted(self):
+        journey = self.trip((DRIVE, self.algiers, self.setif))
+        User.objects.filter(pk=self.owner.pk).update(deletion_confirmed_at=timezone.now())
+
+        self.decide_id(self.submit_id())
+
+        self.assert_state(journey, Journey.Status.DRAFT)
+        [payload] = self.told(KYC)
+        self.assertNotIn("trip", payload)
 
     def test_a_refused_identity_posts_nothing(self):
         journey = self.trip((DRIVE, self.algiers, self.setif))

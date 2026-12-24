@@ -55,6 +55,7 @@ BRANCHES = (
     {"status": "succeeded"},
     {"status": "failed"},
     {"event": "password_reset_completed"},
+    {"event": "account_deleted", "reference": "DEL-TEST1234"},
     {"summary": True},
     {
         "immediate": True,

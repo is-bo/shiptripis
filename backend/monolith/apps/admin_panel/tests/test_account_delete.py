@@ -15,6 +15,7 @@ from django.test import Client, TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 from rest_framework.test import APIClient
 
+from apps.accounts.deletion import sweep_leaving_accounts
 from apps.accounts.models import AccountDeletionRequest, OAuthIdentity, User
 from apps.admin_helper.tests.test_l15_keys import PAGES
 from apps.admin_helper.tests.world import build_world, make_staff
@@ -60,7 +61,7 @@ class StaffDeletesAccountTests(TestCase):
         staff_login(self.client, self.owner)
 
     def post(self, **changes):
-        data = {"intent": "delete", "email": "leaving@EXAMPLE.com", "reason": REASON, **changes}
+        data = {"email": "leaving@EXAMPLE.com", "reason": REASON, **changes}
         return self.client.post(self.url, data, follow=True)
 
     def deleted(self):
@@ -82,45 +83,59 @@ class StaffDeletesAccountTests(TestCase):
         assert not User.objects.filter(email__iexact="leaving@example.com").exists()
         refused = APIClient().get(reverse("me"), HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")
         assert refused.status_code == 401
-        entry = AdminAuditLog.objects.get(action="account.deleted")
+        entry = AdminAuditLog.objects.get(action="account.deletion_requested")
         assert (entry.actor, entry.target_id, entry.reason) == (self.owner, str(self.member.pk), REASON)
-        assert entry.before == {"deleted": False} and entry.after == {"deleted": True, "blockers": []}
+        req = AccountDeletionRequest.objects.get(user=self.member)
+        assert req.status == AccountDeletionRequest.Status.COMPLETED
+        assert entry.reference == req.reference
+        assert entry.before == {"deletion_confirmed_at": None}
+        assert entry.after["blockers"] == []
+        assert entry.after["deletion_confirmed_at"] == self.member.deletion_confirmed_at.isoformat()
         kept = f"{entry.before}{entry.after}{entry.metadata}{entry.reference}{entry.reason}".casefold()
         assert "leaving@" not in kept and "nadia" not in kept
         # The address is free again, and the page no longer offers the button.
         make_member("leaving@example.com")
         assert self.url not in self.client.get(self.page).content.decode()
         assert "already deleted" in self.post().content.decode()
-        assert AdminAuditLog.objects.filter(action="account.deleted").count() == 1
+        assert AdminAuditLog.objects.filter(action="account.deletion_requested").count() == 1
 
     def test_the_address_and_the_reason_are_required(self):
-        for change in ({"email": "someone.else@example.com"}, {"email": ""}, {"reason": " "}, {"intent": ""}):
+        asked = self.client.get(self.url)
+        assert "intent" not in asked.context["ask"]["form"].fields
+        for change in ({"email": "someone.else@example.com"}, {"email": ""}, {"reason": " "}):
             response = self.post(**change)
             assert response.context["ask"]["form"].errors, change
             assert not self.deleted(), change
         assert not AdminAuditLog.objects.filter(action__startswith="account.").exists()
 
-    def test_something_open_keeps_the_request_until_it_is_finished(self):
+    def test_something_open_limits_the_account_until_the_sweep_finishes(self):
         parcel = open_parcel(self.member)
         asked = self.client.get(self.url)
-        assert asked.context["ask"]["submit"] == "Record the request"
-        assert "Still open: an open parcel." in asked.content.decode()
+        assert asked.context["ask"]["submit"] == "Delete account"
+        asked_body = asked.content.decode()
+        assert "Still open: an open parcel." in asked_body
+        assert "limited at once" in asked_body
+        assert "deletes itself when the rest is finished" in asked_body
+        assert "gets an email when deletion is done" in asked_body
 
-        assert "not deleted yet" in self.post(intent="record").content.decode()
+        posted = self.post().content.decode()
+        assert "being deleted and is limited at once" in posted
+        assert "deletes itself within an hour of the last one finishing" in posted
 
+        self.member.refresh_from_db()
+        assert self.member.deletion_confirmed_at is not None
         request = AccountDeletionRequest.objects.get(user=self.member)
         assert request.status == "open" and request.blockers == ["open_requests"] and not self.deleted()
         entry = AdminAuditLog.objects.get(action="account.deletion_requested")
         assert entry.reference == request.reference
-        assert entry.after == {"deleted": False, "blockers": ["open_requests"]}
-        # Pressing delete from a page opened earlier is refused the same way.
-        assert "not deleted yet" in self.post().content.decode() and not self.deleted()
+        assert entry.before == {"deletion_confirmed_at": None}
+        assert entry.after["blockers"] == ["open_requests"]
+        # Already being deleted: a second staff attempt is refused.
+        assert "already being deleted" in self.post().content.decode() and not self.deleted()
+        assert AdminAuditLog.objects.filter(action="account.deletion_requested").count() == 1
 
         ParcelRequest.objects.filter(pk=parcel.pk).update(status=ParcelRequest.Status.CANCELLED)
-        # A page that only offered to record never deletes.
-        assert "Nothing blocks it now" in self.post(intent="record").content.decode()
-        assert not self.deleted()
-        self.post()
+        assert sweep_leaving_accounts() == 1
         request.refresh_from_db()
         assert self.deleted() and request.status == "completed"
         assert AccountDeletionRequest.objects.filter(user=self.member).count() == 1
@@ -131,17 +146,29 @@ class StaffDeletesAccountTests(TestCase):
 
     def test_an_apple_member_is_deleted_and_staff_are_told_what_to_say(self):
         OAuthIdentity.objects.create(user=self.member, provider="apple", subject="apple-subject")
-        with patch("apps.accounts.apple_revoke.revoke_with_authorization_code") as revoke:
+        with (
+            patch("apps.accounts.apple_revoke.exchange_authorization_code") as exchange,
+            patch("apps.accounts.apple_revoke.revoke_token") as revoke,
+        ):
             shown = self.post().content.decode()
+        exchange.assert_not_called()
         revoke.assert_not_called()
         assert "ask them to remove Wassla in their Apple Account settings" in shown
         assert self.deleted() and not OAuthIdentity.objects.exists()
 
-    def test_staff_banned_and_own_case_accounts_are_refused(self):
+    def test_staff_and_already_leaving_accounts_are_refused(self):
         colleague = make_staff("delete-colleague@example.test", AdminRole.OPS)
-        banned = make_member("banned@example.com", is_banned=True, is_active=False)
-        for person, code in ((colleague, "account_delete_staff"), (self.owner, "account_delete_staff"),
-                             (banned, "account_delete_banned")):
+        leaving = make_member("already-leaving@example.com")
+        open_parcel(leaving)
+        staff_actions.delete_account(
+            actor=self.owner, user_id=leaving.pk, email=leaving.email, reason=REASON
+        )
+        leaving.refresh_from_db()
+        for person, code in (
+            (colleague, "account_delete_staff"),
+            (self.owner, "account_delete_staff"),
+            (leaving, "account_already_leaving"),
+        ):
             with self.assertRaises(staff_actions.StaffActionError) as refused:
                 staff_actions.delete_account(
                     actor=self.owner, user_id=person.pk, email=person.email, reason=REASON
@@ -157,7 +184,7 @@ class StaffDeletesAccountTests(TestCase):
             staff = make_staff(f"delete-{role}@example.test", role)
             client = Client()
             staff_login(client, staff)
-            data = {"intent": "delete", "email": self.member.email, "reason": REASON}
+            data = {"email": self.member.email, "reason": REASON}
             assert client.post(self.url, data).status_code == 403, role
             page = client.get(self.page)
             assert page.status_code == 403 or self.url not in page.content.decode(), role
@@ -227,5 +254,8 @@ class ConcurrentDeleteTests(TransactionTestCase):
             thread.start()
         for thread in threads:
             thread.join(30)
-        assert sorted(answers, key=str) == [None, "account_deleted"]
-        assert AdminAuditLog.objects.filter(action="account.deleted").count() == 1
+        assert None in answers
+        other = [a for a in answers if a is not None]
+        assert len(other) == 1 and other[0] in {"account_deleted", "account_already_leaving"}
+        assert User.objects.get(pk=member.pk).deleted_at is not None
+        assert AdminAuditLog.objects.filter(action="account.deletion_requested").count() == 1

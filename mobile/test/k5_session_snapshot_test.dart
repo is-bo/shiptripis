@@ -40,6 +40,7 @@ const _presentationKeys = {
   'kyc_status',
   'kyc_rejection_reason',
   'date_joined',
+  'deletion_confirmed_at',
 };
 
 final _cachedMe = {...meFixture(), 'full_name': 'Cached Name'};

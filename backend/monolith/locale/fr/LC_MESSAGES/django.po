@@ -736,3 +736,15 @@ msgstr "Aucune livraison"
 
 msgid "Page doesn't open? Turn on Tailscale, then tap again. No names or messages in this email, on purpose."
 msgstr "La page ne s'ouvre pas ? Activez Tailscale, puis appuyez de nouveau. Aucun nom ni message dans cet e-mail, volontairement."
+
+msgid "Your Wassla account is deleted"
+msgstr "Votre compte Wassla a été supprimé"
+
+msgid "Your Wassla account is deleted."
+msgstr "Votre compte Wassla a été supprimé."
+
+msgid "Your Wassla account is deleted. If you did not ask for this, contact support."
+msgstr "Votre compte Wassla a été supprimé. Si vous n'êtes pas à l'origine de cette demande, contactez l'assistance."
+
+msgid "Reference"
+msgstr "Référence"

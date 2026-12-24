@@ -205,20 +205,27 @@ class AuthRepository {
   Future<AccountDeletionCheck> deletionCheck() async =>
       AccountDeletionCheck.fromJson(await _api.getObject('/api/me/deletion'));
 
-  /// Deletes the account. The server ends every session; the caller then
-  /// ends this phone's sign-in (`EndReason.deleted`).
-  Future<void> deleteAccount({
+  /// Deletes the account, or confirms deletion while open items finish.
+  ///
+  /// Returns null on 204 (deleted now, so the caller ends this phone's
+  /// sign-in with `EndReason.deleted`), or the updated check on 202.
+  Future<AccountDeletionCheck?> deleteAccount({
     String? password,
     String? appleAuthorizationCode,
     String? googleIdToken,
-  }) => _api.postVoid(
-    '/api/me/deletion',
-    body: {
-      'password': ?password,
-      'apple_authorization_code': ?appleAuthorizationCode,
-      'google_id_token': ?googleIdToken,
-    },
-  );
+    bool finishOpen = false,
+  }) async {
+    final body = await _api.postOptionalObject(
+      '/api/me/deletion',
+      body: {
+        'password': ?password,
+        'apple_authorization_code': ?appleAuthorizationCode,
+        'google_id_token': ?googleIdToken,
+        if (finishOpen) 'finish_open': true,
+      },
+    );
+    return body == null ? null : AccountDeletionCheck.fromJson(body);
+  }
 
   /// The server answers 202 for every address, known or not, so the UI must
   /// show the same message either way. Revealing which emails have accounts

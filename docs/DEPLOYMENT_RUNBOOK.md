@@ -93,7 +93,7 @@ the container never imports it. Read the sequence rather than repeating it:
 
 ## 5. Deploy sequence
 
-`vps deploy` quiesces the edge and application, takes an encrypted backup, runs production checks, serial migrations and the catalogue import (§4b), then starts the application. The container refuses to start with unapplied migrations; on start the launcher runs `collectstatic`, then Django web, Django gRPC, reservation releaser, durable finance worker, Go services, and Caddy. This is a short maintenance window, not zero downtime. Image rollback does not reverse migrations, so migrations must stay compatible with the previous release.
+`vps deploy` takes an encrypted backup, runs production checks and migrations, moves the traffic to the new release without stopping the site, then imports the catalogue (§4b). With `--maintenance` it stops the application instead, behind a page that says so; `infra/vps/README.md` says when that is needed. The container refuses to start with unapplied migrations; on start the launcher runs `collectstatic`, then Django web, Django gRPC, reservation releaser, durable finance worker, Go services, and Caddy. Image rollback does not reverse migrations, so migrations must stay compatible with the previous release.
 
 1. Announce the release window and confirm the backup/restore evidence.
 2. Ensure the new image is built from the reviewed commit and tagged with the release identifier.

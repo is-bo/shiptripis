@@ -87,12 +87,33 @@ services:
 
   app:
     <<: *app
+    networks:
+      data: {}
+      egress: {aliases: [app-live]}
     restart: unless-stopped
     depends_on:
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}
     healthcheck:
       test: [CMD, python, /opt/vps/runtime.py, health]
+      interval: 20s
+      timeout: 10s
+      retries: 6
+      start_period: 90s
+
+  # The new release's stand-in: it takes the traffic while `vps deploy` replaces
+  # `app`, then goes away. Without the finance and reservation loops and
+  # the email sender, so two releases never run them at the same time.
+  app-next:
+    <<: *app
+    networks:
+      data: {}
+      egress: {aliases: [app-next-live]}
+    profiles: [operations]
+    command: [serve, --without-jobs]
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, python, /opt/vps/runtime.py, health, --without-jobs]
       interval: 20s
       timeout: 10s
       retries: 6
@@ -119,8 +140,8 @@ services:
       WEBSOCKET_ORIGINS: ${WEBSOCKET_ORIGINS:?set HTTPS browser origins}
       # Internal upstream traffic must stay on the private bridge even when
       # the host supplies an outbound HTTP proxy (e.g. managed cloud tests).
-      NO_PROXY: app,localhost,127.0.0.1,::1
-      no_proxy: app,localhost,127.0.0.1,::1
+      NO_PROXY: app,app-live,app-next,app-next-live,localhost,127.0.0.1,::1
+      no_proxy: app,app-live,app-next,app-next-live,localhost,127.0.0.1,::1
       # Clean up before the limit below, which stops the process.
       GOMEMLIMIT: 1200MiB
     ports: ['${BIND_IP:-0.0.0.0}:80:80', '${BIND_IP:-0.0.0.0}:443:443']

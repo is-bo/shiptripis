@@ -144,7 +144,7 @@ class ShipTripUserAdmin(UserAdmin):
         # Only what the operator changed: the rest of the row may have moved
         # since the form was read (a reset, a role change in the console).
         columns = {field.name for field in obj._meta.concrete_fields}
-        columns -= {"password", "session_epoch"}
+        columns -= {"password", "session_epoch", "deletion_confirmed_at"}
         obj.save(update_fields=[name for name in form.changed_data if name in columns])
 
     @admin.display(description="Staff rights")
