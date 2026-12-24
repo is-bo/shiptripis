@@ -818,8 +818,8 @@ def test_reconciliation_keeps_every_comparison_and_a_mismatch_escalates(
 
     real = ops.build_snapshot
 
-    def broken(scope):
-        snap = real(scope)
+    def broken(scope, **options):
+        snap = real(scope, **options)
         snap["integrity"]["status"] = "mismatch"
         comparison = snap["integrity"]["comparisons"]["applied_funding"]
         comparison["difference_eur_cents"] = 1234

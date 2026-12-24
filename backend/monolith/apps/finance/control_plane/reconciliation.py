@@ -1,6 +1,6 @@
 """Independent state/record comparisons; gaps are reported, never clamped."""
 
-from django.db.models import Case, Count, F, OuterRef, Sum, Value, When, BigIntegerField
+from django.db.models import Count, F, OuterRef, Sum
 
 from apps.finance.models import LedgerEntry
 from .queries import (
@@ -8,6 +8,17 @@ from .queries import (
     exclude_manual_cancellations,
     mode_ledger,
     sum_subquery,
+)
+
+#: The figures the checks compare or warn about.
+CHECKED_METRICS = (
+    "gross_funded",
+    "pending_earnings",
+    "payouts_settled",
+    "provider_disputes",
+    "refunds_failed",
+    "refunds_finalized",
+    "traveler_outstanding",
 )
 
 
@@ -24,22 +35,18 @@ def reconcile(queries, metrics):
             "row_mismatches": row_mismatches,
         }
 
-    state = queries.payouts.annotate(
-        expected=Case(
-            When(status__in=("paid", "cancelled"), then=Value(0)),
-            default=F("amount_eur_cents"),
-            output_field=BigIntegerField(),
-        )
-    )
-    expected = MetricQuery(state, "expected").aggregate()["amount_eur_cents"]
-    payable = MetricQuery(
-        ledger.filter(account="traveler_payable"), sign=-1
-    ).aggregate()["amount_eur_cents"]
+    payouts = queries.payout_facts
+    entries = queries.ledger_facts
+
+    def booked(account):
+        return -int(sum(row["total"] for row in entries if row["account"] == account))
+
+    payable = booked("traveler_payable")
     compare(
         "traveler_state_to_ledger",
-        expected,
+        int(sum(row["expected_total"] for row in payouts)),
         payable,
-        row_mismatches=state.exclude(expected=F("payable")).count(),
+        row_mismatches=sum(row["mismatches"] for row in payouts),
     )
     compare(
         "traveler_dashboard_to_ledger",
@@ -98,13 +105,10 @@ def reconcile(queries, metrics):
     recognized = MetricQuery(
         queries.revenue().filter(recognition_at__isnull=False), sign=-1
     ).aggregate()["amount_eur_cents"]
-    allocated = MetricQuery(
-        ledger.filter(account="platform_commission"), sign=-1
-    ).aggregate()["amount_eur_cents"]
     compare(
         "platform_recognition_partition",
         recognized + metrics["pending_earnings"]["amount_eur_cents"],
-        allocated,
+        booked("platform_commission"),
     )
     # A transaction must balance in full; a provider/rail subset of its legs
     # need not. Select transaction identities first, then check every leg.
@@ -117,10 +121,8 @@ def reconcile(queries, metrics):
         .aggregate(count=Count("transaction_id"))
     )
     warnings = []
-    derived_captures = ledger.filter(
-        mode_provenance="derived_from_authoritative_payment_attempt"
-    ).count()
-    attributed = ledger.exclude(transaction__provider_mode=scope.mode).count()
+    derived_captures = sum(row["entries"] for row in entries if row["derived"])
+    attributed = sum(row["entries"] for row in entries if row["attributed"])
     if attributed > derived_captures:
         warnings.append(
             "legacy_refund_ledger_mode_attributed_from_agreeing_refund_and_capture"
@@ -129,7 +131,7 @@ def reconcile(queries, metrics):
         warnings.append("failed_refund_entitlement_requires_review")
     if metrics["provider_disputes"]["status"] == "partial":
         warnings.append("provider_dispute_canonical_amount_incomplete")
-    if queries.payouts.filter(funding_mix="unclassified").exists():
+    if any(row["funding_mix"] == "unclassified" for row in payouts):
         warnings.append("unclassified_funding_provenance")
     if queries.scope.mode == "legacy_unknown":
         warnings.append("legacy_mode_not_test_or_live")
