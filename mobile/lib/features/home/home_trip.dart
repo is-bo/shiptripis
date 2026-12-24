@@ -1,5 +1,5 @@
-/// Home's trip card: the one parcel on its way to its sender's recipient, or
-/// the trip its traveler is on, over the edge of the Earth.
+/// Home's cards: every live trip and parcel of the member, one swipe apart,
+/// each over the edge of the Earth.
 ///
 /// Where the plane stands is worked out from the times and the steps the
 /// traveler confirmed, so the words around it never say it is followed or
@@ -213,13 +213,6 @@ String? _whenLine(
       ? l.homeTripArrives(mode, who, time)
       : l.homeTripArrivesOn(mode, who, day, time);
 }
-
-/// Whether [request] is past its deadline at [now], trusting the server flag.
-bool requestDeadlinePassed(DeliveryRequest request, DateTime now) =>
-    request.serverDeadlinePassed ??
-    (request.status == RequestStatus.open &&
-        request.deadlineAt != null &&
-        request.deadlineAt!.isBefore(now));
 
 class _CardStrip extends StatelessWidget {
   const _CardStrip({
@@ -715,7 +708,7 @@ class HomeParcelTrip extends ConsumerWidget {
         title: l.parcelApprovalTitle,
         chevron: true,
       );
-    } else if (requestDeadlinePassed(r, now)) {
+    } else if (r.deadlinePassed) {
       strip = _CardStrip(
         icon: Icons.event_busy_rounded,
         color: c.attention,

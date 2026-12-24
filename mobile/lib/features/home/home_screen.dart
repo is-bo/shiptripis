@@ -271,7 +271,7 @@ class _HomeCardsSection extends ConsumerWidget {
           : null;
       final waits =
           r.status == RequestStatus.awaitingDeposit ||
-          requestDeadlinePassed(r, now) ||
+          r.deadlinePassed ||
           (waiting?.awaitsViewer(accountId) ?? false);
       slots.add((
         tier: waits ? 1 : 2,

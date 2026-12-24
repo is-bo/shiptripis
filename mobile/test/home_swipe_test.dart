@@ -86,7 +86,7 @@ Map<String, dynamic> _request({
   String to = 'Jijel',
   String toCc = 'DZ',
   DateTime? deadline,
-  bool? deadlinePassed,
+  bool deadlinePassed = false,
 }) => {
   'id': id,
   'sender_id': 42,
@@ -100,7 +100,7 @@ Map<String, dynamic> _request({
   'pickup_place': _place(id * 10 + 1, from, fromCc, 'America/Toronto'),
   'delivery_place': _place(id * 10 + 2, to, toCc, 'Africa/Algiers'),
   'deadline_at': (deadline ?? DateTime.utc(2026, 12, 28, 12)).toIso8601String(),
-  'deadline_passed': ?deadlinePassed,
+  'deadline_passed': deadlinePassed,
 };
 
 Map<String, dynamic> _deal({
@@ -682,6 +682,29 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('home-request-1')));
       await tester.pumpAndSettle();
       expect(find.text('at request-payment {id: 1} {}'), findsOneWidget);
+    });
+
+    testWidgets('a parcel nobody took in time says so and opens its page', (
+      tester,
+    ) async {
+      final backend = discoveryBackend()
+        ..on(
+          'GET',
+          '/api/parcels',
+          FakeResponse(200, [_request(id: 3, deadlinePassed: true)]),
+        )
+        ..matchCounts(requests: {3: 0});
+      await _pumpHome(tester, backend);
+
+      final card = find.byKey(const ValueKey('home-request-3'));
+      expect(
+        find.descendant(of: card, matching: find.text('Deadline passed')),
+        findsOneWidget,
+      );
+      expect(find.text('No traveler yet'), findsNothing);
+      await tester.tap(card);
+      await tester.pumpAndSettle();
+      expect(find.text('at request-detail {id: 3} {}'), findsOneWidget);
     });
 
     testWidgets('open parcel: nobody fits -> Look; travelers fit -> See', (
