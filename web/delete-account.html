@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Delete your Wassla account — Wassla</title>
   <meta name="description" content="How to delete your Wassla account and its data, from the app or by email, and what Wassla keeps.">
-  <meta name="theme-color" content="#F4EFE6">
+  <meta name="theme-color" content="#F8F6F1">
+  <meta name="color-scheme" content="light">
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="canonical" href="/delete-account.html">
@@ -14,45 +15,42 @@
   <link rel="stylesheet" href="/assets/site.css">
 </head>
 <body>
-  <a class="skip-link" href="#main">Skip to content</a>
+  <a class="skip" href="#main">Skip to content</a>
 
-  <header class="site-header">
-    <nav class="nav shell" aria-label="Main navigation">
-      <a class="brand" href="/en/" aria-label="Wassla home">
-        <img class="brand-logo" src="/assets/branding/wassla-primary-navy.svg" width="1360" height="346" alt="Wassla">
+  <header class="top">
+    <div class="shell top-in">
+      <a class="logo" href="/en/" aria-label="Wassla home">
+        <img src="/assets/branding/wassla-primary-navy.svg" width="1360" height="346" alt="">
       </a>
-      <div class="nav-menu">
+      <nav class="pages" aria-label="Main navigation">
         <a href="/en/">Home</a>
         <a href="/terms.html">Terms</a>
         <a href="/privacy.html">Privacy</a>
         <a href="/prohibited-items.html">Prohibited items</a>
         <a href="/support.html">Support</a>
-      </div>
-      <div class="nav-side">
-        <span class="language">
-          <span class="sr-only">Language — this page is in English, French and Arabic below; these links open the localized home page</span>
-          <a href="/fr/" lang="fr" hreflang="fr">FR</a>
-          <a href="/ar/" lang="ar" hreflang="ar">عربي</a>
-          <a href="/en/" hreflang="en" aria-current="true">EN</a>
-        </span>
-      </div>
-    </nav>
+      </nav>
+      <nav class="langs" aria-label="Language">
+        <span class="sr-only">Language — this page is in English, French and Arabic below; these links open the localized home page</span>
+        <a href="/fr/" lang="fr" hreflang="fr">FR</a>
+        <a href="/en/" lang="en" hreflang="en" aria-current="true">EN</a>
+        <a href="/ar/" lang="ar" hreflang="ar">عربي</a>
+      </nav>
+    </div>
   </header>
 
   <main id="main">
-    <div class="shell doc-header">
-      <span class="stamp stamp-seal">Account deletion</span>
+    <div class="shell doc-head">
       <h1>Delete your Wassla account.</h1>
       <p class="lede">
         You can delete your Wassla account and its data at any time, from the
         app or by email. This page is in English,
-        <a class="textlink" href="#fr" hreflang="fr">en français</a> and
-        <a class="textlink" href="#ar" hreflang="ar">بالعربية</a>.
+        <a href="#fr" hreflang="fr">en français</a> and
+        <a href="#ar" hreflang="ar">بالعربية</a>.
       </p>
     </div>
 
     <div class="shell doc">
-      <aside class="doc-aside">
+      <aside class="card toc">
         <h2>On this page</h2>
         <nav aria-label="Sections of the account deletion page">
           <a href="#in-the-app">In the app</a>
@@ -64,39 +62,41 @@
         </nav>
       </aside>
 
-      <article class="doc-body">
-        <h2 id="in-the-app">In the app</h2>
-        <ol class="plain">
-          <li>Open Wassla and sign in.</li>
-          <li>Go to <strong>Profile</strong> and tap <strong>Delete account</strong>, under Sign out.</li>
-          <li>If anything is still open, we show what will happen: your profile disappears and nothing new can be started; parcel requests nobody has accepted are cancelled (paid ones refunded in full); trips without a delivery are cancelled; deliveries under way must be finished.</li>
-          <li>Enter your password if you have one. If you only use Google, sign in with Google again. If you linked Apple, confirm with Apple. Then tap <strong>Delete my account</strong>.</li>
-        </ol>
-        <p>If nothing is open, deletion happens at once and signs you out on every device. Otherwise, your access is limited at once and your account deletes itself when the last open thing has finished, normally within an hour, and we email you when it is done.</p>
+      <div class="doc-main">
+        <article class="card doc-card">
+          <h2 id="in-the-app">In the app</h2>
+          <ol class="plain">
+            <li>Open Wassla and sign in.</li>
+            <li>Go to <strong>Profile</strong> and tap <strong>Delete account</strong>, under Sign out.</li>
+            <li>If anything is still open, we show what will happen: your profile disappears and nothing new can be started; parcel requests nobody has accepted are cancelled (paid ones refunded in full); trips without a delivery are cancelled; deliveries under way must be finished.</li>
+            <li>Enter your password if you have one. If you only use Google, sign in with Google again. If you linked Apple, confirm with Apple. Then tap <strong>Delete my account</strong>.</li>
+          </ol>
+          <p>If nothing is open, deletion happens at once and signs you out on every device. Otherwise, your access is limited at once and your account deletes itself when the last open thing has finished, normally within an hour, and we email you when it is done.</p>
 
-        <h2 id="by-email">By email</h2>
-        <p>
-          If you cannot open the app, write to
-          <a class="textlink" href="mailto:contact@wassla.eu?subject=Delete%20my%20account">contact@wassla.eu</a>
-          from the address of your account, with the subject “Delete my
-          account”. We confirm it is you first, then start the same process
-          within 30 days at most:
-          if nothing is open, your account is deleted at once; otherwise your
-          access is limited at once and your account deletes itself when the
-          last open thing has finished, normally within an hour, and we email
-          you when it is done.
-        </p>
+          <h2 id="by-email">By email</h2>
+          <p>
+            If you cannot open the app, write to
+            <a href="mailto:contact@wassla.eu?subject=Delete%20my%20account">contact@wassla.eu</a>
+            from the address of your account, with the subject “Delete my
+            account”. We confirm it is you first, then start the same process
+            within 30 days at most:
+            if nothing is open, your account is deleted at once; otherwise your
+            access is limited at once and your account deletes itself when the
+            last open thing has finished, normally within an hour, and we email
+            you when it is done.
+          </p>
 
-        <h2 id="what-is-deleted">What is deleted</h2>
-        <p>Your account can never sign in again. We erase your name, email address, phone number, region and language, your password and linked Google and Apple sign-ins, your sessions and devices, your notifications and their settings, your route alerts and your public profile. Emails waiting to be sent to you are cancelled. We normally delete ID photos, selfies and ticket photos 90 days after review, or at the next hourly cleanup after account deletion. An open dispute or preservation order can delay removal. We keep the decisions.</p>
+          <h2 id="what-is-deleted">What is deleted</h2>
+          <p>Your account can never sign in again. We erase your name, email address, phone number, region and language, your password and linked Google and Apple sign-ins, your sessions and devices, your notifications and their settings, your route alerts and your public profile. Emails waiting to be sent to you are cancelled. We normally delete ID photos, selfies and ticket photos 90 days after review, or at the next hourly cleanup after account deletion. An open dispute or preservation order can delay removal. We keep the decisions.</p>
 
-        <h2 id="what-is-kept">What is kept</h2>
-        <p>We keep past delivery and payment records, refunds, payouts and their bank details, verification decisions, reviews and case records as needed for accounting, safety and dispute resolution. Deleting your account does not erase these records.</p>
-        <p>If you ever paid or were paid through Wassla, your name stays with those payment records, locked and visible only to our finance staff. We keep payment records for ten years. If your account was banned, we keep a scrambled copy of your email address for 3 years, so that it cannot open a new account.</p>
-        <p>You can submit notes and still photos in a dispute. We normally keep delivery photos, chat, payment evidence and case contact details for 90 days after the last related delivery, incident, dispute, refund or payout closes. Each period can be longer. For card payments, we keep this information for at least 180 days after the last card payment. Open cases, chargebacks and preservation orders can delay deletion.</p>
-        <p>A deleted file is erased from our storage for good after about a week. Encrypted backups of our database hold no photos. They can still contain deleted information for about 3 months, until they expire. We use them only to restore the service.</p>
+          <h2 id="what-is-kept">What is kept</h2>
+          <p>We keep past delivery and payment records, refunds, payouts and their bank details, verification decisions, reviews and case records as needed for accounting, safety and dispute resolution. Deleting your account does not erase these records.</p>
+          <p>If you ever paid or were paid through Wassla, your name stays with those payment records, locked and visible only to our finance staff. We keep payment records for ten years. If your account was banned, we keep a scrambled copy of your email address for 3 years, so that it cannot open a new account.</p>
+          <p>You can submit notes and still photos in a dispute. We normally keep delivery photos, chat, payment evidence and case contact details for 90 days after the last related delivery, incident, dispute, refund or payout closes. Each period can be longer. For card payments, we keep this information for at least 180 days after the last card payment. Open cases, chargebacks and preservation orders can delay deletion.</p>
+          <p>A deleted file is erased from our storage for good after about a week. Encrypted backups of our database hold no photos. They can still contain deleted information for about 3 months, until they expire. We use them only to restore the service.</p>
+        </article>
 
-        <section id="fr" lang="fr">
+        <section class="card doc-card" id="fr" lang="fr">
           <h2>Supprimer votre compte Wassla</h2>
           <p>Vous pouvez supprimer votre compte Wassla et ses données à tout moment, depuis l’application ou par e-mail.</p>
           <h3>Dans l’application</h3>
@@ -108,7 +108,7 @@
           </ol>
           <p>Si rien n’est en cours, la suppression est immédiate et vous déconnecte sur tous vos appareils. Sinon, votre accès est limité tout de suite et votre compte se supprime automatiquement dès que la dernière chose en cours est terminée, normalement sous une heure, et nous vous envoyons un e-mail quand c’est fait.</p>
           <h3>Par e-mail</h3>
-          <p>Si vous ne pouvez pas ouvrir l’application, écrivez à <a class="textlink" href="mailto:contact@wassla.eu?subject=Supprimer%20mon%20compte">contact@wassla.eu</a> depuis l’adresse de votre compte, avec l’objet « Supprimer mon compte ». Nous vérifions d’abord qu’il s’agit bien de vous, puis lançons la même démarche sous 30 jours au plus : si rien n’est en cours, votre compte est supprimé immédiatement ; sinon votre accès est limité tout de suite et votre compte se supprime automatiquement dès que la dernière chose en cours est terminée, normalement sous une heure, et nous vous envoyons un e-mail quand c’est fait.</p>
+          <p>Si vous ne pouvez pas ouvrir l’application, écrivez à <a href="mailto:contact@wassla.eu?subject=Supprimer%20mon%20compte">contact@wassla.eu</a> depuis l’adresse de votre compte, avec l’objet « Supprimer mon compte ». Nous vérifions d’abord qu’il s’agit bien de vous, puis lançons la même démarche sous 30 jours au plus : si rien n’est en cours, votre compte est supprimé immédiatement ; sinon votre accès est limité tout de suite et votre compte se supprime automatiquement dès que la dernière chose en cours est terminée, normalement sous une heure, et nous vous envoyons un e-mail quand c’est fait.</p>
           <h3>Ce qui est supprimé</h3>
           <p>Votre compte ne pourra plus jamais se connecter. Nous effaçons votre nom, votre adresse e-mail, votre numéro de téléphone, votre région et votre langue, votre mot de passe et vos connexions Google et Apple, vos sessions et appareils, vos notifications et leurs réglages, vos alertes de trajet et votre profil public. Les e-mails en attente d’envoi sont annulés. Nous supprimons normalement les photos des pièces d’identité, les selfies et les photos des billets 90 jours après la décision ou lors du prochain nettoyage horaire après la suppression du compte. Un litige ouvert ou une obligation de conservation peut retarder cette suppression. Nous conservons les décisions.</p>
           <h3>Ce qui est conservé</h3>
@@ -118,7 +118,7 @@
           <p>Un fichier supprimé est effacé définitivement de notre stockage au bout d’une semaine environ. Les sauvegardes chiffrées de notre base de données ne contiennent aucune photo. Elles peuvent encore contenir des informations supprimées pendant environ 3 mois, jusqu’à leur expiration. Nous les utilisons uniquement pour rétablir le service.</p>
         </section>
 
-        <section id="ar" lang="ar" dir="rtl">
+        <section class="card doc-card" id="ar" lang="ar" dir="rtl">
           <h2>حذف حسابك في Wassla</h2>
           <p>يمكنك حذف حسابك في Wassla وبياناته في أي وقت، من التطبيق أو عبر البريد الإلكتروني.</p>
           <h3>من التطبيق</h3>
@@ -130,7 +130,7 @@
           </ol>
           <p>إن لم يكن هناك شيء مفتوح، يتم الحذف فورًا ويُسجَّل خروجك من كل أجهزتك. وإلا يُقيَّد وصولك فورًا ويُحذف حسابك تلقائيًا بعد انتهاء آخر أمر مفتوح، عادةً خلال ساعة، ونُرسل إليك بريدًا إلكترونيًا عند إتمام ذلك.</p>
           <h3>عبر البريد الإلكتروني</h3>
-          <p>إن لم تتمكن من فتح التطبيق، راسل <a class="textlink" href="mailto:contact@wassla.eu?subject=Delete%20my%20account">contact@wassla.eu</a> من عنوان حسابك، بعنوان «حذف حسابي». نتحقق أولًا من أنك صاحب الحساب، ثم نبدأ الإجراء نفسه خلال 30 يومًا كحد أقصى: إن لم يكن هناك شيء مفتوح يُحذف حسابك فورًا، وإلا يُقيَّد وصولك فورًا ويُحذف حسابك تلقائيًا بعد انتهاء آخر أمر مفتوح، عادةً خلال ساعة، ونُرسل إليك بريدًا إلكترونيًا عند إتمام ذلك.</p>
+          <p>إن لم تتمكن من فتح التطبيق، راسل <a href="mailto:contact@wassla.eu?subject=Delete%20my%20account">contact@wassla.eu</a> من عنوان حسابك، بعنوان «حذف حسابي». نتحقق أولًا من أنك صاحب الحساب، ثم نبدأ الإجراء نفسه خلال 30 يومًا كحد أقصى: إن لم يكن هناك شيء مفتوح يُحذف حسابك فورًا، وإلا يُقيَّد وصولك فورًا ويُحذف حسابك تلقائيًا بعد انتهاء آخر أمر مفتوح، عادةً خلال ساعة، ونُرسل إليك بريدًا إلكترونيًا عند إتمام ذلك.</p>
           <h3>ما يُحذف</h3>
           <p>لن يتمكن حسابك من تسجيل الدخول مجددًا أبدًا. نمحو اسمك وبريدك الإلكتروني ورقم هاتفك ومنطقتك ولغتك وكلمة المرور وتسجيلات الدخول المرتبطة عبر Google وApple، وجلساتك وأجهزتك، وإشعاراتك وإعداداتها، وتنبيهات الرحلات وملفك العام. تُلغى الرسائل التي كانت في انتظار الإرسال إليك. نحذف عادةً صور الهوية والصور الشخصية وصور التذاكر بعد 90 يومًا من القرار أو في دورة التنظيف التالية التي تجري كل ساعة بعد حذف الحساب. قد يؤخر نزاع مفتوح أو أمر بحفظ البيانات عملية الحذف. نحتفظ بقرارات التحقق.</p>
           <h3>ما نحتفظ به</h3>
@@ -139,39 +139,20 @@
           <p>يمكنك إرفاق ملاحظات وصور ثابتة بالنزاع. نحتفظ عادةً بصور التوصيل والمحادثات وإثباتات الدفع وبيانات التواصل الخاصة بالملف لمدة 90 يومًا بعد إغلاق آخر عملية توصيل أو بلاغ أو نزاع أو استرداد أو تحويل أرباح مرتبط بالملف. قد تطول كل مدة. عند الدفع بالبطاقة، نحتفظ بهذه البيانات لمدة 180 يومًا على الأقل بعد آخر دفعة بالبطاقة. قد يتأخر الحذف بسبب ملف مفتوح أو اعتراض على عملية دفع أو أمر بحفظ البيانات.</p>
           <p>يُمحى الملف المحذوف نهائيًا من مساحة التخزين لدينا بعد نحو أسبوع. لا تتضمن النسخ الاحتياطية المشفّرة لقاعدة بياناتنا أي صور، وقد تبقى فيها معلومات محذوفة لمدة 3 أشهر تقريبًا حتى انتهاء مدتها. ولا نستخدمها إلا لاستعادة الخدمة.</p>
         </section>
-      </article>
+      </div>
     </div>
   </main>
 
-  <footer class="site-footer">
+  <footer class="foot">
     <div class="shell">
-      <div class="footer-grid">
-        <div>
-          <a class="brand" href="/en/"><img class="brand-logo" src="/assets/branding/wassla-primary-navy.svg" width="1360" height="346" alt="Wassla"></a>
-          <p class="fineprint">
-            A route-aware parcel marketplace for journeys between Europe and
-            Algeria. Delivery only.
-          </p>
-        </div>
-        <div>
-          <h3>Read</h3>
-          <a href="/terms.html">Terms of Service</a>
-          <a href="/privacy.html">Privacy Policy</a>
-          <a href="/prohibited-items.html">Prohibited items</a>
-        </div>
-        <div>
-          <h3>Help</h3>
-          <a href="/support.html">Support &amp; contact</a>
-          <a href="/delete-account.html">Delete your account</a>
-        </div>
-        <div>
-          <h3>Languages</h3>
-          <a href="/en/" hreflang="en">English</a>
-          <a href="/fr/" lang="fr" hreflang="fr">Français</a>
-          <a href="/ar/" lang="ar" hreflang="ar">العربية</a>
-        </div>
-      </div>
-      <p class="footer-note">
+      <nav class="foot-links" aria-label="Footer navigation">
+        <a href="/support.html">Support</a>
+        <a href="/terms.html">Terms</a>
+        <a href="/privacy.html">Privacy</a>
+        <a href="/prohibited-items.html">Prohibited items</a>
+        <a href="/delete-account.html">Delete your account</a>
+      </nav>
+      <p class="foot-note">
         © <span data-year>2026</span> Wassla. Product and policy pages are
         drafts pending final French, EU and Algerian legal review.
       </p>

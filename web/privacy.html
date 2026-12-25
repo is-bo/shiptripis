@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Privacy Policy — Wassla</title>
   <meta name="description" content="Draft Wassla privacy notice covering account, location, KYC, payment and dispute data. Product/legal draft pending final review.">
-  <meta name="theme-color" content="#F4EFE6">
+  <meta name="theme-color" content="#F8F6F1">
+  <meta name="color-scheme" content="light">
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="canonical" href="/privacy.html">
@@ -14,35 +15,31 @@
   <link rel="stylesheet" href="/assets/site.css">
 </head>
 <body>
-  <a class="skip-link" href="#main">Skip to content</a>
+  <a class="skip" href="#main">Skip to content</a>
 
-  <header class="site-header">
-    <nav class="nav shell" aria-label="Main navigation">
-      <a class="brand" href="/en/" aria-label="Wassla home">
-        <img class="brand-logo" src="/assets/branding/wassla-primary-navy.svg" width="1360" height="346" alt="Wassla">
+  <header class="top">
+    <div class="shell top-in">
+      <a class="logo" href="/en/" aria-label="Wassla home">
+        <img src="/assets/branding/wassla-primary-navy.svg" width="1360" height="346" alt="">
       </a>
-      <div class="nav-menu">
+      <nav class="pages" aria-label="Main navigation">
         <a href="/en/">Home</a>
         <a href="/terms.html">Terms</a>
         <a href="/privacy.html" aria-current="page">Privacy</a>
         <a href="/prohibited-items.html">Prohibited items</a>
         <a href="/support.html">Support</a>
-      </div>
-      <div class="nav-side">
-        <span class="language">
-          <span class="sr-only">Language — policy pages are published in English; these links open the localized home page</span>
-          <a href="/fr/" lang="fr" hreflang="fr">FR</a>
-          <a href="/ar/" lang="ar" hreflang="ar">عربي</a>
-          <a href="/en/" hreflang="en" aria-current="true">EN</a>
-        </span>
-        <a class="button button-ghost" href="/support.html">Contact</a>
-      </div>
-    </nav>
+      </nav>
+      <nav class="langs" aria-label="Language">
+        <span class="sr-only">Language — policy pages are published in English; these links open the localized home page</span>
+        <a href="/fr/" lang="fr" hreflang="fr">FR</a>
+        <a href="/en/" lang="en" hreflang="en" aria-current="true">EN</a>
+        <a href="/ar/" lang="ar" hreflang="ar">عربي</a>
+      </nav>
+    </div>
   </header>
 
   <main id="main">
-    <div class="shell doc-header">
-      <span class="stamp">Product / legal draft</span>
+    <div class="shell doc-head">
       <h1>Privacy Policy</h1>
       <p class="lede">
         What Wassla uses, why it uses it, and which choices are still open
@@ -51,7 +48,7 @@
     </div>
 
     <div class="shell doc">
-      <aside class="doc-aside">
+      <aside class="card toc">
         <h2>On this page</h2>
         <nav aria-label="Sections of the Privacy Policy">
           <a href="#information">Information we use</a>
@@ -59,123 +56,115 @@
           <a href="#sharing">Sharing</a>
           <a href="#retention">Retention and your choices</a>
           <a href="#cookies">Cookies and contact</a>
+          <a href="#fr" hreflang="fr">Français</a>
+          <a href="#ar" hreflang="ar">العربية</a>
         </nav>
       </aside>
 
-      <article class="doc-body">
-        <div class="notice">
-          <span class="seal" aria-hidden="true">!</span>
+      <div class="doc-main">
+        <article class="card doc-card">
+          <div class="notice">
+            <p>
+              <strong>Review required before launch.</strong>
+              This draft identifies product behavior and the legal choices that are
+              still open. Final French, EU and Algerian privacy review is required,
+              and the retention periods stated here remain subject to that review.
+              Policy pages are currently published in English only.
+            </p>
+          </div>
+
+          <h2 id="information">Information we use</h2>
+          <ul class="plain">
+            <li>Account and contact data, including email verification and security events.</li>
+            <li>Coarse and exact location data needed for matching and funded handoffs. Exact addresses are protected from counterparties until funding.</li>
+            <li>Traveler identity and flight-proof references, reviewed by authorized trust staff.</li>
+            <li>Recipient details collected after funding so a delivery code can be sent.</li>
+            <li>Payment metadata, provider references, refunds, payouts and reconciliation records. Wassla does not store full card credentials.</li>
+            <li>Deal messages and photos, handover events and dispute notes and still photos.</li>
+            <li>Messages and photos you send to Wassla Support.</li>
+          </ul>
+
+          <h2 id="purposes">How we use it</h2>
           <p>
-            <strong>Review required before launch.</strong>
-            This draft identifies product behavior and the legal choices that are
-            still open. Final French, EU and Algerian privacy review is required,
-            and the retention periods stated here remain subject to that review.
-            Policy pages are currently published in English only.
+            We provide matching, payments, handoff verification, support, safety
+            review, fraud prevention and legal compliance. We use access controls
+            and audit records for sensitive administrative actions. The traveler
+            never receives a delivery code.
           </p>
-        </div>
 
-        <h2 id="information">Information we use</h2>
-        <ul class="plain">
-          <li>Account and contact data, including email verification and security events.</li>
-          <li>Coarse and exact location data needed for matching and funded handoffs. Exact addresses are protected from counterparties until funding.</li>
-          <li>Traveler identity and flight-proof references, reviewed by authorized trust staff.</li>
-          <li>Recipient details collected after funding so a delivery code can be sent.</li>
-          <li>Payment metadata, provider references, refunds, payouts and reconciliation records. Wassla does not store full card credentials.</li>
-          <li>Deal messages and photos, handover events and dispute notes and still photos.</li>
-          <li>Messages and photos you send to Wassla Support.</li>
-        </ul>
+          <h2 id="sharing">Sharing</h2>
+          <p>
+            We share only what is needed with the other deal participant, the
+            payment provider selected at checkout, infrastructure and email
+            providers, or authorities where legally required. Public matching uses
+            coarse location and no recipient contact details.
+          </p>
+          <p>
+            While a dispute is open, authorized staff can read the messages the
+            sender and the traveler exchanged about that delivery. Each opening is
+            recorded and the app tells both people. What you write to Wassla
+            Support is never shown to the other person; you choose which of your
+            photos become dispute evidence.
+          </p>
 
-        <h2 id="purposes">How we use it</h2>
-        <p>
-          We provide matching, payments, handoff verification, support, safety
-          review, fraud prevention and legal compliance. We use access controls
-          and audit records for sensitive administrative actions. The traveler
-          never receives a delivery code.
-        </p>
+          <h2 id="retention">Retention and your choices</h2>
+          <p>You can submit notes and still photos in a dispute. We normally keep delivery photos, chat, payment evidence and case contact details for 90 days after the last related delivery, incident, dispute, refund or payout closes. Each period can be longer. For card payments, we keep this information for at least 180 days after the last card payment. Open cases, chargebacks and preservation orders can delay deletion.</p>
+          <p>Your messages to Wassla Support about a delivery follow the same period. The others are deleted after 90 days, or when the account is deleted. A conversation still waiting for our answer is kept until we reply.</p>
+          <p>We normally delete ID photos, selfies and ticket photos 90 days after review, or at the next hourly cleanup after account deletion. An open dispute or preservation order can delay removal. We keep the decisions.</p>
+          <p>If you ever paid or were paid through Wassla, your name stays with those payment records, locked and visible only to our finance staff. We keep payment records for ten years. If your account was banned, we keep a scrambled copy of your email address for 3 years, so that it cannot open a new account.</p>
+          <p>A deleted file is erased from our storage for good after about a week. Encrypted backups of our database hold no photos. They can still contain deleted information for about 3 months, until they expire. We use them only to restore the service.</p>
+          <p>
+            Subject to legal exceptions, you may request access, correction,
+            deletion, portability or restriction by contacting support.
+            Financial, safety and dispute records may need to remain for
+            legal or fraud-prevention reasons.
+          </p>
 
-        <h2 id="sharing">Sharing</h2>
-        <p>
-          We share only what is needed with the other deal participant, the
-          payment provider selected at checkout, infrastructure and email
-          providers, or authorities where legally required. Public matching uses
-          coarse location and no recipient contact details.
-        </p>
-        <p>
-          While a dispute is open, authorized staff can read the messages the
-          sender and the traveler exchanged about that delivery. Each opening is
-          recorded and the app tells both people. What you write to Wassla
-          Support is never shown to the other person; you choose which of your
-          photos become dispute evidence.
-        </p>
+          <h2 id="cookies">Cookies and contact</h2>
+          <p>
+            The static site is designed to work without advertising cookies. If
+            analytics or non-essential cookies are ever added, a consent notice and
+            an updated policy will appear first. Send a privacy request through the
+            <a href="/support.html">support page</a>.
+          </p>
+          <p>
+            Wassla is run by Ismail Bouchaal, an individual, at Rue Kaouch
+            Abdelrrahman, 18200 Taher, Algeria. Contact:
+            <a href="mailto:contact@wassla.eu">contact@wassla.eu</a>.
+          </p>
+        </article>
 
-        <h2 id="retention">Retention and your choices</h2>
-        <p>You can submit notes and still photos in a dispute. We normally keep delivery photos, chat, payment evidence and case contact details for 90 days after the last related delivery, incident, dispute, refund or payout closes. Each period can be longer. For card payments, we keep this information for at least 180 days after the last card payment. Open cases, chargebacks and preservation orders can delay deletion.</p>
-        <p>Your messages to Wassla Support about a delivery follow the same period. The others are deleted after 90 days, or when the account is deleted. A conversation still waiting for our answer is kept until we reply.</p>
-        <p>We normally delete ID photos, selfies and ticket photos 90 days after review, or at the next hourly cleanup after account deletion. An open dispute or preservation order can delay removal. We keep the decisions.</p>
-        <p>If you ever paid or were paid through Wassla, your name stays with those payment records, locked and visible only to our finance staff. We keep payment records for ten years. If your account was banned, we keep a scrambled copy of your email address for 3 years, so that it cannot open a new account.</p>
-        <p>A deleted file is erased from our storage for good after about a week. Encrypted backups of our database hold no photos. They can still contain deleted information for about 3 months, until they expire. We use them only to restore the service.</p>
-        <p lang="fr">Vous pouvez joindre des notes et des photos fixes à un litige. Nous conservons normalement les photos de livraison, les messages, les justificatifs de paiement et les coordonnées du dossier pendant 90 jours après la clôture de la dernière livraison, du dernier incident, litige, remboursement ou versement lié au dossier. Chaque délai peut être prolongé. En cas de paiement par carte, nous conservons ces données au moins 180 jours après le dernier paiement par carte. Un dossier en cours, une contestation bancaire ou une obligation de conservation peut retarder leur suppression.</p>
-        <p lang="fr">Vos messages au support Wassla au sujet d’une livraison suivent le même délai. Les autres sont supprimés après 90 jours, ou dès la suppression du compte. Pendant un litige, notre équipe peut lire les messages échangés entre l’expéditeur et le voyageur pour cette livraison ; chaque consultation est enregistrée et l’application le signale aux deux personnes.</p>
-        <p lang="fr">Nous supprimons normalement les photos des pièces d’identité, les selfies et les photos des billets 90 jours après la décision ou lors du prochain nettoyage horaire après la suppression du compte. Un litige ouvert ou une obligation de conservation peut retarder cette suppression. Nous conservons les décisions.</p>
-        <p lang="fr">Si vous avez déjà payé ou reçu un paiement sur Wassla, votre nom reste avec ces données de paiement, verrouillé et visible uniquement par notre équipe financière. Nous conservons les données de paiement pendant dix ans. Si votre compte a été banni, nous gardons une empreinte brouillée de votre adresse e-mail pendant 3 ans, afin qu’elle ne puisse pas ouvrir un nouveau compte.</p>
-        <p lang="fr">Un fichier supprimé est effacé définitivement de notre stockage au bout d’une semaine environ. Les sauvegardes chiffrées de notre base de données ne contiennent aucune photo. Elles peuvent encore contenir des informations supprimées pendant environ 3 mois, jusqu’à leur expiration. Nous les utilisons uniquement pour rétablir le service.</p>
-        <p lang="ar" dir="rtl">يمكنك إرفاق ملاحظات وصور ثابتة بالنزاع. نحتفظ عادةً بصور التوصيل والمحادثات وإثباتات الدفع وبيانات التواصل الخاصة بالملف لمدة 90 يومًا بعد إغلاق آخر عملية توصيل أو بلاغ أو نزاع أو استرداد أو تحويل أرباح مرتبط بالملف. قد تطول كل مدة. عند الدفع بالبطاقة، نحتفظ بهذه البيانات لمدة 180 يومًا على الأقل بعد آخر دفعة بالبطاقة. قد يتأخر الحذف بسبب ملف مفتوح أو اعتراض على عملية دفع أو أمر بحفظ البيانات.</p>
-        <p lang="ar" dir="rtl">تخضع رسائلك إلى دعم Wassla بشأن عملية توصيل للمدة نفسها. وتُحذف الرسائل الأخرى بعد 90 يومًا أو عند حذف الحساب. أثناء النزاع، يمكن لفريقنا قراءة الرسائل المتبادلة بين المُرسِل والمسافر بشأن عملية التوصيل هذه، ويُسجَّل كل اطلاع عليها ويُخطر التطبيق الطرفين بذلك.</p>
-        <p lang="ar" dir="rtl">نحذف عادةً صور الهوية والصور الشخصية وصور التذاكر بعد 90 يومًا من القرار أو في دورة التنظيف التالية التي تجري كل ساعة بعد حذف الحساب. قد يؤخر نزاع مفتوح أو أمر بحفظ البيانات عملية الحذف. نحتفظ بقرارات التحقق.</p>
-        <p lang="ar" dir="rtl">إذا سبق أن دفعت أو تلقيت أموالًا عبر Wassla، يبقى اسمك مع سجلات الدفع هذه، مقفلًا ولا يطّلع عليه سوى فريقنا المالي. نحتفظ بسجلات الدفع لمدة عشر سنوات. وإذا كان حسابك محظورًا، نحتفظ ببصمة مشفّرة لبريدك الإلكتروني لمدة 3 سنوات حتى لا يُفتح به حساب جديد.</p>
-        <p lang="ar" dir="rtl">يُمحى الملف المحذوف نهائيًا من مساحة التخزين لدينا بعد نحو أسبوع. لا تتضمن النسخ الاحتياطية المشفّرة لقاعدة بياناتنا أي صور، وقد تبقى فيها معلومات محذوفة لمدة 3 أشهر تقريبًا حتى انتهاء مدتها. ولا نستخدمها إلا لاستعادة الخدمة.</p>
-        <p>
-          Subject to legal exceptions, you may request access, correction,
-          deletion, portability or restriction by contacting support.
-          Financial, safety and dispute records may need to remain for
-          legal or fraud-prevention reasons.
-        </p>
+        <section class="card doc-card" lang="fr" id="fr">
+          <h2>Français</h2>
+          <p lang="fr">Vous pouvez joindre des notes et des photos fixes à un litige. Nous conservons normalement les photos de livraison, les messages, les justificatifs de paiement et les coordonnées du dossier pendant 90 jours après la clôture de la dernière livraison, du dernier incident, litige, remboursement ou versement lié au dossier. Chaque délai peut être prolongé. En cas de paiement par carte, nous conservons ces données au moins 180 jours après le dernier paiement par carte. Un dossier en cours, une contestation bancaire ou une obligation de conservation peut retarder leur suppression.</p>
+          <p lang="fr">Vos messages au support Wassla au sujet d’une livraison suivent le même délai. Les autres sont supprimés après 90 jours, ou dès la suppression du compte. Pendant un litige, notre équipe peut lire les messages échangés entre l’expéditeur et le voyageur pour cette livraison ; chaque consultation est enregistrée et l’application le signale aux deux personnes.</p>
+          <p lang="fr">Nous supprimons normalement les photos des pièces d’identité, les selfies et les photos des billets 90 jours après la décision ou lors du prochain nettoyage horaire après la suppression du compte. Un litige ouvert ou une obligation de conservation peut retarder cette suppression. Nous conservons les décisions.</p>
+          <p lang="fr">Si vous avez déjà payé ou reçu un paiement sur Wassla, votre nom reste avec ces données de paiement, verrouillé et visible uniquement par notre équipe financière. Nous conservons les données de paiement pendant dix ans. Si votre compte a été banni, nous gardons une empreinte brouillée de votre adresse e-mail pendant 3 ans, afin qu’elle ne puisse pas ouvrir un nouveau compte.</p>
+          <p lang="fr">Un fichier supprimé est effacé définitivement de notre stockage au bout d’une semaine environ. Les sauvegardes chiffrées de notre base de données ne contiennent aucune photo. Elles peuvent encore contenir des informations supprimées pendant environ 3 mois, jusqu’à leur expiration. Nous les utilisons uniquement pour rétablir le service.</p>
+        </section>
 
-        <h2 id="cookies">Cookies and contact</h2>
-        <p>
-          The static site is designed to work without advertising cookies. If
-          analytics or non-essential cookies are ever added, a consent notice and
-          an updated policy will appear first. Send a privacy request through the
-          <a class="textlink" href="/support.html">support page</a>.
-        </p>
-        <p>
-          Wassla is run by Ismail Bouchaal, an individual, at Rue Kaouch
-          Abdelrrahman, 18200 Taher, Algeria. Contact:
-          <a class="textlink" href="mailto:contact@wassla.eu">contact@wassla.eu</a>.
-        </p>
-      </article>
+        <section class="card doc-card" lang="ar" dir="rtl" id="ar">
+          <h2>العربية</h2>
+          <p lang="ar" dir="rtl">يمكنك إرفاق ملاحظات وصور ثابتة بالنزاع. نحتفظ عادةً بصور التوصيل والمحادثات وإثباتات الدفع وبيانات التواصل الخاصة بالملف لمدة 90 يومًا بعد إغلاق آخر عملية توصيل أو بلاغ أو نزاع أو استرداد أو تحويل أرباح مرتبط بالملف. قد تطول كل مدة. عند الدفع بالبطاقة، نحتفظ بهذه البيانات لمدة 180 يومًا على الأقل بعد آخر دفعة بالبطاقة. قد يتأخر الحذف بسبب ملف مفتوح أو اعتراض على عملية دفع أو أمر بحفظ البيانات.</p>
+          <p lang="ar" dir="rtl">تخضع رسائلك إلى دعم Wassla بشأن عملية توصيل للمدة نفسها. وتُحذف الرسائل الأخرى بعد 90 يومًا أو عند حذف الحساب. أثناء النزاع، يمكن لفريقنا قراءة الرسائل المتبادلة بين المُرسِل والمسافر بشأن عملية التوصيل هذه، ويُسجَّل كل اطلاع عليها ويُخطر التطبيق الطرفين بذلك.</p>
+          <p lang="ar" dir="rtl">نحذف عادةً صور الهوية والصور الشخصية وصور التذاكر بعد 90 يومًا من القرار أو في دورة التنظيف التالية التي تجري كل ساعة بعد حذف الحساب. قد يؤخر نزاع مفتوح أو أمر بحفظ البيانات عملية الحذف. نحتفظ بقرارات التحقق.</p>
+          <p lang="ar" dir="rtl">إذا سبق أن دفعت أو تلقيت أموالًا عبر Wassla، يبقى اسمك مع سجلات الدفع هذه، مقفلًا ولا يطّلع عليه سوى فريقنا المالي. نحتفظ بسجلات الدفع لمدة عشر سنوات. وإذا كان حسابك محظورًا، نحتفظ ببصمة مشفّرة لبريدك الإلكتروني لمدة 3 سنوات حتى لا يُفتح به حساب جديد.</p>
+          <p lang="ar" dir="rtl">يُمحى الملف المحذوف نهائيًا من مساحة التخزين لدينا بعد نحو أسبوع. لا تتضمن النسخ الاحتياطية المشفّرة لقاعدة بياناتنا أي صور، وقد تبقى فيها معلومات محذوفة لمدة 3 أشهر تقريبًا حتى انتهاء مدتها. ولا نستخدمها إلا لاستعادة الخدمة.</p>
+        </section>
+      </div>
     </div>
   </main>
 
-  <footer class="site-footer">
+  <footer class="foot">
     <div class="shell">
-      <div class="footer-grid">
-        <div>
-          <a class="brand" href="/en/"><img class="brand-logo" src="/assets/branding/wassla-primary-navy.svg" width="1360" height="346" alt="Wassla"></a>
-          <p class="fineprint">
-            A route-aware parcel marketplace for journeys between Europe and
-            Algeria. Delivery only.
-          </p>
-        </div>
-        <div>
-          <h3>Read</h3>
-          <a href="/terms.html">Terms of Service</a>
-          <a href="/privacy.html">Privacy Policy</a>
-          <a href="/prohibited-items.html">Prohibited items</a>
-        </div>
-        <div>
-          <h3>Help</h3>
-          <a href="/support.html">Support &amp; contact</a>
-          <a href="/delete-account.html">Delete your account</a>
-        </div>
-        <div>
-          <h3>Languages</h3>
-          <a href="/en/" hreflang="en">English</a>
-          <a href="/fr/" lang="fr" hreflang="fr">Français</a>
-          <a href="/ar/" lang="ar" hreflang="ar">العربية</a>
-        </div>
-      </div>
-      <p class="footer-note">
+      <nav class="foot-links" aria-label="Footer navigation">
+        <a href="/support.html">Support</a>
+        <a href="/terms.html">Terms</a>
+        <a href="/privacy.html">Privacy</a>
+        <a href="/prohibited-items.html">Prohibited items</a>
+        <a href="/delete-account.html">Delete your account</a>
+      </nav>
+      <p class="foot-note">
         © <span data-year>2026</span> Wassla. Product and policy pages are
         drafts pending final French, EU and Algerian legal review.
       </p>
