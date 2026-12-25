@@ -39,13 +39,18 @@ from apps.finance.local_currency import (
 )
 from apps.finance.models import (
     ExchangeRate,
+    FinanceHold,
     LedgerEntry,
     PaymentAttempt,
     PaymentOrder,
+    PaymentProviderEvent,
     PaymentRefund,
+    ProviderDispute,
 )
+from apps.finance.payout_provider_events import handle_platform_event
 from apps.finance.providers.base import CheckoutRequest, ProviderUnavailable, RefundResult
 from apps.finance.providers.stripe import FX_QUOTES_API_VERSION, StripeGateway
+from apps.finance.providers.stripe_connect import StripeConnectGateway
 from apps.finance.serializers import PaymentRefundSerializer, payment_settlement_payload
 from apps.finance.services import (
     apply_refund_observation,
@@ -598,6 +603,72 @@ class RefundTests(_PostingCase):
         self.observe(refund, charged_minor=407, charged_currency="AED")
         assert self.charged(refund) == {"amount_minor": 407, "currency": "AED"}
         assert refund.amount_eur_cents == 100
+
+    def provider_event(self, kind, body):
+        """A platform event, read back through the real Connect adapter."""
+
+        gateway = StripeConnectGateway(
+            secret_key="sk_test_local",
+            platform_account_id="acct_local",
+            session=mock.Mock(request=mock.Mock(return_value=_FakeResponse(200, body))),
+        )
+        with mock.patch(
+            "apps.finance.payout_provider_events.get_connect_gateway",
+            return_value=gateway,
+        ):
+            return handle_platform_event(
+                PaymentProviderEvent(
+                    event_type=kind, payload={"data": {"object": {"id": body["id"]}}}
+                )
+            )
+
+    def test_a_refund_settled_by_an_event_keeps_stripes_own_figure(self):
+        attempt = self.paid()
+        refund = self.refund(attempt, 100)
+        PaymentRefund.objects.filter(pk=refund.pk).update(provider_refund_id="re_1")
+        self.provider_event(
+            "refund.updated",
+            {
+                "id": "re_1",
+                "payment_intent": attempt.provider_payment_id,
+                "amount": 100,
+                "currency": "eur",
+                "status": "succeeded",
+                "presentment_details": {
+                    "presentment_amount": 407,
+                    "presentment_currency": "aed",
+                },
+            },
+        )
+        refund.refresh_from_db()
+        assert refund.status == PaymentRefund.Status.SUCCEEDED
+        assert self.charged(refund) == {"amount_minor": 407, "currency": "AED"}
+
+    def test_a_bank_dispute_in_dirhams_holds_the_euros(self):
+        attempt = self.paid()
+        for number, (amount, currency, held) in enumerate(
+            (
+                (13_641, "aed", attempt.amount_eur_cents),
+                (900, "eur", 900),
+            )
+        ):
+            with self.subTest(currency=currency):
+                self.provider_event(
+                    "charge.dispute.created",
+                    {
+                        "id": f"dp_{number}",
+                        "payment_intent": attempt.provider_payment_id,
+                        "amount": amount,
+                        "currency": currency,
+                        "status": "needs_response",
+                    },
+                )
+                dispute = ProviderDispute.objects.get(provider_object_id=f"dp_{number}")
+                assert (dispute.amount_minor, dispute.currency) == (held, "EUR")
+                hold = FinanceHold.objects.get(
+                    source_reference=f"stripe_dispute:dp_{number}"
+                )
+                assert hold.amount_exposure_eur_cents == held
 
     @override_settings(TRANSACTIONAL_EMAIL_ENABLED=True)
     def test_the_guest_and_not_the_owner_reads_the_guests_refund(self):

@@ -136,7 +136,7 @@ def verify_stripe_signature(
             raise ProviderSignatureError("Stripe-Signature timestamp is outside tolerance.")
 
 
-def _charged(body: dict) -> dict:
+def card_charge(body: dict) -> dict:
     """What the card was charged or repaid, when it was not our currency."""
 
     details = body.get("presentment_details")
@@ -182,7 +182,7 @@ def _refund_result(body: dict) -> RefundResult:
         payment_intent=str(payment_intent or ""),
         metadata_key=metadata_key,
         raw=_scrub(body),
-        **_charged(body),
+        **card_charge(body),
     )
 
 
@@ -545,7 +545,7 @@ class StripeGateway:
             amount_minor=body.get("amount_total"),
             currency=(body.get("currency") or "").upper(),
             raw=_scrub(body),
-            **_charged(body),
+            **card_charge(body),
         )
 
     # -- refunds ----------------------------------------------------------
@@ -704,7 +704,7 @@ class StripeGateway:
                 ((obj.get("last_payment_error") or {}) or {}).get("code") or ""
             ),
             payload=_scrub(event),
-            **_charged(obj),
+            **card_charge(obj),
         )
 
 

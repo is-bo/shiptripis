@@ -50,6 +50,7 @@ from .base import (
     ProviderUnavailable,
 )
 from .http import log_provider_timing, provider_session, provider_timeout
+from .stripe import card_charge
 
 logger = logging.getLogger(__name__)
 
@@ -1255,6 +1256,7 @@ class StripeConnectGateway:
             "livemode": body.get("livemode")
             if type(body.get("livemode")) is bool
             else None,
+            **card_charge(body),
         }
 
     def retrieve_dispute(self, dispute_id: str) -> dict:
