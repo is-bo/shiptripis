@@ -148,13 +148,15 @@ void main() {
           '_kPushPermissionRequests',
           '_kPushBindingSequence',
           '_kOfferedUpdate',
+          '_kCurrency',
+          '_kLocalPrices',
         },
         reason:
             'the phone\'s keys may hold a pending push token, a random '
             'install ID, a count of '
             'notification permission requests, the number of the newest push '
-            'registration, a locale, an appearance and the newest app version '
-            'already offered '
+            'registration, a locale, an appearance, the newest app version '
+            'already offered, a currency and the public exchange rates '
             '— never code material, a guest token or recipient details',
       );
 

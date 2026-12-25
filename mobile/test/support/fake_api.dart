@@ -93,6 +93,11 @@ class FakeBackend {
   final Map<String, FakeHandler> _routes = <String, FakeHandler>{
     // Answers every screen that offers "contact support" (none set) and the
     // Profile rating (no ratings), so a test about something else need not.
+    'GET /api/payments/currencies': (_) => const FakeResponse(200, {
+      'here': 'EUR',
+      'here_country': null,
+      'currencies': <Object>[],
+    }),
     'GET /api/support': (_) => const FakeResponse(200, {'email': null}),
     'GET /api/support/chat': (_) => const FakeResponse(200, {
       'enabled': true,

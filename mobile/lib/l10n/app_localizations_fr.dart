@@ -2092,6 +2092,35 @@ class LFr extends L {
       'Nous n’avons pas pu ouvrir cette page. Vérifiez qu’un navigateur est installé.';
 
   @override
+  String get profileCurrency => 'Devise';
+
+  @override
+  String get currencyTitle => 'Votre devise';
+
+  @override
+  String get currencyHelp =>
+      'Les prix s’affichent dans cette devise. Au départ, nous la choisissons d’après votre téléphone.';
+
+  @override
+  String currencyName(String code) {
+    String _temp0 = intl.Intl.selectLogic(code, {
+      'EUR': 'Euro',
+      'AED': 'Dirham des Émirats',
+      'USD': 'Dollar américain',
+      'GBP': 'Livre sterling',
+      'CAD': 'Dollar canadien',
+      'CHF': 'Franc suisse',
+      'MAD': 'Dirham marocain',
+      'SAR': 'Riyal saoudien',
+      'QAR': 'Riyal qatari',
+      'TRY': 'Livre turque',
+      'CNY': 'Yuan chinois',
+      'other': '$code',
+    });
+    return '$_temp0';
+  }
+
+  @override
   String get profileAppearance => 'Clair ou sombre';
 
   @override

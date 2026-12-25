@@ -3705,6 +3705,30 @@ abstract class L {
   /// **'We couldn\'t open that page. Check that you have a browser installed.'**
   String get profileLinkOpenFailed;
 
+  /// No description provided for @profileCurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'Currency'**
+  String get profileCurrency;
+
+  /// No description provided for @currencyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your currency'**
+  String get currencyTitle;
+
+  /// No description provided for @currencyHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Prices show in it. At first we pick it from your phone.'**
+  String get currencyHelp;
+
+  /// No description provided for @currencyName.
+  ///
+  /// In en, this message translates to:
+  /// **'{code, select, EUR{Euro} AED{UAE dirham} USD{US dollar} GBP{British pound} CAD{Canadian dollar} CHF{Swiss franc} MAD{Moroccan dirham} SAR{Saudi riyal} QAR{Qatari riyal} TRY{Turkish lira} CNY{Chinese yuan} other{{code}}}'**
+  String currencyName(String code);
+
   /// No description provided for @profileAppearance.
   ///
   /// In en, this message translates to:

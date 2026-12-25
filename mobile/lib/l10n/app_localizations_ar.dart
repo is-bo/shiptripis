@@ -2070,6 +2070,35 @@ class LAr extends L {
       'تعذّر علينا فتح هذه الصفحة. تأكد من تثبيت متصفح.';
 
   @override
+  String get profileCurrency => 'العملة';
+
+  @override
+  String get currencyTitle => 'عملتك';
+
+  @override
+  String get currencyHelp =>
+      'تظهر الأسعار بهذه العملة. نختارها في البداية حسب هاتفك.';
+
+  @override
+  String currencyName(String code) {
+    String _temp0 = intl.Intl.selectLogic(code, {
+      'EUR': 'يورو',
+      'AED': 'درهم إماراتي',
+      'USD': 'دولار أمريكي',
+      'GBP': 'جنيه إسترليني',
+      'CAD': 'دولار كندي',
+      'CHF': 'فرنك سويسري',
+      'MAD': 'درهم مغربي',
+      'SAR': 'ريال سعودي',
+      'QAR': 'ريال قطري',
+      'TRY': 'ليرة تركية',
+      'CNY': 'يوان صيني',
+      'other': '$code',
+    });
+    return '$_temp0';
+  }
+
+  @override
   String get profileAppearance => 'فاتح أو داكن';
 
   @override

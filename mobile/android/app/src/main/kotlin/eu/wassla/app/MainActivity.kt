@@ -9,6 +9,7 @@ import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.util.TimeZone
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
@@ -34,6 +35,15 @@ class MainActivity : FlutterActivity() {
                 result.notImplemented()
             }
         }
+        // The zone's IANA name, which the server reads as the place of a payment.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "wassla/time_zone")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "current") {
+                    result.success(TimeZone.getDefault().id)
+                } else {
+                    result.notImplemented()
+                }
+            }
     }
 
     /**

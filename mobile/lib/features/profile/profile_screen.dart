@@ -15,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/app_settings.dart';
+import '../../app/local_currency.dart';
 import '../../app/app_state.dart';
 import '../../app/router.dart';
 import '../../core/env/app_version.dart';
@@ -205,7 +206,8 @@ class ProfileScreen extends ConsumerWidget {
     );
   }
 
-  /// What belongs to this phone: its language and its light. The same two rows
+  /// What belongs to this phone: its language, its currency and its light. The
+  /// same three rows
   /// with an account and without one.
   static List<Widget> _deviceRows(BuildContext context, WidgetRef ref) {
     final l = L.of(context);
@@ -215,6 +217,12 @@ class ProfileScreen extends ConsumerWidget {
         title: l.profileLanguage,
         value: _localeLabel(context, ref),
         onTap: () => context.pushNamed(Routes.profileLanguage),
+      ),
+      _ValueRow(
+        icon: Icons.currency_exchange_rounded,
+        title: l.profileCurrency,
+        value: ref.watch(currencyProvider),
+        onTap: () => context.pushNamed(Routes.profileCurrency),
       ),
       _ValueRow(
         icon: Icons.dark_mode_outlined,

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/api/api_exception.dart';
 import '../core/media/avatar_cache.dart';
+import '../core/money/local_prices.dart';
 import '../core/session/session_core.dart';
 import '../design/theme.dart';
 import '../features/chat/chat_outbox.dart';
@@ -11,6 +12,7 @@ import '../features/update/app_update_screens.dart';
 import '../core/push/push_coordinator.dart';
 import 'app_state.dart';
 import 'app_settings.dart';
+import 'local_currency.dart';
 import 'router.dart';
 
 /// How a failed read is retried, for the whole app: `main` sets it on the
@@ -134,6 +136,7 @@ class ShipTripApp extends ConsumerWidget {
     // resume, and watching it rebuilt MaterialApp.router each time (K5).
     ref.listen(pushCoordinatorProvider, (_, _) {});
     ref.listen(chatOutboxProvider, (_, _) {});
+    final localRate = ref.watch(localRateProvider);
 
     // The theme is locale-dependent: Arabic swaps the whole type stack rather
     // than falling back glyph-by-glyph, so it has to be rebuilt when the
@@ -167,8 +170,11 @@ class ShipTripApp extends ConsumerWidget {
               maxScaleFactor: 1.6,
             ),
           ),
-          child: ResumeRefresher(
-            child: UpdateGate(child: child ?? const SizedBox.shrink()),
+          child: LocalMoney(
+            rate: localRate,
+            child: ResumeRefresher(
+              child: UpdateGate(child: child ?? const SizedBox.shrink()),
+            ),
           ),
         );
       },

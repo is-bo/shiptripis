@@ -2070,6 +2070,35 @@ class LEn extends L {
       'We couldn\'t open that page. Check that you have a browser installed.';
 
   @override
+  String get profileCurrency => 'Currency';
+
+  @override
+  String get currencyTitle => 'Your currency';
+
+  @override
+  String get currencyHelp =>
+      'Prices show in it. At first we pick it from your phone.';
+
+  @override
+  String currencyName(String code) {
+    String _temp0 = intl.Intl.selectLogic(code, {
+      'EUR': 'Euro',
+      'AED': 'UAE dirham',
+      'USD': 'US dollar',
+      'GBP': 'British pound',
+      'CAD': 'Canadian dollar',
+      'CHF': 'Swiss franc',
+      'MAD': 'Moroccan dirham',
+      'SAR': 'Saudi riyal',
+      'QAR': 'Qatari riyal',
+      'TRY': 'Turkish lira',
+      'CNY': 'Chinese yuan',
+      'other': '$code',
+    });
+    return '$_temp0';
+  }
+
+  @override
   String get profileAppearance => 'Light or dark';
 
   @override

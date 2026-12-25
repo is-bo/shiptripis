@@ -897,6 +897,13 @@
   "@profileLinkOpenFailed": {
     "description": "Shown when tapping a legal link like Terms or Privacy cannot open in an external browser."
   },
+  "profileCurrency": "Currency",
+  "currencyTitle": "Your currency",
+  "currencyHelp": "Prices show in it. At first we pick it from your phone.",
+  "currencyName": "{code, select, EUR{Euro} AED{UAE dirham} USD{US dollar} GBP{British pound} CAD{Canadian dollar} CHF{Swiss franc} MAD{Moroccan dirham} SAR{Saudi riyal} QAR{Qatari riyal} TRY{Turkish lira} CNY{Chinese yuan} other{{code}}}",
+  "@currencyName": {
+    "placeholders": { "code": { "type": "String" } }
+  },
   "profileAppearance": "Light or dark",
   "profileAppearanceSystem": "Match device",
   "profileAppearanceLight": "Light",

@@ -44,6 +44,7 @@ import '../domain/sea_crossings.dart';
 import '../domain/support.dart';
 import 'app_settings.dart';
 import 'app_update.dart';
+import 'local_currency.dart';
 
 /// A token that cancels this provider's read once nothing wants its answer:
 /// the provider is disposed (its screen left, its filter changed) or rebuilt
@@ -1449,6 +1450,7 @@ class _ResumeRefresherState extends ConsumerState<ResumeRefresher>
       case AppLifecycleState.inactive:
         break;
     }
+    unawaited(ref.read(localPricesProvider.notifier).refresh());
   }
 
   @override
@@ -1498,6 +1500,7 @@ class _ResumeRefresherState extends ConsumerState<ResumeRefresher>
     }
 
     ref.invalidate(updateRequiredProvider);
+    unawaited(ref.read(localPricesProvider.notifier).refresh());
     unawaited(ref.read(sessionProvider.notifier).refreshAccount());
   }
 

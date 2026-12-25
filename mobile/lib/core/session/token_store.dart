@@ -1,5 +1,5 @@
-/// The phone's own keys: the interface language, the appearance choice, a
-/// random installation ID, a pending push token, the count of notification
+/// The phone's own keys: the interface language, the appearance choice, the
+/// currency prices show in with the last exchange rates, a random installation ID, a pending push token, the count of notification
 /// permission requests, the number of the newest push registration and the last
 /// app version offered. They belong to the phone rather than to a sign-in, so
 /// they survive a sign-out.
@@ -39,6 +39,8 @@ class TokenStore {
 
   static const _kLocale = 'app.locale';
   static const _kThemeMode = 'app.theme_mode';
+  static const _kCurrency = 'app.currency';
+  static const _kLocalPrices = 'app.local_prices';
   static const _kInstallationId = 'push.installation_id';
   static const _kPendingPushToken = 'push.pending_token';
   static const _kPushPermissionRequests = 'push.permission_requests';
@@ -62,6 +64,20 @@ class TokenStore {
   /// one made is the one left stored.
   Future<void> writeThemeMode(String mode) =>
       _serializePhoneWrite(() => _storage.write(key: _kThemeMode, value: mode));
+
+  /// The currency prices are shown in. Absent means it was never guessed nor
+  /// chosen. Kept across a sign-out, like the language.
+  Future<String?> readCurrency() => _storage.read(key: _kCurrency);
+  Future<void> writeCurrency(String currency) => _serializePhoneWrite(
+    () => _storage.write(key: _kCurrency, value: currency),
+  );
+
+  /// The last exchange rates the server served, as JSON, so the first screen
+  /// already shows local prices.
+  Future<String?> readLocalPrices() => _storage.read(key: _kLocalPrices);
+  Future<void> writeLocalPrices(String json) => _serializePhoneWrite(
+    () => _storage.write(key: _kLocalPrices, value: json),
+  );
 
   /// Random per-installation UUID. It is deliberately retained across logout
   /// and is not a hardware, advertising, or vendor identifier.
