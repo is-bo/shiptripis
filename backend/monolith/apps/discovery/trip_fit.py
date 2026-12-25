@@ -150,7 +150,10 @@ def fitting_requests(
 def notify_waiting_requests(journey: Journey, fits: list[DeliveryRequest]) -> None:
     """Tell the traveler how many parcels were already waiting for this trip."""
 
-    if fits:
+    if not fits:
+        return
+    # The inbox row and its delivery job are written together or not at all.
+    with transaction.atomic():
         redis_bus.publish_after_commit(
             channels.DISCOVERY_REQUESTS_WAITING,
             {"journey_id": journey.pk, "count": len(fits)},
