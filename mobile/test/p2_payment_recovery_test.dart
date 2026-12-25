@@ -290,8 +290,8 @@ void main() {
   }
 
   group('opening the payment page', () {
-    testWidgets('both browser modes failing shows the failure card and copies '
-        'the link', (tester) async {
+    testWidgets('a phone that cannot open the page shows the failure card '
+        'and copies the link', (tester) async {
       final launched = <Map<String, dynamic>>[];
       final copied = <String>[];
       _stubBrowser(tester, launched, opens: (_) => false);
@@ -307,33 +307,12 @@ void main() {
       expect(find.text(l.paymentOpenFailedTitle), findsOneWidget);
       expect(find.text(l.paymentWaitingTitle), findsNothing);
       expect(find.text(l.paymentCopyLink), findsOneWidget);
-      // A browser tab over Wassla first, then the phone's own browser.
-      expect(launched.map((call) => call['useWebView']), [true, false]);
+      // This test phone has no browser tabs; `payment_page_test.dart` has them.
+      expect(launched.map((call) => call['useWebView']), [false]);
 
       await _tap(tester, find.text(l.paymentCopyLink));
       await tester.pump();
       expect(copied, ['https://pay.test/c/1']);
-      await tester.pumpWidget(const SizedBox.shrink());
-    });
-
-    testWidgets('the phone browser is the fallback when the tab over the '
-        'app refuses', (tester) async {
-      final launched = <Map<String, dynamic>>[];
-      _stubBrowser(
-        tester,
-        launched,
-        opens: (call) => call['useWebView'] == false,
-      );
-      await _openPayment(tester, _backend());
-      final l = lookupL(const Locale('en'));
-
-      await _tap(tester, find.text(l.paymentContinueAction));
-      await _flush(tester);
-      await _flush(tester);
-
-      expect(find.text(l.payResultCheckingTitle), findsOneWidget);
-      expect(find.text(l.paymentOpenFailedTitle), findsNothing);
-      expect(launched, hasLength(2));
       await tester.pumpWidget(const SizedBox.shrink());
     });
 

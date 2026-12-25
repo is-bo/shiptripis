@@ -79,6 +79,10 @@ dev_dependencies:
   # Already resolved through it; naming it here is what lets a test import it.
   file: ^7.0.1
 
+  # A test stands in for the phone's browser, to see where a link opens.
+  # Already resolved through `url_launcher`, like `file` above.
+  url_launcher_platform_interface: ^2.3.2
+
 flutter:
   uses-material-design: true
   generate: true
