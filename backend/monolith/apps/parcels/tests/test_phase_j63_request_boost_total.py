@@ -3,10 +3,11 @@
 What is being defended:
 
 **The request's total is the Deal's total.** A €20.00 fixed reward with a €5.00
-Boost owes €31.25, not €25.00. The request pricing publishes `chosen_terms` --
-traveler total, Boost fee and the sender's Boost-inclusive total -- built by the
-same functions an Offer projection and acceptance use, so request, Offer and
-Deal state one set of numbers.
+Boost owes €31.25, not €25.00. The request pricing publishes `chosen_terms`, the
+sender's total before and with the Boost, built by the same functions an Offer
+projection and acceptance use, so request, Offer and Deal state one set of
+numbers. It is the sender's page: the traveler's pay and Wassla's fee are not on
+it (the owner's rule of 2026-12-25).
 
 **A Boost never reprices what was paid.** The posting payment (`price`,
 `payment`) stays the fixed reward plus fee; the Boost and its fee are the only
@@ -30,7 +31,6 @@ from apps.deals.models import Deal
 from apps.deals.tests.phase4_factories import enable_mock_rail
 from apps.finance.tests.factories import build_scenario
 from apps.matching.tests.test_phase_j61_offer_boost_projection import (
-    TERMS_FIELDS,
     accept,
     client_for,
     confirmed,
@@ -42,20 +42,10 @@ from apps.matching.tests.test_phase_j61_offer_boost_projection import (
 
 pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
-MONEY = (
-    "traveler_reward_minor",
-    "platform_fee_minor",
-    "sender_total_minor",
-    "boost_amount_minor",
-    "boost_traveler_bonus_minor",
-    "boost_platform_fee_minor",
-    "traveler_total_minor",
-    "sender_total_with_boost_minor",
-)
-
-
 def money(terms: dict) -> dict:
-    return {field: terms[field] for field in MONEY}
+    """Every amount on the block, whichever they are."""
+
+    return {field: value for field, value in terms.items() if field.endswith("_minor")}
 
 
 def pricing(user, request_id: int):
@@ -86,41 +76,26 @@ class SavedRequestTotalsTests(TestCase):
         terms = data["chosen_terms"]
         assert terms["terms_status"] == "provisional"
         assert terms["currency"] == "EUR"
-        assert terms["boost_economics_version"] == "additive_commission_v2"
         assert money(terms) == {
-            "traveler_reward_minor": 2_000,
-            "platform_fee_minor": 500,
             "sender_total_minor": 2_500,
-            "boost_amount_minor": 0,
-            "boost_traveler_bonus_minor": 0,
-            "boost_platform_fee_minor": 0,
-            "traveler_total_minor": 2_000,
             "sender_total_with_boost_minor": 2_500,
         }
-        assert data["price"]["economics"]["sender_total_minor"] == 2_500
+        assert data["price"]["economics"] == {"sender_total_minor": 2_500}
         assert data["payment"]["amount_eur_cents"] == 2_500
         assert data["payment"]["outstanding_eur_cents"] == 0
 
-    def test_paid_boost_is_in_both_totals_and_never_changes_the_base(self):
+    def test_a_paid_boost_is_in_the_total_and_never_changes_the_base(self):
         boost(self.scenario, 500)
         data = self._pricing()
 
         assert money(data["chosen_terms"]) == {
-            "traveler_reward_minor": 2_000,
-            "platform_fee_minor": 500,
             "sender_total_minor": 2_500,
-            "boost_amount_minor": 500,
-            "boost_traveler_bonus_minor": 500,
-            "boost_platform_fee_minor": 125,
-            # the whole Boost goes to the Traveler
-            "traveler_total_minor": 2_500,
             # 2000 + 500 + 500 + 125: the figure the Deal will freeze
             "sender_total_with_boost_minor": 3_125,
         }
-        assert data["boost"]["boost_eur_cents"] == 500
-        assert data["boost"]["total_offered_reward_eur_cents"] == 2_500
+        assert data["boost"]["boost_sender_cost_eur_cents"] == 625
         # The posting payment is the fixed price alone.
-        assert data["price"]["economics"]["sender_total_minor"] == 2_500
+        assert data["price"]["economics"] == {"sender_total_minor": 2_500}
         assert data["payment"]["amount_eur_cents"] == 3_125
         assert data["payment"]["paid_eur_cents"] == 3_125
 
@@ -128,22 +103,21 @@ class SavedRequestTotalsTests(TestCase):
         set_boost_commission(1_500)
         boost(self.scenario, 777)
 
-        terms = self._pricing()["chosen_terms"]
+        data = self._pricing()
         # Base fee unchanged; Boost: ceil(777 x 15%) = ceil(116.55).
-        assert terms["platform_fee_minor"] == 500
-        assert terms["boost_platform_fee_minor"] == 117
-        assert terms["traveler_total_minor"] == 2_000 + 777
-        assert terms["sender_total_with_boost_minor"] == 2_000 + 500 + 777 + 117
+        assert data["boost"]["boost_sender_cost_eur_cents"] == 777 + 117
+        assert data["chosen_terms"]["sender_total_with_boost_minor"] == (
+            2_000 + 500 + 777 + 117
+        )
 
     def test_changing_the_boost_moves_the_totals(self):
         totals = []
         for amount in (500, 1_000, 1_200):
             boost(self.scenario, amount)
-            terms = self._pricing()["chosen_terms"]
             totals.append(
-                (terms["traveler_total_minor"], terms["sender_total_with_boost_minor"])
+                self._pricing()["chosen_terms"]["sender_total_with_boost_minor"]
             )
-        assert totals == [(2_500, 3_125), (3_000, 3_750), (3_200, 4_000)]
+        assert totals == [3_125, 3_750, 4_000]
 
     def test_an_admin_rate_change_cannot_reprice_a_paid_boost(self):
         boost(self.scenario, 500)
@@ -151,8 +125,8 @@ class SavedRequestTotalsTests(TestCase):
         set_boost_commission(1_000)
         after = self._pricing()
 
-        assert before["chosen_terms"]["boost_platform_fee_minor"] == 125
-        assert after["chosen_terms"]["boost_platform_fee_minor"] == 125
+        assert before["boost"]["boost_sender_cost_eur_cents"] == 625
+        assert after["boost"]["boost_sender_cost_eur_cents"] == 625
         assert after["chosen_terms"]["sender_total_with_boost_minor"] == 3_125
         assert after["price"] == before["price"]
 
@@ -167,23 +141,20 @@ class RequestOfferDealConsistencyTests(TestCase):
         quoted = pricing(scenario.sender, scenario.delivery_request.pk)
         request_terms = quoted["chosen_terms"]
         assert request_terms["terms_status"] == "provisional"
-        assert request_terms["traveler_total_minor"] == 2_500
         assert request_terms["sender_total_with_boost_minor"] == 3_125
 
         # Request -> proposed Offer: the fixed price, no reward chosen.
         offer = propose(scenario)
-        for field in TERMS_FIELDS:
-            assert offer[field] == request_terms[field], field
-        assert offer["sender_total_minor"] == request_terms["sender_total_minor"]
-        assert offer["platform_fee_minor"] == request_terms["platform_fee_minor"]
+        assert money(offer) == money(request_terms)
 
         # The posting payment and the paid increase fund the deal.
         shown = latest_offer(scenario.traveler, offer["match"])
         response = accept(scenario.traveler, shown["id"], **confirmed(shown))
         assert response.status_code == 201, response.data
         deal = Deal.objects.get(pk=response.data["id"])
-        for field in TERMS_FIELDS:
-            assert getattr(deal.terms, field) == request_terms[field], field
+        for field, value in money(request_terms).items():
+            assert getattr(deal.terms, field) == value, field
+        assert deal.terms.traveler_total_minor == shown["traveler_total_minor"] == 2_500
         balance = deal_balance_order(deal)
         assert (
             int(balance.amount_eur_cents)
@@ -220,9 +191,9 @@ class RequestOfferDealConsistencyTests(TestCase):
             "chosen_terms"
         ]
         shown = latest_offer(scenario.traveler, match_id)
-        assert request_terms["boost_platform_fee_minor"] == 200
-        for field in TERMS_FIELDS:
-            assert shown[field] == request_terms[field], field
+        # 2500, plus the Boost at the 25% it was paid at.
+        assert request_terms["sender_total_with_boost_minor"] == 2_500 + 1_000
+        assert shown["traveler_total_minor"] == 2_800
 
         response = accept(scenario.traveler, shown["id"], **confirmed(shown))
         assert response.status_code == 201, response.data

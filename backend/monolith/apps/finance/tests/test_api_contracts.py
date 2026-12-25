@@ -148,9 +148,11 @@ class DealPaymentVisibilityTests(FinanceApiTestCase):
         )
 
         assert response.status_code == 200, response.data
-        assert response.data["sender_total_eur_cents"] == int(
-            self.scenario.deal.terms.sender_total_minor
+        assert response.data["sender_total_with_boost_eur_cents"] == int(
+            self.scenario.deal.terms.sender_total_with_boost_minor
         )
+        for hidden in ("traveler", "platform", "fee", "reward"):
+            assert not [key for key in response.data if hidden in key], hidden
         assert response.data["order"]["outstanding_eur_cents"] > 0
         assert "attempts" in response.data["order"]
 
@@ -160,8 +162,12 @@ class DealPaymentVisibilityTests(FinanceApiTestCase):
         )
 
         assert response.status_code == 200, response.data
-        assert set(response.data["order"]) == {"status", "outstanding_eur_cents"}
-        assert "attempts" not in response.data["order"]
+        assert set(response.data["order"]) == {"status"}
+        assert response.data["traveler_total_eur_cents"] == int(
+            self.scenario.deal.terms.traveler_total_minor
+        )
+        for hidden in ("sender", "platform", "fee"):
+            assert not [key for key in response.data if hidden in key], hidden
 
     def test_a_stranger_cannot_read_a_deal_payment(self):
         response = self.client_for(self.scenario.outsider).get(

@@ -43,6 +43,7 @@ from apps.accounts.permissions import (
 from apps.core import channels, redis_bus
 from apps.core.business_settings import NoActiveBusinessSettings
 from apps.core.pagination import paginated_array_response
+from apps.core.party_money import SENDER, seen_by
 from apps.core.prepared import prepared_read
 from apps.core.storage import (
     ImageRejected,
@@ -340,7 +341,7 @@ def _posting_response(request, parcel, deposit_order, pricing, http_status):
         if deposit_order is not None
         else None
     )
-    payload["pricing"] = pricing
+    payload["pricing"] = seen_by(SENDER, pricing)
     return Response(payload, status=http_status)
 
 
