@@ -31,10 +31,33 @@ import 'package:shiptrip/features/profile/payout_detail_screen.dart';
 import 'package:shiptrip/features/profile/payout_methods_screen.dart';
 import 'package:shiptrip/features/profile/payouts_screen.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
+import 'package:url_launcher_platform_interface/link.dart';
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
 import 'support/fake_api.dart';
 import 'support/harness.dart';
 import 'support/payout_choice.dart';
+
+/// The phone's browser: records how each link was opened.
+class _FakeBrowser extends UrlLauncherPlatform {
+  _FakeBrowser({required this.hasTabs});
+
+  final bool hasTabs;
+  final opened = <(String, PreferredLaunchMode)>[];
+
+  @override
+  LinkDelegate? get linkDelegate => null;
+
+  @override
+  Future<bool> supportsMode(PreferredLaunchMode mode) async =>
+      mode != PreferredLaunchMode.inAppBrowserView || hasTabs;
+
+  @override
+  Future<bool> launchUrl(String url, LaunchOptions options) async {
+    opened.add((url, options.mode));
+    return true;
+  }
+}
 
 class _FixedSession extends SessionController {
   _FixedSession(this._account);
@@ -461,6 +484,81 @@ void main() {
         expect(backend.to('PATCH', _methodsPath), isEmpty);
       },
     );
+
+    for (final (name, platform, hasTabs, action, mode) in const [
+      (
+        'setup opens over the app on Android',
+        TargetPlatform.android,
+        true,
+        'resume_eur_setup',
+        PreferredLaunchMode.inAppBrowserView,
+      ),
+      (
+        'setup opens in the browser on an Android phone without tabs',
+        TargetPlatform.android,
+        false,
+        'resume_eur_setup',
+        PreferredLaunchMode.externalApplication,
+      ),
+      (
+        'setup opens in Safari on iPhone',
+        TargetPlatform.iOS,
+        true,
+        'resume_eur_setup',
+        PreferredLaunchMode.externalApplication,
+      ),
+      (
+        'the Stripe dashboard opens in the browser on Android',
+        TargetPlatform.android,
+        true,
+        'manage_eur',
+        PreferredLaunchMode.externalApplication,
+      ),
+    ]) {
+      testWidgets(name, (tester) async {
+        final browser = _FakeBrowser(hasTabs: hasTabs);
+        final previous = UrlLauncherPlatform.instance;
+        UrlLauncherPlatform.instance = browser;
+        addTearDown(() => UrlLauncherPlatform.instance = previous);
+        final backend = FakeBackend()
+          ..handle(
+            'GET',
+            _methodsPath,
+            (_) =>
+                FakeResponse(200, payoutMethodsFixture(eurActions: [action])),
+          )
+          ..handle(
+            'POST',
+            '$_methodsPath/stripe/onboarding',
+            (_) => const FakeResponse(201, {
+              'onboarding_url': 'https://wassla.eu/fixture',
+            }),
+          )
+          ..handle(
+            'POST',
+            '$_methodsPath/stripe/dashboard',
+            (_) => const FakeResponse(200, {
+              'dashboard_url': 'https://wassla.eu/fixture',
+            }),
+          );
+        await pumpRouted(
+          tester,
+          const PayoutMethodsScreen(focus: PayoutRail.stripeEur),
+          container: containerFor(backend),
+        );
+        await tester.pumpAndSettle();
+        final l = L.of(tester.element(find.byType(PayoutMethodsScreen)));
+        await tester.tap(
+          find.text(
+            action == 'manage_eur'
+                ? l.payoutActionManageEur
+                : l.payoutActionResumeEur,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(browser.opened, [('https://wassla.eu/fixture', mode)]);
+      }, variant: TargetPlatformVariant.only(platform));
+    }
 
     testWidgets(
       'declares an open EUR country, opens Stripe, and reads readiness on return',
