@@ -18,38 +18,44 @@
 library;
 
 import 'dart:io';
+import 'dart:ui' show PathMetric;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart' show ImageSource, XFile;
 import 'package:url_launcher/url_launcher.dart';
 
-import '../deals/deal_parts.dart' show ParcelRow, otherPerson;
-import '../support/support_widgets.dart';
 import '../../app/app_state.dart';
 import '../../app/router.dart';
-import '../../core/money/local_prices.dart';
 import '../../core/api/api_exception.dart';
-import '../../core/media/pick_guard.dart';
-import '../../core/media/pick_blocked_message.dart';
 import '../../core/format/locale_formats.dart';
 import '../../core/live/live_updates.dart';
+import '../../core/media/pick_blocked_message.dart';
+import '../../core/media/pick_guard.dart';
+import '../../core/money/local_prices.dart';
 import '../../core/session/session.dart';
 import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
-import '../../design/components/images.dart';
 import '../../design/components/forms.dart';
+import '../../design/components/images.dart';
 import '../../design/components/money.dart';
 import '../../design/components/navigation.dart';
 import '../../design/components/primitives.dart';
-import '../../design/components/tracking.dart';
 import '../../design/components/sheets.dart';
 import '../../design/components/status.dart';
+import '../../design/components/tracking.dart';
+import '../../design/components/trip.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
+import '../../domain/deal.dart';
 import '../../domain/dispute.dart';
+import '../../domain/money_perspective.dart';
 import '../../l10n/app_localizations.dart';
+import '../common/next_step.dart' show dealParcelName;
 import '../common/status_copy.dart';
+import '../deals/deal_parts.dart' show ParcelRow, otherPerson;
+import '../support/support_widgets.dart';
 
 /// What the seeded policy accepts today. Local checks only save a doomed
 /// upload; the server decides.
@@ -229,6 +235,32 @@ class _DisputeDetailScreenState extends ConsumerState<DisputeDetailScreen> {
     }
   }
 
+  void _openDetails({
+    required Dispute dispute,
+    required Deal? deal,
+    required bool? viewerIsSender,
+    required bool isSender,
+    required String evidenceTitle,
+    required String otherName,
+  }) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => LocalMoney.paid(
+          rate: isSender ? deal?.paidRate : null,
+          child: _DisputeDetailsPage(
+            dispute: dispute,
+            deal: deal,
+            viewerIsSender: viewerIsSender,
+            isSender: isSender,
+            evidenceTitle: evidenceTitle,
+            otherName: otherName,
+            onView: _view,
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
@@ -236,37 +268,63 @@ class _DisputeDetailScreenState extends ConsumerState<DisputeDetailScreen> {
       accountProvider.select((account) => account?.id),
     );
     final dispute = ref.watch(_disputeProvider(widget.disputeId));
-
     final loaded = dispute.value;
+    final deal = loaded == null
+        ? null
+        : ref.watch(dealDetailProvider(loaded.dealId)).value;
+
+    final viewerIsSender = loaded == null
+        ? null
+        : _viewerIsSender(loaded, accountId, deal);
+    final isSender = viewerIsSender ?? (loaded?.travelerPayout == null);
+    final other = deal == null
+        ? (isSender ? l.dealTheTraveler : l.dealTheSender)
+        : otherPerson(l, deal, isSender: isSender);
+
     final collecting = loaded?.canAddEvidence ?? false;
+    final decided = loaded != null && !loaded.isActive && loaded.hasResolution;
     final canAddPhoto =
         collecting && loaded!.evidence.length < _maxEvidenceItems;
 
+    final topBar = loaded == null
+        ? AppTopBar(title: l.disputeDetailTitle, showBack: true)
+        : AppTopBar(
+            title: _screenTitle(
+              l,
+              loaded,
+              isSender: isSender,
+              otherName: other,
+            ),
+            subtitle: _screenSubtitle(
+              context,
+              l,
+              loaded,
+              deal: deal,
+              viewerIsSender: viewerIsSender,
+              isSender: isSender,
+              otherName: other,
+              decided: decided,
+            ),
+            showBack: true,
+          );
+
+    final Widget? footer = canAddPhoto
+        ? AppButton(
+            label: l.disputeAddPhoto,
+            icon: Icons.photo_camera_outlined,
+            isLoading: _busy,
+            onPressed: _addPhoto,
+          )
+        : (decided || (loaded != null && !loaded.isActive))
+        ? AppButton(
+            label: l.disputeSeeDelivery,
+            onPressed: () => context.openDeal(loaded.dealId),
+          )
+        : null;
+
     return AppScaffold(
-      topBar: AppTopBar(
-        title: collecting ? l.disputeShowTitle : l.disputeDetailTitle,
-        subtitle: collecting ? l.disputeShowBody : null,
-        showBack: true,
-      ),
-      footer: canAddPhoto
-          ? Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AppButton(
-                  label: l.disputeAddPhoto,
-                  icon: Icons.photo_camera_outlined,
-                  isLoading: _busy,
-                  onPressed: _addPhoto,
-                ),
-                const SizedBox(height: AppSpace.xs),
-                AppButton(
-                  label: l.disputeDone,
-                  variant: AppButtonVariant.tertiary,
-                  onPressed: () => Navigator.of(context).maybePop(),
-                ),
-              ],
-            )
-          : null,
+      topBar: topBar,
+      footer: footer,
       body: RefreshIndicator(
         onRefresh: () async => _refresh(),
         child: AsyncView<Dispute>(
@@ -277,51 +335,124 @@ class _DisputeDetailScreenState extends ConsumerState<DisputeDetailScreen> {
             children: const [SkeletonDetail()],
           ),
           data: (data) {
-            final isSender = _viewerIsSender(data, accountId);
-            final deal = ref.watch(dealDetailProvider(data.dealId)).value;
-            final evidence = _Evidence(
+            final evidenceTitle = _evidenceHeading(l, data, accountId);
+            final caseRef = _caseReference(data);
+            void openDetails() => _openDetails(
               dispute: data,
-              busy: _busy,
-              progress: _progress,
-              onAddNote: _addNote,
-              onAddPhoto: _addPhoto,
-              onView: _view,
+              deal: deal,
+              viewerIsSender: viewerIsSender,
+              isSender: isSender,
+              evidenceTitle: evidenceTitle,
+              otherName: other,
             );
+
+            final rail = AppCard(
+              child: _DisputeRail(
+                dispute: data,
+                accountId: accountId,
+                otherName: other,
+              ),
+            );
+
             return LocalMoney.paid(
-              rate: deal?.paidRate,
-              child: SingleChildScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: canAddPhoto
-                    ? AppScrollPadding.pageWithFooter(context, top: AppSpace.xs)
-                    : AppScrollPadding.page(context, top: AppSpace.xs),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // While they can still show something, that comes first;
-                    // afterwards the outcome does.
-                    if (collecting) ...[
-                      evidence,
-                      const SizedBox(height: AppSpace.lg),
+              rate: isSender ? deal?.paidRate : null,
+              child: Builder(
+                builder: (context) => SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: footer != null
+                      ? AppScrollPadding.pageWithFooter(
+                          context,
+                          top: AppSpace.xs,
+                        )
+                      : AppScrollPadding.page(context, top: AppSpace.xs),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      rail,
+                      if (data.isActive) ...[
+                        if (data.payoutFrozen) ...[
+                          const SizedBox(height: AppSpace.md),
+                          _ActiveHoldNotice(dispute: data, isSender: isSender),
+                        ] else if (data.payoutAlreadySettled) ...[
+                          const SizedBox(height: AppSpace.md),
+                          InfoNotice(message: l.disputePayoutSettledBody),
+                        ],
+                        if (data.status == DisputeStatus.awaitingEvidence) ...[
+                          const SizedBox(height: AppSpace.md),
+                          InfoNotice(
+                            message: l.disputeNextAwaitingEvidence,
+                            tone: StatusTone.action,
+                            icon: Icons.attach_file_rounded,
+                          ),
+                        ],
+                        const SizedBox(height: AppSpace.lg),
+                        _SectionLabel(title: evidenceTitle),
+                        const SizedBox(height: AppSpace.sm),
+                        _Evidence(
+                          dispute: data,
+                          busy: _busy,
+                          progress: _progress,
+                          editable: collecting,
+                          onAddNote: _addNote,
+                          onAddPhoto: _addPhoto,
+                          onView: _view,
+                        ),
+                        const SizedBox(height: AppSpace.lg),
+                        AppRowCard(
+                          children: [
+                            AppRow(
+                              leading: const SupportAvatar(size: 40),
+                              title: l.supportWriteTitle,
+                              subtitle: l.supportOnlyWeRead(other),
+                              onTap: () =>
+                                  context.openSupport(dealId: data.dealId),
+                            ),
+                            AppRow(
+                              icon: Icons.receipt_long_outlined,
+                              title: l.requestDetails,
+                              subtitle: l.disputeDetailsRowSubtitle(caseRef),
+                              onTap: openDetails,
+                            ),
+                          ],
+                        ),
+                      ] else ...[
+                        if (data.payoutAlreadySettled) ...[
+                          const SizedBox(height: AppSpace.md),
+                          InfoNotice(message: l.disputePayoutSettledBody),
+                        ],
+                        if (decided)
+                          _DecisionBody(
+                            dispute: data,
+                            deal: deal,
+                            isSender: isSender,
+                            caseRef: caseRef,
+                            onOpenDetails: openDetails,
+                          )
+                        else ...[
+                          const SizedBox(height: AppSpace.lg),
+                          AppRowCard(
+                            children: [
+                              AppRow(
+                                leading: const SupportAvatar(size: 40),
+                                title: l.supportWriteTitle,
+                                subtitle: l.supportOnlyWeRead(other),
+                                onTap: () =>
+                                    context.openSupport(dealId: data.dealId),
+                              ),
+                              AppRow(
+                                icon: Icons.receipt_long_outlined,
+                                title: l.requestDetails,
+                                subtitle: l.disputeDetailsDecidedRowSubtitle(
+                                  caseRef,
+                                ),
+                                onTap: openDetails,
+                              ),
+                            ],
+                          ),
+                        ],
+                      ],
                     ],
-                    _Outcome(dispute: data, isSender: isSender ?? true),
-                    _NextSteps(dispute: data),
-                    if (data.hasResolution)
-                      _Settlement(
-                        dispute: data,
-                        isSender: isSender ?? (data.travelerPayout == null),
-                      ),
-                    const SizedBox(height: AppSpace.xxl),
-                    _Header(dispute: data, viewerIsSender: isSender),
-                    if (!collecting) ...[
-                      SectionHeader(title: l.disputeEvidenceTitle),
-                      evidence,
-                    ],
-                    _Timeline(dispute: data),
-                    const SizedBox(height: AppSpace.lg),
-                    _CaseDelivery(dealId: data.dealId),
-                    const SizedBox(height: AppSpace.md),
-                    _DisputeSupportRow(dealId: data.dealId),
-                  ],
+                  ),
                 ),
               ),
             );
@@ -332,9 +463,10 @@ class _DisputeDetailScreenState extends ConsumerState<DisputeDetailScreen> {
   }
 }
 
-/// A party's dispute is visible to both sides; the opener's role and user on
-/// the payload tell the other party which role the viewer holds.
-bool? _viewerIsSender(Dispute dispute, int? accountId) {
+/// A party's dispute is visible to both sides; the deal tells the role when
+/// loaded, otherwise the opener's role and user do.
+bool? _viewerIsSender(Dispute dispute, int? accountId, Deal? deal) {
+  if (accountId != null && deal != null) return deal.isSender(accountId);
   if (accountId == null || dispute.openedById == null) return null;
   return switch (dispute.openedByRole) {
     'sender' => accountId == dispute.openedById,
@@ -343,52 +475,360 @@ bool? _viewerIsSender(Dispute dispute, int? accountId) {
   };
 }
 
-/// The support chat, private from the other party in the dispute.
-class _DisputeSupportRow extends ConsumerWidget {
-  const _DisputeSupportRow({required this.dealId});
+String _caseReference(Dispute dispute) {
+  final ref = (dispute.publicReference ?? '').trim();
+  return ref.isNotEmpty ? ref : '#${dispute.id}';
+}
 
-  final int dealId;
+String _evidenceHeading(L l, Dispute dispute, int? accountId) {
+  if (accountId == null || dispute.evidence.isEmpty) {
+    return dispute.evidence.isEmpty
+        ? l.disputeWhatYouSent
+        : l.disputeEvidenceTitle;
+  }
+  final hasUnknown = dispute.evidence.any((e) => e.submittedById == null);
+  if (hasUnknown) return l.disputeEvidenceTitle;
+  final hasOther = dispute.evidence.any((e) => e.submittedById != accountId);
+  return hasOther ? l.disputeWhatBothSent : l.disputeWhatYouSent;
+}
+
+String _screenTitle(
+  L l,
+  Dispute dispute, {
+  required bool isSender,
+  required String otherName,
+}) {
+  if (dispute.isActive) {
+    return dispute.status == DisputeStatus.awaitingEvidence
+        ? l.disputeWaitingProofTitle
+        : l.disputeCheckingTitle;
+  }
+  if (!dispute.hasResolution) {
+    return dispute.status == DisputeStatus.closed
+        ? l.disputeStatusClosed
+        : l.disputeDetailTitle;
+  }
+  return switch (dispute.resolution) {
+    DisputeResolution.fullSenderRefund =>
+      isSender
+          ? l.disputeDecidedRefundSenderTitle
+          : l.disputeDecidedRefundTravelerTitle,
+    DisputeResolution.fullTravelerPayout =>
+      isSender
+          ? l.disputeDecidedTravelerPaidSenderTitle(otherName)
+          : l.disputeDecidedTravelerPaidTravelerTitle,
+    DisputeResolution.partialSplit =>
+      isSender
+          ? l.disputeDecidedSplitSenderTitle
+          : l.disputeDecidedSplitTravelerTitle,
+    DisputeResolution.unknown => l.disputeDetailTitle,
+  };
+}
+
+String _screenSubtitle(
+  BuildContext context,
+  L l,
+  Dispute dispute, {
+  required Deal? deal,
+  required bool? viewerIsSender,
+  required bool isSender,
+  required String otherName,
+  required bool decided,
+}) {
+  final category = disputeCategoryLabel(
+    context,
+    dispute.category,
+    viewerIsSender: viewerIsSender ?? isSender,
+  );
+  if (deal == null) return category;
+  final parcel = dealParcelName(l, deal);
+  final about = decided && !isSender
+      ? l.disputeFromName(parcel, otherName)
+      : l.disputeAbout(parcel, otherName);
+  return decided ? about : '$category · $about';
+}
+
+class _DisputeRail extends StatelessWidget {
+  const _DisputeRail({
+    required this.dispute,
+    required this.accountId,
+    required this.otherName,
+  });
+
+  final Dispute dispute;
+  final int? accountId;
+  final String otherName;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l = L.of(context);
-    final deal = ref.watch(dealDetailProvider(dealId)).value;
-    final accountId = ref.watch(accountProvider.select((a) => a?.id));
-    final name = deal == null
-        ? l.supportOtherPerson
-        : otherPerson(
-            l,
-            deal,
-            isSender: accountId != null && deal.isSender(accountId),
-          );
-    return SupportEntryRow(
-      subtitle: l.supportOnlyWeRead(name),
-      onTap: () => context.openSupport(dealId: dealId),
+    final firstLabel = accountId != null && dispute.openedById != null
+        ? (dispute.openedById == accountId
+              ? l.disputeStageYouTold
+              : l.disputeStageOtherTold(otherName))
+        : l.disputeStageOpened;
+    final done = dispute.isActive
+        ? 1
+        : dispute.status == DisputeStatus.unknown
+        ? 1
+        : 3;
+    return StepRail(
+      done: done,
+      moving: dispute.isActive,
+      steps: [
+        RailStep(label: firstLabel),
+        RailStep(
+          label: l.disputeStageWeCheck,
+          activeIcon: dispute.status == DisputeStatus.awaitingEvidence
+              ? Icons.add_photo_alternate_outlined
+              : Icons.search_rounded,
+        ),
+        RailStep(
+          label: l.disputeStageWeDecide,
+          activeIcon: Icons.gavel_rounded,
+        ),
+      ],
     );
   }
 }
 
-/// The delivery this case belongs to, once its read has arrived.
-class _CaseDelivery extends ConsumerWidget {
-  const _CaseDelivery({required this.dealId});
+class _ActiveHoldNotice extends StatelessWidget {
+  const _ActiveHoldNotice({required this.dispute, required this.isSender});
 
-  final int dealId;
+  final Dispute dispute;
+  final bool isSender;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final deal = ref.watch(dealDetailProvider(dealId)).value;
-    if (deal == null) return const SizedBox.shrink();
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    if (isSender && dispute.collectedTotal != null) {
+      return InfoNotice(
+        title: l.disputeStaysWithUs(
+          dispute.collectedTotal!.textFor(context, MoneySide.pays),
+        ),
+        message: l.disputeStaysWithUsBody,
+        tone: StatusTone.progress,
+        icon: Icons.pause_circle_outline_rounded,
+      );
+    }
+    return InfoNotice(
+      title: isSender
+          ? l.disputePayoutFrozenTitle
+          : l.disputePayoutFrozenTravelerTitle,
+      message: l.disputeFreezesPayoutBody,
+      tone: StatusTone.progress,
+      icon: Icons.pause_circle_outline_rounded,
+    );
+  }
+}
+
+class _DecisionBody extends StatelessWidget {
+  const _DecisionBody({
+    required this.dispute,
+    required this.deal,
+    required this.isSender,
+    required this.caseRef,
+    required this.onOpenDetails,
+  });
+
+  final Dispute dispute;
+  final Deal? deal;
+  final bool isSender;
+  final String caseRef;
+  final VoidCallback onOpenDetails;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    final note = (dispute.resolutionNote ?? '').trim();
+
+    final senderAmount = isSender ? dispute.senderRefund : null;
+    final travelerAmount = !isSender ? dispute.travelerPayout : null;
+    final originalPay = !isSender
+        ? deal?.terms?.totalFor(MoneyPerspective.traveler)
+        : null;
+    final showInsteadOf =
+        originalPay != null &&
+        originalPay.isPositive &&
+        travelerAmount != null &&
+        originalPay != travelerAmount &&
+        (dispute.resolution == DisputeResolution.partialSplit ||
+            dispute.resolution == DisputeResolution.fullSenderRefund);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AppRowCard(children: [ParcelRow(deal: deal)]),
-        const SizedBox(height: AppSpace.sm),
-        AppButton(
-          label: L.of(context).disputeViewDelivery,
-          variant: AppButtonVariant.secondary,
-          onPressed: () => context.openDeal(deal.id),
+        if (senderAmount != null) ...[
+          const SizedBox(height: AppSpace.md),
+          MoneyHero(
+            amount: senderAmount,
+            label: l.moneyRefundToYou,
+            side: MoneySide.pays,
+            caption: dispute.collectedTotal == null
+                ? null
+                : l.disputeOfYouPaid(
+                    dispute.collectedTotal!.textFor(context, MoneySide.pays),
+                  ),
+          ),
+        ] else if (travelerAmount != null) ...[
+          const SizedBox(height: AppSpace.md),
+          MoneyHero(
+            amount: travelerAmount,
+            label: l.moneyYouReceive,
+            side: MoneySide.earns,
+            caption: showInsteadOf
+                ? l.disputeInsteadOf(
+                    originalPay.textFor(context, MoneySide.earns),
+                  )
+                : null,
+          ),
+        ],
+        if (note.isNotEmpty) ...[
+          const SizedBox(height: AppSpace.md),
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l.disputeWhyLabel,
+                  style: text.labelMedium?.copyWith(color: c.textSecondary),
+                ),
+                const SizedBox(height: AppSpace.xs),
+                Text(l.scheduleQuote(note), style: text.bodyLarge),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: AppSpace.md),
+        AppRowCard(
+          children: [
+            if (isSender && senderAmount != null)
+              AppRow(
+                icon: senderAmount.isPositive
+                    ? Icons.credit_card_rounded
+                    : Icons.info_outline_rounded,
+                title: senderAmount.isPositive
+                    ? l.disputeBackHowPaidTitle
+                    : l.disputeNoRefundSentTitle,
+                subtitle: l.disputeDecisionNotReceiptShort,
+              )
+            else if (!isSender && travelerAmount != null)
+              travelerAmount.isPositive
+                  ? AppRow(
+                      icon: Icons.account_balance_outlined,
+                      title: l.disputeSentLikeOtherPayTitle,
+                      subtitle: l.disputeFollowInYourMoney,
+                      onTap: () => context.pushNamed(Routes.profilePayouts),
+                    )
+                  : AppRow(
+                      icon: Icons.info_outline_rounded,
+                      title: l.disputeNoPayoutSentTitle,
+                      subtitle: l.disputeDecisionNotReceiptShort,
+                    ),
+            AppRow(
+              icon: Icons.receipt_long_outlined,
+              title: l.requestDetails,
+              subtitle: l.disputeDetailsDecidedRowSubtitle(caseRef),
+              onTap: onOpenDetails,
+            ),
+          ],
         ),
+        if ((isSender && senderAmount == null) ||
+            (!isSender &&
+                (travelerAmount == null || travelerAmount.isPositive))) ...[
+          const SizedBox(height: AppSpace.md),
+          HintLine(text: l.disputeDecisionNotReceiptShort),
+        ],
       ],
+    );
+  }
+}
+
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel({required this.title});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    child: Text(
+      title,
+      style: Theme.of(
+        context,
+      ).textTheme.titleSmall?.copyWith(color: context.colors.textSecondary),
+    ),
+  );
+}
+
+class _DisputeDetailsPage extends StatelessWidget {
+  const _DisputeDetailsPage({
+    required this.dispute,
+    required this.deal,
+    required this.viewerIsSender,
+    required this.isSender,
+    required this.evidenceTitle,
+    required this.otherName,
+    required this.onView,
+  });
+
+  final Dispute dispute;
+  final Deal? deal;
+  final bool? viewerIsSender;
+  final bool isSender;
+  final String evidenceTitle;
+  final String otherName;
+  final void Function(DisputeEvidence) onView;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    return AppScaffold(
+      topBar: AppTopBar(
+        title: l.requestDetails,
+        subtitle: _caseReference(dispute),
+        showBack: true,
+      ),
+      body: SingleChildScrollView(
+        padding: AppScrollPadding.page(context, top: AppSpace.xs),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _Header(dispute: dispute, viewerIsSender: viewerIsSender),
+            _NextSteps(dispute: dispute, isSender: isSender),
+            if (!dispute.isActive && dispute.evidence.isNotEmpty) ...[
+              SectionHeader(title: evidenceTitle),
+              _Evidence(
+                dispute: dispute,
+                busy: false,
+                progress: 0,
+                editable: false,
+                onAddNote: () {},
+                onAddPhoto: () {},
+                onView: onView,
+              ),
+            ],
+            _Timeline(dispute: dispute),
+            if (deal != null) ...[
+              const SizedBox(height: AppSpace.lg),
+              AppRowCard(children: [ParcelRow(deal: deal!)]),
+              const SizedBox(height: AppSpace.sm),
+              AppButton(
+                label: l.disputeViewDelivery,
+                variant: AppButtonVariant.secondary,
+                onPressed: () => context.openDeal(deal!.id),
+              ),
+            ],
+            const SizedBox(height: AppSpace.md),
+            SupportEntryRow(
+              subtitle: l.supportOnlyWeRead(otherName),
+              onTap: () => context.openSupport(dealId: dispute.dealId),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -396,9 +836,10 @@ class _CaseDelivery extends ConsumerWidget {
 /// What the server's status means next, and the one action it asks for. Never
 /// a fabricated process: every sentence follows the server's own status.
 class _NextSteps extends StatelessWidget {
-  const _NextSteps({required this.dispute});
+  const _NextSteps({required this.dispute, required this.isSender});
 
   final Dispute dispute;
+  final bool isSender;
 
   @override
   Widget build(BuildContext context) {
@@ -419,12 +860,19 @@ class _NextSteps extends StatelessWidget {
     final action = needsEvidence
         ? l.disputeActionAddEvidence
         : l.disputeNoActionNeeded;
+    final hasAmount = isSender
+        ? dispute.senderRefund != null
+        : dispute.travelerPayout != null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SectionHeader(title: l.disputeWhatHappensNext),
         InfoNotice(message: next, icon: Icons.info_outline_rounded),
+        if (!dispute.isActive && dispute.hasResolution && hasAmount) ...[
+          const SizedBox(height: AppSpace.sm),
+          HintLine(text: l.disputeAmountsExplainer),
+        ],
         const SizedBox(height: AppSpace.lg),
         SectionHeader(title: l.disputeRequiredActions),
         Text(action, style: text.bodyMedium?.copyWith(color: c.textSecondary)),
@@ -479,18 +927,13 @@ class _Header extends StatelessWidget {
           const SizedBox(height: AppSpace.md),
           DetailRow(
             label: l.disputeCaseReference,
-            value: Text(
-              (dispute.publicReference ?? '').trim().isNotEmpty
-                  ? dispute.publicReference!.trim()
-                  : '#${dispute.id}',
-            ),
+            value: Text(_caseReference(dispute)),
           ),
           if (dispute.trackingNumber != null) ...[
             const SizedBox(height: AppSpace.lg),
             TrackingNumberView(number: dispute.trackingNumber),
           ],
           const SizedBox(height: AppSpace.lg),
-
           if (dispute.reasonText.isNotEmpty) ...[
             Text(
               l.disputeReasonLabel,
@@ -505,7 +948,6 @@ class _Header extends StatelessWidget {
             ),
             const SizedBox(height: AppSpace.lg),
           ],
-
           if (dispute.openedByRole != null)
             DetailRow(
               label: l.disputeOpenedByLabel,
@@ -527,135 +969,18 @@ class _Header extends StatelessWidget {
                 LocaleFormats.dateTime(locale, dispute.protectionEndsAt!),
               ),
             ),
+          if (dispute.resolvedAt != null)
+            DetailRow(
+              label: l.disputeDecidedTitle,
+              value: Text(LocaleFormats.dateTime(locale, dispute.resolvedAt!)),
+            ),
+          if (dispute.closedAt != null)
+            DetailRow(
+              label: l.disputeStatusClosed,
+              value: Text(LocaleFormats.dateTime(locale, dispute.closedAt!)),
+            ),
         ],
       ),
-    );
-  }
-}
-
-/// Where the money stands, in one notice.
-///
-/// `payout_frozen` records that this dispute froze the payout once; only an
-/// active dispute is still holding it. Once resolved, it states the outcome
-/// instead of a stale hold.
-class _Outcome extends StatelessWidget {
-  const _Outcome({required this.dispute, required this.isSender});
-
-  final Dispute dispute;
-  final bool isSender;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    if (dispute.isActive && dispute.payoutFrozen) {
-      return InfoNotice(
-        title: isSender
-            ? l.disputePayoutFrozenTitle
-            : l.disputePayoutFrozenTravelerTitle,
-        message: l.disputeFreezesPayoutBody,
-        tone: StatusTone.progress,
-        icon: Icons.pause_circle_outline_rounded,
-      );
-    }
-    if (!dispute.isActive && dispute.hasResolution) {
-      return InfoNotice(
-        title: l.disputeDecidedTitle,
-        message: switch (dispute.resolution) {
-          DisputeResolution.fullSenderRefund =>
-            isSender
-                ? l.disputeOutcomeRefundedSender
-                : l.disputeOutcomeRefundedTraveler,
-          DisputeResolution.fullTravelerPayout =>
-            isSender
-                ? l.disputeOutcomeTravelerPaidSender
-                : l.disputeOutcomeTravelerPaidTraveler,
-          DisputeResolution.partialSplit =>
-            isSender
-                ? l.disputeOutcomeSplitSender
-                : l.disputeOutcomeSplitTraveler,
-          DisputeResolution.unknown => l.disputeResolutionTitle,
-        },
-        tone: StatusTone.good,
-        icon: Icons.check_circle_outline_rounded,
-      );
-    }
-    return dispute.payoutAlreadySettled
-        ? InfoNotice(message: l.disputePayoutSettledBody)
-        : const SizedBox.shrink();
-  }
-}
-
-/// The amounts the platform decided. Rendered, never derived.
-class _Settlement extends StatelessWidget {
-  const _Settlement({required this.dispute, required this.isSender});
-
-  final Dispute dispute;
-  final bool isSender;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-
-    final outcome = switch (dispute.resolution) {
-      DisputeResolution.fullSenderRefund => l.disputeResolutionRefunded,
-      DisputeResolution.fullTravelerPayout => l.disputeResolutionTravelerPaid,
-      DisputeResolution.partialSplit => l.disputeResolutionPartial,
-      DisputeResolution.unknown => l.disputeResolutionTitle,
-    };
-
-    final lines = <MoneyLine>[
-      if (dispute.collectedTotal != null)
-        MoneyLine(label: l.moneyTotalPaid, amount: dispute.collectedTotal!),
-      if (dispute.travelerPayout != null)
-        MoneyLine.total(
-          label: l.moneyYouReceive,
-          amount: dispute.travelerPayout!,
-        ),
-      if (dispute.senderRefund != null)
-        MoneyLine.total(
-          label: l.moneyRefundToYou,
-          amount: dispute.senderRefund!,
-        ),
-    ];
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SectionHeader(title: l.disputeAmountsTitle, subtitle: outcome),
-        if (lines.isNotEmpty)
-          MoneyBreakdown(
-            side: isSender ? MoneySide.pays : MoneySide.earns,
-            explainer: l.disputeAmountsExplainer,
-            lines: lines,
-          ),
-        const SizedBox(height: AppSpace.md),
-        InfoNotice(
-          message: l.disputeDecisionNotReceipt,
-          icon: Icons.info_outline_rounded,
-        ),
-        if (dispute.resolutionNote != null &&
-            dispute.resolutionNote!.isNotEmpty) ...[
-          const SizedBox(height: AppSpace.lg),
-          AppInsetGroup(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  l.disputeResolutionNoteLabel,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: context.colors.textTertiary,
-                  ),
-                ),
-                const SizedBox(height: AppSpace.xs),
-                Text(
-                  dispute.resolutionNote!,
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-              ],
-            ),
-          ),
-        ],
-      ],
     );
   }
 }
@@ -665,6 +990,7 @@ class _Evidence extends StatelessWidget {
     required this.dispute,
     required this.busy,
     required this.progress,
+    required this.editable,
     required this.onAddNote,
     required this.onAddPhoto,
     required this.onView,
@@ -673,6 +999,7 @@ class _Evidence extends StatelessWidget {
   final Dispute dispute;
   final bool busy;
   final double progress;
+  final bool editable;
   final VoidCallback onAddNote;
   final VoidCallback onAddPhoto;
   final void Function(DisputeEvidence) onView;
@@ -682,7 +1009,9 @@ class _Evidence extends StatelessWidget {
     final l = L.of(context);
     final c = context.colors;
     final canAdd =
-        dispute.canAddEvidence && dispute.evidence.length < _maxEvidenceItems;
+        editable &&
+        dispute.canAddEvidence &&
+        dispute.evidence.length < _maxEvidenceItems;
 
     final photos = [
       for (final item in dispute.evidence)
@@ -701,13 +1030,13 @@ class _Evidence extends StatelessWidget {
       children: [
         if (photos.isNotEmpty || canAdd)
           GridView.count(
-            crossAxisCount: 2,
-            mainAxisSpacing: AppSpace.md,
-            crossAxisSpacing: AppSpace.md,
+            crossAxisCount: 3,
+            mainAxisSpacing: AppSpace.sm,
+            crossAxisSpacing: AppSpace.sm,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             padding: EdgeInsets.zero,
-            childAspectRatio: 1.25,
+            childAspectRatio: 1,
             children: [
               for (final item in photos)
                 _PhotoTile(evidence: item, onView: () => onView(item)),
@@ -726,22 +1055,26 @@ class _Evidence extends StatelessWidget {
             ),
           ),
         ],
-        for (final item in others) ...[
+        if (others.isNotEmpty || canAdd) ...[
           const SizedBox(height: AppSpace.md),
-          _EvidenceRow(evidence: item, onView: () => onView(item)),
-        ],
-        if (canAdd) ...[
-          const SizedBox(height: AppSpace.sm),
-          AppButton(
-            label: l.disputeAddNote,
-            variant: AppButtonVariant.tertiary,
-            icon: Icons.edit_outlined,
-            onPressed: busy ? null : onAddNote,
+          AppRowCard(
+            children: [
+              for (final item in others)
+                _EvidenceRow(evidence: item, onView: () => onView(item)),
+              if (canAdd)
+                AppRow(
+                  icon: Icons.edit_outlined,
+                  title: l.disputeAddFewWords,
+                  onTap: busy ? null : onAddNote,
+                ),
+            ],
           ),
-        ] else if (!dispute.canAddEvidence) ...[
+        ],
+        if (editable && !dispute.canAddEvidence) ...[
           const SizedBox(height: AppSpace.md),
           HintLine(text: l.disputeEvidenceClosedBody),
-        ] else ...[
+        ] else if (editable &&
+            dispute.evidence.length >= _maxEvidenceItems) ...[
           const SizedBox(height: AppSpace.md),
           InfoNotice(
             message: l.disputeEvidenceLimitReached,
@@ -784,7 +1117,7 @@ class _PhotoTile extends ConsumerWidget {
               .value
         : null;
     final placeholder = Center(
-      child: Icon(Icons.image_outlined, size: 40, color: c.textTertiary),
+      child: Icon(Icons.image_outlined, size: 32, color: c.textTertiary),
     );
     return Semantics(
       button: evidence.hasFile,
@@ -801,13 +1134,9 @@ class _PhotoTile extends ConsumerWidget {
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: evidence.hasFile ? onView : null,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                if (url == null || url.isEmpty)
-                  placeholder
-                else
-                  LayoutBuilder(
+            child: url == null || url.isEmpty
+                ? placeholder
+                : LayoutBuilder(
                     builder: (context, box) => Image.network(
                       url,
                       fit: BoxFit.cover,
@@ -815,18 +1144,6 @@ class _PhotoTile extends ConsumerWidget {
                       errorBuilder: (_, _, _) => placeholder,
                     ),
                   ),
-                PositionedDirectional(
-                  start: AppSpace.sm,
-                  top: AppSpace.sm,
-                  child: StatusPill(
-                    label: l.disputeSent,
-                    tone: StatusTone.good,
-                    icon: Icons.check_rounded,
-                    compact: true,
-                  ),
-                ),
-              ],
-            ),
           ),
         ),
       ),
@@ -849,29 +1166,32 @@ class _AddTile extends StatelessWidget {
       label: l.disputeAddPhoto,
       onTap: onTap,
       child: ExcludeSemantics(
-        child: Material(
-          color: Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: AppRadius.rMd,
-            side: BorderSide(color: c.hairlineStrong, width: 1.3),
+        child: CustomPaint(
+          painter: _DashedBorderPainter(
+            color: c.info.withValues(alpha: 0.45),
+            radius: AppRadius.md,
           ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: Center(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.add_rounded, size: 30, color: c.info),
-                    Text(
-                      l.actionAdd,
-                      style: Theme.of(
-                        context,
-                      ).textTheme.titleSmall?.copyWith(color: c.info),
-                    ),
-                  ],
+          child: Material(
+            color: c.infoSoft,
+            borderRadius: AppRadius.rMd,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.add_rounded, size: 28, color: c.info),
+                      Text(
+                        l.actionAdd,
+                        style: Theme.of(
+                          context,
+                        ).textTheme.labelLarge?.copyWith(color: c.info),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -880,6 +1200,34 @@ class _AddTile extends StatelessWidget {
       ),
     );
   }
+}
+
+class _DashedBorderPainter extends CustomPainter {
+  const _DashedBorderPainter({required this.color, required this.radius});
+
+  final Color color;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4;
+    final path = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(radius)),
+      );
+    for (final PathMetric metric in path.computeMetrics()) {
+      for (var d = 0.0; d < metric.length; d += 8) {
+        canvas.drawPath(metric.extractPath(d, d + 4), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedBorderPainter old) =>
+      old.color != color || old.radius != radius;
 }
 
 class _EvidenceRow extends StatelessWidget {
@@ -893,62 +1241,30 @@ class _EvidenceRow extends StatelessWidget {
     final l = L.of(context);
     final c = context.colors;
     final locale = Localizations.localeOf(context);
+    final isVideo =
+        evidence.kind == EvidenceKind.photo ||
+        evidence.kind == EvidenceKind.video;
+    final note = (evidence.text ?? '').trim();
 
-    final (label, icon) = switch (evidence.kind) {
-      EvidenceKind.photo || EvidenceKind.video => (
-        l.disputeEvidenceKindVideo,
-        Icons.videocam_outlined,
-      ),
-      EvidenceKind.text ||
-      EvidenceKind.unknown => (l.disputeEvidenceKindText, Icons.notes_rounded),
-    };
-
-    return AppCard(
-      // Only a file has somewhere to go; a note is already on screen.
-      onTap: evidence.hasFile ? onView : null,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: AppIconSize.medium, color: c.textTertiary),
-          const SizedBox(width: AppSpace.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.labelMedium?.copyWith(color: c.textSecondary),
-                ),
-                if (evidence.text != null && evidence.text!.isNotEmpty) ...[
-                  const SizedBox(height: AppSpace.xs),
-                  Text(
-                    evidence.text!,
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                ],
-                if (evidence.createdAt != null) ...[
-                  const SizedBox(height: AppSpace.xs),
-                  Text(
-                    LocaleFormats.dateTime(locale, evidence.createdAt!),
-                    style: Theme.of(
-                      context,
-                    ).textTheme.bodySmall?.copyWith(color: c.textTertiary),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          if (evidence.hasFile)
-            Text(
+    return AppRow(
+      icon: isVideo ? Icons.videocam_outlined : Icons.notes_rounded,
+      title: isVideo
+          ? l.disputeEvidenceKindVideo
+          : (note.isNotEmpty
+                ? l.scheduleQuote(note)
+                : l.disputeEvidenceKindText),
+      subtitle: evidence.createdAt == null
+          ? null
+          : LocaleFormats.dateTime(locale, evidence.createdAt!),
+      trailing: evidence.hasFile
+          ? Text(
               l.disputeEvidenceView,
               style: Theme.of(
                 context,
               ).textTheme.labelMedium?.copyWith(color: c.brandInk),
-            ),
-        ],
-      ),
+            )
+          : null,
+      onTap: evidence.hasFile ? onView : null,
     );
   }
 }
