@@ -193,8 +193,10 @@ class K4ReadPathBudgets(CanonicalOfferFixture, TestCase):
             "chat_messages": 6,
             "notifications": 12,
             "unread_count": 10,
-            "deal_list": 8,
-            "active_deals": 8,
+            # One read a page each: the different parcel taken at pickup, and the
+            # city every airport of the route serves.
+            "deal_list": 9,
+            "active_deals": 9,
             "deal_detail": 16,
             "journey_list": 12,
             "journey_detail": 14,

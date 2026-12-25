@@ -88,6 +88,9 @@ DISCOVERY_TRAVELER_INTERESTED = "discovery.traveler_interested"
 #: traveler's published trips (spec 17.2). Carries `request_id` and
 #: `journey_id` only: no place, no price, no person.
 DISCOVERY_REQUEST_FITS_TRIP = "discovery.request_fits_trip"
+#: The same alert the other way: a newly published trip really fits a sender's
+#: open request. Carries `request_id` and `journey_id` only.
+DISCOVERY_TRIP_FITS_REQUEST = "discovery.trip_fits_request"
 
 # journey progress (L5A)
 #: "Did you depart from {city}?": asked of the traveler when a leg that carries

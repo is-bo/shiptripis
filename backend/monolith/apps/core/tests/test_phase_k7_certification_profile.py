@@ -306,8 +306,8 @@ QUERY_CEILINGS = {
     # INSERT), measured at 17 here.
     "auth.restore": 18,
     "auth.profile": 8,
-    "sender.home_current_deals": 8,  # K4 deal_list
-    "sender.deal_list": 8,  # K4
+    "sender.home_current_deals": 9,  # K4 deal_list
+    "sender.deal_list": 9,  # K4
     "sender.home_unread_count": 10,  # K4
     "sender.requests": 8,  # K4
     "sender.request_detail": 8,  # K4
@@ -318,7 +318,7 @@ QUERY_CEILINGS = {
     "sender.deal_history": 8,
     "sender.payment_status": 16,
     "sender.payment_order": 12,
-    "traveler.home_current_deals": 8,
+    "traveler.home_current_deals": 9,
     "traveler.home_compatible_requests": 14,
     "traveler.journeys": 12,  # K4
     "traveler.journey_detail": 14,  # K4

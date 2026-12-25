@@ -73,6 +73,7 @@ import '../common/size_pricing_note.dart';
 import '../common/status_copy.dart';
 import '../common/parcel_photo.dart';
 import '../discovery/discovery_actions.dart' show rejectionReasons;
+import '../deals/deal_parts.dart' show firstNameOf;
 import '../requests/product_lines.dart';
 import '../requests/request_labels.dart'
     show itemCategoryLabel, requestWeightLabel;
@@ -676,7 +677,6 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
     final arrives = legs.isEmpty
         ? null
         : legTime(legs.last, tracking, ProgressKind.arrived);
-    final zone = legs.isEmpty ? null : legs.first.origin?.timeZone;
 
     final String title;
     String? line;
@@ -688,15 +688,9 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
         title = personSentence(l.offerWaitingForAnswer(name));
       case OfferStatus.accepted:
         title = isSender
-            ? l.offerSaidYes(name.trim().split(RegExp(r'\s+')).first)
+            ? l.offerSaidYes(firstNameOf(name))
             : l.offerAcceptedTitle;
-        if (leaves != null) {
-          final day = LocaleFormats.dayMonth(locale, leaves, zone: zone);
-          final time = LocaleFormats.time(locale, leaves, zone: zone);
-          line = legs.first.mode == TransportMode.flight
-              ? l.offerParcelFlies(day, time)
-              : l.offerParcelLeaves(day, time);
-        }
+        line = l.offerAgreeWhereWhen;
       case OfferStatus.expired:
         title = l.offerExpiredTitle;
         line = isSender ? l.offerExpiredBodySender : l.offerExpiredBodyTraveler;
@@ -1197,12 +1191,32 @@ class _Actions extends ConsumerWidget {
     if (offer != null && offer.status == OfferStatus.accepted) {
       final dealId = match?.dealId;
       if (dealId == null) return const SizedBox.shrink();
-      return AppButton(
-        label: l.offerAcceptedOpenAction,
-        onPressed: () {
-          refreshVolatileState(ref);
-          context.openDeal(dealId);
-        },
+      final viewerId = ref.watch(accountProvider)?.id;
+      final name = viewerId == null
+          ? ''
+          : firstNameOf(match?.counterpartyName(viewerId));
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppButton(
+            label: name.isEmpty ? l.dealOpenChat : l.chatWith(name),
+            icon: Icons.chat_bubble_outline_rounded,
+            onPressed: () {
+              refreshVolatileState(ref);
+              context.openChatThread(matchId, dealId: dealId);
+            },
+          ),
+          const SizedBox(height: AppSpace.xs),
+          AppButton(
+            label: l.offerSeeDelivery,
+            variant: AppButtonVariant.tertiary,
+            onPressed: () {
+              refreshVolatileState(ref);
+              context.openDeal(dealId);
+            },
+          ),
+        ],
       );
     }
     if (offer == null || !offer.hasAnyAction) return const SizedBox.shrink();

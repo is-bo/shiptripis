@@ -12,6 +12,7 @@ import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/design/earth.dart';
 import 'package:shiptrip/features/home/home_screen.dart';
+import 'package:shiptrip/features/home/home_trip.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/discovery_harness.dart';
@@ -69,7 +70,11 @@ FakeBackend _backend({
   final backend = discoveryBackend()
     ..on('GET', '/api/deals', FakeResponse(200, deals))
     ..on('GET', '/api/parcels', FakeResponse(200, requests))
-    ..on('GET', '/api/journeys', FakeResponse(200, journeys));
+    ..on('GET', '/api/journeys', FakeResponse(200, journeys))
+    ..matchCounts(
+      requests: {for (final row in requests) row['id'] as int: 0},
+      journeys: {for (final row in journeys) row['id'] as int: 0},
+    );
   if (trips != null) {
     backend.on('GET', '/api/discovery/trips', discoveryPage(trips));
   }
@@ -187,7 +192,6 @@ void main() {
           expect(find.text(l.homeLookParcels), findsOneWidget);
           expect(find.byType(EarthEdge), findsNothing);
           expect(find.text(l.homeNeedsAttention), findsNothing);
-          expect(find.text(l.homeInProgress), findsNothing);
           expect(find.text(l.homeLookTravelersFits), findsNothing);
           expect(find.text(l.homeLookParcelsFits), findsNothing);
           expect(
@@ -214,17 +218,25 @@ void main() {
 
           expect(find.text(l.homeNeedsAttention), findsOneWidget);
           expect(find.text(l.homeQuestion), findsNothing);
+          expect(find.byType(HomeParcelTrip), findsOneWidget);
           expect(find.text('Winter clothes'), findsOneWidget);
           expect(find.text('Documents'), findsOneWidget);
-          expect(find.text(l.situationRecipientNeeded), findsOneWidget);
+          expect(
+            find.descendant(
+              of: find.byType(HomeParcelTrip),
+              matching: find.text(l.situationRecipientNeeded),
+            ),
+            findsOneWidget,
+          );
+          expect(find.text(l.situationRecipientNeeded), findsNWidgets(2));
           expect(find.text(l.situationCollectFrom('Sarah')), findsOneWidget);
           expect(find.text(l.nextActionAddRecipient), findsOneWidget);
           expect(
             find.widgetWithText(AppButton, l.actionConfirm),
             findsOneWidget,
           );
-          expect(find.text('Paris'), findsOneWidget);
-          expect(find.text('Algiers'), findsOneWidget);
+          expect(find.text('Paris'), findsNWidgets(2));
+          expect(find.text('Algiers'), findsNWidgets(2));
           expect(find.text('Lyon'), findsOneWidget);
           expect(find.text('Oran'), findsOneWidget);
 
@@ -416,8 +428,340 @@ void main() {
         expect(tester.takeException(), isNull);
         await saveUxScreenshot(tester, boundary, 'home-guest-$language');
       });
+
+      testWidgets('home-one-trip-$language', (tester) async {
+        await _captureHomeState(
+          tester,
+          _oneTripBackend(locale),
+          'home-one-trip-$language',
+          locale: locale,
+        );
+      });
+
+      testWidgets('home-two-trips-$language', (tester) async {
+        await _captureHomeState(
+          tester,
+          _twoTripsBackend(locale),
+          'home-two-trips-$language',
+          locale: locale,
+        );
+      });
+
+      testWidgets('home-one-parcel-$language', (tester) async {
+        await _captureHomeState(
+          tester,
+          _oneParcelBackend(locale),
+          'home-one-parcel-$language',
+          locale: locale,
+        );
+      });
+
+      testWidgets('home-three-parcels-$language', (tester) async {
+        await _captureHomeState(
+          tester,
+          _threeParcelsBackend(locale),
+          'home-three-parcels-$language',
+          locale: locale,
+        );
+      });
     }
+
+    testWidgets('home-two-trips-dark', (tester) async {
+      await _captureHomeState(
+        tester,
+        _twoTripsBackend(const Locale('en')),
+        'home-two-trips-dark',
+        brightness: Brightness.dark,
+      );
+    });
+
+    testWidgets('home-three-parcels-dark', (tester) async {
+      await _captureHomeState(
+        tester,
+        _threeParcelsBackend(const Locale('en')),
+        'home-three-parcels-dark',
+        brightness: Brightness.dark,
+        swipeOnce: true,
+      );
+    });
   });
+}
+
+final _shotNow = DateTime.utc(2026, 12, 20, 12);
+
+Map<String, dynamic> _shotPlace(int id, String name, String cc, String zone) =>
+    {
+      'id': id,
+      'country_code': cc,
+      'place_type': 'locality',
+      'name': name,
+      'display_label': name,
+      'time_zone': zone,
+      'matching_locality': {'id': id, 'name': name},
+    };
+
+Map<String, dynamic> _shotTrip({
+  required int id,
+  required String from,
+  required String fromCc,
+  required String fromZone,
+  required String to,
+  required String toCc,
+  required String toZone,
+  required DateTime depart,
+}) => {
+  'id': id,
+  'traveler_id': 42,
+  'status': 'active',
+  'start_place': _shotPlace(id * 10 + 1, from, fromCc, fromZone),
+  'destination_place': _shotPlace(id * 10 + 2, to, toCc, toZone),
+  'legs': [
+    {
+      'id': id * 100,
+      'position': 0,
+      'mode': 'FLIGHT',
+      'depart_at': depart.toIso8601String(),
+      'arrive_at': depart.add(const Duration(hours: 8)).toIso8601String(),
+    },
+  ],
+};
+
+Map<String, dynamic> _shotRequest({
+  required int id,
+  required String title,
+  required String category,
+  required String from,
+  required String fromCc,
+  required String to,
+  required String toCc,
+  required DateTime deadline,
+}) => {
+  'id': id,
+  'sender_id': 42,
+  'status': 'open',
+  'schema_version': 3,
+  'title': title,
+  'handling_notes': '',
+  'category': category,
+  'fragile': false,
+  'media': const <Object>[],
+  'pickup_place': _shotPlace(id * 10 + 1, from, fromCc, 'America/Toronto'),
+  'delivery_place': _shotPlace(id * 10 + 2, to, toCc, 'Africa/Algiers'),
+  'deadline_at': deadline.toIso8601String(),
+  'deadline_passed': false,
+};
+
+({
+  String montreal,
+  String algiers,
+  String paris,
+  String jijel,
+  String med,
+  String shirts,
+  String ismail,
+  String traveler,
+})
+_shotWords(Locale locale) => locale.languageCode == 'ar'
+    ? (
+        montreal: 'مونتريال',
+        algiers: 'الجزائر',
+        paris: 'باريس',
+        jijel: 'جيجل',
+        med: 'أدوية',
+        shirts: 'قمصان',
+        ismail: 'إسماعيل',
+        traveler: 'كريم',
+      )
+    : (
+        montreal: 'Montréal',
+        algiers: 'Algiers',
+        paris: 'Paris',
+        jijel: 'Jijel',
+        med: 'Medicine',
+        shirts: 'T-shirts',
+        ismail: 'Ismail',
+        traveler: 'Test',
+      );
+
+FakeBackend _oneTripBackend(Locale locale) {
+  final w = _shotWords(locale);
+  return _backend(
+    journeys: [
+      _shotTrip(
+        id: 1,
+        from: w.montreal,
+        fromCc: 'CA',
+        fromZone: 'America/Toronto',
+        to: w.algiers,
+        toCc: 'DZ',
+        toZone: 'Africa/Algiers',
+        depart: DateTime.utc(2026, 12, 25, 15, 37),
+      ),
+    ],
+  );
+}
+
+FakeBackend _twoTripsBackend(Locale locale) {
+  final w = _shotWords(locale);
+  return _backend(
+    journeys: [
+      _shotTrip(
+        id: 1,
+        from: w.montreal,
+        fromCc: 'CA',
+        fromZone: 'America/Toronto',
+        to: w.algiers,
+        toCc: 'DZ',
+        toZone: 'Africa/Algiers',
+        depart: DateTime.utc(2026, 12, 25, 15, 37),
+      ),
+      _shotTrip(
+        id: 2,
+        from: w.algiers,
+        fromCc: 'DZ',
+        fromZone: 'Africa/Algiers',
+        to: w.paris,
+        toCc: 'FR',
+        toZone: 'Europe/Paris',
+        depart: DateTime.utc(2027, 1, 4, 7, 15),
+      ),
+    ],
+    deals: [
+      {
+        ..._deal(
+          id: 11,
+          status: 'pickup_ready',
+          senderId: 90,
+          travelerId: 42,
+          pickup: w.montreal,
+          delivery: w.algiers,
+          title: w.med,
+          category: 'medicine',
+          counterparty: w.ismail,
+        ),
+        'journey_id': 1,
+      },
+    ],
+  );
+}
+
+FakeBackend _oneParcelBackend(Locale locale) {
+  final w = _shotWords(locale);
+  return _backend(
+    requests: [
+      _shotRequest(
+        id: 20,
+        title: w.med,
+        category: 'medicine',
+        from: w.montreal,
+        fromCc: 'CA',
+        to: w.jijel,
+        toCc: 'DZ',
+        deadline: DateTime.utc(2026, 12, 28, 12),
+      ),
+    ],
+  );
+}
+
+FakeBackend _threeParcelsBackend(Locale locale) {
+  final w = _shotWords(locale);
+  final depart = DateTime.utc(2026, 12, 25, 15, 37);
+  return _backend(
+    deals: [
+      {
+        ..._deal(
+          id: 30,
+          status: 'pickup_ready',
+          senderId: 42,
+          travelerId: 99,
+          pickup: w.montreal,
+          delivery: w.algiers,
+          title: w.med,
+          category: 'medicine',
+          counterparty: w.traveler,
+        ),
+        'match_id': 701,
+        'pickup_country_code': 'CA',
+        'delivery_country_code': 'DZ',
+        'legs': [
+          {
+            'leg_id': 1,
+            'position': 0,
+            'mode': 'FLIGHT',
+            'depart_at': depart.toIso8601String(),
+            'arrive_at': depart.add(const Duration(hours: 8)).toIso8601String(),
+            'origin': {
+              'kind': 'place',
+              'name': w.montreal,
+              'display_label': w.montreal,
+              'country_code': 'CA',
+              'time_zone': 'America/Toronto',
+            },
+            'destination': {
+              'kind': 'place',
+              'name': w.algiers,
+              'display_label': w.algiers,
+              'country_code': 'DZ',
+              'time_zone': 'Africa/Algiers',
+            },
+          },
+        ],
+      },
+    ],
+    requests: [
+      _shotRequest(
+        id: 31,
+        title: w.shirts,
+        category: 'clothing',
+        from: w.jijel,
+        fromCc: 'DZ',
+        to: w.paris,
+        toCc: 'FR',
+        deadline: DateTime.utc(2027, 1, 6, 12),
+      ),
+      _shotRequest(
+        id: 32,
+        title: w.med,
+        category: 'medicine',
+        from: w.montreal,
+        fromCc: 'CA',
+        to: w.jijel,
+        toCc: 'DZ',
+        deadline: DateTime.utc(2027, 1, 8, 12),
+      ),
+    ],
+  )..matchCounts(requests: {31: 2, 32: 0});
+}
+
+Future<void> _captureHomeState(
+  WidgetTester tester,
+  FakeBackend backend,
+  String name, {
+  Locale locale = const Locale('en'),
+  Brightness brightness = Brightness.light,
+  bool swipeOnce = false,
+}) async {
+  final boundary = GlobalKey();
+  await pumpDiscovery(
+    tester,
+    const MatrixShell(currentIndex: 0, child: HomeScreen()),
+    backend,
+    locale: locale,
+    device: _phone,
+    now: () => _shotNow,
+    extraRoutes: [marker(Routes.profile, '/profile')],
+    captureBoundary: boundary,
+    brightness: brightness,
+  );
+  if (swipeOnce) {
+    await tester.drag(
+      find.byKey(const ValueKey('home-card-row')),
+      const Offset(-300, 0),
+    );
+    await tester.pumpAndSettle();
+  }
+  expect(tester.takeException(), isNull);
+  await saveUxScreenshot(tester, boundary, name);
 }
 
 /// Home, member and guest, as the matrix pumps them.

@@ -22,17 +22,17 @@ msgstr "مرحبًا %(recipient_name)s،"
 msgid "Your Wassla delivery code"
 msgstr "رمز تسليم Wassla الخاص بك"
 
-msgid "Keep this code private until the parcel is in your hands."
-msgstr "احتفظ بهذا الرمز سريًا حتى يصبح الطرد بين يديك."
+msgid "Give it to the traveler when you meet, to get your parcel."
+msgstr "أعطه للمسافر عند لقائكما لتستلم طردك."
 
 msgid "Delivery"
 msgstr "التسليم"
 
-msgid "Your parcel is on its way"
-msgstr "طردك في الطريق"
+msgid "A parcel is coming to you"
+msgstr "طرد في طريقه إليك"
 
-msgid "Never share this code by phone, message or email with anyone before you have the parcel. Wassla will never ask you for it."
-msgstr "لا تشارك هذا الرمز عبر الهاتف أو الرسائل أو البريد الإلكتروني قبل استلام الطرد. لن تطلبه منك Wassla أبدًا."
+msgid "Something wrong with the parcel? Keep the code and don't take it. Never send this code by phone, message or email."
+msgstr "هل في الطرد مشكلة؟ احتفظ بالرمز ولا تأخذ الطرد. لا ترسل هذا الرمز أبدًا عبر الهاتف أو الرسائل أو البريد الإلكتروني."
 
 msgid "eligible"
 msgstr "مؤهل"
@@ -54,9 +54,6 @@ msgstr "محدّث"
 
 msgid "Tracking number"
 msgstr "رقم التتبع"
-
-msgid "Give this code to the traveler only once the parcel is physically in your hands. Entering it confirms delivery and starts the payment protection window."
-msgstr "أعطِ هذا الرمز للمسافر فقط بعد أن يصبح الطرد بين يديك فعليًا. إدخال الرمز يؤكد التسليم ويبدأ فترة حماية الدفع."
 
 msgid "Your delivery code"
 msgstr "رمز التسليم الخاص بك"
@@ -499,8 +496,8 @@ msgstr "حالة تحويل أرباحك عبر Wassla الآن: %(status)s."
 msgid "cancelled"
 msgstr "ملغاة"
 
-msgid "Wassla will never ask you for a pickup or delivery code, and will never ask you to share one before the parcel is in your hands."
-msgstr "لن تطلب منك Wassla أبدًا رمز الاستلام أو التسليم، ولن تطلب منك مشاركته قبل أن يصبح الطرد بين يديك."
+msgid "Wassla will never ask you for a pickup or delivery code. Only give a code face to face, never by phone or message."
+msgstr "لن تطلب منك Wassla أبدًا رمز الاستلام أو التسليم. لا تُعطِ أي رمز إلا وجهًا لوجه، وليس عبر الهاتف أو الرسائل أبدًا."
 
 msgid "You are receiving this because of a delivery or account action on Wassla. This is a transactional message, not marketing."
 msgstr "تلقيت هذه الرسالة بسبب إجراء متعلق بتوصيل أو بحسابك على Wassla. هذه رسالة خدمية وليست رسالة تسويقية."
@@ -739,6 +736,27 @@ msgstr "بدون توصيل"
 
 msgid "Page doesn't open? Turn on Tailscale, then tap again. No names or messages in this email, on purpose."
 msgstr "لم تُفتح الصفحة؟ شغّل Tailscale ثم اضغط مجددًا. لا أسماء ولا رسائل في هذا البريد عن قصد."
+
+msgid "When you meet the traveler:"
+msgstr "عندما تلتقي بالمسافر:"
+
+msgid "Check the parcel first"
+msgstr "تفقّد الطرد أولًا"
+
+msgid "The traveler holds it while you look."
+msgstr "يبقى في يد المسافر أثناء ذلك."
+
+msgid "Give the traveler this code"
+msgstr "أعطِ المسافر هذا الرمز"
+
+msgid "Face to face, never by message."
+msgstr "وجهًا لوجه، وليس في رسالة أبدًا."
+
+msgid "Take your parcel"
+msgstr "خذ طردك"
+
+msgid "You get it as soon as the code works."
+msgstr "تستلمه فور قبول الرمز."
 
 msgid "Your Wassla account is deleted"
 msgstr "تم حذف حسابك في Wassla"

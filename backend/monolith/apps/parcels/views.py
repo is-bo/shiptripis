@@ -83,6 +83,7 @@ from .serializers import (
     ParcelMediaSerializer,
     ParcelRequestSerializer,
     ParcelUpdateSerializer,
+    TravelerAlertsSerializer,
 )
 from .services import (
     ParcelCancellationForbidden,
@@ -728,6 +729,22 @@ class ParcelCancelView(APIView):
                 status=status.HTTP_409_CONFLICT,
             )
         return Response(_serialize(_request_or_404(result.parcel_id), request).data)
+
+
+class ParcelTravelerAlertsView(APIView):
+    """`PUT /api/parcels/<id>/traveler-alerts`: "tell me if someone fits"."""
+
+    permission_classes = (IsAuthenticated,)
+
+    def put(self, request: Request, pk: int) -> Response:
+        body = TravelerAlertsSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        on = body.validated_data["on"]
+        if not DeliveryRequest.objects.filter(pk=pk, sender=request.user).update(
+            traveler_alerts=on
+        ):
+            raise Http404
+        return Response({"traveler_alerts": on})
 
 
 class ParcelItemPhotoStageView(APIView):

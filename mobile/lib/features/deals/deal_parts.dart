@@ -276,10 +276,16 @@ class _DealUnavailable extends StatelessWidget {
 
 /// The other person: opens their profile, with the conversation at the end.
 class PersonRow extends StatelessWidget {
-  const PersonRow({required this.deal, required this.isSender, super.key});
+  const PersonRow({
+    required this.deal,
+    required this.isSender,
+    this.showChat = true,
+    super.key,
+  });
 
   final Deal deal;
   final bool isSender;
+  final bool showChat;
 
   static bool shows(Deal deal) =>
       (deal.counterparty?.name.trim().isNotEmpty ?? false) ||
@@ -293,31 +299,51 @@ class PersonRow extends StatelessWidget {
     final role = isSender ? l.dealYourTraveler : l.dealYourSender;
     final profileId = person?.publicProfileId ?? '';
     final matchId = deal.matchId;
-    return Row(
-      children: [
-        Expanded(
-          child: AppRow(
-            title: name.isEmpty ? role : name,
-            subtitle: name.isEmpty ? null : role,
-            leading: AppAvatar(
-              initials: initialsFor(name),
-              name: name,
-              photo: person?.photo,
+    final row = AppRow(
+      title: name.isEmpty ? role : name,
+      subtitle: name.isEmpty ? null : role,
+      leading: AppAvatar(
+        initials: initialsFor(name),
+        name: name,
+        photo: person?.photo,
+      ),
+      trailing: const SizedBox.shrink(),
+      onTap: profileId.isEmpty ? null : () => context.openPerson(profileId),
+    );
+    if (!showChat || matchId == null) return row;
+    final chatPill = AppButton(
+      label: l.dealChatPill,
+      icon: Icons.chat_bubble_outline_rounded,
+      variant: AppButtonVariant.secondary,
+      expand: false,
+      onPressed: () => context.openChatThread(matchId, dealId: deal.id),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >=
+            MediaQuery.textScalerOf(context).scale(270)) {
+          return Row(
+            children: [
+              Expanded(child: row),
+              const SizedBox(width: AppSpace.sm),
+              chatPill,
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            row,
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpace.sm),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: chatPill,
+              ),
             ),
-            trailing: const SizedBox.shrink(),
-            onTap: profileId.isEmpty
-                ? null
-                : () => context.openPerson(profileId),
-          ),
-        ),
-        if (matchId != null)
-          AppIconButton(
-            icon: Icons.chat_bubble_outline_rounded,
-            label: l.dealOpenChat,
-            tone: context.colors.info,
-            onPressed: () => context.openChatThread(matchId, dealId: deal.id),
-          ),
-      ],
+          ],
+        );
+      },
     );
   }
 }

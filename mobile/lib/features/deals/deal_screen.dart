@@ -351,12 +351,14 @@ class _DealScreenState extends ConsumerState<DealScreen> {
     final name = otherPerson(l, deal, isSender: isSender);
     final copy = dealStatusCopy(context, deal.status, viewerIsSender: isSender);
     final collecting = step.stage == DeliveryStage.toCollect;
+    // The pickup code stays locked until the sender answers this.
+    final newPhoto = isSender && (deal.handover?.canAnswerDifference ?? false);
     final deadline = deal.fundingDeadline;
     final dispute = deal.dispute;
 
     final (title, subtitle) = switch (step.stage) {
       DeliveryStage.toCollect => (
-        isSender
+        isSender && !newPhoto
             ? personSentence(l.readyGive(name))
             : dealSituation(l, deal, step),
         null,
@@ -412,6 +414,61 @@ class _DealScreenState extends ConsumerState<DealScreen> {
         step.stage == DeliveryStage.issue &&
         deal.pickupConfirmedAt == null &&
         (handover?.canActOnPickup ?? false);
+    final pickupStop = collecting
+        ? deal.route?.handoverStops
+              .where((stop) => stop.isPickup && stop.hasDetail)
+              .firstOrNull
+        : null;
+    final hasTime = pickupStop != null && pickupStop.hasWindow;
+    final matchId = deal.matchId;
+
+    Widget? footer;
+    if (collecting) {
+      Widget chatButton(bool primary) => AppButton(
+        label: l.chatWith(name),
+        icon: Icons.chat_bubble_outline_rounded,
+        variant: primary
+            ? AppButtonVariant.primary
+            : AppButtonVariant.secondary,
+        onPressed: () => context.openChatThread(matchId!, dealId: deal.id),
+      );
+      Widget meetButton(bool primary) => AppButton(
+        label: newPhoto
+            ? nextActionLabel(l, action!)
+            : isSender
+            ? l.readyWithSender(name)
+            : l.readyWithTraveler(name),
+        variant: primary
+            ? AppButtonVariant.primary
+            : AppButtonVariant.secondary,
+        onPressed: () => openNextAction(context, deal, action!),
+      );
+      footer = switch ((matchId != null, action != null)) {
+        (false, false) => null,
+        (true, false) => chatButton(true),
+        (false, true) => meetButton(true),
+        (true, true) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: hasTime || newPhoto
+              ? [
+                  meetButton(true),
+                  const SizedBox(height: AppSpace.sm),
+                  chatButton(false),
+                ]
+              : [
+                  chatButton(true),
+                  const SizedBox(height: AppSpace.sm),
+                  meetButton(false),
+                ],
+        ),
+      };
+    } else if (action != null) {
+      footer = AppButton(
+        label: nextActionLabel(l, action),
+        onPressed: () => openNextAction(context, deal, action),
+      );
+    }
 
     return AppScaffold(
       topBar: AppTopBar(
@@ -420,22 +477,10 @@ class _DealScreenState extends ConsumerState<DealScreen> {
         showBack: true,
         actions: [DeliveryHelpLink(deal: deal)],
       ),
-      footer: action == null
-          ? null
-          : _Footer(
-              label: collecting
-                  ? l.readyWith(name)
-                  : nextActionLabel(l, action),
-              caption: !collecting
-                  ? null
-                  : isSender
-                  ? l.readyCodeNext
-                  : l.readyCheckNext,
-              onPressed: () => openNextAction(context, deal, action),
-            ),
+      footer: footer,
       body: _refreshing(
         (context, _, _) => ListView(
-          padding: action == null
+          padding: footer == null
               ? AppScrollPadding.page(context, top: AppSpace.xs)
               : AppScrollPadding.pageWithFooter(context, top: AppSpace.xs),
           children: [
@@ -467,15 +512,28 @@ class _DealScreenState extends ConsumerState<DealScreen> {
             AppRowCard(
               children: [
                 if (PersonRow.shows(deal))
-                  PersonRow(deal: deal, isSender: isSender),
+                  PersonRow(
+                    deal: deal,
+                    isSender: isSender,
+                    showChat: !collecting,
+                  ),
                 if (collecting)
-                  ..._meeting(context, deal, name, now, isSender: isSender),
+                  ..._meeting(
+                    context,
+                    deal,
+                    name,
+                    now,
+                    stop: pickupStop,
+                    isSender: isSender,
+                  ),
                 if (codeRow) _CodeRow(deal: deal, isSender: isSender),
                 if (pickupOpen)
                   AppRow(
                     title: nextActionLabel(
                       l,
-                      isSender
+                      newPhoto
+                          ? NextAction.checkNewPhoto
+                          : isSender
                           ? NextAction.showPickupCode
                           : NextAction.confirmCollection,
                     ),
@@ -514,14 +572,12 @@ class _DealScreenState extends ConsumerState<DealScreen> {
     Deal deal,
     String name,
     DateTime now, {
+    required DealHandoverStop? stop,
     required bool isSender,
   }) {
     final l = L.of(context);
     final locale = Localizations.localeOf(context);
     final legs = deal.route?.legs ?? const <DealRouteLeg>[];
-    final stop = deal.route?.handoverStops
-        .where((stop) => stop.isPickup && stop.hasDetail)
-        .firstOrNull;
     final leg = legs.isEmpty
         ? null
         : legs.where((leg) => leg.position == stop?.position).firstOrNull ??
@@ -619,32 +675,6 @@ class _DetailsRow extends StatelessWidget {
     title: L.of(context).dealDetails,
     icon: Icons.receipt_long_outlined,
     onTap: onTap,
-  );
-}
-
-class _Footer extends StatelessWidget {
-  const _Footer({required this.label, required this.onPressed, this.caption});
-
-  final String label;
-  final String? caption;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      AppButton(label: label, onPressed: onPressed),
-      if (caption != null) ...[
-        const SizedBox(height: AppSpace.md),
-        Text(
-          caption!,
-          textAlign: TextAlign.center,
-          style: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(color: context.colors.textSecondary),
-        ),
-      ],
-    ],
   );
 }
 

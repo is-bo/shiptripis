@@ -137,7 +137,6 @@
   },
   "moneyChargedInDinars": "Chargily charges in Algerian dinars. The delivery price stays in euros.",
   "homeCreateRequest": "Send a parcel",
-  "homeInProgress": "In progress",
   "deliveriesTitle": "Deliveries",
   "dealUnavailableTitle": "Delivery unavailable",
   "dealUnavailableBody": "This delivery is not available for this account. It may have changed, or the link may be out of date.",
@@ -412,8 +411,6 @@
   "findTravelersTimingFits": "Fits your delivery window",
   "findTravelersNewTraveller": "New",
   "findTravelersWhyThisFits": "Why this trip fits",
-  "findTravelersEmptyTitle": "No travelers going your way yet",
-  "findTravelersEmptyBody": "Your request stays active. We’ll tell you as soon as somebody posts a trip along your route.",
   "findTravelersIneligibleAwaitingDeposit": "Pay to publish this request. Travelers can't see it yet.",
   "findTravelersIneligibleAlreadyMatched": "This parcel already has a traveler.",
   "findTravelersIneligibleClosed": "This request is closed.",
@@ -607,12 +604,10 @@
   "guestPayInvalidTitle": "This link isn't valid",
   "guestPayInvalidBody": "It may have expired, been cancelled, or already been paid.",
   "recipientTitle": "Who receives it?",
-  "recipientExplainer": "We email them the secret code.",
   "recipientName": "Name",
   "recipientEmail": "Email",
   "recipientEmailUnavailable": "This email cannot be used. Enter another email for the recipient.",
   "recipientEmailConflictAfterPickup": "The recipient email cannot be used. Contact support to update it.",
-  "recipientEmailHelp": "Check the email twice. Whoever has the code can take the parcel.",
   "recipientLanguage": "Language",
   "recipientPhone": "Phone (optional)",
   "recipientNote": "Note for the recipient (optional)",
@@ -630,7 +625,7 @@
   "pickupAwaitingTitle": "Waiting for pickup",
   "pickupAwaitingSenderBody": "The traveler will ask for your pickup code when you meet.",
   "pickupAwaitingTravelerBody": "Meet the sender and ask for their pickup code.",
-  "deliveryTravelerExplainer": "Give the parcel first. Then type the code.",
+  "deliveryTravelerExplainer": "Let the recipient check the parcel, enter their code, then hand it over.",
   "deliveryCodeLabel": "Delivery code",
   "deliveryConfirmAction": "Confirm delivery",
   "deliveryConfirmedTitle": "Delivery confirmed",
@@ -650,7 +645,7 @@
   },
   "deliveryCodeReveal": "Show delivery code",
   "deliveryCodeSenderWarning": "Give it only to your recipient, never to the traveler.",
-  "deliveryCodeTravelerNever": "Only the recipient has this code. Take it from them, face to face.",
+  "deliveryCodeTravelerNever": "Only the recipient has this code. Ask them for it in person after they check the parcel.",
   "codeAttemptsRemaining": "{count, plural, =1{1 attempt left} other{{count} attempts left}}",
   "@codeAttemptsRemaining": {
     "placeholders": {
@@ -1385,7 +1380,7 @@
   },
   "deliverySafetyWaitingTitle": "Waiting for the safety period",
   "deliverySafetyWaitingSenderBody": "Pickup is confirmed. Delivery confirmation becomes available after the safety period; then Wassla emails the delivery code to your recipient.",
-  "deliverySafetyWaitingTravelerBody": "Pickup is confirmed. Continue to the recipient. After the safety period, ask them for the delivery code — Wassla never shows it to you.",
+  "deliverySafetyWaitingTravelerBody": "Pickup is confirmed. Continue to the recipient. After the safety period, let them check the parcel and ask for their code. Wassla never shows it to you.",
   "pickupNotFundedBody": "Payment for this delivery isn't confirmed yet. Try again once it is.",
   "@pickupNotFundedBody": {
     "description": "Shown when the server refuses a pickup code with deal_not_funded."
@@ -1419,7 +1414,7 @@
   "@deliveryTitle": {
     "description": "Top bar of the delivery handover screen. Neutral: the same screen serves both parties."
   },
-  "deliverySenderExplainer": "Your recipient reads it to the traveler once the parcel is in their hands.",
+  "deliverySenderExplainer": "Your recipient checks the parcel, then gives this code to the traveler.",
   "@deliverySenderExplainer": {
     "description": "Sender explainer on the delivery screen."
   },
@@ -1443,7 +1438,7 @@
   "@deliveryAwaitingSenderBody": {
     "description": "Sender copy before the delivery code exists."
   },
-  "deliveryAwaitingTravelerBody": "Confirm the pickup first. Then ask the recipient for their delivery code.",
+  "deliveryAwaitingTravelerBody": "Confirm the pickup first. At delivery, let the recipient check the parcel, then enter their code.",
   "@deliveryAwaitingTravelerBody": {
     "description": "Traveller copy before the delivery code can be submitted."
   },
@@ -1677,7 +1672,7 @@
   "benefitsChapterTwoTitle": "Earn on trips you already make",
   "benefitsChapterTwoBody": "Fill the kilos you don’t use. You choose what you carry.",
   "benefitsChapterThreeTitle": "Protected from hand to hand",
-  "benefitsChapterThreeBody": "Your payment is held until 48 hours after delivery. A code confirms each handover.",
+  "benefitsChapterThreeBody": "Your payment is held until 48 hours after delivery. The recipient checks the parcel and gives a code before handover.",
   "authSignInHeadline": "Welcome back",
   "authSignInSubhead": "Sign in to follow your deliveries.",
   "authSignUpHeadline": "Nice to meet you",
@@ -2047,15 +2042,6 @@
   "guestPaymentLinkFailed": "We couldn't create a payment link. Try again.",
   "@guestPaymentLinkFailed": {
     "description": "guestPaymentLinkFailed"
-  },
-  "findTravelersCount": "{count, plural, =1{1 traveler} other{{count} travelers}}",
-  "@findTravelersCount": {
-    "description": "findTravelersCount",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
   },
   "findTravelersIneligibleUnknown": "This request can't be matched right now.",
   "@findTravelersIneligibleUnknown": {
@@ -3425,28 +3411,11 @@
   "guestShareUnavailable": "This payment link cannot be shared right now.",
   "guestManagePaymentLink": "Manage payment link",
   "guestPaymentUnavailable": "No payment methods are available for this link right now.",
-  "findTravelersOtherTripsTitle": "Other trips that could work",
-  "@findTravelersOtherTripsTitle": {
-    "description": "Section heading above the partial matches on Find Travelers."
-  },
-  "findTravelersOtherTripsBody": "These trips don't fit your parcel as posted.",
-  "@findTravelersOtherTripsBody": {
-    "description": "findTravelersOtherTripsBody"
-  },
-  "findTravelersNoDirectBody": "No traveler matches your parcel exactly yet. {count, plural, =1{1 trip could work} other{{count} trips could work}} if you change your parcel.",
-  "@findTravelersNoDirectBody": {
-    "description": "Shown above the list when every candidate needs a parcel change.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "updateParcelTitle": "Update your parcel for this trip",
   "@updateParcelTitle": {
     "description": "updateParcelTitle"
   },
-  "updateParcelDeliveryTo": "Change delivery to {city}",
+  "updateParcelDeliveryTo": "Deliver to {city} instead",
   "@updateParcelDeliveryTo": {
     "placeholders": {
       "city": {
@@ -3454,7 +3423,7 @@
       }
     }
   },
-  "updateParcelPickupTo": "Change pickup to {city}",
+  "updateParcelPickupTo": "Hand over in {city} instead",
   "@updateParcelPickupTo": {
     "placeholders": {
       "city": {
@@ -3717,7 +3686,7 @@
     }
   },
   "situationOnTheWay": "Collected and on its way",
-  "situationHandToRecipient": "Hand it to the recipient, then ask for their code",
+  "situationHandToRecipient": "Let the recipient check the parcel, then enter their code",
   "situationInYourCare": "In your care",
   "situationCompleted": "Completed",
   "situationDelivered": "Delivered",
@@ -3888,7 +3857,7 @@
   "dealExplainMeetTraveler": "Show your pickup code only when you hand over the parcel.",
   "dealExplainInTransit": "The parcel is with the traveler.",
   "dealExplainLocked": "Pickup is confirmed. The delivery code unlocks 30 minutes after pickup.",
-  "dealExplainCarrying": "Keep the parcel with you and hand it to the recipient.",
+  "dealExplainCarrying": "Keep the parcel with you until the recipient’s code is accepted.",
   "dealExplainCompleted": "This delivery is complete.",
   "dealExplainClosed": "This delivery is closed.",
   "dealExplainOpenProblem": "A problem has been reported on this delivery. Follow it below.",
@@ -3920,7 +3889,6 @@
   "offerYouEarn": "You earn",
   "offerYouPaid": "You paid",
   "offerAcceptedTitle": "Booked.",
-  "offerAcceptedOpenAction": "See when to meet",
   "offerIdentityTitle": "Complete your identity check",
   "offerIdentityTraveler": "Your identity check is no longer valid, so this request can't be accepted. Complete it to continue.",
   "offerHistoryTitle": "History",
@@ -4147,7 +4115,7 @@
   "homeHowCarryTitle": "A verified traveler carries it",
   "homeHowCarryBody": "You see each step of the trip.",
   "homeHowCodeTitle": "A code confirms delivery",
-  "homeHowCodeBody": "The traveler is paid 48 hours later.",
+  "homeHowCodeBody": "The recipient checks the parcel and gives the code. Then the traveler hands it over and is paid 48 hours later.",
   "homeParcelOnItsWay": "Your parcel is on its way",
   "homeParcelNamedOnItsWay": "{name}, on its way",
   "@homeParcelNamedOnItsWay": {
@@ -4259,7 +4227,7 @@
       }
     }
   },
-  "homeYouLeave": "Leaving at {time}",
+  "homeYouLeave": "Leaving today at {time}",
   "@homeYouLeave": {
     "placeholders": {
       "time": {
@@ -4569,28 +4537,6 @@
   "@offerSaidYes": {
     "placeholders": {
       "name": {
-        "type": "String"
-      }
-    }
-  },
-  "offerParcelFlies": "Your parcel flies {day} at {time}.",
-  "@offerParcelFlies": {
-    "placeholders": {
-      "day": {
-        "type": "String"
-      },
-      "time": {
-        "type": "String"
-      }
-    }
-  },
-  "offerParcelLeaves": "Your parcel leaves {day} at {time}.",
-  "@offerParcelLeaves": {
-    "placeholders": {
-      "day": {
-        "type": "String"
-      },
-      "time": {
         "type": "String"
       }
     }
@@ -4909,8 +4855,8 @@
     }
   },
   "readyToday": "Today",
-  "readyAgreeTime": "Agree the time in chat",
-  "readyAgreePlace": "Agree the exact spot in chat",
+  "readyAgreeTime": "No time agreed yet",
+  "readyAgreePlace": "Agree the exact spot too",
   "readyLeaves": "{mode, select, flight{{name} flies {when}} drive{{name} leaves {when}} sea{The ferry leaves {when}} other{{name} leaves {when}}}",
   "@readyLeaves": {
     "placeholders": {
@@ -4952,16 +4898,6 @@
       }
     }
   },
-  "readyWith": "I’m with {name}",
-  "@readyWith": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "readyCodeNext": "Your secret code comes next.",
-  "readyCheckNext": "Next: look at the parcel together.",
   "pickupShowTo": "Show this to {name}",
   "@pickupShowTo": {
     "placeholders": {
@@ -5835,6 +5771,303 @@
     }
   },
   "nameReserved": "This name can't be used. Please use your own name.",
+  "findTravelersAsAsked": "{route}, as you asked.",
+  "@findTravelersAsAsked": {
+    "placeholders": {
+      "route": {
+        "type": "String"
+      }
+    }
+  },
+  "findTravelersNewOnWassla": "New on Wassla",
+  "findTravelersCanTakeItTo": "{name} can take it to {city}",
+  "@findTravelersCanTakeItTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "findTravelersCanTakeItFrom": "{name} can take it from {city}",
+  "@findTravelersCanTakeItFrom": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "findTravelersCanTakeItOtherDates": "{name} can take it on other dates",
+  "@findTravelersCanTakeItOtherDates": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "findTravelersCanTakeItChanges": "{name} can take it with changes",
+  "@findTravelersCanTakeItChanges": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "findTravelersNoOneToYet": "No one goes to {city} yet.",
+  "@findTravelersNoOneToYet": {
+    "placeholders": {
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "findTravelersNoOneFitsYet": "No one fits exactly yet.",
+  "findTravelersToAnotherCity": "To another city",
+  "findTravelersWithChanges": "With changes",
+  "partialNotTitle": "{newCity}, not {oldCity}",
+  "@partialNotTitle": {
+    "placeholders": {
+      "newCity": {
+        "type": "String"
+      },
+      "oldCity": {
+        "type": "String"
+      }
+    }
+  },
+  "partialDeliveryApart": "{km} km apart. Your recipient collects it in {city}.",
+  "@partialDeliveryApart": {
+    "placeholders": {
+      "km": {
+        "type": "int"
+      },
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "partialPickupApart": "{km} km apart. You hand it over in {city}.",
+  "@partialPickupApart": {
+    "placeholders": {
+      "km": {
+        "type": "int"
+      },
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "findTravelersUpdateCaption": "Same price. {name} still has to say yes.",
+  "@findTravelersUpdateCaption": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "findTravelersOrWait": "Or wait for {city}",
+  "@findTravelersOrWait": {
+    "placeholders": {
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "findTravelersOrWaitBody": "We tell you when someone fits",
+  "findTravelersNobodyTitle": "No traveler yet",
+  "findTravelersNobodySubtitle": "Your parcel is posted. Nothing to do.",
+  "findTravelersByDate": "by {date}",
+  "@findTravelersByDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "findTravelersAlertTitle": "Tell me if someone fits",
+  "findTravelersAlertBody": "On this phone",
+  "findTravelersMoreTimeTitle": "Give it more time",
+  "findTravelersMoreTimeBody": "Later date, same price",
+  "findTravelersRefundHint": "No one by {date}? Add time, or get all your money back.",
+  "@findTravelersRefundHint": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "findTravelersRefundHintNoDate": "No one yet? Add time, or get all your money back.",
+  "offerAgreeWhereWhen": "Now agree where and when to meet.",
+  "chatWith": "Chat with {name}",
+  "@chatWith": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "offerSeeDelivery": "See the delivery",
+  "readyWithSender": "I’m with {name}, show my code",
+  "@readyWithSender": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "readyWithTraveler": "I’m with {name}, check the parcel",
+  "@readyWithTraveler": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dealChatPill": "Chat",
+  "recipientStepEmailTitle": "We email them a secret code",
+  "recipientStepEmailBody": "30 minutes after {name} picks it up.",
+  "@recipientStepEmailBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recipientStepCheckTitle": "They check the parcel",
+  "recipientStepCheckBody": "Then they give {name} the code.",
+  "@recipientStepCheckBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recipientStepTypeTitle": "{name} types the code",
+  "@recipientStepTypeTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recipientStepTypeBody": "Only then, {name} hands it over.",
+  "@recipientStepTypeBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recipientNeverGiveToTraveler": "You see the code too, but never give it to {name}. With it, {name} could be paid without delivering.",
+  "@recipientNeverGiveToTraveler": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deliveryKeepParcelTitle": "Keep the parcel for now",
+  "deliveryKeepParcelBody": "Give it only when the code is accepted.",
+  "deliveryStepCheck": "Let {name} check the parcel",
+  "@deliveryStepCheck": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deliveryStepType": "Type the code {name} got by email",
+  "@deliveryStepType": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deliveryStepGive": "Code accepted? Give the parcel",
+  "codeAcceptedTitle": "Code accepted",
+  "codeAcceptedGive": "Now give the parcel to {name}.",
+  "@codeAcceptedGive": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeCardOf": "{current} of {total}",
+  "@homeCardOf": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "homeParcelTo": "{parcel} to {city}",
+  "@homeParcelTo": {
+    "placeholders": {
+      "parcel": {
+        "type": "String"
+      },
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "homeMustArriveBy": "Must arrive by {day}",
+  "@homeMustArriveBy": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "homeTripFlies": "{name} flies today at {time}",
+  "@homeTripFlies": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "homeTripFliesOn": "{name} flies on {day} at {time}",
+  "@homeTripFliesOn": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "homeNoParcelYet": "No parcel yet",
+  "homeFindOne": "Find one",
+  "homeLookAction": "Look",
+  "homeSeeAction": "See",
+  "homeAgreeATime": "Agree a time",
+  "homeTravelersFit": "{count, plural, =1{1 traveler fits} other{{count} travelers fit}}",
+  "@homeTravelersFit": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeTravelersFitMany": "Several travelers fit",
   "nextActionCheckNewPhoto": "Check the new photo",
   "situationNewPhoto": "A new photo was taken",
   "situationNewPhotoNamed": "{name} took a new photo",

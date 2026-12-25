@@ -518,7 +518,7 @@ String formatCountdown(BuildContext context, CountdownParts parts) {
 /// codes are eight alphanumeric characters (`3F7KQP9M`), so they opt in and
 /// are upper-cased as the user types, because the code was dictated aloud and
 /// nobody says "lowercase f".
-class CodeEntryField extends StatelessWidget {
+class CodeEntryField extends StatefulWidget {
   const CodeEntryField({
     required this.controller,
     required this.label,
@@ -552,7 +552,50 @@ class CodeEntryField extends StatelessWidget {
   final bool autofocus;
 
   @override
+  State<CodeEntryField> createState() => _CodeEntryFieldState();
+}
+
+class _CodeEntryFieldState extends State<CodeEntryField> {
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_keepCaretLast);
+  }
+
+  @override
+  void didUpdateWidget(CodeEntryField old) {
+    super.didUpdateWidget(old);
+    if (old.controller == widget.controller) return;
+    old.controller.removeListener(_keepCaretLast);
+    widget.controller.addListener(_keepCaretLast);
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_keepCaretLast);
+    super.dispose();
+  }
+
+  /// The caret is invisible, so a tap on the tiles must never move it: typing
+  /// goes on at the next empty tile and delete takes the last one.
+  void _keepCaretLast() {
+    final last = TextSelection.collapsed(offset: widget.controller.text.length);
+    if (widget.controller.selection != last) widget.controller.selection = last;
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final CodeEntryField(
+      :controller,
+      :label,
+      :length,
+      :errorText,
+      :attemptsRemaining,
+      :allowLetters,
+      :enabled,
+      :onSubmitted,
+      :autofocus,
+    ) = widget;
     final l = L.of(context);
     final c = context.colors;
     final text = Theme.of(context).textTheme;
@@ -612,6 +655,7 @@ class CodeEntryField extends StatelessWidget {
                       _upperCase,
                     ] else
                       FilteringTextInputFormatter.digitsOnly,
+                    _pastedCode(length),
                     LengthLimitingTextInputFormatter(length),
                   ],
                   // The tiles show what is typed; the field only takes it.
@@ -639,7 +683,7 @@ class CodeEntryField extends StatelessWidget {
           Semantics(
             liveRegion: true,
             child: HintLine(
-              text: errorText!,
+              text: errorText,
               icon: Icons.error_outline_rounded,
               color: c.danger,
             ),
@@ -654,16 +698,14 @@ class CodeEntryField extends StatelessWidget {
                 Icon(
                   Icons.info_outline_rounded,
                   size: AppIconSize.small,
-                  color: attemptsRemaining! <= 1 ? c.danger : c.textTertiary,
+                  color: attemptsRemaining <= 1 ? c.danger : c.textTertiary,
                 ),
                 const SizedBox(width: AppSpace.sm),
                 Expanded(
                   child: Text(
-                    l.codeAttemptsRemaining(attemptsRemaining!),
+                    l.codeAttemptsRemaining(attemptsRemaining),
                     style: text.bodySmall?.copyWith(
-                      color: attemptsRemaining! <= 1
-                          ? c.danger
-                          : c.textTertiary,
+                      color: attemptsRemaining <= 1 ? c.danger : c.textTertiary,
                     ),
                   ),
                 ),
@@ -681,3 +723,12 @@ class CodeEntryField extends StatelessWidget {
 final TextInputFormatter _upperCase = TextInputFormatter.withFunction(
   (_, next) => next.copyWith(text: next.text.toUpperCase()),
 );
+
+/// A whole code pasted over a wrong one replaces it; added at the end it would
+/// be cut off as too long.
+TextInputFormatter _pastedCode(int length) =>
+    TextInputFormatter.withFunction((old, next) {
+      if (!next.text.startsWith(old.text)) return next;
+      final pasted = next.text.substring(old.text.length);
+      return pasted.length < length ? next : TextEditingValue(text: pasted);
+    });

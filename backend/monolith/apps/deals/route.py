@@ -150,9 +150,9 @@ def _endpoint(*, place_id, location_id, deal: Deal):
 
 
 def preload_route_endpoints(deals) -> None:
-    """Load every frozen route endpoint for `deals` in at most two queries."""
+    """Load every frozen route endpoint for `deals` in at most three queries."""
 
-    from apps.locations.models import Location, Place
+    from apps.locations.models import Location, Place, attach_served_mappings
 
     place_ids: set[int] = set()
     location_ids: set[int] = set()
@@ -171,14 +171,13 @@ def preload_route_endpoints(deals) -> None:
                 value = row.get(key)
                 if isinstance(value, int):
                     sink.add(value)
-    places = (
-        {
-            place.pk: _place_summary(place)
-            for place in Place.objects.filter(pk__in=place_ids).select_related("parent")
-        }
+    rows = (
+        list(Place.objects.filter(pk__in=place_ids).select_related("parent"))
         if place_ids
-        else {}
+        else []
     )
+    attach_served_mappings(rows)
+    places = {place.pk: _place_summary(place) for place in rows}
     locations = (
         {
             row.pk: _location_summary(row)
@@ -203,8 +202,13 @@ def _resolver_cache(deal: Deal) -> dict:
 
 
 def _place_summary(place) -> dict | None:
+    from apps.locations.city_names import city_name
+
     if place is None:
         return None
+    # The app names an airport by this field, as the city it serves. The
+    # catalogue's parent is that city only by luck: it is a region in Canada.
+    served_city = city_name(place) if place.place_type == place.PlaceType.AIRPORT else ""
     return {
         "kind": "place",
         "id": place.pk,
@@ -213,9 +217,8 @@ def _place_summary(place) -> dict | None:
         "place_type": place.place_type,
         "iata_code": place.iata_code or None,
         "country_code": place.country_id,
-        "parent_name": (
-            place.parent.display_name if place.parent_id and place.parent else None
-        ),
+        "parent_name": served_city
+        or (place.parent.display_name if place.parent_id and place.parent else None),
         "time_zone": place.time_zone,
         "latitude": _catalogue_degrees(place.latitude),
         "longitude": _catalogue_degrees(place.longitude),

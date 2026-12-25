@@ -619,6 +619,72 @@ class AppRowCard extends StatelessWidget {
   );
 }
 
+/// A card of short numbered steps (1, 2, 3), each with a bold title and an
+/// optional quiet second line.
+class NumberedSteps extends StatelessWidget {
+  const NumberedSteps({required this.steps, super.key});
+
+  final List<({String title, String? body})> steps;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, step) in steps.indexed) ...[
+            if (i > 0) const SizedBox(height: AppSpace.md),
+            Row(
+              crossAxisAlignment: step.body == null
+                  ? CrossAxisAlignment.center
+                  : CrossAxisAlignment.start,
+              children: [
+                Container(
+                  constraints: const BoxConstraints(
+                    minWidth: 26,
+                    minHeight: 26,
+                  ),
+                  padding: const EdgeInsets.all(AppSpace.xs),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: c.accent,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Text(
+                    '${i + 1}',
+                    style: text.labelLarge?.copyWith(
+                      color: c.onAccent,
+                      height: 1.0,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpace.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(step.title, style: text.titleSmall),
+                      if (step.body case final body?)
+                        Text(
+                          body,
+                          style: text.bodyMedium?.copyWith(
+                            color: c.textSecondary,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 /// Whether an amount, a state or a date still fits beside the words it belongs
 /// to. On a narrow page or with large text it goes under them instead.
 bool hasRoomBeside(BuildContext context) =>

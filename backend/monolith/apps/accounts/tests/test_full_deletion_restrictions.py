@@ -186,6 +186,7 @@ ALLOWED_WHILE_LEAVING: frozenset[str] = frozenset(
         "api/notifications/devices",
         "api/notifications/devices/unregister",
         "api/notifications/preferences",
+        "api/parcels/<int:pk>/traveler-alerts",
         "api/notifications/<int:pk>/read",
         "api/matches/<int:pk>/chat/messages",
         "api/chat/messages/<int:pk>/report",

@@ -87,6 +87,9 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
 
   bool _busy = false;
 
+  /// The code just accepted, for the page that says to give the parcel.
+  String? _acceptedCode;
+
   @override
   void dispose() {
     _code.dispose();
@@ -126,6 +129,7 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
       refreshVolatileState(ref);
       _code.clear();
       setState(() {
+        _acceptedCode = code.toUpperCase();
         _attempt = null;
         _codeError = null;
         _blocking = null;
@@ -276,6 +280,13 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
 
     final isSender = deal.isSender(viewerId);
     if (_isConfirmed(deal)) {
+      if (_acceptedCode case final code? when !isSender) {
+        return CodeAcceptedPage(
+          deal: deal,
+          code: code,
+          onDone: () => _backToTrip(deal),
+        );
+      }
       return AppScaffold(
         fullBleed: true,
         body: ArrivedPage(
@@ -466,11 +477,11 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
     }
 
     final notice = _blockingNotice();
+    final recipient = recipientPerson(l, deal);
     return DismissKeyboardOnTap(
       child: AppScaffold(
         topBar: AppTopBar(
           title: title,
-          subtitle: l.deliveryTravelerExplainer,
           showBack: true,
           actions: [DeliveryHelpLink(deal: deal)],
         ),
@@ -481,7 +492,7 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
           onPressed: _isLockedOut ? null : _submit,
         ),
         body: ListView(
-          padding: AppScrollPadding.pageWithFooter(context),
+          padding: AppScrollPadding.pageWithFooter(context, top: AppSpace.xs),
           children: [
             if (notice != null) ...[
               notice,
@@ -500,6 +511,13 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
               ),
               const SizedBox(height: AppSpace.lg),
             ],
+            InfoNotice(
+              title: l.deliveryKeepParcelTitle,
+              message: l.deliveryKeepParcelBody,
+              tone: StatusTone.action,
+              icon: Icons.back_hand_outlined,
+            ),
+            const SizedBox(height: AppSpace.lg),
             CodeEntryField(
               controller: _code,
               label: l.deliveryCodeLabel,
@@ -510,7 +528,21 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
               enabled: !_busy && !_isLockedOut,
               onSubmitted: (_) => _submit(),
             ),
-            const SizedBox(height: AppSpace.xxl),
+            const SizedBox(height: AppSpace.lg),
+            NumberedSteps(
+              steps: [
+                (
+                  title: personSentence(l.deliveryStepCheck(recipient)),
+                  body: null,
+                ),
+                (
+                  title: personSentence(l.deliveryStepType(recipient)),
+                  body: null,
+                ),
+                (title: l.deliveryStepGive, body: null),
+              ],
+            ),
+            const SizedBox(height: AppSpace.lg),
             AppRowCard(children: [ParcelRow(deal: deal)]),
             const SizedBox(height: AppSpace.lg),
             ...travelerNever,

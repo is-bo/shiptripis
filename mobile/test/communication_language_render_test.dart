@@ -39,12 +39,15 @@ Future<ProviderContainer> _signedIn(
 /// lazily-built list has not reached it yet.
 Future<void> _revealChoice(WidgetTester tester) async {
   final choice = find.byType(AppSelectField);
-  if (choice.evaluate().isNotEmpty) return;
-  await tester.scrollUntilVisible(
-    choice,
-    120,
-    scrollable: find.byType(Scrollable).first,
-  );
+  if (choice.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      choice,
+      120,
+      scrollable: find.byType(Scrollable).first,
+    );
+  }
+  await tester.ensureVisible(choice);
+  await tester.pumpAndSettle();
 }
 
 FakeBackend _profileBackend(String language) => FakeBackend()
@@ -217,6 +220,7 @@ void main() {
 
         // The field shows the chosen one; the list names each in its own words.
         expect(find.text('Français'), findsOneWidget);
+        await _revealChoice(tester);
         await tester.tap(find.byType(AppSelectField));
         await tester.pumpAndSettle();
         expect(find.text('English'), findsOneWidget);

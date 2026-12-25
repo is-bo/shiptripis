@@ -13,9 +13,9 @@ library;
 
 import 'dart:convert';
 import 'dart:math' as math;
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../domain/transport_mode.dart';
@@ -128,10 +128,18 @@ class EarthPage extends StatelessWidget {
 
 /// The globe's edge across the foot of a card, with the trip on it.
 class EarthEdge extends StatelessWidget {
-  const EarthEdge({required this.line, this.height = 118, super.key});
+  const EarthEdge({
+    required this.line,
+    this.height = 118,
+    this.animate = true,
+    super.key,
+  });
 
   final FlightLine line;
   final double height;
+
+  /// Whether the plane flies in to where it is when the card first shows.
+  final bool animate;
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -158,6 +166,7 @@ class EarthEdge extends StatelessWidget {
                 half: width * 0.3875,
                 lift: 22,
                 plane: 21,
+                animate: animate,
               ),
             ],
           ),
@@ -278,6 +287,26 @@ final Float32List _land = () {
 
 const _longitude = 4 * math.pi / 180;
 
+typedef _DiscKey = (int, int, int, int, int, int, int);
+
+/// Shared LRU cache of painted Earth discs so cards of the same size project
+/// the land dots once and reuse the recorded picture.
+final _discCache = <_DiscKey, ui.Picture>{};
+const _maxDiscCache = 6;
+int _discPaintCount = 0;
+
+@visibleForTesting
+int get earthDiscPaintCount => _discPaintCount;
+
+@visibleForTesting
+void resetEarthDiscCache() {
+  for (final picture in _discCache.values) {
+    picture.dispose();
+  }
+  _discCache.clear();
+  _discPaintCount = 0;
+}
+
 class _EarthPainter extends CustomPainter {
   const _EarthPainter({
     required this.centre,
@@ -306,6 +335,32 @@ class _EarthPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    int q(double v) => (v * 10).round();
+    final key = (
+      q(size.width),
+      q(size.height),
+      q(centre.dx),
+      q(centre.dy),
+      q(radius),
+      q(latitude),
+      q(glow),
+    );
+    var picture = _discCache.remove(key);
+    if (picture == null) {
+      final recorder = ui.PictureRecorder();
+      _paintDisc(Canvas(recorder), size);
+      picture = recorder.endRecording();
+      _discPaintCount++;
+    }
+    _discCache[key] = picture;
+    if (_discCache.length > _maxDiscCache) {
+      _discCache.remove(_discCache.keys.first)?.dispose();
+    }
+    canvas.drawPicture(picture);
+  }
+
+  void _paintDisc(Canvas canvas, Size size) {
     final page = Offset.zero & size;
     final tilt = latitude * math.pi / 180;
     final tiltSin = math.sin(tilt);
@@ -412,6 +467,7 @@ class _FlightPaint extends StatelessWidget {
     required this.half,
     required this.lift,
     required this.plane,
+    this.animate = true,
   });
 
   final FlightLine line;
@@ -421,33 +477,40 @@ class _FlightPaint extends StatelessWidget {
   final double lift;
   final double plane;
 
+  /// Whether the plane flies in to where it is when the card first shows.
+  final bool animate;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final target = line.progress.clamp(0.0, 1.0);
+    Widget paint(double progress) => CustomPaint(
+      painter: _FlightPainter(
+        line: line,
+        progress: progress,
+        centre: centre,
+        radius: radius,
+        half: half,
+        lift: lift,
+        plane: plane,
+        ink: c.textPrimary,
+        ahead: c.textTertiary,
+        done: c.route,
+        tick: c.success,
+        onTick: c.surface,
+        mirrored: context.isRtl,
+      ),
+    );
     return ExcludeSemantics(
       child: RepaintBoundary(
-        child: TweenAnimationBuilder<double>(
-          tween: Tween(begin: 0, end: line.progress.clamp(0, 1)),
-          duration: AppMotion.respecting(context, AppMotion.journey),
-          curve: AppMotion.standard,
-          builder: (context, progress, _) => CustomPaint(
-            painter: _FlightPainter(
-              line: line,
-              progress: progress,
-              centre: centre,
-              radius: radius,
-              half: half,
-              lift: lift,
-              plane: plane,
-              ink: c.textPrimary,
-              ahead: c.textTertiary,
-              done: c.route,
-              tick: c.success,
-              onTick: c.surface,
-              mirrored: context.isRtl,
-            ),
-          ),
-        ),
+        child: animate
+            ? TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: target),
+                duration: AppMotion.respecting(context, AppMotion.journey),
+                curve: AppMotion.standard,
+                builder: (_, progress, _) => paint(progress),
+              )
+            : paint(target),
       ),
     );
   }

@@ -72,15 +72,6 @@ class _Verdict {
       .firstOrNull
       ?.weightKg;
 
-  /// Null for a verdict this app has never heard of: naming it would be the
-  /// client scoring the match.
-  String? get fit => switch (candidate.routeFit) {
-    RouteFit.excellent => l.findTravelersRouteFitExcellent,
-    RouteFit.good => l.findTravelersRouteFitGood,
-    RouteFit.compatible => l.findTravelersRouteFitCompatible,
-    RouteFit.unknown => null,
-  };
-
   List<String> get changes => partialMatchLines(
     l,
     differences: candidate.differences,
@@ -112,10 +103,15 @@ class _Verdict {
 /// The stars, or "New" for someone nobody has rated yet; never a made-up
 /// score.
 class _Stars extends StatelessWidget {
-  const _Stars({required this.traveler, this.withDeliveries = false});
+  const _Stars({
+    required this.traveler,
+    this.withDeliveries = false,
+    this.newLabel,
+  });
 
   final CandidateTraveler traveler;
   final bool withDeliveries;
+  final String? newLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -124,7 +120,6 @@ class _Stars extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final quiet = text.bodyLarge?.copyWith(color: c.textSecondary);
     return Wrap(
-      alignment: WrapAlignment.center,
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: AppSpace.xs,
       children: [
@@ -135,7 +130,7 @@ class _Stars extends StatelessWidget {
             style: text.titleSmall,
           ),
         ] else
-          Text(l.findTravelersNewTraveller, style: quiet),
+          Text(newLabel ?? l.findTravelersNewTraveller, style: quiet),
         if (withDeliveries && traveler.completedDeliveries > 0) ...[
           Text('·', style: quiet),
           Text(
@@ -148,16 +143,18 @@ class _Stars extends StatelessWidget {
   }
 }
 
-/// The first traveler who can take the parcel as it is: who, when, and the
-/// server's word that there is room.
+/// The leading traveler on Find Travelers: who, when, and either the server's
+/// word that there is room (direct) or what differs (partial).
 class BestMatchCard extends StatelessWidget {
   const BestMatchCard({
     required this.candidate,
     required this.onTap,
+    this.requestSummary,
     super.key,
   });
 
   final TravelerCandidate candidate;
+  final DiscoveryRequestSummary? requestSummary;
   final VoidCallback? onTap;
 
   @override
@@ -168,7 +165,9 @@ class BestMatchCard extends StatelessWidget {
     final verdict = _Verdict(context, candidate);
     final stops = verdict.stops;
     final room = verdict.room;
-    final fit = verdict.fit;
+    final partialNotice = candidate.isDirect
+        ? null
+        : partialLeadNotice(l, candidate, requestSummary);
 
     TripEnd end(RouteStopNode stop, DateTime? at) => TripEnd(
       place: stop.label,
@@ -185,23 +184,32 @@ class BestMatchCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Center(
-            child: AppAvatar(
-              initials: travelerInitial(verdict.name),
-              name: verdict.name,
-              photo: candidate.traveler.photo,
-              size: 76,
-              isVerified: candidate.traveler.identityVerified,
-            ),
+          Row(
+            children: [
+              AppAvatar(
+                initials: travelerInitial(verdict.name),
+                name: verdict.name,
+                photo: candidate.traveler.photo,
+                size: 56,
+                isVerified: candidate.traveler.identityVerified,
+              ),
+              const SizedBox(width: AppSpace.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (verdict.name.isNotEmpty)
+                      Text(verdict.name, style: text.headlineSmall),
+                    _Stars(
+                      traveler: candidate.traveler,
+                      withDeliveries: true,
+                      newLabel: l.findTravelersNewOnWassla,
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: AppSpace.sm),
-          if (verdict.name.isNotEmpty)
-            Text(
-              verdict.name,
-              textAlign: TextAlign.center,
-              style: text.headlineSmall,
-            ),
-          _Stars(traveler: candidate.traveler, withDeliveries: true),
           const SizedBox(height: AppSpace.md),
           const Divider(),
           const SizedBox(height: AppSpace.md),
@@ -215,16 +223,21 @@ class BestMatchCard extends StatelessWidget {
             const SizedBox(height: AppSpace.sm),
             verdict.route(text.bodyMedium?.copyWith(color: c.textSecondary)),
           ],
-          if (room != null || fit != null) ...[
+          if (candidate.isDirect && room != null) ...[
             const SizedBox(height: AppSpace.md),
             InfoNotice(
-              title: room == null ? null : l.findTravelersRoomTitle,
-              message: [
-                if (room != null) l.findTravelersYouNeed(room),
-                ?fit,
-              ].join(' · '),
+              title: l.findTravelersRoomTitle,
+              message: l.findTravelersYouNeed(room),
               tone: StatusTone.good,
               icon: Icons.check_circle_outline_rounded,
+            ),
+          ] else if (partialNotice != null) ...[
+            const SizedBox(height: AppSpace.md),
+            InfoNotice(
+              title: partialNotice.title,
+              message: partialNotice.message,
+              tone: StatusTone.action,
+              icon: Icons.alt_route_rounded,
             ),
           ],
           if (verdict.status case final status?) ...[

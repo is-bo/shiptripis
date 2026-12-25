@@ -31,6 +31,8 @@ from apps.matching.tests.test_phase8dr_offer_locks import CanonicalOfferFixture
 
 from apps.finance.tests.factories import make_location, ready_for_test_eur
 from apps.deals.tests.phase4_factories import enable_mock_rail
+from apps.locations.city_names import city_name
+from apps.locations.models import Place
 from apps.parcels.models import DeliveryRequest
 
 
@@ -126,6 +128,23 @@ class CanonicalFundedRouteTests(CanonicalOfferFixture, TestCase):
             "latitude",
             "longitude",
         }
+
+    def test_an_airport_is_named_by_the_city_it_serves_not_its_region(self):
+        # Montréal-Mirabel read "Quebec": the catalogue files it under the region.
+        served = city_name(self.cdg)
+        assert served
+        region = Place.objects.create(
+            place_type=Place.PlaceType.LOCALITY,
+            country=self.cdg.country,
+            name="Some Region",
+            source="test",
+            source_id="region-of-cdg",
+        )
+        Place.objects.filter(pk=self.cdg.pk).update(parent=region)
+        legs = client_for(self.sender).get(
+            reverse("deals-detail", args=[self.deal.pk])
+        ).json()["route"]["legs"]
+        assert legs[0]["origin"]["parent_name"] == served
 
     def test_each_stop_is_placed_where_the_catalogue_has_it(self):
         for viewer in (self.sender, self.traveler):
@@ -255,8 +274,8 @@ class ReadCostTests(CanonicalOfferFixture, TestCase):
         """
 
         sender = client_for(self.sender)
-        assert self.measure(sender, "/api/deals") <= 8
-        assert self.measure(sender, "/api/deals?activity=active") <= 8
+        assert self.measure(sender, "/api/deals") <= 9
+        assert self.measure(sender, "/api/deals?activity=active") <= 9
         assert self.measure(sender, f"/api/deals/{self.deal.pk}") <= 16
         assert self.measure(sender, "/api/parcels") <= 8
 

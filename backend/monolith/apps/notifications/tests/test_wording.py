@@ -203,6 +203,9 @@ class EverySentenceTests(WordingWorld, TestCase):
             "discovery.request_fits_trip": (
                 traveler, {"request_id": self.request.pk, "journey_id": self.journey.pk},
             ),
+            "discovery.trip_fits_request": (
+                sender, {"request_id": self.request.pk, "journey_id": self.journey.pk},
+            ),
             "chat.message.new": (traveler, {**ids, "body": "hello"}),
             "chat.message.new:photo": (traveler, {**ids, "body": "", "has_photo": True}),
             "support.message.new": (traveler, {"message_id": 4}),

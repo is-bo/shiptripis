@@ -440,9 +440,9 @@ def _recipient_delivery_code(context: dict, secret: str) -> EmailDocument:
     )
     return EmailDocument(
         subject=_("Your Wassla delivery code"),
-        preheader=_("Keep this code private until the parcel is in your hands."),
+        preheader=_("Give it to the traveler when you meet, to get your parcel."),
         eyebrow=_("Delivery"),
-        heading=_("Your parcel is on its way"),
+        heading=_("A parcel is coming to you"),
         paragraphs=(
             greeting,
             _(
@@ -450,17 +450,21 @@ def _recipient_delivery_code(context: dict, secret: str) -> EmailDocument:
                 "on its way."
             )
             % {"sender_name": sender_name},
-            _(
-                "Give this code to the traveler only once the parcel is physically "
-                "in your hands. Entering it confirms delivery and starts the "
-                "payment protection window."
+            _("When you meet the traveler:"),
+        ),
+        steps=(
+            (
+                _("Check the parcel first"),
+                _("The traveler holds it while you look."),
             ),
+            (_("Give the traveler this code"), _("Face to face, never by message.")),
+            (_("Take your parcel"), _("You get it as soon as the code works.")),
         ),
         highlight=(_("Your delivery code"), secret),
         callout=(
             _(
-                "Never share this code by phone, message or email with anyone "
-                "before you have the parcel. Wassla will never ask you for it."
+                "Something wrong with the parcel? Keep the code and don't take "
+                "it. Never send this code by phone, message or email."
             )
         ),
         facts=_facts({"tracking_number": context.get("tracking_number", "")}),

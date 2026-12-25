@@ -919,6 +919,7 @@ IconData _icon(NotificationChannel channel) => switch (channel) {
   NotificationChannel.discoveryRouteAlert => Icons.add_alert_outlined,
   NotificationChannel.discoveryTravelerInterested => Icons.back_hand_outlined,
   NotificationChannel.discoveryRequestFitsTrip => Icons.inventory_2_outlined,
+  NotificationChannel.discoveryTripFitsRequest => Icons.flight_takeoff_rounded,
   NotificationChannel.dealProgressReported => Icons.flag_outlined,
   NotificationChannel.journeyLegReminder => Icons.flight_takeoff_rounded,
   NotificationChannel.dealProblemReported => Icons.report_problem_outlined,

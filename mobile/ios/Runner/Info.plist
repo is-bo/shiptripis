@@ -56,7 +56,19 @@
 				<string>com.googleusercontent.apps.$(GOOGLE_IOS_CLIENT_PREFIX)</string>
 			</array>
 		</dict>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>wassla</string>
+			</array>
+		</dict>
 	</array>
+	<!-- "Back to Wassla" on the payment page (wassla://) brings the app back as
+	     it was left, so Flutter must not route the link. -->
+	<key>FlutterDeepLinkingEnabled</key>
+	<false/>
 	<!-- Only HTTPS through the system, which is exempt from export
 	     documentation: no encryption of the app's own. -->
 	<key>ITSAppUsesNonExemptEncryption</key>

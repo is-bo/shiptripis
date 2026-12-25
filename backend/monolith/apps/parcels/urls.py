@@ -11,6 +11,7 @@ from .views import (
     ParcelListView,
     ParcelMediaUploadView,
     ParcelMediaUrlView,
+    ParcelTravelerAlertsView,
 )
 
 urlpatterns = [
@@ -51,6 +52,11 @@ urlpatterns = [
         name="parcels-pricing",
     ),
     path("parcels/<int:pk>/cancel", ParcelCancelView.as_view(), name="parcels-cancel"),
+    path(
+        "parcels/<int:pk>/traveler-alerts",
+        ParcelTravelerAlertsView.as_view(),
+        name="parcels-traveler-alerts",
+    ),
     path(
         "parcels/<int:pk>/media",
         ParcelMediaUploadView.as_view(),
