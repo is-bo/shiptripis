@@ -206,6 +206,12 @@ class EverySentenceTests(WordingWorld, TestCase):
             "discovery.trip_fits_request": (
                 sender, {"request_id": self.request.pk, "journey_id": self.journey.pk},
             ),
+            "discovery.requests_waiting": (
+                traveler, {"journey_id": self.journey.pk, "count": 3},
+            ),
+            "discovery.requests_waiting:one": (
+                traveler, {"journey_id": self.journey.pk, "count": 1},
+            ),
             "chat.message.new": (traveler, {**ids, "body": "hello"}),
             "chat.message.new:photo": (traveler, {**ids, "body": "", "has_photo": True}),
             "support.message.new": (traveler, {"message_id": 4}),
@@ -239,7 +245,7 @@ class EverySentenceTests(WordingWorld, TestCase):
                         city = self.jijel.parent.name_ar
                     self.assertEqual(
                         plain,
-                        f"{title}|{next_step}".format(who=name, city=city),
+                        f"{title}|{next_step}".format(who=name, city=city, count=3),
                     )
 
     def test_every_event_that_reaches_a_phone_has_its_own_sentence(self):
@@ -256,7 +262,7 @@ class EverySentenceTests(WordingWorld, TestCase):
                 }
                 self.assertEqual(slots["en"], slots["fr"])
                 self.assertEqual(slots["en"], slots["ar"])
-                self.assertLessEqual(set(slots["en"]), {"who", "city"})
+                self.assertLessEqual(set(slots["en"]), {"who", "city", "count"})
                 self.assertTrue(all(copy[language][0] for language in LANGUAGES))
                 # The price is paid in full: no text speaks of a deposit.
                 self.assertNotRegex(str(copy).lower(), "deposit|acompte|dépôt|عربون")

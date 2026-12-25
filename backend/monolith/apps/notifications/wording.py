@@ -821,6 +821,27 @@ _COPY: dict[str, dict[str, tuple[str, str]]] = {
             "اطّلع عليها واطلب نقل طردك.",
         ),
     ),
+    "discovery.requests_waiting": _say(
+        "{count} parcels fit your trip",
+        "{count} colis correspondent à votre trajet",
+        # No noun agrees with the number: Arabic has four plural forms.
+        "طرود تناسب رحلتك: {count}",
+        _then(
+            "See them and say which ones you can carry.",
+            "Voir les colis et dire lesquels vous pouvez prendre.",
+            "اطّلع عليها وأخبر المُرسِلين بما تستطيع نقله.",
+        ),
+    ),
+    "discovery.requests_waiting:one": _say(
+        "A parcel fits your trip",
+        "Un colis correspond à votre trajet",
+        "طرد يناسب رحلتك",
+        _then(
+            "See it and say you can carry it.",
+            "Voir le colis et dire que vous pouvez le prendre.",
+            "اطّلع عليه وأخبر المُرسِل أنك تستطيع نقله.",
+        ),
+    ),
     # messages: that there is one, never its words (a chat can hold a code or
     # an address)
     "chat.message.new": _say(
@@ -1059,6 +1080,8 @@ def _variant(event: Event, *, as_sender: bool, counterpart_id: int | None) -> st
         return f"{_lower(payload, 'progress_kind')}:{str(payload.get('mode') or '').upper()}"
     if channel == channels.JOURNEY_SCHEDULE_CHANGE_ANSWERED:
         return _lower(payload, "consent_state")
+    if channel == channels.DISCOVERY_REQUESTS_WAITING:
+        return "one" if _lower(payload, "count") == "1" else ""
     if (
         channel in (channels.KYC_STATUS_CHANGED, channels.LEG_PROOF_STATUS_CHANGED)
         and _lower(payload, "trip") == "live"
@@ -1187,6 +1210,7 @@ def _word(event: Event, facts: _Facts, *, lock_screen: bool) -> Notice:
         if name
         else _SOMEBODY["traveler" if as_sender else "sender"][language],
         "city": _isolated(city, language) if city else "",
+        "count": _lower(event.payload, "count"),
     }
     title, next_step = (text.format(**slots) for text in copy[language])
     if channel == channels.DEAL_PROBLEM_REPORTED:

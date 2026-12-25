@@ -91,6 +91,9 @@ DISCOVERY_REQUEST_FITS_TRIP = "discovery.request_fits_trip"
 #: The same alert the other way: a newly published trip really fits a sender's
 #: open request. Carries `request_id` and `journey_id` only.
 DISCOVERY_TRIP_FITS_REQUEST = "discovery.trip_fits_request"
+#: A traveler's trip just went live and open requests already fit it: one event
+#: for all of them. Carries `journey_id` and their `count`.
+DISCOVERY_REQUESTS_WAITING = "discovery.requests_waiting"
 
 # journey progress (L5A)
 #: "Did you depart from {city}?": asked of the traveler when a leg that carries

@@ -24,7 +24,9 @@ reserves nothing, and the sender still proposes first.
 
 `notify_fitting_senders` is the same alert the other way, run by a published
 journey's fan-out: "a traveler can take your parcel", for the senders whose
-open request the trip really fits and who left the switch on.
+open request the trip really fits and who left the switch on. The same job tells
+the trip's traveler how many open requests already fit it (`notify_waiting_requests`):
+one notification for all of them, once per trip.
 """
 
 from __future__ import annotations
@@ -129,8 +131,36 @@ def _notify(delivery_request: DeliveryRequest, *, policy: MarketplacePolicy, at)
             )
 
 
-def notify_fitting_senders(
+def fitting_requests(
     journey: Journey, *, policy: MarketplacePolicy, at: datetime
+) -> list[DeliveryRequest]:
+    """The open requests this trip really fits, best ranked first."""
+
+    if not policy.discovery.trip_fit_alerts_enabled:
+        return []
+    return [
+        evaluation.delivery_request
+        for evaluation in compatible_requests_for_journey(
+            journey=journey, policy=phase2_policy(), at=at
+        )
+        if evaluation.compatibility.compatible
+    ]
+
+
+def notify_waiting_requests(journey: Journey, fits: list[DeliveryRequest]) -> None:
+    """Tell the traveler how many parcels were already waiting for this trip."""
+
+    if fits:
+        redis_bus.publish_after_commit(
+            channels.DISCOVERY_REQUESTS_WAITING,
+            {"journey_id": journey.pk, "count": len(fits)},
+            targets=[journey.traveler_id],
+            idempotency_key=f"requests_waiting:{journey.pk}",
+        )
+
+
+def notify_fitting_senders(
+    journey: Journey, fits: list[DeliveryRequest], *, at: datetime
 ) -> frozenset[int]:
     """Tell the senders whose request this trip fits; return all of them.
 
@@ -139,14 +169,9 @@ def notify_fitting_senders(
     never says the same thing twice.
     """
 
-    if not policy.discovery.trip_fit_alerts_enabled:
-        return frozenset()
     ranked: dict[int, int] = {}  # sender id -> best ranked request id
-    for evaluation in compatible_requests_for_journey(
-        journey=journey, policy=phase2_policy(), at=at
-    ):
-        request = evaluation.delivery_request
-        if evaluation.compatibility.compatible and request.traveler_alerts:
+    for request in fits:
+        if request.traveler_alerts:
             ranked.setdefault(request.sender_id, request.pk)
     for sender_id, request_id in ranked.items():
         with transaction.atomic():

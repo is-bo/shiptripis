@@ -313,6 +313,7 @@ Set<LiveResource> resourcesForLiveEvent(
     'offer.response_reminder',
     'discovery.request_fits_trip',
     'discovery.trip_fits_request',
+    'discovery.requests_waiting',
     'payment.captured',
     'payment.failed',
     'payment.refunded',

@@ -314,6 +314,11 @@ class NotificationsScreen extends ConsumerWidget {
           focusRequestId: requestId,
           carryJourneyId: journeyId,
         );
+      case OpenTripRequests(:final journeyId):
+        context.pushNamed(
+          Routes.journeyRequests,
+          pathParameters: {'id': '$journeyId'},
+        );
     }
   }
 
@@ -918,7 +923,8 @@ IconData _icon(NotificationChannel channel) => switch (channel) {
     Icons.account_balance_wallet_outlined,
   NotificationChannel.discoveryRouteAlert => Icons.add_alert_outlined,
   NotificationChannel.discoveryTravelerInterested => Icons.back_hand_outlined,
-  NotificationChannel.discoveryRequestFitsTrip => Icons.inventory_2_outlined,
+  NotificationChannel.discoveryRequestFitsTrip ||
+  NotificationChannel.discoveryRequestsWaiting => Icons.inventory_2_outlined,
   NotificationChannel.discoveryTripFitsRequest => Icons.flight_takeoff_rounded,
   NotificationChannel.dealProgressReported => Icons.flag_outlined,
   NotificationChannel.journeyLegReminder => Icons.flight_takeoff_rounded,

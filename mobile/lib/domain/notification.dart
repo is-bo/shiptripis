@@ -44,6 +44,7 @@ enum NotificationChannel {
   discoveryTravelerInterested,
   discoveryRequestFitsTrip,
   discoveryTripFitsRequest,
+  discoveryRequestsWaiting,
   dealProgressReported,
   journeyLegReminder,
   dealProblemReported,
@@ -83,6 +84,7 @@ enum NotificationChannel {
     'discovery.traveler_interested' => discoveryTravelerInterested,
     'discovery.request_fits_trip' => discoveryRequestFitsTrip,
     'discovery.trip_fits_request' => discoveryTripFitsRequest,
+    'discovery.requests_waiting' => discoveryRequestsWaiting,
     'deal.progress_reported' => dealProgressReported,
     'journey.leg_reminder' => journeyLegReminder,
     'deal.problem_reported' => dealProblemReported,
@@ -200,6 +202,12 @@ class OpenTravelerInterest extends NotificationDestination {
 class OpenRequestFit extends NotificationDestination {
   const OpenRequestFit({required this.requestId, required this.journeyId});
   final int requestId;
+  final int journeyId;
+}
+
+/// "3 parcels fit your trip": opens the parcels that fit that trip.
+class OpenTripRequests extends NotificationDestination {
+  const OpenTripRequests(this.journeyId);
   final int journeyId;
 }
 
@@ -380,6 +388,10 @@ class AppNotification {
         requestId: request,
         journeyId: journey,
       ),
+      _ => null,
+    },
+    NotificationChannel.discoveryRequestsWaiting => switch (journeyId) {
+      final int id => OpenTripRequests(id),
       _ => null,
     },
     // Asked: the answer screen. Told, or the outcome of an answer: the
