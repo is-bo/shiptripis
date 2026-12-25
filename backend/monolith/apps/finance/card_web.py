@@ -24,7 +24,7 @@ from .guest_web import (
     stripe_fonts,
 )
 from .mode_safety import require_object_mode
-from .models import PaymentAttempt, PaymentProvider
+from .models import HELD_PAYMENT_CODES, PaymentAttempt, PaymentProvider
 from .payment_return_web import RETURN_COPY
 from .providers import ProviderError, ProviderNotConfigured, get_gateway
 from .services import resolve_card_page_attempt
@@ -123,11 +123,15 @@ def card_payment_page(request: HttpRequest, token: str) -> HttpResponse:
     lang = language_for_attempt(request, attempt)
     done = _done_url(attempt, lang)
     if (
-        attempt.provider != PaymentProvider.STRIPE
-        or attempt.status != PaymentAttempt.Status.CHECKOUT_PENDING
-        or attempt.close_requested_at is not None
+        attempt.status in (PaymentAttempt.Status.SUCCEEDED, PaymentAttempt.Status.PROCESSING)
+        or attempt.failure_code in HELD_PAYMENT_CODES
     ):
         return _apply_headers(HttpResponseRedirect(done), nonce)
+    if (
+        attempt.provider != PaymentProvider.STRIPE
+        or attempt.status != PaymentAttempt.Status.CHECKOUT_PENDING
+    ):
+        return _render(request, lang, "inactive", status=404, nonce=nonce)
 
     try:
         require_object_mode(attempt.provider_mode)
@@ -146,7 +150,8 @@ def card_payment_page(request: HttpRequest, token: str) -> HttpResponse:
 
     if session.status == "complete":
         return _apply_headers(HttpResponseRedirect(done), nonce)
-    if session.status == "expired":
+    # Being closed means replaced by another checkout: this one takes no money.
+    if session.status == "expired" or attempt.close_requested_at is not None:
         return _render(request, lang, "inactive", status=404, nonce=nonce)
     if session.status != "open" or not session.client_secret:
         logger.warning(

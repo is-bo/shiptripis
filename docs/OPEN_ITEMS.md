@@ -39,15 +39,17 @@ nothing on the lines for Wassla's fee and the other side's amount.
    - Account deletion: an account with nothing open, one with a delivery under way, and one that signs in with Apple and
      one with Google. The confirmation email.
    - "How Wassla works" when signed in.
-5. **Prices in the payer's own currency.** The server has the rates of the ten currencies and both Stripe webhooks are on a
-   recent enough API version (2025-03-31 or later; before it, a payment in dirhams reads as the wrong amount). No payment
-   has been tried yet, so try it while the server is in test mode:
-   - For each of the ten countries: open a payment link in a browser whose clock is there (`?tz=Asia/Dubai`), and give the
-     email `name+location_AE@example.com` with that country's code: Stripe then shows its card page as if the payer were
-     there. Pay with a test card, then check the amount on the "paid" page and "Charged to the card" on the console.
-   - Refund one of them in full and one in part, and dispute one with Stripe's test card for disputes: the console must show
-     the euros of each.
-   - Once with `?tz=Africa/Algiers` and `location_DZ`: euros only.
+5. **Wassla's own card page (`/pay/card/…`), before and after the deploy that carries it:**
+   - Before: put Stripe's publishable test key in the server's `stack.env` as `STRIPE_PUBLISHABLE_KEY`. The deploy refuses
+     to start with only some of the three Stripe keys.
+   - Before: in the Stripe Dashboard, test mode, add `wassla.eu` under Settings, Payment method domains, or Google Pay
+     and Apple Pay do not show. Live mode needs it again.
+   - In the Stripe Dashboard, Settings, Business: the public name, the statement descriptor and the branding must say
+     Wassla. Stripe shows them on receipts, bank statements and the bank's confirmation screen.
+   - After, on a real phone: the page opens over the app, Google Pay shows, a card the bank must confirm
+     (`4000 0027 6000 3184`), "Back to Wassla", and the card fields in Arabic.
+   - The ten currencies were paid and refunded on the live server on 25 December, on Stripe's page. Still to try: a refund
+     in part, and a dispute with Stripe's test card for disputes; the console must show the euros of each.
 6. **On the console:** a staff password reset and a staff email, the Accounting page (how fast it opens, the summary), a
    deleted member who was paid, and their name shown to Finance with a reason.
 7. From 31 December, check that hidden file versions older than 7 days are really gone from storage.
@@ -106,6 +108,8 @@ For any deploy:
 - Staff cannot refuse a payout profile while the traveler has no approved ID.
 - Opening a payout review writes an audit row each time.
 - The boost page stops showing the refund of a Boost paid too late; the notification remains.
+- With `EMAIL_ENABLED` off, someone else cannot pay by card: Stripe needs the payer's email, which is then never asked. Real
+  payments already require it on.
 - Chargily has no idempotency header, so a retried checkout can open a second, unpaid session.
 - `manage.py changepassword` does not end the person's sessions. Use the console's reset.
 - The AI helper's `note.add` can write a note twice if the first answer is lost.

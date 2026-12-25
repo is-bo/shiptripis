@@ -24,6 +24,7 @@ from apps.finance.models import (
     PaymentOrder,
     PaymentProviderEvent,
 )
+from apps.finance.services import forget_checkout_email
 from apps.notifications.models import OutboundMessage
 from apps.parcels.models import ParcelRequest
 
@@ -195,6 +196,7 @@ def _purge_guest(snapshot, cutoff, now):
         return
     attempts = PaymentAttempt.objects.filter(order=order)
     attempts.exclude(guest_email="").update(guest_email="")
+    forget_checkout_email(attempts.filter(guest_link__isnull=False))
     TermsAcceptance.objects.filter(guest_link__in=links).update(guest_email="")
     links.update(label="", token_seed="")
     # Preserve the original signed-event fingerprint for duplicate detection.
