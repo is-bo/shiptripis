@@ -688,22 +688,15 @@ def _erase(user, *, notify_completion: bool = False) -> None:
     OutboundMessage.objects.filter(recipient_user=user).update(
         to_email=f"deleted-{user.pk}@{DELETED_EMAIL_DOMAIN}"
     )
-    # Remove the owner's email frozen in terminal checkout requests (open ones
-    # block deletion via BLOCKER_PAYMENTS, so recovery is never broken).
+    # An open checkout blocks deletion, so none is left with the email in it.
     from apps.finance.models import PaymentAttempt
+    from apps.finance.services import forget_checkout_email
 
-    for attempt in (
-        PaymentAttempt.objects.select_for_update(no_key=True)
-        .filter(
-            Q(order__owner=user, guest_link__isnull=True) | Q(payer=user),
-            status__in=PaymentAttempt.TERMINAL_STATUSES,
+    forget_checkout_email(
+        PaymentAttempt.objects.filter(
+            Q(order__owner=user, guest_link__isnull=True) | Q(payer=user)
         )
-        .exclude(checkout_request={})
-        .order_by("pk")
-    ):
-        if attempt.checkout_request.get("customer_email"):
-            attempt.checkout_request = {**attempt.checkout_request, "customer_email": ""}
-            attempt.save(update_fields=("checkout_request",))
+    )
     _hide_member(user, now=now)
     # A pending ID check ends with the account; the media retention purge
     # deletes a deleted account's ID photos, selfie and ticket photos at its

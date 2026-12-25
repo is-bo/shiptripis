@@ -1917,6 +1917,23 @@ def guest_return_proof(attempt: PaymentAttempt) -> str:
     ).hexdigest()
 
 
+def forget_checkout_email(attempts) -> None:
+    """Erase the payer's email frozen in finished checkout requests.
+
+    An open one keeps it: recovering the checkout replays the same request.
+    """
+
+    for attempt in (
+        attempts.filter(status__in=PaymentAttempt.TERMINAL_STATUSES)
+        .exclude(checkout_request__customer_email="")
+        .filter(checkout_request__has_key="customer_email")
+        .select_for_update(no_key=True, of=("self",))
+        .order_by("pk")
+    ):
+        attempt.checkout_request["customer_email"] = ""
+        attempt.save(update_fields=("checkout_request",))
+
+
 def _card_page_signer() -> signing.Signer:
     return signing.Signer(salt="finance.card_page", sep=".")
 
@@ -1963,7 +1980,10 @@ def _new_checkout_request(attempt: PaymentAttempt, *, local_currency: bool) -> d
         success_url += f"&payer={guest_return_proof(attempt)}"
         customer_email = attempt.guest_email
     else:
-        customer_email = order.owner.email or ""
+        # Only Stripe asks for it; no other rail is told.
+        customer_email = (
+            order.owner.email if attempt.provider == PaymentProvider.STRIPE else ""
+        )
     return asdict(
         CheckoutRequest(
             reference=str(order.public_reference),

@@ -460,32 +460,47 @@ class CardPageViewTests(TestCase):
         assert CARD_COPY["en"]["unavailable_title"] in unescape(visible_page_text(html))
         assert 'href="?lang=en"' in html
 
-    def test_step_4_non_stripe_non_pending_or_closing_redirects_to_return_page(self):
+    def test_step_4_only_a_payment_that_may_have_moved_money_goes_to_the_return_page(self):
         attempt = self._open_owner_attempt()
         path = urlsplit(attempt.checkout_url).path
-        expected = f"{attempt.checkout_request['success_url']}&lang=fr"
+        done = f"{attempt.checkout_request['success_url']}&lang=fr"
+        held = {"status": PaymentAttempt.Status.FAILED, "failure_code": "amount_mismatch"}
 
-        for label, update in (
-            ("closing", {"close_requested_at": timezone.now()}),
-            ("succeeded", {"status": PaymentAttempt.Status.SUCCEEDED}),
-            ("failed", {"status": PaymentAttempt.Status.FAILED}),
-            ("expired", {"status": PaymentAttempt.Status.EXPIRED}),
-            ("cancelled", {"status": PaymentAttempt.Status.CANCELLED}),
-            ("created", {"status": PaymentAttempt.Status.CREATED}),
-            ("processing", {"status": PaymentAttempt.Status.PROCESSING}),
-            ("chargily", {"provider": "chargily"}),
+        for label, update, location in (
+            ("succeeded", {"status": PaymentAttempt.Status.SUCCEEDED}, done),
+            ("processing", {"status": PaymentAttempt.Status.PROCESSING}, done),
+            ("held", held, done),
+            ("failed", {"status": PaymentAttempt.Status.FAILED}, None),
+            ("expired", {"status": PaymentAttempt.Status.EXPIRED}, None),
+            ("cancelled", {"status": PaymentAttempt.Status.CANCELLED}, None),
+            ("created", {"status": PaymentAttempt.Status.CREATED}, None),
+            ("closing", {"close_requested_at": timezone.now()}, None),
+            ("chargily", {"provider": "chargily"}, None),
         ):
             with self.subTest(case=label):
                 PaymentAttempt.objects.filter(pk=attempt.pk).update(
                     provider="stripe",
                     status=PaymentAttempt.Status.CHECKOUT_PENDING,
                     close_requested_at=None,
+                    failure_code="",
                 )
                 PaymentAttempt.objects.filter(pk=attempt.pk).update(**update)
                 resp = Client().get(path, {"lang": "fr"})
-                assert resp.status_code == 302
-                assert resp["Location"] == expected
+                assert resp.status_code == (302 if location else 404)
+                assert resp.get("Location") == location
+                assert "card-data" not in resp.content.decode()
                 _assert_card_headers(resp)
+
+    def test_a_checkout_paid_while_it_was_being_closed_goes_to_the_return_page(self):
+        attempt = self._open_owner_attempt()
+        PaymentAttempt.objects.filter(pk=attempt.pk).update(close_requested_at=timezone.now())
+        paid = mock.Mock(
+            publishable_key="pk_test_simulated",
+            card_page_session=mock.Mock(return_value=CardPageSession(status="complete")),
+        )
+        with mock.patch("apps.finance.card_web.get_gateway", return_value=paid):
+            resp = Client().get(urlsplit(attempt.checkout_url).path)
+        assert resp.status_code == 302
 
     def test_step_5_mode_mismatch_and_provider_error_render_unavailable_503(self):
         attempt = self._open_owner_attempt()
