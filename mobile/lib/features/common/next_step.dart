@@ -13,6 +13,7 @@ import '../../core/format/locale_formats.dart';
 import '../../core/format/sentences.dart';
 import '../../app/router.dart';
 import '../../design/components/status.dart';
+import '../../design/icons.dart';
 import '../../domain/deal.dart';
 import '../../domain/delivery_request.dart';
 import '../../l10n/app_localizations.dart';
@@ -216,11 +217,12 @@ StatusCopy dealSituationCopy(L l, Deal deal, DealNextStep step) => StatusCopy(
           ? Icons.credit_card_rounded
           : Icons.person_add_alt_1_rounded,
     DeliveryStage.toCollect => Icons.handshake_rounded,
-    DeliveryStage.inPossession => Icons.local_shipping_rounded,
+    DeliveryStage.inPossession => Icons.inventory_2_rounded,
     DeliveryStage.delivered => Icons.check_circle_rounded,
     DeliveryStage.issue => Icons.report_problem_rounded,
     DeliveryStage.closed => Icons.block_rounded,
   },
+  glyph: step.stage == DeliveryStage.inPossession ? WasslaGlyph.send : null,
 );
 
 /// The label of the button that performs [action].

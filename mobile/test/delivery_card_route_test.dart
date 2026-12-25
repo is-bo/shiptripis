@@ -4,6 +4,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/design/components/route.dart';
+import 'package:shiptrip/design/components/status.dart';
 import 'package:shiptrip/design/icons.dart';
 import 'package:shiptrip/domain/deal.dart';
 import 'package:shiptrip/domain/delivery_request.dart';
@@ -31,6 +32,22 @@ FakeBackend _backend() =>
     discoveryBackend()
       ..on('GET', '/api/deals', FakeResponse(200, [_activeDeal()]));
 
+/// The sender's delivery code is out, so the card asks for something.
+FakeBackend _codeReadyBackend() => discoveryBackend()
+  ..on(
+    'GET',
+    '/api/deals',
+    FakeResponse(200, [
+      {
+        ..._activeDeal(),
+        'handover': {
+          'deal_status': 'in_transit',
+          'can_reveal_delivery_code': true,
+        },
+      },
+    ]),
+  );
+
 void main() {
   test('Deal parses the public pickup and delivery cities', () {
     final deal = Deal.fromJson(_activeDeal());
@@ -54,6 +71,27 @@ void main() {
       );
     }
     expect(find.text('Deliveries'), findsNothing);
+  });
+
+  testWidgets('a parcel on its way has the app\'s moving parcel', (
+    tester,
+  ) async {
+    await pumpDiscovery(
+      tester,
+      const MyParcelsScreen(),
+      _codeReadyBackend(),
+      device: _tall,
+    );
+
+    expect(
+      find.descendant(
+        of: find.byType(StatusPill),
+        matching: find.byWidgetPredicate(
+          (w) => w is WasslaIcon && w.glyph == WasslaGlyph.send,
+        ),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('the My parcels card shows the route cities', (tester) async {

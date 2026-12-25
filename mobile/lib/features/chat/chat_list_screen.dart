@@ -165,18 +165,23 @@ class _SupportRow extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Flexible(
-                        child: Text(
-                          l.supportTitle,
-                          style: text.titleSmall,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                l.supportTitle,
+                                style: text.titleSmall,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            const SizedBox(width: AppSpace.xs),
+                            const SupportVerifiedBadge(size: 16),
+                          ],
                         ),
                       ),
-                      const SizedBox(width: AppSpace.xs),
-                      const SupportVerifiedBadge(size: 16),
                       if (lastAt != null) ...[
-                        const Spacer(),
                         const SizedBox(width: AppSpace.sm),
                         MediaQuery.withClampedTextScaling(
                           maxScaleFactor: 1.3,

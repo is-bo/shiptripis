@@ -133,6 +133,7 @@ class CodeTiles extends StatelessWidget {
     this.accepted = false,
     this.onDark = false,
     this.invalid = false,
+    this.compact = false,
     super.key,
   });
 
@@ -149,6 +150,9 @@ class CodeTiles extends StatelessWidget {
   /// The tiles sit on the navy page.
   final bool onDark;
   final bool invalid;
+
+  /// Lower tiles, for the little room above an open keyboard.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -170,7 +174,7 @@ class CodeTiles extends StatelessWidget {
           : c.textPrimary;
       return Container(
         width: 62,
-        height: 72,
+        height: compact ? 60 : 72,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: fill,
@@ -529,6 +533,7 @@ class CodeEntryField extends StatefulWidget {
     this.enabled = true,
     this.onSubmitted,
     this.autofocus = true,
+    this.compact = false,
     super.key,
   });
 
@@ -550,6 +555,9 @@ class CodeEntryField extends StatefulWidget {
   final bool enabled;
   final ValueChanged<String>? onSubmitted;
   final bool autofocus;
+
+  /// See [CodeTiles.compact].
+  final bool compact;
 
   @override
   State<CodeEntryField> createState() => _CodeEntryFieldState();
@@ -595,6 +603,7 @@ class _CodeEntryFieldState extends State<CodeEntryField> {
       :enabled,
       :onSubmitted,
       :autofocus,
+      :compact,
     ) = widget;
     final l = L.of(context);
     final c = context.colors;
@@ -618,6 +627,7 @@ class _CodeEntryFieldState extends State<CodeEntryField> {
                     text: value.text,
                     cursor: enabled ? value.text.length : null,
                     invalid: errorText != null,
+                    compact: compact,
                   ),
                 ),
               ),
@@ -673,6 +683,9 @@ class _CodeEntryFieldState extends State<CodeEntryField> {
                       vertical: length > 6 ? 54 : 18,
                     ),
                   ),
+                  // The caret is in the middle of the tiles: scrolling to it
+                  // must bring both rows into view.
+                  scrollPadding: const EdgeInsets.all(56),
                 ),
               ),
             ],

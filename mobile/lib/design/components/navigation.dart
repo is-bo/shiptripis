@@ -420,8 +420,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   int _lineLimit(BuildContext context) =>
       showMark ||
           titleLeading != null ||
-          MediaQuery.orientationOf(context) == Orientation.landscape ||
-          MediaQuery.viewInsetsOf(context).bottom > 0
+          MediaQuery.orientationOf(context) == Orientation.landscape
       ? 1
       : showBack
       ? (_enlarged(context) ? 3 : 2)

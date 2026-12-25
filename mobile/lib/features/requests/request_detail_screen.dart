@@ -261,6 +261,7 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
               label: stand.pill.label,
               tone: stand.pill.tone,
               icon: stand.pill.icon,
+              glyph: stand.pill.glyph,
               semanticPrefix: l.a11yStatusPrefix,
               compact: true,
             ),

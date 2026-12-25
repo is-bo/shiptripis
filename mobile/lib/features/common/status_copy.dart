@@ -19,6 +19,7 @@ library;
 import 'package:flutter/material.dart';
 
 import '../../design/components/status.dart';
+import '../../design/icons.dart';
 import '../../domain/deal.dart';
 import '../../domain/delivery_request.dart';
 import '../../domain/dispute.dart';
@@ -34,11 +35,15 @@ class StatusCopy {
     required this.label,
     required this.tone,
     required this.icon,
+    this.glyph,
   });
 
   final String label;
   final StatusTone tone;
   final IconData icon;
+
+  /// Wassla's own icon, which a [StatusPill] draws in place of [icon].
+  final WasslaGlyph? glyph;
 }
 
 /// A deal's status, from the point of view of a specific party.
@@ -81,12 +86,14 @@ StatusCopy dealStatusCopy(
     DealStatus.pickedUp => StatusCopy(
       label: l.dealStatusPickedUp,
       tone: StatusTone.progress,
-      icon: Icons.local_shipping_rounded,
+      icon: Icons.inventory_2_rounded,
+      glyph: WasslaGlyph.send,
     ),
     DealStatus.inTransit => StatusCopy(
       label: l.dealStatusInTransit,
       tone: StatusTone.progress,
-      icon: Icons.local_shipping_rounded,
+      icon: Icons.inventory_2_rounded,
+      glyph: WasslaGlyph.send,
     ),
     DealStatus.deliveryReady => StatusCopy(
       label: l.dealStatusDeliveryReady,
@@ -167,7 +174,8 @@ StatusCopy requestStatusCopy(BuildContext context, RequestStatus status) {
     RequestStatus.inTransit => StatusCopy(
       label: l.requestStatusInTransit,
       tone: StatusTone.progress,
-      icon: Icons.local_shipping_rounded,
+      icon: Icons.inventory_2_rounded,
+      glyph: WasslaGlyph.send,
     ),
     RequestStatus.delivered => StatusCopy(
       label: l.requestStatusDelivered,

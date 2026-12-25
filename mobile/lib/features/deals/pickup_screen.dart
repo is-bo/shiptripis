@@ -822,6 +822,7 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
                 attemptsRemaining: _attempt?.attemptsRemaining,
                 enabled: !_busy && !_isLockedOut,
                 onSubmitted: (_) => _submit(),
+                compact: isKeyboardVisible(context),
               ),
               const SizedBox(height: AppSpace.xxl),
               AppRowCard(children: [ParcelRow(deal: deal)]),
