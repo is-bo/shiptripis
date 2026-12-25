@@ -455,14 +455,7 @@ void main() {
           container: containerFor(senderBackend),
         );
         await tester.pumpAndSettle();
-        await tester.scrollUntilVisible(
-          find.text(l.dealMoneySection),
-          180,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.tap(find.text(l.dealMoneySection));
-        await tester.pumpAndSettle();
-        expect(find.text(l.moneyYouPay), findsOneWidget);
+        expect(find.text(l.offerYouPaid), findsOneWidget);
         expect(find.text('€42.50'), findsOneWidget);
         expect(find.text(l.moneyBaseReward), findsNothing);
         expect(find.text(l.moneyBoostBonus), findsNothing);
@@ -498,17 +491,28 @@ void main() {
           container: containerFor(travelerBackend),
         );
         await tester.pumpAndSettle();
+        expect(find.text(l.dealYouGet), findsOneWidget);
+        expect(find.text('€34'), findsOneWidget);
+        expect(find.textContaining(l.offerBoostLine('€4')), findsOneWidget);
+        final allSteps = find.byKey(const ValueKey('deal-all-steps'));
         await tester.scrollUntilVisible(
-          find.text(l.dealMoneySection),
+          allSteps,
           180,
           scrollable: find.byType(Scrollable).first,
         );
-        await tester.tap(find.text(l.dealMoneySection));
+        await tester.ensureVisible(allSteps);
         await tester.pumpAndSettle();
+        await tester.tap(allSteps);
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          find.text(l.moneyBaseReward),
+          180,
+          scrollable: find.byType(Scrollable).first,
+        );
         expect(find.text(l.moneyBaseReward), findsOneWidget);
         expect(find.text(l.moneyBoostBonus), findsOneWidget);
         expect(find.text(l.moneyTotalYouReceive), findsOneWidget);
-        expect(find.text('€34'), findsOneWidget);
+        expect(find.text('€34'), findsWidgets);
         expect(find.text(l.moneyYouPay), findsNothing);
         expect(find.text('€42.50'), findsNothing);
         _expectNoFeesOrSplit();

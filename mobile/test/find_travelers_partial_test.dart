@@ -394,28 +394,23 @@ void main() {
       await tester.pumpAndSettle();
 
       final l = lookupL(const Locale('en'));
-      final sheet = find.byType(BottomSheet);
       expect(
-        find.descendant(
-          of: sheet,
-          matching: find.text(l.updateParcelDeliveryTo('Constantine')),
-        ),
+        find.text(l.updateParcelDeliveryTo('Constantine')),
         findsOneWidget,
       );
       expect(find.text(l.discoveryProposeBlocked), findsNothing);
       expect(find.textContaining('route is fixed'), findsNothing);
       expect(
-        find.text(l.partialDeliveryMoves('Constantine', 95)),
-        findsWidgets,
+        find.text(l.partialNotTitle('Constantine', 'Jijel')),
+        findsOneWidget,
+      );
+      expect(
+        find.text(l.partialDeliveryApart(95, 'Constantine')),
+        findsOneWidget,
       );
       expect(find.text('Request to carry'), findsNothing);
 
-      await tester.tap(
-        find.descendant(
-          of: sheet,
-          matching: find.text(l.updateParcelDeliveryTo('Constantine')),
-        ),
-      );
+      await tester.tap(find.text(l.updateParcelDeliveryTo('Constantine')));
       await tester.pumpAndSettle();
 
       expect(find.text(l.updateParcelTitle), findsOneWidget);
@@ -471,13 +466,7 @@ void main() {
     await tester.tap(find.text('Amina'));
     await tester.pumpAndSettle();
 
-    expect(
-      find.descendant(
-        of: find.byType(BottomSheet),
-        matching: find.text("Change my parcel's dates"),
-      ),
-      findsOneWidget,
-    );
+    expect(find.text("Change my parcel's dates"), findsOneWidget);
     expect(find.text('Request to carry'), findsNothing);
   });
 
@@ -528,12 +517,7 @@ void main() {
       await _open(tester, backend);
       await tester.tap(find.text('Karim'));
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.descendant(
-          of: find.byType(BottomSheet),
-          matching: find.text("Change my parcel's dates"),
-        ),
-      );
+      await tester.tap(find.text("Change my parcel's dates"));
       await tester.pumpAndSettle();
 
       final l = lookupL(const Locale('en'));
@@ -617,12 +601,7 @@ void main() {
     await _open(tester, backend);
     await tester.tap(find.text('Karim'));
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(
-        of: find.byType(BottomSheet),
-        matching: find.text("Change my parcel's dates"),
-      ),
-    );
+    await tester.tap(find.text("Change my parcel's dates"));
     await tester.pumpAndSettle();
 
     // The confirm button comes first; Cancel below it is a soft filled one.
@@ -681,12 +660,7 @@ void main() {
     await tester.tap(find.text('Karim'));
     await tester.pumpAndSettle();
     final l = lookupL(const Locale('en'));
-    await tester.tap(
-      find.descendant(
-        of: find.byType(BottomSheet),
-        matching: find.text(l.updateParcelDeliveryTo('Constantine')),
-      ),
-    );
+    await tester.tap(find.text(l.updateParcelDeliveryTo('Constantine')));
     await tester.pumpAndSettle();
     await tester.tap(find.text(l.updateParcelConfirm));
     await tester.pumpAndSettle();
@@ -730,12 +704,7 @@ void main() {
     await tester.tap(find.text('Karim'));
     await tester.pumpAndSettle();
     final l = lookupL(const Locale('ar'));
-    await tester.tap(
-      find.descendant(
-        of: find.byType(BottomSheet),
-        matching: find.text(l.updateParcelDates),
-      ),
-    );
+    await tester.tap(find.text(l.updateParcelDates));
     await tester.pumpAndSettle();
 
     final title = find.text(l.updateParcelTitle);
@@ -775,12 +744,7 @@ void main() {
     await tester.tap(find.text('Karim'));
     await tester.pumpAndSettle();
     final l = lookupL(const Locale('ar'));
-    await tester.tap(
-      find.descendant(
-        of: find.byType(BottomSheet),
-        matching: find.text(l.updateParcelDeliveryTo('Constantine')),
-      ),
-    );
+    await tester.tap(find.text(l.updateParcelDeliveryTo('Constantine')));
     await tester.pumpAndSettle();
 
     final title = find.text(l.updateParcelTitle);
@@ -829,11 +793,8 @@ void main() {
         await tester.pumpAndSettle();
 
         final l = lookupL(Locale(language));
-        final inSheet = find.descendant(
-          of: find.byType(BottomSheet),
-          matching: find.text(l.updateParcelToFit),
-        );
-        expect(inSheet, findsOneWidget);
+        final updateButton = find.text(l.updateParcelToFit);
+        expect(updateButton, findsOneWidget);
         expect(find.text(l.discoveryProposeBlocked), findsNothing);
         expect(tester.takeException(), isNull);
         await saveFpScreenshot(
@@ -842,7 +803,7 @@ void main() {
           'partial-trip-sheet-$language',
         );
 
-        await tester.tap(inSheet);
+        await tester.tap(updateButton);
         await tester.pumpAndSettle();
         expect(
           find.textContaining(l.updateParcelHandOver('Bejaia', 'Constantine')),

@@ -562,9 +562,70 @@ void main() {
         );
         await tester.pumpAndSettle();
         final l = lookupL(const Locale('en'));
+        expect(find.text(l.dealAwaitingTravelerUpdate), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('deal-all-steps')));
+        await tester.pumpAndSettle();
         expect(find.text(l.trackingTitle), findsOneWidget);
         expect(find.text(l.trackingSubtitle), findsOneWidget);
-        expect(find.text(l.dealAwaitingTravelerUpdate), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'the rail appears only on active funded deliveries and labels each side',
+      (tester) async {
+        final l = lookupL(const Locale('en'));
+
+        await _pump(
+          tester,
+          const DealDetailsScreen(dealId: 7),
+          _dealBackend(
+            _deal(sender: true, status: 'payment_required', funded: false),
+          ),
+          device: _tall,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text(l.dealRailPaid), findsNothing);
+
+        await _pump(
+          tester,
+          const DealDetailsScreen(dealId: 7),
+          _dealBackend(_deal(sender: true, status: 'cancelled', funded: true)),
+          device: _tall,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text(l.dealRailPaid), findsNothing);
+
+        await _pump(
+          tester,
+          const DealDetailsScreen(dealId: 7),
+          _dealBackend(
+            _deal(
+              sender: true,
+              status: 'in_transit',
+              pickupConfirmedAt: '2026-12-22T09:30:00Z',
+            ),
+          ),
+          device: _tall,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text(l.dealRailPaid), findsOneWidget);
+        expect(find.text(l.dealRailPickedUp), findsOneWidget);
+
+        await _pump(
+          tester,
+          const DealDetailsScreen(dealId: 7),
+          _dealBackend(
+            _deal(
+              sender: false,
+              status: 'in_transit',
+              pickupConfirmedAt: '2026-12-22T09:30:00Z',
+            ),
+          ),
+          device: _tall,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text(l.dealRailPaidBy('Sarah')), findsOneWidget);
+        expect(find.text(l.dealRailMoneyToYou), findsOneWidget);
       },
     );
 

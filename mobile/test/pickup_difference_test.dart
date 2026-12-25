@@ -1355,6 +1355,7 @@ void main() {
         );
         final l = lookupL(_en);
 
+        await _scrollTo(tester, find.text(l.takenAsDifferentTitle));
         expect(find.text(l.takenAsDifferentTitle), findsOneWidget);
         await tester.tap(find.text(l.takenAsDifferentTitle));
         await tester.pumpAndSettle();

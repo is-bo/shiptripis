@@ -9,7 +9,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_state.dart';
-import '../../app/router.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/format/locale_formats.dart';
 import '../../data/repositories.dart';
@@ -29,71 +28,6 @@ String changeReasonText(L l, ChangeReason reason) => switch (reason) {
   ChangeReason.shift => l.scheduleReasonShift,
   ChangeReason.pickup => l.scheduleReasonPickup,
 };
-
-/// One line, "Arrival", the old time struck through and the new one in bold.
-/// A time that did not move shows once.
-class TimeDiffRow extends StatelessWidget {
-  const TimeDiffRow({
-    required this.label,
-    required this.before,
-    required this.after,
-    this.zone,
-    super.key,
-  });
-
-  final String label;
-  final DateTime? before;
-  final DateTime? after;
-
-  /// The IANA zone of the city where this time happens; null is the phone's.
-  final String? zone;
-
-  @override
-  Widget build(BuildContext context) {
-    final locale = Localizations.localeOf(context);
-    final text = Theme.of(context).textTheme;
-    final c = context.colors;
-    String fmt(DateTime when) =>
-        LocaleFormats.dateTime(locale, when, zone: zone);
-
-    final moved = before != null && after != null && before != after;
-    final shown = after ?? before;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
-      child: Semantics(
-        container: true,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              label,
-              style: text.labelMedium?.copyWith(color: c.textTertiary),
-            ),
-            const SizedBox(height: AppSpace.xs),
-            if (shown == null)
-              Text('—', style: text.bodyMedium)
-            else if (!moved)
-              Text(fmt(shown), style: text.bodyMedium)
-            else ...[
-              Text(
-                fmt(before!),
-                style: text.bodyMedium?.copyWith(
-                  color: c.textTertiary,
-                  decoration: TextDecoration.lineThrough,
-                ),
-              ),
-              Text(
-                fmt(after!),
-                style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 /// The legs whose times changed: where, which day, and the old hours struck
 /// through over the new ones. Legs that did not change are left out.
@@ -369,46 +303,23 @@ class _ScheduleChangeSectionState extends ConsumerState<ScheduleChangeSection> {
 
     final waiting = list.where((c) => c.isWaiting).firstOrNull;
     final latest = list.firstOrNull;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SectionHeader(title: l.scheduleSectionTitle),
-        if (waiting != null)
-          _WaitingCard(
-            change: waiting,
-            busy: _busy,
-            onWithdraw: () => _withdraw(waiting),
-          )
-        else ...[
-          if (latest != null && latest.status == ScheduleChangeStatus.withdrawn)
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpace.md),
-              child: InfoNotice(
-                message: latest.withdrawnBy == 'no_longer_valid'
-                    ? l.scheduleWithdrawnNoLongerValid
-                    : l.scheduleWithdrawnByYou,
-                tone: StatusTone.neutral,
-                icon: Icons.event_busy_outlined,
-              ),
-            ),
-          Text(
-            l.scheduleSectionIntro,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: context.colors.textSecondary,
-            ),
-          ),
-          const SizedBox(height: AppSpace.md),
-          AppButton(
-            label: l.scheduleChangeAction,
-            icon: Icons.edit_calendar_outlined,
-            variant: AppButtonVariant.secondary,
-            onPressed: () => context.openChangeTimes(widget.journeyId),
-          ),
-        ],
-        const SizedBox(height: AppSpace.lg),
-      ],
-    );
+    if (waiting != null) {
+      return _WaitingCard(
+        change: waiting,
+        busy: _busy,
+        onWithdraw: () => _withdraw(waiting),
+      );
+    }
+    if (latest != null && latest.status == ScheduleChangeStatus.withdrawn) {
+      return InfoNotice(
+        message: latest.withdrawnBy == 'no_longer_valid'
+            ? l.scheduleWithdrawnNoLongerValid
+            : l.scheduleWithdrawnByYou,
+        tone: StatusTone.neutral,
+        icon: Icons.event_busy_outlined,
+      );
+    }
+    return const SizedBox.shrink();
   }
 }
 
@@ -491,17 +402,4 @@ class _WaitingCard extends ConsumerWidget {
       ),
     );
   }
-}
-
-/// An inset group that spans the page: [AppInsetGroup] shrinks to its content.
-class FullWidthGroup extends StatelessWidget {
-  const FullWidthGroup({required this.child, super.key});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: double.infinity,
-    child: AppInsetGroup(child: child),
-  );
 }

@@ -262,7 +262,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Karim'));
     await tester.pumpAndSettle();
-    expect(find.text('Why this trip fits'), findsOneWidget);
+    expect(find.text(LEn().tripWhatPeopleSay), findsOneWidget);
     await tester.tap(find.text('Request to carry'));
     await tester.pumpAndSettle();
     // One confirmation, with no traveler pay box and no amount to type.
@@ -462,7 +462,7 @@ void main() {
 
       await tester.tap(find.text('Karim'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('4.8 · 24 reviews'));
+      await tester.tap(find.text('24 reviews'));
       await tester.pumpAndSettle();
 
       expect(find.text('reviews 101 5'), findsOneWidget);
@@ -969,11 +969,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Tap the card to open Trip Detail Sheet
+      // Tap the card to open Trip Detail Page
       await tester.tap(find.text('Karim'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Why this trip fits'), findsOneWidget);
+      expect(find.text(LEn().tripWhatPeopleSay), findsOneWidget);
 
       // Verify each reason code copy is rendered
       expect(find.text('Picks up in Paris'), findsOneWidget);

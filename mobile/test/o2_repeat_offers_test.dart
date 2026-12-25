@@ -81,7 +81,8 @@ Future<void> _openTripSheet(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-L _l(WidgetTester tester) => L.of(tester.element(find.byType(DiscoveryScreen)));
+L _l(WidgetTester tester) =>
+    L.of(tester.element(find.byType(DiscoveryScreen, skipOffstage: false)));
 
 Future<void> _openProposeSheet(WidgetTester tester, FakeBackend backend) async {
   await _pumpDiscovery(tester, backend);
@@ -283,12 +284,12 @@ void main() {
       await _pumpDiscovery(tester, backend);
       await _openTripSheet(tester);
 
-      // On the page and on the sheet over it.
-      expect(find.text('View offer'), findsNWidgets(2));
+      // On the page.
+      expect(find.text('View offer'), findsOneWidget);
       expect(find.text('Request to carry'), findsNothing);
       expect(find.text('Ask Karim'), findsNothing);
 
-      await tester.tap(find.text('View offer').last);
+      await tester.tap(find.text('View offer'));
       await tester.pumpAndSettle();
       expect(find.textContaining('at negotiation {id: 77}'), findsOneWidget);
     });
