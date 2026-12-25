@@ -33,6 +33,7 @@
   color-scheme: light;
   --ivory: #F8F6F1; --line: #E9E3D6; --navy: #042D49; --ink: #0E1F2C;
   --text: #4B5B68; --blue: #2A62A6; --sun: #FFCD28; --yellow: #F2B600;
+  --gutter: 20px;
   --sans: "DM Sans", system-ui, sans-serif;
   --title: Fraunces, Georgia, serif;
   --shadow: 0 1px 2px rgba(14, 31, 44, .05), 0 6px 18px rgba(14, 31, 44, .07);
@@ -66,39 +67,46 @@ h3 { font: 700 18px/1.3 var(--sans); color: var(--navy); }
   font-weight: 700; text-decoration: none;
 }
 .skip:focus { top: 12px; }
-.shell { width: min(1000px, 100% - 40px); margin-inline: auto; }
+.shell { padding-inline: var(--gutter); }
 
-.top-in { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; padding-block: 8px; }
-.logo { display: flex; align-items: center; min-height: 48px; flex: none; }
+/* The bar stands exactly where the home page puts its own, so going from one to the other moves nothing. */
+.top { display: flex; align-items: center; justify-content: space-between; height: 60px; padding-inline: var(--gutter); }
+.logo { display: flex; align-items: center; min-height: 48px; }
 .logo img { width: 112px; height: auto; }
-.pages { display: none; align-items: center; gap: 22px; }
-.pages a {
-  display: inline-flex; align-items: center; min-height: 48px;
-  color: var(--text); font-size: 15px; font-weight: 500; white-space: nowrap; text-decoration: none;
-}
-.langs { display: flex; flex: none; margin-inline-end: -10px; }
+.soon { display: none; align-items: center; min-height: 44px; margin-inline: auto 22px; color: var(--text); font-size: 15px; text-decoration: underline; text-decoration-color: #A9B8C3; text-decoration-thickness: 1px; text-underline-offset: 5px; }
+.langs { display: flex; margin-inline-end: -10px; }
 .langs a {
   display: grid; place-items: center; min-width: 44px; min-height: 48px; padding-inline: 6px;
-  font: 500 15px/1 var(--sans); color: var(--text); text-decoration: none;
+  font: 500 16px/1 var(--sans); color: var(--text); text-decoration: none;
 }
 /* Avoid fetching the Arabic font solely for the header link. */
-.langs a[lang="ar"]:not([aria-current]) { font-family: system-ui, sans-serif; }
-:is(.pages, .langs) a:hover { color: var(--ink); }
-:is(.pages, .langs) a[aria-current] {
+.langs a[lang="ar"] { font-family: system-ui, sans-serif; }
+.langs a[aria-current] {
   color: var(--ink); font-weight: 700;
   text-decoration: underline; text-decoration-color: var(--yellow);
   text-decoration-thickness: 3px; text-underline-offset: 7px;
 }
-@media (min-width: 900px) { .pages { display: flex; } }
+:is(.soon, .langs a, .back):hover { color: var(--ink); }
+@media (min-width: 600px) { :root { --gutter: 32px; } }
+@media (min-width: 1000px) {
+  :root { --gutter: max(5.5vw, 50vw - 820px); }
+  .top { height: 76px; }
+  .logo img { width: 132px; }
+  .soon { display: flex; }
+  .langs a { font-size: 15px; }
+}
 
-.doc-head { padding-block: clamp(28px, 5vw, 48px) clamp(24px, 4vw, 36px); }
+.back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-block-end: 6px; color: var(--blue); font-weight: 600; text-decoration: none; }
+.back svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.doc-head { padding-block: clamp(8px, 1.5vw, 20px) clamp(24px, 4vw, 36px); }
 .doc-head h1 { max-width: 22ch; font-size: clamp(34px, 7vw, 56px); line-height: 1.08; }
 .lede { max-width: 52ch; margin-block-start: 14px; color: var(--text); font-size: clamp(17px, 2vw, 19px); line-height: 1.5; }
 
 .doc { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; padding-block-end: 64px; align-items: start; }
-.doc-main { display: flex; flex-direction: column; gap: 24px; min-width: 0; max-width: 720px; }
+.doc-main { display: flex; flex-direction: column; gap: 24px; min-width: 0; max-width: 800px; }
 .card { border: 1px solid var(--line); border-radius: 20px; background: #fff; box-shadow: var(--shadow); }
-.toc { max-width: 720px; padding: 20px 20px 10px; }
+.toc { max-width: 800px; padding: 20px 20px 10px; }
 .toc h2 { margin-block-end: 6px; font: 700 15px/1.3 var(--sans); letter-spacing: 0; color: var(--navy); }
 .toc a {
   display: flex; align-items: center; min-height: 44px; padding-block: 6px;
@@ -108,7 +116,7 @@ h3 { font: 700 18px/1.3 var(--sans); color: var(--navy); }
 .toc a:first-child { border-block-start: 0; }
 .toc a:hover { color: var(--blue); }
 @media (min-width: 1000px) {
-  .doc { grid-template-columns: 240px minmax(0, 720px); gap: 40px; }
+  .doc { grid-template-columns: 240px minmax(0, 800px); gap: 40px; }
   .toc { position: sticky; top: 24px; }
 }
 
@@ -155,9 +163,9 @@ h3 { font: 700 18px/1.3 var(--sans); color: var(--navy); }
 .go:hover { background: #FFD94F; }
 
 .foot { background: var(--navy); color: #C9D8E3; padding-block: 24px 36px; }
-.foot-links { display: flex; flex-wrap: wrap; column-gap: 26px; }
+.foot-links { padding: 0; list-style: none; display: flex; flex-wrap: wrap; column-gap: 26px; }
 .foot-links a { display: inline-flex; align-items: center; min-height: 44px; color: #fff; font-size: 15px; text-decoration: none; }
-.foot-links a:hover { text-decoration: underline; text-underline-offset: 5px; }
+.foot-links a:is(:hover, [aria-current]) { text-decoration: underline; text-underline-offset: 5px; }
 .foot-note { margin-block-start: 10px; font-size: 13.5px; line-height: 1.55; color: #C9D8E3; }
 .foot :focus-visible { outline-color: var(--sun); }
 @media (max-width: 600px) {
