@@ -1,38 +1,31 @@
-/// "Someone else can pay" — the Sender's side of a guest payment.
+/// "Someone else pays" — the Sender's side of a guest payment.
 ///
 /// One job: put a secure link to pay *this* obligation into the hands of
 /// someone the Sender trusts, and say plainly what state that link is in.
 ///
-/// ## What the sheet reads, and what it never does
+/// ## What the page reads, and what it never does
 ///
-/// Opening the sheet **reads** the link (`GET .../guest-link`); it never issues
+/// Opening the page **reads** the link (`GET .../guest-link`); it never issues
 /// one. The server can show the live link again, so the link a relative is
 /// already holding keeps working however many times the Sender looks at it.
 /// Only two things issue a link: the very first open, when there has never been
-/// one (tapping the entry point *is* the request), and an explicit "Create a
-/// new payment link" after one expired or was revoked.
+/// one (tapping the entry point *is* the request), and an explicit "Make a new
+/// link" / "Create a new payment link".
 ///
 /// Every figure is the server's. The amount is the order's outstanding
-/// balance as the server last stated it; the sheet never subtracts anything.
+/// balance as the server last stated it; the page never subtracts anything.
 ///
 /// ## No email here
 ///
-/// ShipTrip does not email payment links, and the Sender is not asked for
-/// anyone's address. Sharing goes through the phone's own share sheet — which
-/// includes the Sender's mail app — so the request arrives from someone the
-/// payer knows rather than from a platform they have never heard of. The only
-/// email in the whole flow is the payer's own receipt address, asked on the
-/// payment page and only when ShipTrip will actually send a receipt.
+/// Wassla does not email payment links, and the Sender is not asked for
+/// anyone's address. Sharing goes through the phone's own share sheet.
 ///
 /// ## Staying current without polling forever
 ///
 /// A guest paying is a websocket event first: `payment.*` invalidates this
-/// order's resource and the sheet re-reads within a round trip of the webhook.
-/// The fallback poll exists for a Sender whose socket is down; it runs only
-/// while a link is live and the app is on screen, backs off from 3 s to a 20 s
-/// ceiling, and stops after ten minutes. Returning to the app — typically from
-/// the messaging app the link was just shared in — re-reads straight away and
-/// restarts it.
+/// order's resource and the page re-reads within a round trip of the webhook.
+/// The fallback poll runs only while a link is live and the app is on screen,
+/// backs off from 3 s to a 20 s ceiling, and stops after ten minutes.
 library;
 
 import 'dart:async';
@@ -52,11 +45,13 @@ import '../../core/money/local_prices.dart';
 import '../../core/money/money.dart';
 import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
+import '../../design/components/money.dart';
+import '../../design/components/navigation.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/sheets.dart';
 import '../../design/components/status.dart';
+import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
-import '../../design/typography.dart';
 import '../../domain/payment.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/payment_result.dart';
@@ -81,12 +76,13 @@ class GuestPaymentSheet extends ConsumerStatefulWidget {
     VoidCallback? onSettled,
     bool allowSharing = true,
   }) {
-    return showAppSheet<void>(
-      context,
-      builder: (sheetContext) => GuestPaymentSheet(
-        order: order,
-        onSettled: onSettled,
-        allowSharing: allowSharing,
+    return Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => GuestPaymentSheet(
+          order: order,
+          onSettled: onSettled,
+          allowSharing: allowSharing,
+        ),
       ),
     );
   }
@@ -109,7 +105,7 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
   static const _pollCeiling = Duration(seconds: 20);
 
   /// The fallback gives up after this. The live event and a return to the app
-  /// both still refresh the sheet; only the timer stops.
+  /// both still refresh the page; only the timer stops.
   static const _pollBudget = Duration(minutes: 10);
 
   GuestPaymentLink? _link;
@@ -119,7 +115,7 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
   bool _revoking = false;
   bool _copied = false;
 
-  /// A failed action, in words, kept on the sheet until the next action.
+  /// A failed action, in words, kept on the page until the next action.
   String? _notice;
   StatusTone _noticeTone = StatusTone.bad;
 
@@ -133,9 +129,6 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
   /// the new one.
   int _pollGeneration = 0;
 
-  /// Off screen, typically in the messaging app the link went to. The socket
-  /// is closed then too, and the return re-reads and restarts the fallback,
-  /// so ticking while away only spends requests nobody sees.
   bool _away = false;
   bool _settled = false;
   bool _readingLink = false;
@@ -168,9 +161,6 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // Back from the messaging app the link was shared in: the likeliest moment
-    // for something to have changed. Ask now, and give the fallback a fresh
-    // budget since the Sender is evidently still waiting.
     switch (state) {
       case AppLifecycleState.hidden:
       case AppLifecycleState.paused:
@@ -189,7 +179,6 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
     _restartPolling();
   }
 
-  /// The resource a `payment.*` event for this order lands on.
   LiveResource _liveResource() {
     final dealId = widget.order.dealId;
     if (dealId != null) return LiveResource.payment(dealId);
@@ -215,7 +204,7 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
       final link = await _repo.guestLink(_reference);
       if (!mounted) return;
       if (link.state == GuestLinkState.none && _canShare(link)) {
-        // Never shared before: tapping "Someone else can pay" was the request.
+        // Never shared before: tapping "Someone else pays" was the request.
         await _create();
         return;
       }
@@ -230,8 +219,6 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
     }
   }
 
-  /// A quiet re-read, for a live event or a return to the app. Never shows a
-  /// spinner and never replaces a failure notice the Sender is reading.
   Future<void> _readLink() async {
     if (_readingLink || _creating || _revoking || _settled || !mounted) return;
     if (_load == _Load.loading) return;
@@ -246,6 +233,19 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
     }
   }
 
+  Future<void> _confirmReplace() async {
+    final l = L.of(context);
+    final confirmed = await confirmAction(
+      context,
+      title: l.guestNewLinkConfirmTitle,
+      body: l.guestNewLinkConfirmBody,
+      confirmLabel: l.guestNewLinkRow,
+      cancelLabel: l.guestRevokeKeep,
+    );
+    if (!confirmed || !mounted) return;
+    await _create();
+  }
+
   Future<void> _create() async {
     setState(() {
       _creating = true;
@@ -255,7 +255,6 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
       final link = await _repo.createGuestLink(reference: _reference);
       if (!mounted) return;
       _adopt(link);
-      // A link just handed out is the likeliest one to be paid soon.
       _restartPolling();
     } on ApiException catch (error) {
       if (!mounted) return;
@@ -368,8 +367,6 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
   // Fallback polling
   // -------------------------------------------------------------------------
 
-  /// Somebody could be paying only while a link is live — and only a Sender
-  /// looking at the sheet needs the fallback to notice.
   bool get _pollingApplies =>
       !_settled && !_away && _link?.state == GuestLinkState.active;
 
@@ -395,11 +392,7 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
   }
 
   void _schedulePoll() {
-    // `_settled` and the budget are what end the loop: cancelling a timer
-    // inside its own callback would not, because that timer has already fired.
     if (!mounted || !_pollingApplies) return;
-    // The budget is the sum of the waits actually scheduled, not a wall-clock
-    // reading: exact, and immune to the device clock jumping.
     if (_pollElapsed >= _pollBudget) {
       _pollTimer = null;
       return;
@@ -498,46 +491,70 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
     final order = current.value;
 
     if (order != null && order.status.isSettled) {
-      return AppSheet(
-        title: l.guestPaymentTitle,
-        // The one payment that settled it, not the running total (J7D).
-        child: _PaidView(
-          amount: lastPaymentOf(order),
-          charged: chargedPaymentOf(order),
+      return AppScaffold(
+        topBar: AppTopBar(title: l.guestPaymentTitle, showBack: true),
+        body: Center(
+          child: SingleChildScrollView(
+            padding: AppScrollPadding.pageWithFooter(context),
+            // The one payment that settled it, not the running total (J7D).
+            child: _PaidView(
+              amount: lastPaymentOf(order),
+              charged: chargedPaymentOf(order),
+            ),
+          ),
+        ),
+        footer: AppButton(
+          label: l.actionContinue,
+          icon: Icons.arrow_forward_rounded,
+          onPressed: () => Navigator.of(context).maybePop(),
         ),
       );
     }
 
     // The server's outstanding balance: from the link read when there is one,
-    // from the order the sheet was opened on until then.
+    // from the order the page was opened on until then.
     final amount = _link?.amount ?? order?.outstanding ?? order?.amount;
     final amountText = amount?.format(locale) ?? '';
     final link = _link;
     final title = !widget.allowSharing || (link != null && !_canShare(link))
         ? l.guestManagePaymentLink
         : l.guestPaymentTitle;
+    final caption =
+        link != null &&
+            link.state == GuestLinkState.active &&
+            link.expiresAt != null
+        ? l.guestWorksUntil(LocaleFormats.dayMonth(locale, link.expiresAt!))
+        : null;
+    final footer = _footer(l, link, amountText);
 
-    return AppSheet(
-      title: title,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    return AppScaffold(
+      topBar: AppTopBar(
+        title: title,
+        subtitle: l.guestPaymentSubtitle,
+        showBack: true,
+      ),
+      body: ListView(
+        padding: footer == null
+            ? AppScrollPadding.page(context, top: AppSpace.sm)
+            : AppScrollPadding.pageWithFooter(context, top: AppSpace.sm),
         children: [
           if (amount != null)
-            _AmountHero(
+            MoneyHero(
+              label: _heroLabel(l, order ?? widget.order),
               amount: amount,
-              purpose: _purposeLabel(l, order ?? widget.order),
+              side: MoneySide.pays,
+              caption: caption,
             ),
-          const SizedBox(height: AppSpace.lg),
           if (current.hasError) ...[
+            const SizedBox(height: AppSpace.lg),
             InfoNotice(
               message: l.paymentStatusRefreshFailed,
               actionLabel: l.actionRefresh,
               onAction: _refreshOrder,
             ),
-            const SizedBox(height: AppSpace.lg),
           ],
           if (_notice != null) ...[
+            const SizedBox(height: AppSpace.lg),
             InfoNotice(
               message: _notice!,
               tone: _noticeTone,
@@ -545,16 +562,49 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
                   ? Icons.hourglass_top_rounded
                   : Icons.error_outline_rounded,
             ),
-            const SizedBox(height: AppSpace.lg),
           ],
-          ..._body(context, l, amountText),
+          const SizedBox(height: AppSpace.lg),
+          ..._body(context, l, link),
         ],
       ),
+      footer: footer,
     );
   }
 
-  List<Widget> _body(BuildContext context, L l, String amountText) {
-    final link = _link;
+  Widget? _footer(L l, GuestPaymentLink? link, String amountText) {
+    if (_load != _Load.ready || link == null) return null;
+    if (link.state == GuestLinkState.active &&
+        !link.checkoutInProgress &&
+        link.isShareable &&
+        _canShare(link)) {
+      return AppButton(
+        label: l.guestShareAction,
+        icon: Icons.share_rounded,
+        onPressed: () => _share(link.paymentLink!, amountText),
+      );
+    }
+    final offerCreate =
+        _canShare(link) &&
+        switch (link.state) {
+          GuestLinkState.active =>
+            !link.isShareable && !link.checkoutInProgress,
+          GuestLinkState.expired ||
+          GuestLinkState.revoked ||
+          GuestLinkState.none => true,
+          _ => false,
+        };
+    if (!offerCreate) return null;
+    return AppButton(
+      label: link.state == GuestLinkState.none
+          ? l.guestCreateAction
+          : l.guestCreateNewAction,
+      icon: Icons.add_link_rounded,
+      isLoading: _creating,
+      onPressed: _creating ? null : _create,
+    );
+  }
+
+  List<Widget> _body(BuildContext context, L l, GuestPaymentLink? link) {
     if (_load == _Load.loading || (_creating && link == null)) {
       return const [_LoadingBlock()];
     }
@@ -570,123 +620,102 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
       ];
     }
 
-    final locale = Localizations.localeOf(context);
-    final expires = link.expiresAt == null
-        ? null
-        : l.guestStatusExpiresOn(
-            LocaleFormats.dateTime(locale, link.expiresAt!),
-          );
-
-    Widget createButton(String label, {bool primary = true}) => AppButton(
-      label: label,
-      icon: Icons.add_link_rounded,
-      variant: primary ? AppButtonVariant.primary : AppButtonVariant.secondary,
-      isLoading: _creating,
-      onPressed: _canShare(link) ? _create : null,
-    );
-
     return switch (link.state) {
       GuestLinkState.active when link.checkoutInProgress => [
-        _StatusPanel(
-          icon: Icons.hourglass_top_rounded,
-          tone: StatusTone.waiting,
+        InfoNotice(
           title: l.guestStatusPaying,
-          body: l.guestStatusPayingBody,
+          message: l.guestStatusPayingBody,
+          tone: StatusTone.waiting,
+          icon: Icons.hourglass_top_rounded,
         ),
       ],
       GuestLinkState.active when link.isShareable && _canShare(link) => [
-        Text(
-          l.guestShareLead,
-          style: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(color: context.colors.textSecondary),
-        ),
-        const SizedBox(height: AppSpace.lg),
-        AppButton(
-          label: l.guestShareAction,
-          icon: Icons.share_rounded,
-          onPressed: () => _share(link.paymentLink!, amountText),
-        ),
-        const SizedBox(height: AppSpace.sm),
-        AppButton(
-          label: _copied ? l.guestCopiedAction : l.guestCopyAction,
-          icon: _copied ? Icons.check_rounded : Icons.copy_rounded,
-          variant: AppButtonVariant.secondary,
-          onPressed: () => _copy(link.paymentLink!),
-        ),
-        const SizedBox(height: AppSpace.lg),
-        _StatusPanel(
-          icon: Icons.link_rounded,
-          tone: StatusTone.good,
-          title: l.guestStatusReady,
-          body: expires,
-          trailing: link.canRevoke
-              ? _MoreMenu(busy: _revoking, onRevoke: _revoke)
-              : null,
-          footer: _LinkPreview(url: link.paymentLink!),
+        AppRowCard(
+          children: [
+            _LinkRow(
+              url: link.paymentLink!,
+              copied: _copied,
+              onCopy: () => _copy(link.paymentLink!),
+            ),
+            AppRow(
+              icon: Icons.refresh_rounded,
+              title: l.guestNewLinkRow,
+              subtitle: l.guestNewLinkRowHint,
+              trailing: _creating
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : null,
+              onTap: _creating || _revoking ? null : _confirmReplace,
+            ),
+            if (link.canRevoke)
+              _DangerRow(
+                icon: Icons.link_off_rounded,
+                title: l.guestRevokeAction,
+                busy: _revoking,
+                onTap: _creating || _revoking ? null : _revoke,
+              ),
+          ],
         ),
       ],
       GuestLinkState.active when !_canShare(link) => [
-        _StatusPanel(
-          icon: Icons.link_rounded,
-          tone: StatusTone.neutral,
+        InfoNotice(
           title: l.guestShareUnavailable,
-          body: expires,
-          trailing: link.canRevoke
-              ? _MoreMenu(busy: _revoking, onRevoke: _revoke)
-              : null,
+          tone: StatusTone.neutral,
+          icon: Icons.link_rounded,
         ),
+        if (link.canRevoke) ...[
+          const SizedBox(height: AppSpace.lg),
+          AppRowCard(
+            children: [
+              _DangerRow(
+                icon: Icons.link_off_rounded,
+                title: l.guestRevokeAction,
+                busy: _revoking,
+                onTap: _revoking ? null : _revoke,
+              ),
+            ],
+          ),
+        ],
       ],
       // Live, but issued before links could be shown again: say so, and let
       // the Sender replace it deliberately rather than doing it for them.
       GuestLinkState.active => [
-        _StatusPanel(
-          icon: Icons.info_outline_rounded,
-          tone: StatusTone.neutral,
+        InfoNotice(
           title: l.guestStatusHidden,
-          body: l.guestStatusHiddenBody,
+          message: l.guestStatusHiddenBody,
+          tone: StatusTone.neutral,
+          icon: Icons.info_outline_rounded,
         ),
-        const SizedBox(height: AppSpace.lg),
-        createButton(l.guestCreateNewAction, primary: false),
       ],
       GuestLinkState.expired => [
-        _StatusPanel(
-          icon: Icons.timer_off_outlined,
-          tone: StatusTone.neutral,
+        InfoNotice(
           title: l.guestStatusExpired,
-          body: _canShare(link) ? l.guestStatusNewLinkBody : null,
+          message: _canShare(link) ? l.guestStatusNewLinkBody : '',
+          tone: StatusTone.neutral,
+          icon: Icons.timer_off_outlined,
         ),
-        if (_canShare(link)) ...[
-          const SizedBox(height: AppSpace.lg),
-          createButton(l.guestCreateNewAction),
-        ],
       ],
       GuestLinkState.revoked => [
-        _StatusPanel(
-          icon: Icons.link_off_rounded,
-          tone: StatusTone.neutral,
+        InfoNotice(
           title: l.guestStatusRevoked,
-          body: _canShare(link) ? l.guestStatusNewLinkBody : null,
+          message: _canShare(link) ? l.guestStatusNewLinkBody : '',
+          tone: StatusTone.neutral,
+          icon: Icons.link_off_rounded,
         ),
-        if (_canShare(link)) ...[
-          const SizedBox(height: AppSpace.lg),
-          createButton(l.guestCreateNewAction),
-        ],
       ],
       GuestLinkState.closed => [
-        _StatusPanel(
-          icon: Icons.block_rounded,
-          tone: StatusTone.neutral,
+        InfoNotice(
           title: l.guestStatusClosed,
+          tone: StatusTone.neutral,
+          icon: Icons.block_rounded,
         ),
       ],
       // Never shared and the automatic first issue did not go through; the
       // notice above says why.
       GuestLinkState.none => [
-        if (_canShare(link))
-          createButton(l.guestCreateAction)
-        else
-          InfoNotice(message: l.guestShareUnavailable),
+        if (!_canShare(link)) InfoNotice(message: l.guestShareUnavailable),
       ],
       GuestLinkState.paid || GuestLinkState.unknown => [
         InfoNotice(
@@ -701,15 +730,14 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
   }
 }
 
-/// What the payment is for, in words. Chosen from the server's purpose and its
-/// own figures (a credited deposit or a part payment makes a balance the
-/// *remaining* one); nothing is computed.
-String _purposeLabel(L l, PaymentOrder order) => switch (order.purpose) {
+/// "They pay" for a plain delivery balance; names deposit, remaining balance,
+/// or boost explicitly when it is one of those.
+String _heroLabel(L l, PaymentOrder order) => switch (order.purpose) {
   PaymentPurpose.postingDeposit => l.guestPurposeDeposit,
   PaymentPurpose.dealBalance =>
     order.hasCredit || (order.paid?.isPositive ?? false)
         ? l.guestPurposeRemaining
-        : l.guestPurposeDelivery,
+        : l.guestHeroLabel,
   PaymentPurpose.boost => l.guestPurposeBoost,
   PaymentPurpose.unknown => l.guestPurposeOther,
 };
@@ -718,241 +746,163 @@ String _purposeLabel(L l, PaymentOrder order) => switch (order.purpose) {
 // Pieces
 // ---------------------------------------------------------------------------
 
-/// The amount is the point of the sheet: what it is for, then the figure.
-class _AmountHero extends StatelessWidget {
-  const _AmountHero({required this.amount, required this.purpose});
-
-  final Money amount;
-  final String purpose;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final locale = Localizations.localeOf(context);
-    final euros = amount.format(locale);
-    final local = amount.localOf(context, MoneySide.pays);
-    final main = local == null ? euros : local.format(locale);
-    final spoken = local == null
-        ? euros
-        : L.of(context).a11yMoneyEstimate(main, euros);
-    final isArabic = Directionality.of(context) == TextDirection.rtl;
-    return Semantics(
-      label: '$purpose, $spoken',
-      excludeSemantics: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            isArabic ? purpose : purpose.toUpperCase(),
-            style: AppTypography.eyebrow(context, color: c.onAttentionSoft),
-          ),
-          const SizedBox(height: AppSpace.xs),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: AlignmentDirectional.centerStart,
-            child: Text(
-              main,
-              style: AppTypography.heroMoney(context, color: c.textPrimary),
-              maxLines: 1,
-            ),
-          ),
-          if (local != null)
-            Text(
-              euros,
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: c.textSecondary),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-/// A quiet, sunken block that says where the link stands.
-///
-/// A live region, so a screen reader hears the change when a guest starts
-/// paying or the link is revoked without having to go looking for it.
-class _StatusPanel extends StatelessWidget {
-  const _StatusPanel({
-    required this.icon,
-    required this.tone,
-    required this.title,
-    this.body,
-    this.trailing,
-    this.footer,
+class _LinkRow extends StatelessWidget {
+  const _LinkRow({
+    required this.url,
+    required this.copied,
+    required this.onCopy,
   });
 
-  final IconData icon;
-  final StatusTone tone;
-  final String title;
-  final String? body;
-  final Widget? trailing;
-  final Widget? footer;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-    final accent = StatusStyle.of(context, tone).accent;
-
-    return AppInsetGroup(
-      padding: EdgeInsetsDirectional.fromSTEB(
-        AppSpace.lg,
-        AppSpace.md,
-        trailing == null ? AppSpace.lg : AppSpace.xs,
-        AppSpace.md,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              ExcludeSemantics(
-                child: Icon(icon, size: AppIconSize.medium, color: accent),
-              ),
-              const SizedBox(width: AppSpace.md),
-              Expanded(
-                child: Semantics(
-                  liveRegion: true,
-                  container: true,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(title, style: text.titleSmall),
-                        if (body != null) ...[
-                          const SizedBox(height: AppSpace.xs),
-                          Text(
-                            body!,
-                            style: text.bodySmall?.copyWith(
-                              color: c.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              ?trailing,
-            ],
-          ),
-          if (footer != null) ...[
-            const SizedBox(height: AppSpace.sm),
-            Padding(
-              padding: EdgeInsetsDirectional.only(
-                end: trailing == null ? 0 : AppSpace.md,
-              ),
-              child: footer!,
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-/// The link itself, small and quiet: enough to recognise, not to read aloud.
-class _LinkPreview extends StatelessWidget {
-  const _LinkPreview({required this.url});
-
   final String url;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final shown = url.replaceFirst(RegExp(r'^https?://'), '');
-    return Semantics(
-      label: L.of(context).guestLinkLabel,
-      excludeSemantics: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Divider(),
-          const SizedBox(height: AppSpace.sm),
-          // A URL is a machine token: always left-to-right, even in Arabic.
-          Directionality(
-            textDirection: TextDirection.ltr,
-            child: Text(
-              shown,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.left,
-              style: AppTypography.dataLabel(
-                context,
-                color: c.textTertiary,
-                weight: 500,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-enum _MoreAction { revoke }
-
-/// Revoking lives one step away from Share, never beside it.
-class _MoreMenu extends StatelessWidget {
-  const _MoreMenu({required this.busy, required this.onRevoke});
-
-  final bool busy;
-  final VoidCallback onRevoke;
+  final bool copied;
+  final VoidCallback onCopy;
 
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
     final c = context.colors;
-    if (busy) {
-      return const SizedBox(
-        width: AppSpace.minTapTarget,
-        height: AppSpace.minTapTarget,
-        child: Center(
-          child: SizedBox.square(
-            dimension: 18,
-            child: CircularProgressIndicator(strokeWidth: 2),
+    final text = Theme.of(context).textTheme;
+    final shown = url.replaceFirst(RegExp(r'^https?://'), '');
+
+    return Semantics(
+      button: true,
+      label:
+          '${l.guestLinkLabel}, ${copied ? l.guestLinkCopied : l.guestTrustHint}',
+      onTap: onCopy,
+      child: InkWell(
+        onTap: onCopy,
+        borderRadius: AppRadius.rSm,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: AppSpace.minTapTarget + AppSpace.sm,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+            child: Row(
+              children: [
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: 40),
+                  child: Center(
+                    widthFactor: 1,
+                    child: Icon(
+                      Icons.link_rounded,
+                      size: AppIconSize.large,
+                      color: c.textPrimary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpace.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // A URL is a machine token: always LTR, even in Arabic.
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Directionality(
+                          textDirection: TextDirection.ltr,
+                          child: Text(
+                            shown,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.left,
+                            style: text.titleSmall,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        copied ? l.guestLinkCopied : l.guestTrustHint,
+                        style: text.bodyMedium?.copyWith(
+                          color: copied ? c.success : c.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppSpace.sm),
+                AppIconButton(
+                  icon: copied ? Icons.check_rounded : Icons.copy_rounded,
+                  label: copied ? l.guestCopiedAction : l.guestCopyAction,
+                  tone: copied ? c.success : c.info,
+                  onPressed: onCopy,
+                ),
+              ],
+            ),
           ),
         ),
-      );
-    }
-    return PopupMenuButton<_MoreAction>(
-      tooltip: l.guestMoreActions,
-      icon: Icon(Icons.more_horiz_rounded, color: c.textSecondary),
-      color: c.surfaceRaised,
-      elevation: 3,
-      shape: RoundedRectangleBorder(
-        borderRadius: AppRadius.rMd,
-        side: BorderSide(color: c.hairline),
       ),
-      position: PopupMenuPosition.under,
-      onSelected: (action) => switch (action) {
-        _MoreAction.revoke => onRevoke(),
-      },
-      itemBuilder: (context) => [
-        PopupMenuItem(
-          value: _MoreAction.revoke,
-          child: Row(
-            children: [
-              Icon(
-                Icons.link_off_rounded,
-                size: AppIconSize.medium,
-                color: c.danger,
+    );
+  }
+}
+
+class _DangerRow extends StatelessWidget {
+  const _DangerRow({
+    required this.icon,
+    required this.title,
+    required this.busy,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final bool busy;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        enabled: onTap != null,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: AppRadius.rSm,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: AppSpace.minTapTarget + AppSpace.sm,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+              child: Row(
+                children: [
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minWidth: 40),
+                    child: Center(
+                      widthFactor: 1,
+                      child: Icon(
+                        icon,
+                        size: AppIconSize.large,
+                        color: c.danger,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpace.md),
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: text.titleSmall?.copyWith(color: c.danger),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpace.sm),
+                  if (busy)
+                    const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  else
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: AppIconSize.large,
+                      color: c.textTertiary,
+                    ),
+                ],
               ),
-              const SizedBox(width: AppSpace.md),
-              Text(
-                l.guestRevokeAction,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodyMedium?.copyWith(color: c.danger),
-              ),
-            ],
+            ),
           ),
         ),
-      ],
+      ),
     );
   }
 }
@@ -961,25 +911,23 @@ class _LoadingBlock extends StatelessWidget {
   const _LoadingBlock();
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) => const Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const SkeletonLines(count: 2),
-      const SizedBox(height: AppSpace.lg),
+      SkeletonLines(count: 2),
+      SizedBox(height: AppSpace.lg),
       SkeletonBox(width: double.infinity, height: AppSpace.minTapTarget + 6),
-      const SizedBox(height: AppSpace.sm),
+      SizedBox(height: AppSpace.sm),
       SkeletonBox(width: double.infinity, height: AppSpace.minTapTarget + 6),
     ],
   );
 }
 
-/// The whole sheet once the obligation is paid: nothing left to share, copy
-/// or revoke — a result, and the way on.
+/// The whole page once the obligation is paid: nothing left to share, copy
+/// or turn off — a result, and the way on.
 class _PaidView extends StatelessWidget {
   const _PaidView({required this.amount, this.charged});
 
-  /// What the server says was paid on this obligation. Null only if the order
-  /// could not be re-read, in which case the sentence carries no figure.
   final Money? amount;
 
   /// What the owner's card was charged when that was not euros. Always null for
@@ -997,9 +945,6 @@ class _PaidView extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: AppSpace.sm),
-        // The same mark as every payment result (J7D): an icon pressed into
-        // the seal, never a "✓" glyph the app's own faces do not carry.
         const Center(
           child: PaymentResultMark(kind: PaymentResultKind.received, size: 56),
         ),
@@ -1020,12 +965,6 @@ class _PaidView extends StatelessWidget {
               : l.guestPaidBodyPlain,
           textAlign: TextAlign.center,
           style: text.bodyMedium?.copyWith(color: c.textSecondary),
-        ),
-        const SizedBox(height: AppSpace.lg),
-        AppButton(
-          label: l.actionContinue,
-          icon: Icons.arrow_forward_rounded,
-          onPressed: () => Navigator.of(context).maybePop(),
         ),
       ],
     );
