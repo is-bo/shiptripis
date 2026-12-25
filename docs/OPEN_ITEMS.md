@@ -54,10 +54,17 @@ confirm a different parcel at pickup.
    - Account deletion: an account with nothing open, one with a delivery under way, and one that signs in with Apple and
      one with Google. The confirmation email.
    - "How Wassla works" when signed in.
-5. **Prices in the payer's own currency** (`finance.0051`, no new setting). In Stripe, open the webhook endpoint and
-   check that its API version is 2025-03-31 or later; before that, a payment in dirhams reads as the wrong amount and is
-   held for review. Then have someone in the Emirates or the United Kingdom pay once: Stripe picks the currency of its card
-   page from where the payer really is, so a phone in Algeria cannot show it. Check "Charged to the card" on the console.
+5. **Prices in the payer's own currency** (`finance.0051`, no new setting). Never tried against Stripe yet, so try it while
+   the server is in test mode:
+   - In Stripe, check that the webhook endpoint's API version is 2025-03-31 or later. Before that, a payment in dirhams
+     reads as the wrong amount and is held for review.
+   - After the finance worker's first hour, `GET /api/payments/currencies` lists ten currencies.
+   - For each of the ten countries: open a payment link in a browser whose clock is there (`?tz=Asia/Dubai`), and give the
+     email `name+location_AE@example.com` with that country's code: Stripe then shows its card page as if the payer were
+     there. Pay with a test card, then check the amount on the "paid" page and "Charged to the card" on the console.
+   - Refund one of them in full and one in part, and dispute one with Stripe's test card for disputes: the console must show
+     the euros of each.
+   - Once with `?tz=Africa/Algiers` and `location_DZ`: euros only.
 6. **On the console:** the Accounting page (how fast it opens, the summary), a deleted member who was paid, and their name
    shown to Finance with a reason.
 
