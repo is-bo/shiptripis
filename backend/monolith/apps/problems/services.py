@@ -18,6 +18,7 @@ from django.utils import timezone
 
 from apps.core import channels, redis_bus
 from apps.core.event_resources import deal_resources
+from apps.core.party_money import seen_by
 from apps.parcels import tracking
 
 from .models import ShipmentProblem
@@ -362,8 +363,7 @@ def problem_row(problem: ShipmentProblem, *, viewer_id: int) -> dict:
 def _refusal_settlement(deal, role: str, rows) -> dict | None:
     """The money if staff see that the refused parcel was a different one.
 
-    Only while a refusal waits for that decision. The traveler reads their own
-    compensation, the sender the whole split of what they paid.
+    Only while a refusal waits for that decision, and only the viewer's own side.
     """
 
     from apps.deals.cancellation import refusal_settlement
@@ -374,10 +374,7 @@ def _refusal_settlement(deal, role: str, rows) -> dict | None:
         for row in rows
     ):
         return None
-    split = refusal_settlement(deal)
-    if role == Role.SENDER:
-        return split
-    return {"traveler_compensation_eur_cents": split["traveler_compensation_eur_cents"]}
+    return seen_by(role, refusal_settlement(deal))
 
 
 def problems_view(deal, *, viewer, now: datetime | None = None) -> dict:

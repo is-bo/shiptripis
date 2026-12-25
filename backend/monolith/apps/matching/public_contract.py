@@ -19,9 +19,8 @@ served to admins, but they must never reach a counterparty before funding:
   time, so they re-encode the same geometry and expose the ranking weights.
 
 The geometry fields, combined with the corridor, resolve an exact address far
-below the 0.1-degree (~11 km) coarse-location cell. One residual is accepted:
-the recommended reward embeds the detour, rounded to EUR 0.50, so it is returned
-only to the sender, who already knows the private point, never to a traveler.
+below the 0.1-degree (~11 km) coarse-location cell. The
+recommended reward embeds the detour, so it is published to nobody.
 
 Every projection here operates on plain dictionaries so a snapshot persisted by
 an earlier build is filtered by exactly the same rules as a freshly computed
@@ -300,29 +299,20 @@ def public_compatibility_payload(internal: object) -> dict | None:
     }
 
 
-def public_pricing_payload(
-    internal: object,
-    *,
-    include_recommendation: bool,
-) -> dict | None:
+def public_pricing_payload(internal: object) -> dict | None:
     """Project an internal pricing snapshot to its pre-funding form.
 
     `matched_distance_meters` is measured from the exact private endpoint on a
     partial leg, and `detour_adjustment_cents` resolves the corridor offset to
-    roughly 40 m, so neither is ever published. The enforced floor
-    (`minimum_reward_eur_cents`) is free of detour and urgency terms and is
-    therefore safe in both directions.
-
-    `include_recommendation` is granted only to the request owner. The
-    recommendation embeds the detour adjustment, and even at its EUR 0.50
-    rounding that leaves a bounded (~2 km, corridor-perpendicular only) signal
-    about the *counterparty's* corridor. A traveler browsing other people's
-    requests never receives it, which is what closes the bulk-harvest path.
+    roughly 40 m, so neither is ever published, nor the recommendation that
+    embeds it. The enforced floor (`minimum_reward_eur_cents`) is free of detour
+    and urgency terms. The floor and its parts are the traveler's figures:
+    `apps.core.party_money` keeps them from the sender.
     """
 
     if not isinstance(internal, dict):
         return None
-    payload = {
+    return {
         "currency": internal.get("currency", "EUR"),
         "matched_distance_band": distance_band(internal.get("matched_distance_meters")),
         "matched_distance_precision": distance_precision(
@@ -337,19 +327,11 @@ def public_pricing_payload(
         "global_floor_cents": internal.get("global_floor_cents"),
         "global_floor_applied": internal.get("global_floor_applied"),
         "minimum_reward_eur_cents": internal.get("minimum_reward_eur_cents"),
-        "minimum_economics": internal.get("minimum_economics"),
-        "commission_rate_bps": internal.get("commission_rate_bps"),
         "pricing_version": internal.get("pricing_version"),
         "business_settings_version": internal.get("business_settings_version"),
         "detour_adjustment_applied": bool(internal.get("detour_adjustment_cents")),
         "urgency_adjustment_applied": bool(internal.get("urgency_adjustment_cents")),
     }
-    if include_recommendation:
-        payload["recommended_reward_eur_cents"] = internal.get(
-            "recommended_reward_eur_cents"
-        )
-        payload["recommended_economics"] = internal.get("recommended_economics")
-    return payload
 
 
 def public_policy_payload(policy: object) -> dict:
@@ -369,11 +351,7 @@ def public_policy_payload(policy: object) -> dict:
     }
 
 
-def public_terms_snapshot(
-    snapshot: object,
-    *,
-    include_recommendation: bool = False,
-) -> dict | None:
+def public_terms_snapshot(snapshot: object) -> dict | None:
     """Project a persisted Offer/Deal terms snapshot to its party-visible form.
 
     Storage is unchanged — the full policy, ranking and internal compatibility
@@ -386,13 +364,9 @@ def public_terms_snapshot(
     reservation = snapshot.get("reservation")
     return {
         "canonical_currency": snapshot.get("canonical_currency", "EUR"),
-        "commission_rate_bps": snapshot.get("commission_rate_bps"),
         "pricing_version": snapshot.get("pricing_version"),
         "business_settings_version": snapshot.get("business_settings_version"),
-        "pricing": public_pricing_payload(
-            snapshot.get("pricing"),
-            include_recommendation=include_recommendation,
-        ),
+        "pricing": public_pricing_payload(snapshot.get("pricing")),
         "compatibility": public_compatibility_payload(snapshot.get("compatibility")),
         "policy": public_policy_payload(snapshot.get("policy")),
         "reservation": {

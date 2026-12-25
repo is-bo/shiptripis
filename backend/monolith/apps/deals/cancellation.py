@@ -92,6 +92,10 @@ class CancellationQuote:
     cutoff_at: datetime | None
     agreed_pickup_at: datetime | None
 
+    @property
+    def not_refunded_eur_cents(self) -> int:
+        return self.collected_eur_cents - self.sender_refund_eur_cents
+
     def as_dict(self) -> dict:
         return {
             "deal_id": self.deal_id,
@@ -101,6 +105,10 @@ class CancellationQuote:
             "refusal_code": self.refusal_code,
             "collected_eur_cents": self.collected_eur_cents,
             "sender_refund_eur_cents": self.sender_refund_eur_cents,
+            "not_refunded_eur_cents": self.not_refunded_eur_cents,
+            # Said without an amount, so the traveler may read them too.
+            "is_moneyless": self.collected_eur_cents == 0,
+            "is_full_refund": self.not_refunded_eur_cents == 0,
             "traveler_compensation_eur_cents": self.traveler_compensation_eur_cents,
             "platform_fee_eur_cents": self.platform_fee_eur_cents,
             "is_late": self.is_late,

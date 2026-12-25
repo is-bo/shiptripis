@@ -15,6 +15,7 @@ from apps.boosts.models import BoostIntentEvent
 from apps.boosts.services import (
     BoostError,
     NotAuthorized,
+    boost_bought_with,
     boost_state,
     calculate_boost_reward,
     set_boost_intent,
@@ -52,6 +53,13 @@ def client_for(user) -> APIClient:
     client = APIClient()
     client.force_authenticate(user=user)
     return client
+
+
+def boost_reward(scenario) -> int:
+    """What the request's Boost adds to the traveler's pay, as stored."""
+
+    scenario.delivery_request.refresh_from_db()
+    return scenario.delivery_request.boost_eur_cents
 
 
 def set_boost_commission(rate_bps: int) -> BusinessSettingsVersion:
@@ -131,6 +139,38 @@ class BoostEconomicsTests(TestCase):
         )
 
 
+    def test_the_sender_pays_the_amount_they_pick(self):
+        """The owner's rule of 2026-12-25: €5 picked is €5 paid, €4 to the traveler."""
+
+        for rate, picked, bonus, charged in (
+            (2_500, 500, 400, 500),
+            (2_500, 1_000, 800, 1_000),
+            (2_500, 502, 401, 502),
+            # No whole-cent Boost costs €5.01, so the odd cent is not charged.
+            (2_500, 501, 400, 500),
+            (0, 777, 777, 777),
+            (1_000, 1_000, 909, 1_000),
+            (10_000, 777, 388, 776),
+        ):
+            with self.subTest(rate=rate, picked=picked):
+                set_boost_commission(rate)
+                policy = phase4_policy()
+                bought = boost_bought_with(sender_cost_eur_cents=picked, policy=policy)
+                price = calculate_boost_reward(amount_eur_cents=bought, policy=policy)
+                assert bought == bonus
+                assert price.sender_cost_eur_cents == charged
+
+    def test_every_boost_can_be_bought_for_exactly_its_cost(self):
+        for rate in (0, 1, 777, 2_500, 9_999):
+            set_boost_commission(rate)
+            policy = phase4_policy()
+            for bonus in (*range(1, 60), 333, 50_000):
+                cost = calculate_boost_reward(
+                    amount_eur_cents=bonus, policy=policy
+                ).sender_cost_eur_cents
+                assert boost_bought_with(sender_cost_eur_cents=cost, policy=policy) == bonus
+
+
 # --- editing ------------------------------------------------------------------
 
 
@@ -143,9 +183,8 @@ class BoostIntentEditingTests(TestCase):
         added = pay_boost(
             delivery_request_id=request_id, actor_id=sender_id, amount_eur_cents=500
         )
-        assert added["boost_eur_cents"] == 500
-        assert added["economics"]["boost_traveler_bonus_eur_cents"] == 500
-        assert added["economics"]["boost_platform_fee_eur_cents"] == 125
+        assert added["boost_sender_cost_eur_cents"] == 625
+        assert boost_reward(scenario) == 500
         assert added["can_edit"] is True
         # No timer, ever: the Boost is eligible for exactly as long as the
         # request is, and nothing else.
@@ -155,11 +194,13 @@ class BoostIntentEditingTests(TestCase):
         raised = pay_boost(
             delivery_request_id=request_id, actor_id=sender_id, amount_eur_cents=1_200
         )
-        assert raised["boost_eur_cents"] == 1_200
-        for target in (300, 0, 1200):
+        assert raised["boost_sender_cost_eur_cents"] == 1_500
+        assert boost_reward(scenario) == 1_200
+        # The cent above €15.00 buys the traveler nothing more.
+        for target in (375, 0, 1_500, 1_501):
             with self.assertRaises(BoostError) as caught:
                 set_boost_intent(
-                    delivery_request_id=request_id, actor_id=sender_id, amount_eur_cents=target,
+                    delivery_request_id=request_id, actor_id=sender_id, sender_cost_eur_cents=target,
                 )
             assert caught.exception.code == "boost_increase_required"
         assert PaymentOrder.objects.filter(purpose="boost").count() == 2
@@ -192,7 +233,7 @@ class BoostIntentEditingTests(TestCase):
             set_boost_intent(
                 delivery_request_id=request.pk,
                 actor_id=scenario.sender.pk,
-                amount_eur_cents=500,
+                sender_cost_eur_cents=500,
             )
         assert caught.exception.code == "boost_request_not_active"
 
@@ -206,14 +247,12 @@ class BoostIntentEditingTests(TestCase):
         )
         assert _permitted_actions(request, deadline_passed=False)["can_edit_boost"] is True
         assert _permitted_actions(request, deadline_passed=False)["can_cancel"] is True
-        assert (
-            pay_boost(
-                delivery_request_id=request.pk,
-                actor_id=scenario.sender.pk,
-                amount_eur_cents=500,
-            )["boost_eur_cents"]
-            == 500
+        pay_boost(
+            delivery_request_id=request.pk,
+            actor_id=scenario.sender.pk,
+            amount_eur_cents=500,
         )
+        assert boost_reward(scenario) == 500
 
     def test_setting_the_same_amount_writes_nothing(self):
         scenario = build_scenario(prefix="bi2")
@@ -221,41 +260,41 @@ class BoostIntentEditingTests(TestCase):
             set_boost_intent(
                 delivery_request_id=scenario.delivery_request.pk,
                 actor_id=scenario.sender.pk,
-                amount_eur_cents=500,
+                sender_cost_eur_cents=500,
             )
         assert BoostIntentEvent.objects.count() == 0
         assert PaymentOrder.objects.filter(purpose="boost", status="pending").count() == 1
 
     def test_the_configured_band_is_enforced(self):
+        # The band is configured on the traveler's side (€1.00 to €500.00) and
+        # met on the sender's: a 25% fee makes it €1.25 to €625.00.
         scenario = build_scenario(prefix="bi3")
-        policy = phase4_policy()
 
         with self.assertRaises(BoostError) as caught:
             set_boost_intent(
                 delivery_request_id=scenario.delivery_request.pk,
                 actor_id=scenario.sender.pk,
-                amount_eur_cents=policy.boost.minimum_intent_eur_cents - 1,
+                sender_cost_eur_cents=124,
             )
         assert caught.exception.code == "boost_amount_below_minimum"
+        assert caught.exception.payload["minimum_sender_cost_eur_cents"] == 125
 
         with self.assertRaises(BoostError) as caught:
             set_boost_intent(
                 delivery_request_id=scenario.delivery_request.pk,
                 actor_id=scenario.sender.pk,
-                amount_eur_cents=policy.boost.maximum_intent_eur_cents + 1,
+                sender_cost_eur_cents=62_501,
             )
         assert caught.exception.code == "boost_amount_above_maximum"
 
         # The retired package's EUR 5 floor is gone with the package; a EUR 1
         # boost is a real offer and is accepted.
-        assert (
-            pay_boost(
-                delivery_request_id=scenario.delivery_request.pk,
-                actor_id=scenario.sender.pk,
-                amount_eur_cents=100,
-            )["boost_eur_cents"]
-            == 100
+        pay_boost(
+            delivery_request_id=scenario.delivery_request.pk,
+            actor_id=scenario.sender.pk,
+            amount_eur_cents=100,
         )
+        assert boost_reward(scenario) == 100
 
     def test_only_the_sender_may_change_their_own_requests_boost(self):
         scenario = build_scenario(prefix="bi4")
@@ -264,7 +303,7 @@ class BoostIntentEditingTests(TestCase):
                 set_boost_intent(
                     delivery_request_id=scenario.delivery_request.pk,
                     actor_id=stranger.pk,
-                    amount_eur_cents=500,
+                    sender_cost_eur_cents=500,
                 )
 
     def test_ranking_weight_is_derived_bounded_and_paired_with_the_deadline(self):
@@ -386,7 +425,7 @@ class BoostFreezeTests(TestCase):
                 set_boost_intent(
                     delivery_request_id=scenario.delivery_request.pk,
                     actor_id=scenario.sender.pk,
-                    amount_eur_cents=attempt,
+                    sender_cost_eur_cents=attempt,
                 )
             assert caught.exception.code == "boost_request_not_active"
 
@@ -647,7 +686,7 @@ class BoostConcurrencyTests(TestCase):
             set_boost_intent(
                 delivery_request_id=scenario.delivery_request.pk,
                 actor_id=scenario.sender.pk,
-                amount_eur_cents=5_000,
+                sender_cost_eur_cents=5_000,
             )
         deal.refresh_from_db()
         assert deal.terms.boost_amount_minor == 800
@@ -691,43 +730,44 @@ class BoostApiTests(TestCase):
         assert policy_res.status_code == 200, policy_res.data
         assert policy_res.data["has_expiry"] is False
         assert policy_res.data["affects_compatibility"] is False
-        assert policy_res.data["minimum_boost_eur_cents"] == 100
-        assert policy_res.data["boost_commission_rate_bps"] == 2_500
+        assert policy_res.data["minimum_sender_cost_eur_cents"] == 125
+        assert policy_res.data["maximum_sender_cost_eur_cents"] == 62_500
 
         # Nobody else may read or write it.
         assert outsider.get(url).status_code in (403, 404)
         assert (
-            outsider.put(url, {"boost_eur_cents": 500}, format="json").status_code
+            outsider.put(url, {"boost_sender_cost_eur_cents": 500}, format="json").status_code
             in (403, 404)
         )
 
-        res = sender.put(url, {"boost_eur_cents": 800}, format="json")
+        res = sender.put(url, {"boost_sender_cost_eur_cents": 1_000}, format="json")
         assert res.status_code == 200, res.data
-        assert res.data["boost_eur_cents"] == 0
-        assert res.data["economics"]["boost_sender_cost_eur_cents"] == 0
+        assert res.data["boost_sender_cost_eur_cents"] == 0
         pending = res.data["pending_payment"]
         assert pending["amount_eur_cents"] == 1_000
-        assert pending["traveler_total_eur_cents"] == 2_800
+        assert pending["boost_sender_cost_eur_cents"] == 1_000
         assert sender.get(url).data["pending_payment"] == pending
         pay_boost(scenario.delivery_request.pk, scenario.sender.pk, 800)
         assert res.data["can_edit"] is True
 
         read = sender.get(url)
         assert read.status_code == 200, read.data
-        assert read.data["boost_eur_cents"] == 800
+        assert read.data["boost_sender_cost_eur_cents"] == 1_000
         assert read.data["pending_payment"] is None
-        assert read.data["economics"]["boost_sender_cost_eur_cents"] == 1000
+        assert boost_reward(scenario) == 800
         assert [row["reason"] for row in read.data["history"]] == ["sender_set"]
 
         # A negative amount is refused by the contract, not by the service.
-        assert sender.put(url, {"boost_eur_cents": -1}, format="json").status_code == 400
+        assert (
+            sender.put(url, {"boost_sender_cost_eur_cents": -1}, format="json").status_code == 400
+        )
 
-    def test_the_request_pricing_contract_states_the_total_offered_reward(self):
+    def test_the_request_pricing_contract_states_what_the_boost_cost(self):
         scenario = build_scenario(prefix="bapi2")
         sender = client_for(scenario.sender)
         sender.put(
             reverse("boosts-intent", args=[scenario.delivery_request.pk]),
-            {"boost_eur_cents": 800},
+            {"boost_sender_cost_eur_cents": 1_000},
             format="json",
         )
         pay_boost(scenario.delivery_request.pk, scenario.sender.pk, 800)
@@ -737,11 +777,8 @@ class BoostApiTests(TestCase):
         assert res.status_code == 200, res.data
         assert res.data["payment"]["paid_eur_cents"] == 3500
         boost = res.data["boost"]
-        assert boost["boost_eur_cents"] == 800
-        assert boost["base_reward_eur_cents"] == 2_000
-        # The traveler-facing number, computed by the server.
-        assert boost["total_offered_reward_eur_cents"] == 2_800
-        assert boost["boost_platform_fee_eur_cents"] == 200
+        assert set(boost) == {"currency", "boost_sender_cost_eur_cents", "policy"}
+        assert boost["boost_sender_cost_eur_cents"] == 1_000
         assert res.data["actions"]["can_edit_boost"] is True
 
     def test_boost_is_refused_neutrally_while_hidden_by_staff(self):
@@ -761,7 +798,7 @@ class BoostApiTests(TestCase):
 
         res = sender.put(
             reverse("boosts-intent", args=[req.pk]),
-            {"boost_eur_cents": 800},
+            {"boost_sender_cost_eur_cents": 1_000},
             format="json",
         )
         assert res.status_code == 409

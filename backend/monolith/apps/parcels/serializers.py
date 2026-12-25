@@ -7,6 +7,7 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from apps.accounts.blocks import blocked_between
+from apps.core.party_money import SENDER, TRAVELER, seen_by
 from apps.deals.models import Deal
 from apps.locations.models import Location, Place
 from apps.locations.serializers import (
@@ -382,6 +383,7 @@ class ParcelRequestSerializer(serializers.ModelSerializer):
     height_cm = serializers.SerializerMethodField()
     declared_value_eur_cents = serializers.SerializerMethodField()
     traveler_reward_eur_cents = serializers.SerializerMethodField()
+    is_boosted = serializers.SerializerMethodField()
     boost_eur_cents = serializers.SerializerMethodField()
     total_offered_reward_eur_cents = serializers.SerializerMethodField()
     title = serializers.SerializerMethodField()
@@ -422,6 +424,7 @@ class ParcelRequestSerializer(serializers.ModelSerializer):
             "height_cm",
             "declared_value_eur_cents",
             "traveler_reward_eur_cents",
+            "is_boosted",
             "boost_eur_cents",
             "total_offered_reward_eur_cents",
             "title",
@@ -445,7 +448,9 @@ class ParcelRequestSerializer(serializers.ModelSerializer):
         # proposal they are part of, never from the request itself.
         request = self.context.get("request")
         viewer_id = getattr(getattr(request, "user", None), "id", None)
-        if viewer_id is None or viewer_id != instance.sender_id:
+        is_owner = viewer_id is not None and viewer_id == instance.sender_id
+        data = seen_by(SENDER if is_owner else TRAVELER, data)
+        if not is_owner:
             data.pop("tracking_number", None)
             data.pop("declared_value_eur_cents", None)
             data.pop("requires_approval", None)
@@ -581,6 +586,9 @@ class ParcelRequestSerializer(serializers.ModelSerializer):
 
     def get_declared_value_eur_cents(self, obj: ParcelRequest) -> int | None:
         return self._delivery_value(obj, "declared_value_eur_cents")
+
+    def get_is_boosted(self, obj: ParcelRequest) -> bool:
+        return self.get_boost_eur_cents(obj) > 0
 
     def get_boost_eur_cents(self, obj: ParcelRequest) -> int:
         """Extra reward the sender has attached to this request. J2."""

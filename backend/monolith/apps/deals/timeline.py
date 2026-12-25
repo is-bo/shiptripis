@@ -89,7 +89,6 @@ PARTY_VISIBLE_PAYLOAD_KEYS = frozenset(
         "protection_ends_at",
         "protection_window_seconds",
         "payout_id",
-        "amount_eur_cents",
         # disputes
         "dispute_id",
         "resolution",

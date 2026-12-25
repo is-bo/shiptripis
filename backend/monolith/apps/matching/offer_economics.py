@@ -16,10 +16,12 @@ The same numbers `DealTermsSnapshot` carries, under the same names, so a client
 renders an Offer and the Deal it becomes with one vocabulary:
 
 * `traveler_reward_minor` — unchanged, and still the **base** reward
-* `boost_amount_minor`, `boost_traveler_bonus_minor`, `boost_platform_fee_minor`
+* `boost_amount_minor`, `boost_traveler_bonus_minor`
 * `traveler_total_minor` — what the Traveler is paid, Boost included
 * `sender_total_with_boost_minor` — what the sender owes, Boost and its
   commission included
+The serializer then gives each party its own side only (`apps.core.party_money`).
+
 * `boost_economics_version`
 * `boost_terms_status` — where those numbers come from:
 
@@ -58,7 +60,6 @@ PROJECTION_FIELDS = (
     "boost_economics_version",
     "boost_amount_minor",
     "boost_traveler_bonus_minor",
-    "boost_platform_fee_minor",
     "traveler_total_minor",
     "sender_total_with_boost_minor",
 )
@@ -149,7 +150,6 @@ def terms_projection(terms: DealTermsSnapshot, *, status: str) -> dict:
         "boost_economics_version": str(terms.boost_economics_version),
         "boost_amount_minor": int(terms.boost_amount_minor),
         "boost_traveler_bonus_minor": int(terms.boost_traveler_bonus_minor),
-        "boost_platform_fee_minor": int(terms.boost_platform_fee_minor),
         "traveler_total_minor": terms.traveler_total_minor,
         "sender_total_with_boost_minor": terms.sender_total_with_boost_minor,
     }

@@ -25,6 +25,7 @@ from rest_framework.throttling import ScopedRateThrottle, UserRateThrottle
 from rest_framework.views import APIView
 
 from apps.core.business_settings import NoActiveBusinessSettings
+from apps.core.party_money import SENDER, seen_by
 from apps.core.phase4_policy import InvalidPhase4Policy
 from apps.finance.models import PaymentAttempt, PaymentOrder, PaymentRefund
 from apps.finance.policy import InvalidPaymentPolicy
@@ -140,29 +141,19 @@ class PricingQuoteDraftSerializer(serializers.Serializer):
 
 
 def _boost_block(delivery_request) -> dict:
-    """The Boost, its commission, and the reward a traveler is actually offered.
-
-    `total_offered_reward_eur_cents` is the number a traveler should see: the
-    base reward plus the whole Boost, because under J2 the Boost goes to them
-    intact and ShipTrip's commission on it is charged to the sender on top.
-    Computing it here rather than in the client is the point of the field.
-    """
+    """What the sender has paid for the Boost, and the bounds for a new one."""
 
     from apps.boosts.services import _request_policy, boost_policy_payload, calculate_boost_reward
 
     policy = _request_policy(delivery_request)
-    amount_eur_cents = delivery_request.boost_eur_cents
-    base_reward_eur_cents = delivery_request.traveler_reward_eur_cents
     reward = calculate_boost_reward(
-        amount_eur_cents=int(amount_eur_cents or 0), policy=policy
+        amount_eur_cents=int(delivery_request.boost_eur_cents or 0), policy=policy
     )
-    block = {**reward.as_dict(), "policy": boost_policy_payload(policy)}
-    if base_reward_eur_cents is not None:
-        block["base_reward_eur_cents"] = int(base_reward_eur_cents)
-        block["total_offered_reward_eur_cents"] = int(base_reward_eur_cents) + int(
-            reward.amount_eur_cents
-        )
-    return block
+    return {
+        "currency": "EUR",
+        "boost_sender_cost_eur_cents": reward.sender_cost_eur_cents,
+        "policy": boost_policy_payload(policy),
+    }
 
 
 class PricingQuoteDraftView(APIView):
@@ -187,7 +178,9 @@ class PricingQuoteDraftView(APIView):
                 ready_window_end=data["ready_window_end"],
                 deadline_at=data["deadline_at"],
             )
-            payload = quote_posting_price(delivery_request=draft).as_dict()
+            payload = seen_by(
+                SENDER, quote_posting_price(delivery_request=draft).as_dict()
+            )
         except PRICING_FAILURES as exc:
             return _pricing_error_response(exc)
         payload["requires_approval"] = serializer.declaration.requires_approval
@@ -229,7 +222,7 @@ class RequestPricingView(APIView):
         price = posting_price_payload(order) if order is not None else {}
         try:
             payload = {
-                "price": price,
+                "price": seen_by(SENDER, price),
                 "boost": _boost_block(delivery_request),
                 "chosen_terms": saved_request_terms(
                     delivery_request, chosen_economics=price.get("economics")
