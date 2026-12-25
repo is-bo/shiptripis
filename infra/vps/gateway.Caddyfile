@@ -105,8 +105,12 @@
 		header Content-Security-Policy "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'"
 		header ?Cache-Control "public, max-age=300"
 		# Fonts are kept 30 days: give a changed one a new name.
+		# Stripe's card iframes load them cross-origin.
 		@still path /assets/fonts/* /assets/home/fonts/*
-		header @still Cache-Control "public, max-age=2592000"
+		header @still {
+			Cache-Control "public, max-age=2592000"
+			Access-Control-Allow-Origin "*"
+		}
 		# The home page names its script and styles by their content.
 		@named {
 			path /assets/home/home.css /assets/home/home.js

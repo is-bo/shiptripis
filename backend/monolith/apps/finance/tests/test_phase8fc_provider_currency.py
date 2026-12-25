@@ -59,6 +59,7 @@ from .factories import build_scenario, pay_posting_in_full
 STRIPE_TEST = {
     "STRIPE_SECRET_KEY": "sk_test_phase8fc",
     "STRIPE_WEBHOOK_SECRET": "whsec_phase8fc",
+    "STRIPE_PUBLISHABLE_KEY": "pk_test_phase8fc",
 }
 CHARGILY_TEST = {
     "CHARGILY_SECRET_KEY": "test_sk_phase8fc",
@@ -173,7 +174,10 @@ class SettlementCurrencyIsTheRailsTests(PolicyTestCase):
         session = mock.Mock()
         session.request.side_effect = _capture
         gateway = StripeGateway(
-            secret_key="sk_test_x", webhook_secret="whsec_x", session=session
+            secret_key="sk_test_x",
+            webhook_secret="whsec_x",
+            publishable_key="pk_test_x",
+            session=session,
         )
         from apps.finance.providers import CheckoutRequest
 
@@ -188,6 +192,7 @@ class SettlementCurrencyIsTheRailsTests(PolicyTestCase):
                 failure_url="https://x.invalid/f",
                 webhook_url="https://x.invalid/w",
                 description="Wassla delivery",
+                card_page_url="https://x.invalid/pay/card/1.sig",
             )
         )
 

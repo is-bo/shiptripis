@@ -436,6 +436,7 @@ class CheckoutTests(_PostingCase):
                         failure_url="https://x.invalid/f",
                         webhook_url="https://x.invalid/w",
                         description="d",
+                        card_page_url="https://x.invalid/pay/card/1.sig",
                         local_currency=local,
                     )
                 )

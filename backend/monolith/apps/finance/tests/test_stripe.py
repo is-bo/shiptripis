@@ -88,10 +88,11 @@ class _FakeSession:
         return result
 
 
-def _gateway(responses=None) -> StripeGateway:
+def _gateway(responses=None, *, publishable_key: str = "pk_test_key") -> StripeGateway:
     return StripeGateway(
         secret_key="sk_test_key",
         webhook_secret=SECRET,
+        publishable_key=publishable_key,
         api_base="https://api.stripe.test",
         session=_FakeSession(responses or []),
     )
@@ -232,6 +233,7 @@ class StripeCheckoutTests(TestCase):
             "webhook_url": "https://shiptrip.test/api/payments/webhooks/stripe",
             "description": "Wassla delivery",
             "metadata": {"order_reference": "ref-123"},
+            "card_page_url": "https://shiptrip.test/pay/card/1.sig",
         }
         base.update(overrides)
         return CheckoutRequest(**base)
@@ -241,7 +243,7 @@ class StripeCheckoutTests(TestCase):
             [
                 _FakeResponse(
                     200,
-                    {"id": "cs_test_1", "url": "https://checkout.stripe.test/cs_test_1"},
+                    {"id": "cs_test_1", "client_secret": "cs_test_1_secret_abc"},
                 )
             ]
         )
@@ -253,11 +255,16 @@ class StripeCheckoutTests(TestCase):
         assert call["url"] == "https://api.stripe.test/v1/checkout/sessions"
         assert call["headers"]["Idempotency-Key"] == "shiptrip-order-7-abc"
         assert call["headers"]["Authorization"] == "Bearer sk_test_key"
+        assert form["ui_mode"] == ["elements"]
+        assert form["return_url"] == ["https://shiptrip.test/pay/card/1.sig"]
+        assert form["payment_method_types[0]"] == ["card"]
+        assert "success_url" not in form and "cancel_url" not in form
         assert form["line_items[0][price_data][unit_amount]"] == ["6250"]
         assert form["line_items[0][price_data][currency]"] == ["eur"]
         assert form["client_reference_id"] == ["ref-123"]
         assert result.provider_session_id == "cs_test_1"
-        assert result.checkout_url.startswith("https://checkout.stripe.test/")
+        assert result.checkout_url == "https://shiptrip.test/pay/card/1.sig"
+        assert "cs_test_1_secret_abc" not in json.dumps(result.raw)
 
     def test_a_checkout_reports_when_stripe_stops_it_collecting(self):
         gateway = _gateway(
@@ -266,7 +273,6 @@ class StripeCheckoutTests(TestCase):
                     200,
                     {
                         "id": "cs_test_1",
-                        "url": "https://checkout.stripe.test/cs_test_1",
                         "expires_at": 1_800_000_000,
                     },
                 )

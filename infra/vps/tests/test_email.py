@@ -28,6 +28,13 @@ class EmailBoundaryTests(unittest.TestCase):
         self.assertIn("auto_https off", gateway)
         self.assertIn("?Referrer-Policy strict-origin-when-cross-origin", (HERE / "Caddyfile").read_text())
 
+    def test_gateway_serves_fonts_with_cors_for_stripe_frames(self):
+        gateway = (HERE / "gateway.Caddyfile").read_text()
+        still = gateway[gateway.index("@still path /assets/fonts/* /assets/home/fonts/*") :]
+        block = still[: still.index("}")]
+        self.assertIn('Cache-Control "public, max-age=2592000"', block)
+        self.assertIn('Access-Control-Allow-Origin "*"', block)
+
     def environment(self):
         return {
             "SHIPTRIP_ENVIRONMENT": "production",

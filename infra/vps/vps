@@ -113,6 +113,8 @@ assert len({data[n] for n in ['DJANGO_SECRET_KEY','JWT_HS256_SECRET','GRPC_BEARE
 for n in ['postgres-password','redis-password','restic-password']:
  v=(p/n).read_text().strip(); assert len(v)>=64 and all(c in '0123456789abcdefABCDEF' for c in v), 'password files must be >=64 hex characters'
 if data.get('STRIPE_SECRET_KEY'): assert data['STRIPE_SECRET_KEY'].startswith('sk_test_'), 'Stripe must be TEST'
+if os.environ.get('STRIPE_PUBLISHABLE_KEY'): assert os.environ['STRIPE_PUBLISHABLE_KEY'].startswith('pk_test_'), 'Stripe publishable key must be TEST'
+assert len({bool(data.get('STRIPE_SECRET_KEY')), bool(data.get('STRIPE_WEBHOOK_SECRET')), bool(os.environ.get('STRIPE_PUBLISHABLE_KEY'))}) == 1, 'Stripe keys must be set together'
 if data.get('CHARGILY_SECRET_KEY'): assert data['CHARGILY_SECRET_KEY'].startswith('test_sk_'), 'Chargily must be TEST'
 m.v1_guards()
 """

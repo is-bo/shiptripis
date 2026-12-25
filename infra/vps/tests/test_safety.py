@@ -41,6 +41,22 @@ class V1BoundaryTests(unittest.TestCase):
         with patch.dict(os.environ, self.environment, clear=True):
             runtime.v1_guards()
 
+    def test_stripe_publishable_key_must_be_test_and_lives_outside_secrets(self):
+        self.assertNotIn("STRIPE_PUBLISHABLE_KEY", runtime.SECRET_KEYS)
+        with patch.dict(
+            os.environ, {**self.environment, "STRIPE_PUBLISHABLE_KEY": "pk_test_123"}, clear=True
+        ):
+            runtime.v1_guards()
+        for bad in ("pk_live_123", "sk_test_123", "garbage"):
+            with (
+                self.subTest(bad=bad),
+                patch.dict(
+                    os.environ, {**self.environment, "STRIPE_PUBLISHABLE_KEY": bad}, clear=True
+                ),
+                self.assertRaises(RuntimeError),
+            ):
+                runtime.v1_guards()
+
     def test_kyc_uses_the_same_private_bucket_as_django(self):
         with patch.dict(os.environ, {"S3_BUCKET_KYC": "private-reviewed-kyc"}, clear=True), \
              patch.object(sys, "argv", ["runtime", "maintenance", "check"]), \

@@ -241,6 +241,7 @@ class TestCheckoutAdapterIsolation:
         StripeGateway(
             secret_key="sk_test_x",
             webhook_secret="whsec_x",
+            publishable_key="pk_test_x",
             api_base="https://api.stripe.test",
             session=session,
         ).create_checkout(
@@ -254,6 +255,7 @@ class TestCheckoutAdapterIsolation:
                 failure_url="https://f",
                 webhook_url="https://w",
                 description="Wassla delivery",
+                card_page_url="https://pay.test/pay/card/1.sig",
             )
         )
         data = session.calls[0]["data"]

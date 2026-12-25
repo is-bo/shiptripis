@@ -60,6 +60,9 @@ def v1_guards() -> None:
         raise RuntimeError("Email requires explicit V3 approval, verified domain and backlog cutoff")
     if os.environ.get("DATABASE_URL") or os.environ.get("ROUTE_PROVIDER_CACHE_URL"):
         raise RuntimeError("VPS uses split POSTGRES vars and one generated Redis URL")
+    stripe_pk = os.environ.get("STRIPE_PUBLISHABLE_KEY", "")
+    if stripe_pk and not stripe_pk.startswith("pk_test_"):
+        raise RuntimeError("V1 requires a TEST STRIPE_PUBLISHABLE_KEY")
 
 
 def health(jobs: bool = True) -> None:

@@ -100,6 +100,9 @@ class CheckoutRequest:
     description: str
     metadata: dict[str, str] = field(default_factory=dict)
     customer_email: str = ""
+    #: Wassla's own card page for this attempt, for a rail whose card fields we
+    #: show ourselves. A rail with a hosted page ignores it.
+    card_page_url: str = ""
     #: Whether the provider may offer the payer their own currency. The amount
     #: above stays what we receive.
     local_currency: bool = False
@@ -114,6 +117,17 @@ class CheckoutResult:
     #: When the provider stops the checkout collecting on its own, when it says.
     expires_at: datetime | None = None
     raw: dict = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True)
+class CardPageSession:
+    """What Wassla's card page needs to show the provider's card fields."""
+
+    #: "open" while it can still be paid; otherwise how it ended.
+    status: str
+    #: Lets whoever holds it pay and read the payer's email: for the payer's own
+    #: page only, never stored or logged.
+    client_secret: str = field(default="", repr=False)
 
 
 @dataclass(frozen=True, slots=True)

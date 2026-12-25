@@ -19,11 +19,16 @@ def payment_mode(config):
 def validate_payment_configuration(config):
     mode = payment_mode(config)
     stripe = getattr(config, "STRIPE_SECRET_KEY", "")
+    stripe_pk = getattr(config, "STRIPE_PUBLISHABLE_KEY", "")
     chargily = getattr(config, "CHARGILY_SECRET_KEY", "")
     if stripe:
         if credential_mode(stripe) != mode:
             raise PaymentConfigurationError(
                 "STRIPE_SECRET_KEY contradicts PAYMENTS_ENVIRONMENT."
+            )
+        if not stripe_pk.startswith(f"pk_{mode}_"):
+            raise PaymentConfigurationError(
+                "STRIPE_PUBLISHABLE_KEY contradicts PAYMENTS_ENVIRONMENT."
             )
         if (
             getattr(config, "STRIPE_API_BASE", "").rstrip("/")
@@ -32,6 +37,10 @@ def validate_payment_configuration(config):
             raise PaymentConfigurationError(
                 "STRIPE_API_BASE must use the Stripe API origin."
             )
+    elif stripe_pk and not stripe_pk.startswith(f"pk_{mode}_"):
+        raise PaymentConfigurationError(
+            "STRIPE_PUBLISHABLE_KEY contradicts PAYMENTS_ENVIRONMENT."
+        )
     if chargily:
         if not chargily.startswith(mode + "_sk_"):
             raise PaymentConfigurationError(

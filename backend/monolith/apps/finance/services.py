@@ -41,6 +41,7 @@ from datetime import datetime, timedelta
 from uuid import UUID
 
 from django.conf import settings
+from django.core import signing
 from django.db import IntegrityError, transaction
 from django.db.models import CharField, Exists, OuterRef, Q, Sum, Value
 from django.db.models.functions import Cast, Concat
@@ -80,6 +81,7 @@ from .models import (
     LedgerTransaction,
     PaymentAttempt,
     PaymentOrder,
+    PaymentProvider,
     PaymentProviderEvent,
     PaymentRefund,
     Payout,
@@ -1915,13 +1917,53 @@ def guest_return_proof(attempt: PaymentAttempt) -> str:
     ).hexdigest()
 
 
+def _card_page_signer() -> signing.Signer:
+    return signing.Signer(salt="finance.card_page", sep=".")
+
+
+def card_page_token(attempt: PaymentAttempt | int) -> str:
+    """URL-safe signed token naming one payment attempt for Wassla's card page."""
+
+    attempt_id = attempt.pk if isinstance(attempt, PaymentAttempt) else int(attempt)
+    return _card_page_signer().sign(str(attempt_id))
+
+
+def resolve_card_page_attempt(token: str) -> PaymentAttempt | None:
+    """Return the attempt named by `token`, or None on bad signature or unknown id."""
+
+    if not token or len(token) > 256:
+        return None
+    try:
+        raw_id = _card_page_signer().unsign(token)
+    except signing.BadSignature:
+        return None
+    if not raw_id.isdigit():
+        return None
+    attempt_id = int(raw_id)
+    if attempt_id <= 0:
+        return None
+    return (
+        PaymentAttempt.objects.select_related("order__owner", "guest_link")
+        .filter(pk=attempt_id)
+        .first()
+    )
+
+
 def _new_checkout_request(attempt: PaymentAttempt, *, local_currency: bool) -> dict:
     """The provider request for a new attempt, as it is frozen on the row (G1)."""
 
     order = attempt.order
     success_url, failure_url, webhook_url = _checkout_urls(order, attempt.provider)
+    card_page_url = (
+        f"{_public_base_url()}/pay/card/{card_page_token(attempt)}"
+        if attempt.provider == PaymentProvider.STRIPE
+        else ""
+    )
     if attempt.guest_link_id:
         success_url += f"&payer={guest_return_proof(attempt)}"
+        customer_email = attempt.guest_email
+    else:
+        customer_email = order.owner.email or ""
     return asdict(
         CheckoutRequest(
             reference=str(order.public_reference),
@@ -1938,7 +1980,8 @@ def _new_checkout_request(attempt: PaymentAttempt, *, local_currency: bool) -> d
                 "attempt_id": str(attempt.pk),
                 "purpose": order.purpose,
             },
-            customer_email=attempt.guest_email,
+            customer_email=customer_email,
+            card_page_url=card_page_url,
             local_currency=local_currency,
         )
     )
