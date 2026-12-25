@@ -52,11 +52,6 @@ FakeBackend _backend(Map<String, dynamic> order) => FakeBackend()
       'deal_id': 7,
       'deal_status': 'payment_required',
       'currency': 'EUR',
-      'traveler_reward_eur_cents': 3500,
-      'traveler_boost_bonus_eur_cents': 500,
-      'traveler_total_eur_cents': 4000,
-      'platform_fee_eur_cents': 700,
-      'platform_boost_revenue_eur_cents': 125,
       'sender_total_with_boost_eur_cents': 4825,
       'order': order,
     }),
@@ -80,6 +75,9 @@ void main() {
 
         expect(find.text(l.moneyDepositPaid), findsOneWidget);
         expect(find.text(l.moneyRemainingToPay), findsWidgets);
+        expect(find.text(l.moneyBoostBonus), findsNothing);
+        expect(find.textContaining('Wassla fee'), findsNothing);
+        expect(find.textContaining('Boost fee'), findsNothing);
         expect(tester.takeException(), isNull);
       },
     );

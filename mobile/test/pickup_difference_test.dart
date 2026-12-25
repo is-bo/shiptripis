@@ -229,11 +229,13 @@ Map<String, dynamic> _dealJson({
     'terms': {
       'currency': 'EUR',
       'is_legacy': false,
-      'traveler_reward_minor': 3000,
-      'traveler_total_minor': 3000,
-      'platform_fee_minor': 800,
-      'sender_total_minor': 4800,
-      'sender_total_with_boost_minor': 4800,
+      if (!sender) ...{
+        'traveler_reward_minor': 3000,
+        'traveler_total_minor': 3000,
+      } else ...{
+        'sender_total_minor': 4800,
+        'sender_total_with_boost_minor': 4800,
+      },
     },
   };
 }
@@ -320,10 +322,9 @@ FakeBackend _backend(
       'actor_role': 'traveler',
       'allowed': true,
       'refusal_code': '',
-      'collected_eur_cents': 4800,
-      'sender_refund_eur_cents': 4800,
       'traveler_compensation_eur_cents': 0,
-      'platform_fee_eur_cents': 0,
+      'is_moneyless': false,
+      'is_full_refund': true,
       'is_late': false,
     }),
   );

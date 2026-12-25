@@ -112,7 +112,9 @@ class RequestBoostIntentView(APIView):
             state = set_boost_intent(
                 delivery_request_id=pk,
                 actor_id=request.user.id,
-                amount_eur_cents=serializer.validated_data["boost_eur_cents"],
+                sender_cost_eur_cents=serializer.validated_data[
+                    "boost_sender_cost_eur_cents"
+                ],
             )
         except MAPPED_FAILURES as exc:
             return _error_response(exc)

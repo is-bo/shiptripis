@@ -47,8 +47,7 @@ Map<String, dynamic> _request(String status) => {
   'handling_notes': '',
   'actual_weight_kg': '0.50',
   'declared_value_eur_cents': 3500,
-  'traveler_reward_eur_cents': 4200,
-  'total_offered_reward_eur_cents': 4200,
+  'is_boosted': false,
   'pickup_place': _place(101, 'Paris', 'FR', 'Europe/Paris'),
   'delivery_place': _place(202, 'Algiers', 'DZ', 'Africa/Algiers'),
   'pickup_location': null,
@@ -66,14 +65,7 @@ Map<String, dynamic> _request(String status) => {
 
 Map<String, dynamic> _price() => {
   'currency': 'EUR',
-  'traveler_reward_eur_cents': 4200,
-  'economics': {
-    'traveler_reward_minor': 4200,
-    'commission_rate_bps': 2500,
-    'platform_fee_minor': 1050,
-    'sender_total_minor': 5250,
-  },
-  'commission_rate_bps': 2500,
+  'economics': {'sender_total_minor': 5250},
   'pricing_version': 'v1',
   'actual_weight_kg': '0.50',
   'volumetric_weight_kg': '0.50',
@@ -92,7 +84,7 @@ Map<String, dynamic> _pricing(
   'request_status': status,
   'currency': 'EUR',
   'price': _price(),
-  'boost': {'currency': 'EUR', 'boost_eur_cents': 0},
+  'boost': {'currency': 'EUR', 'boost_sender_cost_eur_cents': 0},
   'chosen_terms': {'terms_status': 'unavailable', 'currency': 'EUR'},
   'payment': {
     'reference': _reference,
@@ -310,11 +302,15 @@ void main() {
     await tester.pumpAndSettle();
     await openParcelDetails(tester);
     await tester.scrollUntilVisible(
-      find.text(l.moneyTravelerReceives),
+      find.text(l.offerYouPaid),
       150,
       scrollable: find.byType(Scrollable).last,
     );
-    expect(find.text(l.moneyTravelerReceives), findsWidgets);
+    expect(find.text(l.offerYouPaid), findsWidgets);
+    expect(find.text('€52.50'), findsWidgets);
+    expect(find.textContaining('€42'), findsNothing);
+    expect(find.textContaining('€10.50'), findsNothing);
+    expect(find.textContaining('Wassla fee'), findsNothing);
     expect(find.text(l.boostSeenFirst), findsNothing);
     expect(find.text(l.boostSeenFirstNow), findsNothing);
     expect(find.text(l.boostAddAction), findsNothing);
@@ -395,11 +391,15 @@ void main() {
 
       await openParcelDetails(tester);
       await tester.scrollUntilVisible(
-        find.text(l.moneyTravelerReceives),
+        find.text(l.moneyYouPay),
         150,
         scrollable: find.byType(Scrollable).last,
       );
-      expect(find.text(l.moneyTravelerReceives), findsWidgets);
+      expect(find.text(l.moneyYouPay), findsWidgets);
+      expect(find.text('€52.50'), findsWidgets);
+      expect(find.textContaining('€42'), findsNothing);
+      expect(find.textContaining('€10.50'), findsNothing);
+      expect(find.textContaining('Wassla fee'), findsNothing);
       expect(find.text(l.moneyRefundToYou), findsNothing);
       expect(find.textContaining(refundText), findsNothing);
       expect(find.textContaining('9876'), findsNothing);

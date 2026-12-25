@@ -166,18 +166,24 @@ Map<String, dynamic> _quoteJson({
   int collected = 4800,
   int senderRefund = 3000,
   int travelerComp = 1000,
-  int platformFee = 800,
-}) => {
-  'deal_id': 7,
-  'actor_role': sender ? 'sender' : 'traveler',
-  'allowed': allowed,
-  'refusal_code': allowed ? '' : 'deal_not_cancellable',
-  'collected_eur_cents': collected,
-  'sender_refund_eur_cents': senderRefund,
-  'traveler_compensation_eur_cents': travelerComp,
-  'platform_fee_eur_cents': platformFee,
-  'is_late': sender && travelerComp > 0,
-};
+}) {
+  final notRefunded = collected - senderRefund;
+  return {
+    'deal_id': 7,
+    'actor_role': sender ? 'sender' : 'traveler',
+    'allowed': allowed,
+    'refusal_code': allowed ? '' : 'deal_not_cancellable',
+    if (sender) ...{
+      'collected_eur_cents': collected,
+      'sender_refund_eur_cents': senderRefund,
+      'not_refunded_eur_cents': notRefunded,
+    } else
+      'traveler_compensation_eur_cents': travelerComp,
+    'is_moneyless': collected == 0,
+    'is_full_refund': notRefunded == 0,
+    'is_late': sender && notRefunded > 0,
+  };
+}
 
 FakeBackend _backend({
   required bool sender,
@@ -217,12 +223,7 @@ FakeBackend _backend({
           200,
           sender
               ? _quoteJson(sender: true)
-              : _quoteJson(
-                  sender: false,
-                  senderRefund: 4800,
-                  travelerComp: 0,
-                  platformFee: 0,
-                ),
+              : _quoteJson(sender: false, senderRefund: 4800, travelerComp: 0),
         ),
   )
   ..on(
@@ -535,13 +536,16 @@ void main() {
         await _scrollTo(tester, find.byType(MoneyBreakdown));
         expect(find.byType(MoneyBreakdown), findsOneWidget);
         expect(find.text(l.refusedMoneyYouPaid), findsOneWidget);
-        expect(find.text(l.refusedMoneyToTraveler('Amine')), findsOneWidget);
-        expect(find.text(l.refusedMoneyWasslaFee), findsOneWidget);
+        expect(find.text(l.moneyNotRefunded), findsOneWidget);
         expect(find.text(l.refusedMoneyBackToYou), findsOneWidget);
         expect(find.text('€48'), findsOneWidget);
-        expect(find.text('€10'), findsOneWidget);
-        expect(find.text('€8'), findsOneWidget);
+        expect(find.text('€18'), findsOneWidget);
         expect(find.text('€30'), findsOneWidget);
+        // No fee line and no traveler compensation shown to the sender.
+        expect(find.text('€10'), findsNothing);
+        expect(find.text('€8'), findsNothing);
+        expect(find.textContaining('Wassla fee'), findsNothing);
+        expect(find.textContaining('Amine gets'), findsNothing);
       },
     );
 

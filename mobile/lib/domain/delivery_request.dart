@@ -4,8 +4,8 @@
 /// airport/DZD contract and are structurally empty of V1 fields; the client
 /// neither creates nor renders them as live requests.
 ///
-/// `travelerReward` is the fixed reward frozen when the request was paid for
-/// and posted.
+/// `travelerReward` and `boostEur` are sent only to travelers. The owner sees
+/// `isBoosted` here and their own price on `/pricing`.
 library;
 
 import '../core/money/money.dart';
@@ -142,6 +142,7 @@ class DeliveryRequest {
     this.travelerReward,
     this.boostEur,
     this.totalOfferedReward,
+    this.isBoosted = false,
     this.createdAt,
     this.updatedAt,
     this.serverDeadlinePassed,
@@ -175,6 +176,7 @@ class DeliveryRequest {
         totalOfferedReward: Money.eurCentsOrNull(
           json['total_offered_reward_eur_cents'],
         ),
+        isBoosted: readBool(json['is_boosted']),
         title: readText(json['title']),
         handlingNotes: readText(json['handling_notes']),
         category: readEnum(
@@ -233,16 +235,19 @@ class DeliveryRequest {
 
   final Money? declaredValue;
 
-  /// The fixed reward the traveler receives, frozen at posting.
+  /// The fixed reward the traveler receives. Sent only to travelers.
   final Money? travelerReward;
 
-  /// J2 additive boost reward.
+  /// Traveler's Boost bonus. Sent only to travelers.
   final Money? boostEur;
 
-  /// J2 total offered reward (reward + boost) returned by backend.
+  /// Total reward offered to the traveler (reward + boost). Sent only to
+  /// travelers.
   final Money? totalOfferedReward;
 
-  bool get isBoosted => boostEur != null && boostEur!.isPositive;
+  /// Whether a Boost is active on this request. Sent to both sides without
+  /// disclosing the other side's amount.
+  final bool isBoosted;
 
   final String title;
   final String handlingNotes;

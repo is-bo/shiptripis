@@ -114,12 +114,11 @@ enum RefusalReason {
 
 /// What happens financially if Wassla staff agree a refused parcel was
 /// different from what was posted. The traveler receives only their own
-/// compensation; the sender receives the full split.
+/// compensation; the sender receives only what they paid and their refund.
 class RefusalSettlement {
   const RefusalSettlement({
     this.collected,
     this.travelerCompensation,
-    this.platformFee,
     this.senderRefund,
   });
 
@@ -131,14 +130,12 @@ class RefusalSettlement {
       travelerCompensation: Money.eurCentsOrNull(
         json['traveler_compensation_eur_cents'],
       ),
-      platformFee: Money.eurCentsOrNull(json['platform_fee_eur_cents']),
       senderRefund: Money.eurCentsOrNull(json['sender_refund_eur_cents']),
     );
   }
 
   final Money? collected;
   final Money? travelerCompensation;
-  final Money? platformFee;
   final Money? senderRefund;
 }
 

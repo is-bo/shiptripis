@@ -1001,20 +1001,22 @@ class MatchingRepository {
   /// Idempotent server-side: accepting an already-accepted offer returns the
   /// existing Deal rather than failing.
   ///
-  /// The totals the user was shown go back with the request. A pending offer's
-  /// Boost is not frozen until acceptance, so the server re-derives both totals
-  /// under lock and refuses with `offer_economics_changed` if either moved —
-  /// the Deal can only ever freeze the numbers on the screen.
+  /// The total this side was shown goes back with the request. A pending
+  /// offer's Boost is not frozen until acceptance, so the server re-derives
+  /// that side's total under lock and refuses with `offer_economics_changed`
+  /// if it moved — the Deal can only ever freeze the number on screen.
   Future<Deal> accept(
     int offerId, {
-    required Money? shownTravelerTotal,
-    required Money? shownSenderTotal,
+    Money? shownTravelerTotal,
+    Money? shownSenderTotal,
   }) async => Deal.fromJson(
     await _api.postObject(
       '/api/offers/$offerId/accept',
       body: {
-        'traveler_total_minor': shownTravelerTotal?.minorUnits,
-        'sender_total_with_boost_minor': shownSenderTotal?.minorUnits,
+        if (shownTravelerTotal != null)
+          'traveler_total_minor': shownTravelerTotal.minorUnits,
+        if (shownSenderTotal != null)
+          'sender_total_with_boost_minor': shownSenderTotal.minorUnits,
       },
     ),
   );
@@ -1604,8 +1606,8 @@ class PaymentRepository {
   ///
   /// There is no POST here: paying goes through [checkout] against the
   /// returned order's reference. The traveller's copy is deliberately reduced
-  /// to a status and an outstanding amount, which [viewerIsTraveler] records
-  /// so no screen misreads the absence of attempts as "never attempted".
+  /// to a status only, which [viewerIsTraveler] records so no screen misreads
+  /// the absence of attempts as "never attempted".
   Future<DealPaymentState> dealPayment(
     int dealId, {
     required bool viewerIsTraveler,
@@ -2516,13 +2518,13 @@ class BoostRepository {
 
   final ApiClient _api;
 
-  /// Authoritative J2 boost bounds and commission rate.
+  /// Authoritative Boost limits, in what the sender pays.
   Future<BoostPolicy> policy({CancelToken? cancelToken}) async =>
       BoostPolicy.fromJson(
         await _api.getObject('/api/boosts/policy', cancelToken: cancelToken),
       );
 
-  /// Current request's additive boost, calculated economics, policy, and capability.
+  /// Current request's paid Boost, pending payment, limits, and capability.
   Future<BoostState> forRequest(
     int requestId, {
     CancelToken? cancelToken,
@@ -2533,15 +2535,16 @@ class BoostRepository {
     ),
   );
 
-  /// Requests payment for a new or higher total. Only payment applies it.
+  /// Requests payment for a new or higher Boost total (what the sender wants
+  /// to pay for the Boost in all). Only payment applies it.
   Future<BoostState> setBoost({
     required int requestId,
-    required int amountEurCents,
+    required int senderCostEurCents,
     CancelToken? cancelToken,
   }) async => BoostState.fromJson(
     await _api.putObject(
       '/api/parcels/$requestId/boost',
-      body: {'boost_eur_cents': amountEurCents},
+      body: {'boost_sender_cost_eur_cents': senderCostEurCents},
       cancelToken: cancelToken,
     ),
   );

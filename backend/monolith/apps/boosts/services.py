@@ -135,45 +135,51 @@ def _price(amount: int, rate: int) -> BoostReward:
     )
 
 
-def validate_boost_amount(*, amount_eur_cents: int, policy: Phase4Policy) -> int:
-    """Refuse an amount outside the configured band. Zero is always allowed."""
+def boost_bought_with(*, sender_cost_eur_cents: int, policy: Phase4Policy) -> int:
+    """The Boost a sender gets for paying this much in all, Wassla's fee inside.
 
-    amount = int(amount_eur_cents)
-    if amount < 0 or amount > MAX_EUR_CENTS:
-        raise BoostError(
-            "That boost amount cannot be represented in EUR cents.",
-            code="boost_amount_out_of_range",
-        )
-    if amount == 0:
-        return 0
-    minimum = int(policy.boost.minimum_intent_eur_cents)
-    maximum = int(policy.boost.maximum_intent_eur_cents)
-    if amount < minimum:
+    The owner's rule of 2026-12-25: a sender who picks €5 pays €5. The largest
+    amount whose cost fits; a cent the rounding cannot place is not charged.
+    """
+
+    return sender_cost_eur_cents * 10_000 // (10_000 + int(policy.boost.commission_rate_bps))
+
+
+def _require_cost_in_band(cost: int, policy: Phase4Policy) -> None:
+    bounds = _cost_bounds(policy)
+    if cost < bounds["minimum_sender_cost_eur_cents"]:
         raise BoostError(
             "That boost is below the minimum.",
             code="boost_amount_below_minimum",
-            minimum_boost_eur_cents=minimum,
-            maximum_boost_eur_cents=maximum,
+            **bounds,
         )
-    if amount > maximum:
+    if cost > bounds["maximum_sender_cost_eur_cents"]:
         raise BoostError(
             "That boost is above the maximum.",
             code="boost_amount_above_maximum",
-            minimum_boost_eur_cents=minimum,
-            maximum_boost_eur_cents=maximum,
+            **bounds,
         )
-    return amount
+
+
+def _cost_bounds(policy: Phase4Policy) -> dict:
+    rate = int(policy.boost.commission_rate_bps)
+    return {
+        "minimum_sender_cost_eur_cents": _price(
+            int(policy.boost.minimum_intent_eur_cents), rate
+        ).sender_cost_eur_cents,
+        "maximum_sender_cost_eur_cents": _price(
+            int(policy.boost.maximum_intent_eur_cents), rate
+        ).sender_cost_eur_cents,
+    }
 
 
 def boost_policy_payload(policy: Phase4Policy) -> dict:
-    """The bounds and the rate a client may show before the sender chooses."""
+    """The bounds a client may show before the sender chooses, in what they pay."""
 
     return {
         "currency": "EUR",
         "enabled": policy.boost.enabled,
-        "minimum_boost_eur_cents": policy.boost.minimum_intent_eur_cents,
-        "maximum_boost_eur_cents": policy.boost.maximum_intent_eur_cents,
-        "boost_commission_rate_bps": policy.boost.commission_rate_bps,
+        **_cost_bounds(policy),
         "settings_version": policy.settings_version.version,
         "affects_compatibility": False,
         "has_expiry": False,
@@ -278,9 +284,12 @@ def _check_other_attempts(attempts, *, include_live: bool = False) -> None:
 
 @transaction.atomic
 def set_boost_intent(
-    *, delivery_request_id: int, actor_id: int, amount_eur_cents: int,
+    *, delivery_request_id: int, actor_id: int, sender_cost_eur_cents: int,
 ) -> dict:
-    """Quote one increase. Repeated requests resume the same obligation."""
+    """Quote one increase, up to what the sender wants to pay for the Boost in all.
+
+    Repeated requests resume the same obligation.
+    """
 
     try:
         request = lock_request_graph(delivery_request_id, include_negotiation=False).request
@@ -293,9 +302,10 @@ def set_boost_intent(
     if not policy.boost.enabled:
         raise BoostError("Boosts are not available at the moment.", code="boost_disabled")
     previous = request.boost_eur_cents
-    if amount_eur_cents <= previous:
+    amount = boost_bought_with(sender_cost_eur_cents=sender_cost_eur_cents, policy=policy)
+    if amount <= previous:
         raise BoostError("Choose a higher boost.", code="boost_increase_required")
-    amount = validate_boost_amount(amount_eur_cents=amount_eur_cents, policy=policy)
+    _require_cost_in_band(sender_cost_eur_cents, policy)
     source = _posting_source(request)
     pending = pending_boost(request)
     if pending and pending.terms_snapshot["boost_eur_cents"] == amount:
@@ -566,7 +576,10 @@ def recompute_request_boost(
 
 
 def boost_state(*, delivery_request: DeliveryRequest, viewer_id: int) -> dict:
-    """Owner-only. Pending payment terms remain separate from the paid total."""
+    """Owner-only, so every amount is what the sender pays or paid.
+
+    Pending payment terms remain separate from the paid total.
+    """
 
     at = timezone.now()
     amount = int(delivery_request.boost_eur_cents or 0)
@@ -577,16 +590,12 @@ def boost_state(*, delivery_request: DeliveryRequest, viewer_id: int) -> dict:
     )
     deadline = delivery_request.deadline_at
 
-    economics: dict | None = None
     policy_payload: dict | None = None
     try:
         policy = _request_policy(delivery_request)
     except Exception:  # noqa: BLE001 - history must survive a bad revision
         policy = None
     if policy is not None:
-        economics = calculate_boost_reward(
-            amount_eur_cents=amount, policy=policy
-        ).as_dict()
         policy_payload = boost_policy_payload(policy)
 
     can_edit = bool(
@@ -603,25 +612,28 @@ def boost_state(*, delivery_request: DeliveryRequest, viewer_id: int) -> dict:
         terms = pending.terms_snapshot
         payment = {
             "public_reference": str(pending.public_reference),
-            "boost_eur_cents": terms["boost_eur_cents"],
-            "increase_eur_cents": boost_increase(terms),
-            "platform_fee_eur_cents": terms["platform_fee_eur_cents"],
+            "boost_sender_cost_eur_cents": _price(
+                terms["boost_eur_cents"], terms["commission_rate_bps"]
+            ).sender_cost_eur_cents,
             "amount_eur_cents": pending.amount_eur_cents,
             "payment_currency": terms["payment_currency"],
-            "traveler_total_eur_cents": delivery_request.traveler_reward_eur_cents + terms["boost_eur_cents"],
         }
     events = list(
         BoostIntentEvent.objects.filter(
             delivery_request_id=delivery_request.pk
         ).order_by("-created_at", "-id")[:50]
     )
+    rate = paid_rate(delivery_request) if events else 0
+
+    def sender_cost(boost: int) -> int:
+        return _price(boost, rate).sender_cost_eur_cents
+
     return {
         "delivery_request_id": delivery_request.pk,
         "request_status": delivery_request.status,
         "is_owner": is_owner,
         "pending_payment": payment,
-        "boost_eur_cents": amount,
-        "economics": economics,
+        "boost_sender_cost_eur_cents": sender_cost(amount),
         "policy": policy_payload,
         "can_edit": can_edit,
         # Boost has no timer. It lasts exactly as long as the request can still
@@ -634,8 +646,7 @@ def boost_state(*, delivery_request: DeliveryRequest, viewer_id: int) -> dict:
         "history": [
             {
                 "reason": row.reason,
-                "previous_eur_cents": int(row.previous_eur_cents),
-                "amount_eur_cents": int(row.amount_eur_cents),
+                "boost_sender_cost_eur_cents": sender_cost(int(row.amount_eur_cents)),
                 "created_at": row.created_at,
             }
             for row in events

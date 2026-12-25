@@ -37,6 +37,7 @@ from rest_framework.views import APIView
 
 from apps.core.business_settings import NoActiveBusinessSettings
 from apps.core.pagination import OnePagePaginator
+from apps.core.party_money import seen_by
 from apps.core.phase4_policy import InvalidPhase4Policy
 from apps.core.prepared import prepared_read
 from apps.discovery.profiles import current_kyc
@@ -332,7 +333,7 @@ class DealCancellationQuoteView(APIView):
             if isinstance(exc, (CancellationError, DealLifecycleError)):
                 return _deal_error_response(exc)
             raise
-        return Response(quote.as_dict())
+        return Response(seen_by(quote.actor_role or None, quote.as_dict()))
 
 
 class DealCancelView(APIView):
@@ -409,7 +410,7 @@ class DealCancelView(APIView):
             {
                 "deal": DealSerializer(deal, context={"request": request}).data,
                 "mode": "after_funding",
-                "settlement": quote.as_dict(),
+                "settlement": seen_by(quote.actor_role or None, quote.as_dict()),
                 "changed": True,
             }
         )

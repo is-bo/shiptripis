@@ -6,13 +6,13 @@
 ///    breakdown here is a list of amounts the API returned, not a sum computed
 ///    on the device. A total that the API does not provide does not get shown.
 ///
-/// 2. **A breakdown adds up towards what the sender pays.** The traveller's
-///    reward is never presented as a number with commission taken out of it,
-///    because it is not — the fee is added on top. `€30 − 25%` is a different,
-///    and false, statement about the same deal.
+/// 2. **Each side sees only its own figures.** The sender sees only what they
+///    pay in total and what comes back to them; the traveler sees only what
+///    they are paid. Neither sees Wassla's fee, a commission rate, a split, or
+///    the other side's amount.
 ///
-/// 3. **A credited deposit is a subtraction, labelled as already paid.** It
-///    must never sit in a list of charges where it reads as a second fee.
+/// 3. **A credited payment is a subtraction, labelled as already paid.** It
+///    must never sit in a list of charges where it reads as another cost.
 library;
 
 import 'package:flutter/material.dart';
@@ -164,12 +164,11 @@ class MoneyLine {
   final bool isTotal;
 }
 
-/// A payment breakdown.
+/// A payment summary.
 ///
-/// Composed of server values only. [explainer] carries the sentence that stops
-/// the most common misreading of the screen it appears on — for a sender
-/// paying a traveller, that the fee is added rather than deducted; for a
-/// deposit, that it is credit rather than a charge.
+/// Composed of server values for one side only. [explainer] carries a short
+/// note when needed — for example, that a payment already applied reduces what
+/// remains to pay.
 class MoneyBreakdown extends StatelessWidget {
   const MoneyBreakdown({
     required this.lines,
@@ -197,8 +196,8 @@ class MoneyBreakdown extends StatelessWidget {
             Text(title!, style: text.titleSmall),
             const SizedBox(height: AppSpace.md),
           ],
-          for (final line in lines) ...[
-            if (line.isTotal)
+          for (final (i, line) in lines.indexed) ...[
+            if (line.isTotal && i > 0)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
                 child: Divider(height: 1, color: c.hairlineStrong),

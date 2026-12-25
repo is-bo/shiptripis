@@ -699,18 +699,6 @@ abstract class L {
   /// **'Total you receive'**
   String get moneyTotalYouReceive;
 
-  /// No description provided for @moneyTravelerReceives.
-  ///
-  /// In en, this message translates to:
-  /// **'Traveler receives'**
-  String get moneyTravelerReceives;
-
-  /// No description provided for @moneyPlatformFee.
-  ///
-  /// In en, this message translates to:
-  /// **'Wassla fee'**
-  String get moneyPlatformFee;
-
   /// No description provided for @moneyMinimumReward.
   ///
   /// In en, this message translates to:
@@ -741,28 +729,16 @@ abstract class L {
   /// **'Refund to you'**
   String get moneyRefundToYou;
 
-  /// No description provided for @moneyTravelerCompensation.
-  ///
-  /// In en, this message translates to:
-  /// **'Traveler compensation'**
-  String get moneyTravelerCompensation;
-
   /// No description provided for @moneyBreakdownTitle.
   ///
   /// In en, this message translates to:
   /// **'How this adds up'**
   String get moneyBreakdownTitle;
 
-  /// No description provided for @moneyRewardNotReduced.
-  ///
-  /// In en, this message translates to:
-  /// **'The traveler receives this full amount. The Wassla fee is added on top, not taken out of it.'**
-  String get moneyRewardNotReduced;
-
   /// No description provided for @moneyDepositNotExtra.
   ///
   /// In en, this message translates to:
-  /// **'This is credited towards your final payment. It isn\'t an extra fee.'**
+  /// **'This is credited towards your final payment. It isn\'t an extra charge.'**
   String get moneyDepositNotExtra;
 
   /// No description provided for @moneyAmountCharged.
@@ -3018,7 +2994,7 @@ abstract class L {
   /// No description provided for @disputeResolutionPartial.
   ///
   /// In en, this message translates to:
-  /// **'Costs split between both sides'**
+  /// **'Shared between both sides'**
   String get disputeResolutionPartial;
 
   /// No description provided for @disputeWindowClosedTitle.
@@ -3060,7 +3036,7 @@ abstract class L {
   /// No description provided for @cancelWithCompensation.
   ///
   /// In en, this message translates to:
-  /// **'Because it\'s close to pickup, the traveler is compensated for holding the space.'**
+  /// **'Because it\'s close to pickup, part of your payment isn\'t refunded. It covers the traveler\'s time and Wassla\'s service.'**
   String get cancelWithCompensation;
 
   /// No description provided for @cancelNotAllowedTitle.
@@ -3216,7 +3192,7 @@ abstract class L {
   /// No description provided for @boostExplainer.
   ///
   /// In en, this message translates to:
-  /// **'Travelers see your parcel first, and get the full bonus.'**
+  /// **'Travelers see your parcel first.'**
   String get boostExplainer;
 
   /// No description provided for @chatTitle.
@@ -4752,7 +4728,7 @@ abstract class L {
   /// No description provided for @requestCancelConfirmBody.
   ///
   /// In en, this message translates to:
-  /// **'Travelers will stop seeing your parcel. You’ll get a full refund, including any paid Boost and all fees.'**
+  /// **'Travelers will stop seeing your parcel. You’ll get a full refund, including any paid Boost.'**
   String get requestCancelConfirmBody;
 
   /// No description provided for @requestCancelled.
@@ -4836,7 +4812,7 @@ abstract class L {
   /// No description provided for @boostCompatibilityNote.
   ///
   /// In en, this message translates to:
-  /// **'Only travelers who can take your parcel see it. A bonus doesn’t change that.'**
+  /// **'Only travelers who can take your parcel see it. A Boost doesn’t change that.'**
   String get boostCompatibilityNote;
 
   /// No description provided for @moneyBaseReward.
@@ -4850,12 +4826,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Boost bonus'**
   String get moneyBoostBonus;
-
-  /// No description provided for @moneyBoostFee.
-  ///
-  /// In en, this message translates to:
-  /// **'Boost fee'**
-  String get moneyBoostFee;
 
   /// No description provided for @validationReadyWindowOrder.
   ///
@@ -5288,12 +5258,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'These amounts are Wassla\'s decision. Nothing here is worked out on your phone.'**
   String get disputeAmountsExplainer;
-
-  /// Breakdown line for the total the sender originally paid.
-  ///
-  /// In en, this message translates to:
-  /// **'Collected from the sender'**
-  String get disputeCollectedTotal;
 
   /// Row label for the resolution note.
   ///
@@ -6558,19 +6522,19 @@ abstract class L {
   /// No description provided for @boostCustomAmountLabel.
   ///
   /// In en, this message translates to:
-  /// **'Total bonus'**
+  /// **'Total Boost'**
   String get boostCustomAmountLabel;
 
   /// No description provided for @boostCurrentActive.
   ///
   /// In en, this message translates to:
-  /// **'Your bonus now: {amount}'**
+  /// **'Your Boost now: {amount}'**
   String boostCurrentActive(String amount);
 
   /// No description provided for @boostAddAction.
   ///
   /// In en, this message translates to:
-  /// **'Add a bonus'**
+  /// **'Add a Boost'**
   String get boostAddAction;
 
   /// No description provided for @boostReview.
@@ -6582,7 +6546,7 @@ abstract class L {
   /// No description provided for @boostHigherRequired.
   ///
   /// In en, this message translates to:
-  /// **'Enter a total higher than the bonus you paid.'**
+  /// **'Enter a total higher than the Boost you paid.'**
   String get boostHigherRequired;
 
   /// No description provided for @boostAmountBelowMinimum.
@@ -6594,13 +6558,13 @@ abstract class L {
   /// No description provided for @boostChangeQuote.
   ///
   /// In en, this message translates to:
-  /// **'Change the bonus'**
+  /// **'Change the Boost'**
   String get boostChangeQuote;
 
   /// No description provided for @boostRefresh.
   ///
   /// In en, this message translates to:
-  /// **'Check your bonus and payment again before continuing.'**
+  /// **'Check your Boost and payment again before continuing.'**
   String get boostRefresh;
 
   /// No description provided for @situationBalancePaymentNeeded.
@@ -6612,13 +6576,13 @@ abstract class L {
   /// No description provided for @boostHistoryTitle.
   ///
   /// In en, this message translates to:
-  /// **'Bonus details'**
+  /// **'Boost details'**
   String get boostHistoryTitle;
 
   /// No description provided for @boostNotEditable.
   ///
   /// In en, this message translates to:
-  /// **'You can’t add or raise a bonus on this parcel right now.'**
+  /// **'You can’t add or raise a Boost on this parcel right now.'**
   String get boostNotEditable;
 
   /// No description provided for @guestPaymentTitle.
@@ -6918,7 +6882,7 @@ abstract class L {
   /// No description provided for @guestPayPurposeBoost.
   ///
   /// In en, this message translates to:
-  /// **'Extra reward for a delivery'**
+  /// **'Boost for a delivery'**
   String get guestPayPurposeBoost;
 
   /// No description provided for @guestPayHandoff.
@@ -6951,12 +6915,6 @@ abstract class L {
   /// **'Paid Boost'**
   String get boostBreakdownTitle;
 
-  /// boostTravelerBonusLabel
-  ///
-  /// In en, this message translates to:
-  /// **'Traveler bonus'**
-  String get boostTravelerBonusLabel;
-
   /// boostYourCostLabel
   ///
   /// In en, this message translates to:
@@ -6966,7 +6924,7 @@ abstract class L {
   /// boostAddsOnTop
   ///
   /// In en, this message translates to:
-  /// **'You only pay for the increase and its fee. Extending your deadline keeps your paid Boost at no extra cost.'**
+  /// **'You only pay for the increase. Extending your deadline keeps your paid Boost at no extra charge.'**
   String get boostAddsOnTop;
 
   /// No description provided for @boostAmountAboveMaximum.
@@ -7062,14 +7020,14 @@ abstract class L {
   /// offerBoostIncludedTraveler
   ///
   /// In en, this message translates to:
-  /// **'Includes the sender\'s Boost of {amount}. The total is locked in when you accept.'**
+  /// **'Includes a Boost bonus of {amount}. The total is locked in when you accept.'**
   String offerBoostIncludedTraveler(String amount);
 
-  /// offerBoostIncludedSender
+  /// Hint shown to the sender when an open offer includes their paid Boost.
   ///
   /// In en, this message translates to:
-  /// **'Includes your paid Boost of {amount}. Paying for an increase updates this request.'**
-  String offerBoostIncludedSender(String amount);
+  /// **'Includes your paid Boost. Paying for an increase updates this request.'**
+  String get offerBoostIncludedSender;
 
   /// moneyTotalExcludingBoost
   ///
@@ -8647,12 +8605,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Drop-off'**
   String get dealHandoverDropoff;
-
-  /// No description provided for @findTravelersOfferSent.
-  ///
-  /// In en, this message translates to:
-  /// **'Offer sent · {amount}'**
-  String findTravelersOfferSent(String amount);
 
   /// No description provided for @trackingNumberLabel.
   ///
@@ -11696,16 +11648,10 @@ abstract class L {
   /// **'Pay to post'**
   String get postingPaymentPayActionGeneric;
 
-  /// No description provided for @requestTravelerReward.
-  ///
-  /// In en, this message translates to:
-  /// **'Traveler\'s reward'**
-  String get requestTravelerReward;
-
   /// No description provided for @requestFixedPriceCaption.
   ///
   /// In en, this message translates to:
-  /// **'This is the fixed price you paid when you posted. Your traveler receives it in full.'**
+  /// **'This is the fixed price you paid when you posted.'**
   String get requestFixedPriceCaption;
 
   /// No description provided for @requestDeadlinePassedTitle.
@@ -11741,7 +11687,7 @@ abstract class L {
   /// Confirmation before cancelling a request after its deadline for a full refund.
   ///
   /// In en, this message translates to:
-  /// **'You’ll get {amount} back, including any paid Boost and all fees. Card refunds are automatic. Wassla handles dinar refunds.'**
+  /// **'You’ll get {amount} back, including any paid Boost. Card refunds are automatic. Wassla handles dinar refunds.'**
   String requestRefundConfirmBody(String amount);
 
   /// No description provided for @payResultPaymentCoversTotal.
@@ -11785,12 +11731,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Ask {name} to carry it'**
   String discoveryAskToCarry(String name);
-
-  /// No description provided for @discoveryTheyReceive.
-  ///
-  /// In en, this message translates to:
-  /// **'They receive {amount}'**
-  String discoveryTheyReceive(String amount);
 
   /// No description provided for @situationPaymentNeeded.
   ///
@@ -13784,12 +13724,6 @@ abstract class L {
   /// **'Details'**
   String get requestDetails;
 
-  /// No description provided for @moneySplit.
-  ///
-  /// In en, this message translates to:
-  /// **'{reward} traveler + {fee} Wassla'**
-  String moneySplit(String reward, String fee);
-
   /// No description provided for @payStoryYouPay.
   ///
   /// In en, this message translates to:
@@ -13829,13 +13763,13 @@ abstract class L {
   /// No description provided for @boostAddTitle.
   ///
   /// In en, this message translates to:
-  /// **'Add a bonus?'**
+  /// **'Add a Boost?'**
   String get boostAddTitle;
 
   /// No description provided for @boostRaiseTitle.
   ///
   /// In en, this message translates to:
-  /// **'Raise your bonus?'**
+  /// **'Raise your Boost?'**
   String get boostRaiseTitle;
 
   /// No description provided for @boostOnlyUp.
@@ -13844,28 +13778,16 @@ abstract class L {
   /// **'Once paid, it can only go up. If no one takes your parcel, you get it back.'**
   String get boostOnlyUp;
 
-  /// No description provided for @boostSplit.
-  ///
-  /// In en, this message translates to:
-  /// **'{bonus} bonus + {fee} fee'**
-  String boostSplit(String bonus, String fee);
-
-  /// No description provided for @boostTravelerWillGet.
-  ///
-  /// In en, this message translates to:
-  /// **'The traveler will get'**
-  String get boostTravelerWillGet;
-
   /// No description provided for @boostAsSoonAsYouPay.
   ///
   /// In en, this message translates to:
-  /// **'As soon as you pay.'**
+  /// **'Travelers see your parcel first as soon as you pay.'**
   String get boostAsSoonAsYouPay;
 
   /// No description provided for @boostGoesUp.
   ///
   /// In en, this message translates to:
-  /// **'Your bonus goes from {from} to {to}.'**
+  /// **'Your Boost goes from {from} to {to}.'**
   String boostGoesUp(String from, String to);
 
   /// No description provided for @boostPaidTitle.
@@ -13879,12 +13801,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Travelers see your parcel before other parcels.'**
   String get boostPaidBody;
-
-  /// No description provided for @boostTravelerGets.
-  ///
-  /// In en, this message translates to:
-  /// **'The traveler gets'**
-  String get boostTravelerGets;
 
   /// No description provided for @boostIfNoOne.
   ///
@@ -13985,7 +13901,7 @@ abstract class L {
   /// No description provided for @boostKeptOrRefunded.
   ///
   /// In en, this message translates to:
-  /// **'Your bonus stays if you keep looking, and comes back with a refund.'**
+  /// **'Your Boost stays if you keep looking, and comes back with a refund.'**
   String get boostKeptOrRefunded;
 
   /// No description provided for @offerSaidYes.
@@ -17090,18 +17006,6 @@ abstract class L {
   /// **'You paid'**
   String get refusedMoneyYouPaid;
 
-  /// No description provided for @refusedMoneyToTraveler.
-  ///
-  /// In en, this message translates to:
-  /// **'To {name}, for coming'**
-  String refusedMoneyToTraveler(String name);
-
-  /// No description provided for @refusedMoneyWasslaFee.
-  ///
-  /// In en, this message translates to:
-  /// **'Wassla’s fee'**
-  String get refusedMoneyWasslaFee;
-
   /// No description provided for @refusedMoneyBackToYou.
   ///
   /// In en, this message translates to:
@@ -17125,6 +17029,48 @@ abstract class L {
   /// In en, this message translates to:
   /// **'See what happens next'**
   String get refusedSeeWhatHappensNext;
+
+  /// Label for the total amount the sender has paid.
+  ///
+  /// In en, this message translates to:
+  /// **'Total paid'**
+  String get moneyTotalPaid;
+
+  /// Label for the portion of the sender payment that is not refunded on a late cancellation.
+  ///
+  /// In en, this message translates to:
+  /// **'Not refunded'**
+  String get moneyNotRefunded;
+
+  /// Shown to the traveler when a cancellation pays them compensation for coming.
+  ///
+  /// In en, this message translates to:
+  /// **'You receive {amount} for coming.'**
+  String cancelTravelerCompensation(String amount);
+
+  /// Shown to the traveler when cancelling refunds the sender in full and pays the traveler nothing.
+  ///
+  /// In en, this message translates to:
+  /// **'The sender gets a full refund and you are not paid.'**
+  String get cancelTravelerFullRefund;
+
+  /// Shown to the traveler when cancelling pays them nothing.
+  ///
+  /// In en, this message translates to:
+  /// **'You are not paid for this delivery.'**
+  String get cancelTravelerNoPay;
+
+  /// Confirmation dialog title shown to the sender when accepting an offer.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept for {amount}?'**
+  String offerAcceptSenderConfirmTitle(String amount);
+
+  /// Confirmation dialog body shown to the sender when accepting an offer.
+  ///
+  /// In en, this message translates to:
+  /// **'Once you accept, you can chat to arrange pickup.'**
+  String get offerAcceptSenderBody;
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

@@ -918,10 +918,6 @@ class PageTests(FindTravelersFixture, TestCase):
         self._extra(3)
         payload = self.page()
         self.assertEqual(payload["request"]["id"], self.request.pk)
-        self.assertEqual(
-            payload["request"]["total_offered_reward_eur_cents"],
-            self.request.traveler_reward_eur_cents,
-        )
         for row in payload["results"]:
             self.assertNotIn("delivery_request", row)
             self.assertNotIn("request", row)
@@ -949,11 +945,8 @@ class PageTests(FindTravelersFixture, TestCase):
     def test_a_row_carries_no_price_to_choose(self):
         page = self.page()
         self.assertNotIn("economics", page["results"][0])
-        # The sender's own fixed reward and boost travel on the request block.
-        self.assertEqual(
-            page["request"]["chosen_reward_eur_cents"],
-            self.request.traveler_reward_eur_cents,
-        )
+        # Nor the traveler's pay: the sender paid one price, before searching.
+        self.assertNotIn("eur_cents", str(page))
 
 
 # ---------------------------------------------------------------------------
@@ -1134,9 +1127,6 @@ class AuthorizationTests(FindTravelersFixture, TestCase):
                 "deadline_at",
                 "pickup_place",
                 "delivery_place",
-                "chosen_reward_eur_cents",
-                "boost_eur_cents",
-                "total_offered_reward_eur_cents",
                 "traveler_alerts",
             },
         )
@@ -1253,7 +1243,7 @@ class ReadCostTests(FindTravelersFixture, TestCase):
                 {
                     "count": 10,
                     "results": [
-                        row.as_public_dict(include_recommendation=True)
+                        row.as_public_dict()
                         for row in self.candidates()
                     ],
                 },

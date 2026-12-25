@@ -221,8 +221,6 @@ Map<String, dynamic> _dispute() => {
   'protection_ends_at': '2026-12-23T10:00:00Z',
   'resolution': null,
   'sender_refund_eur_cents': 0,
-  'traveler_payout_eur_cents': 0,
-  'platform_fee_eur_cents': 0,
   'collected_total_eur_cents': 3500,
   'resolution_note': null,
   'resolved_at': null,

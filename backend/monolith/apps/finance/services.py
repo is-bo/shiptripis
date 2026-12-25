@@ -623,7 +623,7 @@ def ensure_posting_deposit_order(*, delivery_request: DeliveryRequest, price) ->
 
 
 def posting_price_payload(order: PaymentOrder) -> dict:
-    """The fixed price frozen on a posting order, as the sender was shown it."""
+    """The fixed price frozen on a posting order, split included: not for a party."""
 
     return dict((order.terms_snapshot or {}).get("posting_price") or {})
 

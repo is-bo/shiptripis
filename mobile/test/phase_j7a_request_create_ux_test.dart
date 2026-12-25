@@ -43,14 +43,7 @@ const _categoriesPath = '/api/parcels/categories';
 
 Map<String, dynamic> _quote({String actual = '2.00'}) => {
   'currency': 'EUR',
-  'traveler_reward_eur_cents': 3000,
-  'economics': {
-    'traveler_reward_minor': 3000,
-    'commission_rate_bps': 2500,
-    'platform_fee_minor': 750,
-    'sender_total_minor': 3750,
-  },
-  'commission_rate_bps': 2500,
+  'economics': {'sender_total_minor': 3750},
   'pricing_version': 'v1',
   'actual_weight_kg': actual,
   'volumetric_weight_kg': '0.000',
@@ -196,9 +189,7 @@ Map<String, dynamic> _requestFixture({int boostCents = 0}) => {
   'handling_notes': '',
   'actual_weight_kg': 2.5,
   'declared_value_eur_cents': 6000,
-  'traveler_reward_eur_cents': 3000,
-  'boost_eur_cents': boostCents,
-  'total_offered_reward_eur_cents': 3000 + boostCents,
+  'is_boosted': boostCents > 0,
   'ready_window_start': '2026-10-01T09:00:00Z',
   'ready_window_end': '2026-10-01T11:00:00Z',
   'deadline_at': '2026-10-03T09:00:00Z',
@@ -229,18 +220,12 @@ Map<String, dynamic> _requestPricingFixture({
   'request_status': 'open',
   'currency': 'EUR',
   'price': _quote(),
-  'boost': {
-    'currency': 'EUR',
-    'boost_eur_cents': boostCents,
-    'boost_traveler_bonus_eur_cents': boostCents,
-    'boost_platform_fee_eur_cents': (boostCents * 0.25).round(),
-    'boost_sender_cost_eur_cents': boostCents + (boostCents * 0.25).round(),
-  },
+  'boost': {'currency': 'EUR', 'boost_sender_cost_eur_cents': boostCents},
   'chosen_terms': {'terms_status': 'unavailable', 'currency': 'EUR'},
   'payment': {
     'reference': 'pay-ref',
-    'amount_eur_cents': 3750,
-    'paid_eur_cents': 3750,
+    'amount_eur_cents': 3750 + boostCents,
+    'paid_eur_cents': 3750 + boostCents,
     'outstanding_eur_cents': 0,
     'order_status': 'paid',
   },
@@ -258,31 +243,15 @@ Map<String, dynamic> _boostStateFixture({int boostCents = 0}) => {
   'delivery_request_id': 42,
   'request_status': 'open',
   'is_owner': true,
-  'ranking_boost_active': false,
-  'ranking_boost_weight': 0,
-  'affects_compatibility': false,
-  'active_count': 0,
-  'occupied_slots': 0,
-  'purchases': <Object>[],
-  'boost_eur_cents': boostCents,
+  'ranking_boost_active': boostCents > 0,
+  'boost_sender_cost_eur_cents': boostCents,
   'can_edit': true,
-  'economics': {
-    'economics_version': 'additive_commission_v2',
-    'currency': 'EUR',
-    'boost_eur_cents': boostCents,
-    'boost_commission_rate_bps': 1500,
-    'boost_traveler_bonus_eur_cents': boostCents,
-    'boost_platform_fee_eur_cents': boostCents == 500 ? 75 : 0,
-    'boost_sender_cost_eur_cents': boostCents == 500 ? 575 : 0,
-    'rounding_rule': 'ceil',
-  },
   'policy': {
     'currency': 'EUR',
     'enabled': true,
-    'minimum_boost_eur_cents': 100,
-    'maximum_boost_eur_cents': 10000,
-    'boost_commission_rate_bps': 1500,
-    'settings_version': 7,
+    'minimum_sender_cost_eur_cents': 100,
+    'maximum_sender_cost_eur_cents': 10000,
+    'settings_version': 'v7',
     'affects_compatibility': false,
     'has_expiry': false,
   },
@@ -319,16 +288,14 @@ FakeBackend _publishedBackend({
     ..handle('PUT', '/api/parcels/42/boost', (request) async {
       onSetBoost?.call(request);
       if (holdSetBoost != null) await holdSetBoost;
+      final requested = request.body['boost_sender_cost_eur_cents'] as int;
       return FakeResponse(200, {
         ..._boostStateFixture(boostCents: boost),
         'pending_payment': {
           'public_reference': 'boost-ref',
           'payment_currency': 'EUR',
-          'boost_eur_cents': request.body['boost_eur_cents'],
-          'increase_eur_cents': 500,
-          'platform_fee_eur_cents': 75,
-          'amount_eur_cents': 575,
-          'traveler_total_eur_cents': 3500,
+          'boost_sender_cost_eur_cents': requested,
+          'amount_eur_cents': requested - boost,
         },
       });
     })
@@ -337,10 +304,10 @@ FakeBackend _publishedBackend({
       '/api/payments/orders/boost-ref',
       const FakeResponse(200, {
         'public_reference': 'boost-ref',
-        'amount_eur_cents': 575,
+        'amount_eur_cents': 500,
         'purpose': 'boost',
         'delivery_request_id': 42,
-        'outstanding_eur_cents': 575,
+        'outstanding_eur_cents': 500,
         'status': 'pending',
       }),
     )
@@ -426,22 +393,22 @@ void main() {
         l.boostCustomAmountLabel,
         l.boostExplainer,
         l.boostAddAction,
-        l.moneyBoostFee,
+        'Boost fee',
+        'Wassla fee',
         l.moneyBoostBonus,
         l.moneyBaseReward,
       ]) {
         expect(
           find.text(gone),
           findsNothing,
-          reason: 'Boost copy "$gone" is on the creation screen',
+          reason: 'Boost or fee copy "$gone" is on the creation screen',
         );
       }
       expect(find.byType(ChoiceChip), findsNothing);
       expect(find.textContaining('Boost'), findsNothing);
-      expect(
-        (await _cardLines(tester)).map((line) => line.$1),
-        isNot(contains(l.moneyBoostFee)),
-      );
+      expect((await _cardLines(tester)).map((line) => line.$1), [
+        l.moneyYouPay,
+      ]);
     });
 
     testWidgets('and the quote is never asked for a reward or a Boost', (
@@ -457,17 +424,17 @@ void main() {
       }
     });
 
-    testWidgets('the fixed price card is three server lines and the note', (
+    testWidgets('the fixed price card is one total line and the note, no fee', (
       tester,
     ) async {
       final l = await _pumpCreate(tester, _backend());
       // The total is on the page before anything is opened.
       expect(find.text('€37.50'), findsOneWidget);
-      expect(await _cardLines(tester), [
-        (l.moneyTravelerReceives, '€30'),
-        (l.moneyPlatformFee, '€7.50'),
-        (l.moneyYouPay, '€37.50'),
-      ]);
+      expect(await _cardLines(tester), [(l.moneyYouPay, '€37.50')]);
+      expect(find.textContaining('€30'), findsNothing);
+      expect(find.textContaining('€7.50'), findsNothing);
+      expect(find.textContaining('Wassla fee'), findsNothing);
+      expect(find.textContaining('Traveler receives'), findsNothing);
       await _scrollTo(tester, find.text(l.postingPaymentFullPriceNote));
       expect(find.text(l.postingPaymentFullPriceNote), findsOneWidget);
     });
@@ -636,7 +603,7 @@ void main() {
 
   // -------------------------------------------------------------------------
   group('the price step shows the server fixed price', () {
-    testWidgets('no reward input, stepper, band or deposit choice', (
+    testWidgets('no reward input, stepper, band, fee, or deposit choice', (
       tester,
     ) async {
       final l = await _pumpCreate(tester, _backend());
@@ -644,9 +611,11 @@ void main() {
       expect(find.byType(AppAmountStepper), findsNothing);
       expect(find.byType(AppAmountField), findsNothing);
       expect(find.byType(ChoiceChip), findsNothing);
-      expect(find.text(l.moneyTravelerReceives), findsWidgets);
-      expect(find.text(l.moneyPlatformFee), findsWidgets);
       expect(find.text(l.moneyYouPay), findsWidgets);
+      expect(find.textContaining('Traveler receives'), findsNothing);
+      expect(find.textContaining('Wassla fee'), findsNothing);
+      expect(find.textContaining('€30'), findsNothing);
+      expect(find.textContaining('€7.50'), findsNothing);
     });
 
     testWidgets('a quote priced by size says so under the price', (
@@ -702,7 +671,6 @@ void main() {
               deadlineAt: deadline,
             );
 
-        expect(quote.travelerReward, Money.eurCents(3000));
         expect(quote.senderTotal, Money.eurCents(3750));
         final sent = backend.to('POST', _quotePath).single;
         expect(sent.body['ready_window_end'], '2027-01-02T09:00:00.000Z');
@@ -795,12 +763,17 @@ void main() {
       expect(find.text('€0.75'), findsNothing);
       await tester.tap(find.text(l.boostReview));
       await tester.pumpAndSettle();
-      expect(find.text(l.boostSplit('€5', '€0.75')), findsOneWidget);
-      expect(find.text('€5.75'), findsOneWidget);
+      expect(find.text(l.moneyYouPay), findsOneWidget);
+      expect(find.text('€5'), findsOneWidget);
+      expect(find.text(l.boostAsSoonAsYouPay), findsOneWidget);
+      expect(find.text('€0.75'), findsNothing);
+      expect(find.text('€5.75'), findsNothing);
+      expect(find.textContaining('Boost fee'), findsNothing);
+      expect(find.textContaining('Traveler receives'), findsNothing);
       expect(find.text(l.boostCurrentActive('€5')), findsNothing);
 
       expect(sent, isNotNull);
-      expect(sent!.body['boost_eur_cents'], 500);
+      expect(sent!.body['boost_sender_cost_eur_cents'], 500);
     });
 
     testWidgets('Boost review locks selection and shows the server result', (
@@ -848,9 +821,13 @@ void main() {
       release.complete();
       await tester.pumpAndSettle();
       expect(backend.to('PUT', '/api/parcels/42/boost'), hasLength(1));
-      expect(find.text(l.boostTravelerWillGet), findsOneWidget);
-      expect(find.text(l.boostSplit('€5', '€0.75')), findsOneWidget);
-      expect(find.text('€5.75'), findsOneWidget);
+      expect(find.text(l.moneyYouPay), findsOneWidget);
+      expect(find.text('€5'), findsOneWidget);
+      expect(find.text(l.boostAsSoonAsYouPay), findsOneWidget);
+      expect(find.text('€0.75'), findsNothing);
+      expect(find.text('€5.75'), findsNothing);
+      expect(find.textContaining('Boost fee'), findsNothing);
+      expect(find.textContaining('Traveler receives'), findsNothing);
       expect(find.text(l.boostCurrentActive('€5')), findsNothing);
     });
   });

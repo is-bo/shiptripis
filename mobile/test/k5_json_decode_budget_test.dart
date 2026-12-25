@@ -68,21 +68,12 @@ Map<String, dynamic> _dealRow(int id) => {
   'funded_scheduled_arrival_floor_at': _iso(id, 11),
   'terms': {
     'currency': 'EUR',
-    'traveler_reward_minor': 2500,
-    'commission_rate_bps': 1500,
-    'platform_fee_minor': 375,
     'sender_total_minor': 2875,
-    'boost_amount_minor': 500,
-    'boost_traveler_bonus_minor': 350,
-    'boost_platform_fee_minor': 150,
-    'traveler_total_minor': 2850,
-    'platform_total_minor': 525,
     'sender_total_with_boost_minor': 3375,
     'business_settings_version': 10,
     'pricing_version': 'v1-j2-boost-reward-1',
     'policy_snapshot': {
       'canonical_currency': 'EUR',
-      'commission_rate_bps': 1500,
       'pricing_version': 'v1-j2-boost-reward-1',
       'business_settings_version': 10,
       'pricing': {
@@ -92,7 +83,6 @@ Map<String, dynamic> _dealRow(int id) => {
         'actual_weight_kg': '4.500',
         'volumetric_weight_kg': '3.200',
         'chargeable_weight_kg': '4.500',
-        'minimum_reward_eur_cents': 1800,
         'weight_component_eur_cents': 900,
         'distance_component_eur_cents': 1100,
         'urgency_multiplier': '1.00',
@@ -199,9 +189,7 @@ Map<String, dynamic> _requestRow(int id) => {
   'width_cm': '30.0',
   'height_cm': '20.0',
   'declared_value_eur_cents': 12000,
-  'traveler_reward_eur_cents': 2500,
-  'boost_eur_cents': 500,
-  'total_offered_reward_eur_cents': 3000,
+  'is_boosted': true,
   'title': 'Coffret de gâteaux traditionnels $id',
   'description':
       'Boîte scellée de makrout et de baklawa, bien emballée. '

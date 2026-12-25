@@ -341,12 +341,6 @@ class LEn extends L {
   String get moneyTotalYouReceive => 'Total you receive';
 
   @override
-  String get moneyTravelerReceives => 'Traveler receives';
-
-  @override
-  String get moneyPlatformFee => 'Wassla fee';
-
-  @override
   String get moneyMinimumReward => 'Minimum reward';
 
   @override
@@ -362,18 +356,11 @@ class LEn extends L {
   String get moneyRefundToYou => 'Refund to you';
 
   @override
-  String get moneyTravelerCompensation => 'Traveler compensation';
-
-  @override
   String get moneyBreakdownTitle => 'How this adds up';
 
   @override
-  String get moneyRewardNotReduced =>
-      'The traveler receives this full amount. The Wassla fee is added on top, not taken out of it.';
-
-  @override
   String get moneyDepositNotExtra =>
-      'This is credited towards your final payment. It isn\'t an extra fee.';
+      'This is credited towards your final payment. It isn\'t an extra charge.';
 
   @override
   String get moneyAmountCharged => 'You\'ll be charged';
@@ -1684,7 +1671,7 @@ class LEn extends L {
   String get disputeResolutionTravelerPaid => 'Payout decided for the traveler';
 
   @override
-  String get disputeResolutionPartial => 'Costs split between both sides';
+  String get disputeResolutionPartial => 'Shared between both sides';
 
   @override
   String get disputeWindowClosedTitle => 'The dispute window has closed';
@@ -1707,7 +1694,7 @@ class LEn extends L {
 
   @override
   String get cancelWithCompensation =>
-      'Because it\'s close to pickup, the traveler is compensated for holding the space.';
+      'Because it\'s close to pickup, part of your payment isn\'t refunded. It covers the traveler\'s time and Wassla\'s service.';
 
   @override
   String get cancelNotAllowedTitle => 'This can\'t be cancelled here';
@@ -1789,8 +1776,7 @@ class LEn extends L {
   String get ratingEmptyBody => 'Ratings appear after a delivery is completed.';
 
   @override
-  String get boostExplainer =>
-      'Travelers see your parcel first, and get the full bonus.';
+  String get boostExplainer => 'Travelers see your parcel first.';
 
   @override
   String get chatTitle => 'Messages';
@@ -2689,7 +2675,7 @@ class LEn extends L {
 
   @override
   String get requestCancelConfirmBody =>
-      'Travelers will stop seeing your parcel. You’ll get a full refund, including any paid Boost and all fees.';
+      'Travelers will stop seeing your parcel. You’ll get a full refund, including any paid Boost.';
 
   @override
   String get requestCancelled => 'Request cancelled';
@@ -2756,16 +2742,13 @@ class LEn extends L {
 
   @override
   String get boostCompatibilityNote =>
-      'Only travelers who can take your parcel see it. A bonus doesn’t change that.';
+      'Only travelers who can take your parcel see it. A Boost doesn’t change that.';
 
   @override
   String get moneyBaseReward => 'Base delivery reward';
 
   @override
   String get moneyBoostBonus => 'Boost bonus';
-
-  @override
-  String get moneyBoostFee => 'Boost fee';
 
   @override
   String get validationReadyWindowOrder =>
@@ -3024,9 +3007,6 @@ class LEn extends L {
   @override
   String get disputeAmountsExplainer =>
       'These amounts are Wassla\'s decision. Nothing here is worked out on your phone.';
-
-  @override
-  String get disputeCollectedTotal => 'Collected from the sender';
 
   @override
   String get disputeResolutionNoteLabel => 'Note from Wassla';
@@ -3746,22 +3726,22 @@ class LEn extends L {
   String get boostPresetCustom => 'Other';
 
   @override
-  String get boostCustomAmountLabel => 'Total bonus';
+  String get boostCustomAmountLabel => 'Total Boost';
 
   @override
   String boostCurrentActive(String amount) {
-    return 'Your bonus now: $amount';
+    return 'Your Boost now: $amount';
   }
 
   @override
-  String get boostAddAction => 'Add a bonus';
+  String get boostAddAction => 'Add a Boost';
 
   @override
   String get boostReview => 'See the price';
 
   @override
   String get boostHigherRequired =>
-      'Enter a total higher than the bonus you paid.';
+      'Enter a total higher than the Boost you paid.';
 
   @override
   String boostAmountBelowMinimum(String amount) {
@@ -3769,21 +3749,21 @@ class LEn extends L {
   }
 
   @override
-  String get boostChangeQuote => 'Change the bonus';
+  String get boostChangeQuote => 'Change the Boost';
 
   @override
   String get boostRefresh =>
-      'Check your bonus and payment again before continuing.';
+      'Check your Boost and payment again before continuing.';
 
   @override
   String get situationBalancePaymentNeeded => 'Balance due';
 
   @override
-  String get boostHistoryTitle => 'Bonus details';
+  String get boostHistoryTitle => 'Boost details';
 
   @override
   String get boostNotEditable =>
-      'You can’t add or raise a bonus on this parcel right now.';
+      'You can’t add or raise a Boost on this parcel right now.';
 
   @override
   String get guestPaymentTitle => 'Someone else pays';
@@ -3952,7 +3932,7 @@ class LEn extends L {
   String get guestPayPurposeDelivery => 'Payment for a delivery';
 
   @override
-  String get guestPayPurposeBoost => 'Extra reward for a delivery';
+  String get guestPayPurposeBoost => 'Boost for a delivery';
 
   @override
   String get guestPayHandoff =>
@@ -3971,14 +3951,11 @@ class LEn extends L {
   String get boostBreakdownTitle => 'Paid Boost';
 
   @override
-  String get boostTravelerBonusLabel => 'Traveler bonus';
-
-  @override
   String get boostYourCostLabel => 'Paid for the Boost';
 
   @override
   String get boostAddsOnTop =>
-      'You only pay for the increase and its fee. Extending your deadline keeps your paid Boost at no extra cost.';
+      'You only pay for the increase. Extending your deadline keeps your paid Boost at no extra charge.';
 
   @override
   String boostAmountAboveMaximum(String amount) {
@@ -4035,13 +4012,12 @@ class LEn extends L {
 
   @override
   String offerBoostIncludedTraveler(String amount) {
-    return 'Includes the sender\'s Boost of $amount. The total is locked in when you accept.';
+    return 'Includes a Boost bonus of $amount. The total is locked in when you accept.';
   }
 
   @override
-  String offerBoostIncludedSender(String amount) {
-    return 'Includes your paid Boost of $amount. Paying for an increase updates this request.';
-  }
+  String get offerBoostIncludedSender =>
+      'Includes your paid Boost. Paying for an increase updates this request.';
 
   @override
   String get moneyTotalExcludingBoost => 'Total before any Boost';
@@ -4976,11 +4952,6 @@ class LEn extends L {
 
   @override
   String get dealHandoverDropoff => 'Drop-off';
-
-  @override
-  String findTravelersOfferSent(String amount) {
-    return 'Offer sent · $amount';
-  }
 
   @override
   String get trackingNumberLabel => 'Tracking number';
@@ -6823,11 +6794,8 @@ class LEn extends L {
   String get postingPaymentPayActionGeneric => 'Pay to post';
 
   @override
-  String get requestTravelerReward => 'Traveler\'s reward';
-
-  @override
   String get requestFixedPriceCaption =>
-      'This is the fixed price you paid when you posted. Your traveler receives it in full.';
+      'This is the fixed price you paid when you posted.';
 
   @override
   String get requestDeadlinePassedTitle => 'No one took it in time';
@@ -6848,7 +6816,7 @@ class LEn extends L {
 
   @override
   String requestRefundConfirmBody(String amount) {
-    return 'You’ll get $amount back, including any paid Boost and all fees. Card refunds are automatic. Wassla handles dinar refunds.';
+    return 'You’ll get $amount back, including any paid Boost. Card refunds are automatic. Wassla handles dinar refunds.';
   }
 
   @override
@@ -6879,11 +6847,6 @@ class LEn extends L {
   @override
   String discoveryAskToCarry(String name) {
     return 'Ask $name to carry it';
-  }
-
-  @override
-  String discoveryTheyReceive(String amount) {
-    return 'They receive $amount';
   }
 
   @override
@@ -8132,11 +8095,6 @@ class LEn extends L {
   String get requestDetails => 'Details';
 
   @override
-  String moneySplit(String reward, String fee) {
-    return '$reward traveler + $fee Wassla';
-  }
-
-  @override
   String get payStoryYouPay => 'You pay';
 
   @override
@@ -8155,29 +8113,22 @@ class LEn extends L {
   String get guestPaymentHint => 'By link, no account needed';
 
   @override
-  String get boostAddTitle => 'Add a bonus?';
+  String get boostAddTitle => 'Add a Boost?';
 
   @override
-  String get boostRaiseTitle => 'Raise your bonus?';
+  String get boostRaiseTitle => 'Raise your Boost?';
 
   @override
   String get boostOnlyUp =>
       'Once paid, it can only go up. If no one takes your parcel, you get it back.';
 
   @override
-  String boostSplit(String bonus, String fee) {
-    return '$bonus bonus + $fee fee';
-  }
-
-  @override
-  String get boostTravelerWillGet => 'The traveler will get';
-
-  @override
-  String get boostAsSoonAsYouPay => 'As soon as you pay.';
+  String get boostAsSoonAsYouPay =>
+      'Travelers see your parcel first as soon as you pay.';
 
   @override
   String boostGoesUp(String from, String to) {
-    return 'Your bonus goes from $from to $to.';
+    return 'Your Boost goes from $from to $to.';
   }
 
   @override
@@ -8185,9 +8136,6 @@ class LEn extends L {
 
   @override
   String get boostPaidBody => 'Travelers see your parcel before other parcels.';
-
-  @override
-  String get boostTravelerGets => 'The traveler gets';
 
   @override
   String get boostIfNoOne => 'If no one takes it';
@@ -8253,7 +8201,7 @@ class LEn extends L {
 
   @override
   String get boostKeptOrRefunded =>
-      'Your bonus stays if you keep looking, and comes back with a refund.';
+      'Your Boost stays if you keep looking, and comes back with a refund.';
 
   @override
   String offerSaidYes(String name) {
@@ -10335,14 +10283,6 @@ class LEn extends L {
   String get refusedMoneyYouPaid => 'You paid';
 
   @override
-  String refusedMoneyToTraveler(String name) {
-    return 'To $name, for coming';
-  }
-
-  @override
-  String get refusedMoneyWasslaFee => 'Wassla’s fee';
-
-  @override
   String get refusedMoneyBackToYou => 'Back to you';
 
   @override
@@ -10355,4 +10295,31 @@ class LEn extends L {
 
   @override
   String get refusedSeeWhatHappensNext => 'See what happens next';
+
+  @override
+  String get moneyTotalPaid => 'Total paid';
+
+  @override
+  String get moneyNotRefunded => 'Not refunded';
+
+  @override
+  String cancelTravelerCompensation(String amount) {
+    return 'You receive $amount for coming.';
+  }
+
+  @override
+  String get cancelTravelerFullRefund =>
+      'The sender gets a full refund and you are not paid.';
+
+  @override
+  String get cancelTravelerNoPay => 'You are not paid for this delivery.';
+
+  @override
+  String offerAcceptSenderConfirmTitle(String amount) {
+    return 'Accept for $amount?';
+  }
+
+  @override
+  String get offerAcceptSenderBody =>
+      'Once you accept, you can chat to arrange pickup.';
 }

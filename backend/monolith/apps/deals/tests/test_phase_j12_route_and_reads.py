@@ -365,7 +365,7 @@ class ReadCostTests(CanonicalOfferFixture, TestCase):
         fresh = self._request(self.paris, self.jijel, title="Contract")
         candidate = compatible_journeys_for_request(
             delivery_request=fresh, policy=policy
-        )[0].as_public_dict(include_recommendation=True)
+        )[0].as_public_dict()
 
         legs = candidate["compatibility"]["covered_legs"]
         assert legs

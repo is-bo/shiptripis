@@ -78,9 +78,6 @@ Map<String, dynamic> _offerMatch({
     'currency': 'EUR',
     'traveler_reward_minor': 3000,
     'traveler_total_minor': 3000,
-    'sender_total_minor': 3500,
-    'sender_total_with_boost_minor': 3500,
-    'platform_fee_minor': 500,
   },
   'created_at': '2026-12-24T08:00:00Z',
 };

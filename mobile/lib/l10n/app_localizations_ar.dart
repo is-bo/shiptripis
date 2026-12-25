@@ -336,12 +336,6 @@ class LAr extends L {
   String get moneyTotalYouReceive => 'إجمالي ما تحصل عليه';
 
   @override
-  String get moneyTravelerReceives => 'يحصل المسافر على';
-
-  @override
-  String get moneyPlatformFee => 'رسوم Wassla';
-
-  @override
   String get moneyMinimumReward => 'الحد الأدنى للمكافأة';
 
   @override
@@ -357,18 +351,11 @@ class LAr extends L {
   String get moneyRefundToYou => 'المبلغ المسترد لك';
 
   @override
-  String get moneyTravelerCompensation => 'تعويض المسافر';
-
-  @override
   String get moneyBreakdownTitle => 'كيف يُحسب هذا المبلغ';
 
   @override
-  String get moneyRewardNotReduced =>
-      'يحصل المسافر على هذا المبلغ كاملاً. تُضاف رسوم Wassla فوقه، ولا تُخصم منه.';
-
-  @override
   String get moneyDepositNotExtra =>
-      'يُحتسب هذا من دفعتك النهائية. ليس رسمًا إضافيًا.';
+      'يُحتسب هذا من دفعتك النهائية. ليس تكلفة إضافية.';
 
   @override
   String get moneyAmountCharged => 'سيتم خصم';
@@ -380,7 +367,7 @@ class LAr extends L {
 
   @override
   String get moneyChargedInDinars =>
-      'تفرض Chargily الرسوم بالدينار الجزائري. يبقى سعر التوصيل باليورو.';
+      'يتم الدفع عبر Chargily بالدينار الجزائري. يبقى سعر التوصيل باليورو.';
 
   @override
   String get homeCreateRequest => 'أرسل طردًا';
@@ -1685,7 +1672,7 @@ class LAr extends L {
   String get disputeResolutionTravelerPaid => 'تقرير صرف المبلغ للمسافر';
 
   @override
-  String get disputeResolutionPartial => 'تقاسم التكاليف بين الطرفين';
+  String get disputeResolutionPartial => 'تقاسم بين الطرفين';
 
   @override
   String get disputeWindowClosedTitle => 'أُغلقت فترة النزاع';
@@ -1708,7 +1695,7 @@ class LAr extends L {
 
   @override
   String get cancelWithCompensation =>
-      'لأن الوقت اقترب من الاستلام، يُعوَّض المسافر عن حجزه للمساحة.';
+      'لأن الوقت اقترب من الاستلام، لا يُسترد جزء من دفعتك. يغطي هذا الجزء وقت المسافر وخدمة Wassla.';
 
   @override
   String get cancelNotAllowedTitle => 'لا يمكن إلغاء هذا هنا';
@@ -1790,8 +1777,7 @@ class LAr extends L {
   String get ratingEmptyBody => 'تظهر التقييمات بعد اكتمال التوصيل.';
 
   @override
-  String get boostExplainer =>
-      'يظهر طردك أولًا، ويحصل المسافر على المكافأة كاملة.';
+  String get boostExplainer => 'يرى المسافرون طردك أولًا.';
 
   @override
   String get chatTitle => 'الرسائل';
@@ -2692,7 +2678,7 @@ class LAr extends L {
 
   @override
   String get requestCancelConfirmBody =>
-      'لن يظهر طردك للمسافرين. ستسترد المبلغ كاملًا بما في ذلك أي تعزيز مدفوع وجميع الرسوم.';
+      'لن يظهر طردك للمسافرين. ستسترد المبلغ كاملًا بما في ذلك أي تعزيز مدفوع.';
 
   @override
   String get requestCancelled => 'تم إلغاء الطلب';
@@ -2765,16 +2751,13 @@ class LAr extends L {
 
   @override
   String get boostCompatibilityNote =>
-      'لا يراه إلا المسافرون القادرون على حمله. المكافأة لا تغيّر ذلك.';
+      'لا يراه إلا المسافرون القادرون على حمله. التعزيز لا يغيّر ذلك.';
 
   @override
   String get moneyBaseReward => 'مكافأة التوصيل الأساسية';
 
   @override
   String get moneyBoostBonus => 'مكافأة التعزيز';
-
-  @override
-  String get moneyBoostFee => 'رسوم التعزيز';
 
   @override
   String get validationReadyWindowOrder =>
@@ -3034,9 +3017,6 @@ class LAr extends L {
   @override
   String get disputeAmountsExplainer =>
       'هذه المبالغ هي قرار Wassla. لا شيء هنا يُحسب على هاتفك.';
-
-  @override
-  String get disputeCollectedTotal => 'المحصَّل من المُرسِل';
 
   @override
   String get disputeResolutionNoteLabel => 'ملاحظة من Wassla';
@@ -3754,22 +3734,21 @@ class LAr extends L {
   String get boostPresetCustom => 'مبلغ آخر';
 
   @override
-  String get boostCustomAmountLabel => 'إجمالي المكافأة';
+  String get boostCustomAmountLabel => 'إجمالي التعزيز';
 
   @override
   String boostCurrentActive(String amount) {
-    return 'مكافأتك الحالية: $amount';
+    return 'تعزيزك الحالي: $amount';
   }
 
   @override
-  String get boostAddAction => 'أضف مكافأة';
+  String get boostAddAction => 'أضف تعزيزًا';
 
   @override
   String get boostReview => 'عرض السعر';
 
   @override
-  String get boostHigherRequired =>
-      'أدخل إجماليًا أعلى من المكافأة التي دفعتها.';
+  String get boostHigherRequired => 'أدخل إجماليًا أعلى من التعزيز الذي دفعته.';
 
   @override
   String boostAmountBelowMinimum(String amount) {
@@ -3777,20 +3756,20 @@ class LAr extends L {
   }
 
   @override
-  String get boostChangeQuote => 'تغيير المكافأة';
+  String get boostChangeQuote => 'تغيير التعزيز';
 
   @override
-  String get boostRefresh => 'تحقق من مكافأتك ودفعتك قبل المتابعة.';
+  String get boostRefresh => 'تحقّق من تعزيزك ودفعتك قبل المتابعة.';
 
   @override
   String get situationBalancePaymentNeeded => 'رصيد مستحق';
 
   @override
-  String get boostHistoryTitle => 'تفاصيل المكافأة';
+  String get boostHistoryTitle => 'تفاصيل التعزيز';
 
   @override
   String get boostNotEditable =>
-      'لا يمكنك إضافة مكافأة أو رفعها على هذا الطرد الآن.';
+      'لا يمكنك إضافة تعزيز أو رفعه على هذا الطرد الآن.';
 
   @override
   String get guestPaymentTitle => 'شخص آخر يدفع';
@@ -3959,7 +3938,7 @@ class LAr extends L {
   String get guestPayPurposeDelivery => 'دفع مقابل توصيل';
 
   @override
-  String get guestPayPurposeBoost => 'مكافأة إضافية لتوصيل';
+  String get guestPayPurposeBoost => 'تعزيز لتوصيل';
 
   @override
   String get guestPayHandoff =>
@@ -3978,14 +3957,11 @@ class LAr extends L {
   String get boostBreakdownTitle => 'التعزيز المدفوع';
 
   @override
-  String get boostTravelerBonusLabel => 'مكافأة المسافر';
-
-  @override
   String get boostYourCostLabel => 'المبلغ المدفوع للتعزيز';
 
   @override
   String get boostAddsOnTop =>
-      'تدفع فقط قيمة الزيادة ورسومها. إذا مدّدت المهلة، تحتفظ بالتعزيز المدفوع دون تكلفة إضافية.';
+      'تدفع قيمة الزيادة فقط. إذا مدّدت المهلة، تحتفظ بالتعزيز المدفوع دون تكلفة إضافية.';
 
   @override
   String boostAmountAboveMaximum(String amount) {
@@ -4039,13 +4015,12 @@ class LAr extends L {
 
   @override
   String offerBoostIncludedTraveler(String amount) {
-    return 'يشمل تعزيز المُرسِل البالغ $amount. يُثبَّت المجموع عند قبولك.';
+    return 'يشمل مكافأة تعزيز بقيمة $amount. يُثبَّت المجموع عند قبولك.';
   }
 
   @override
-  String offerBoostIncludedSender(String amount) {
-    return 'يشمل التعزيز المدفوع بقيمة $amount. يتحدّث هذا الطلب عند دفع قيمة الزيادة.';
-  }
+  String get offerBoostIncludedSender =>
+      'يشمل التعزيز المدفوع. يتحدّث هذا الطلب عند دفع قيمة الزيادة.';
 
   @override
   String get moneyTotalExcludingBoost => 'المجموع قبل أي تعزيز';
@@ -4969,11 +4944,6 @@ class LAr extends L {
 
   @override
   String get dealHandoverDropoff => 'التسليم';
-
-  @override
-  String findTravelersOfferSent(String amount) {
-    return 'تم إرسال العرض · $amount';
-  }
 
   @override
   String get trackingNumberLabel => 'رقم التتبع';
@@ -6665,7 +6635,7 @@ class LAr extends L {
 
   @override
   String get updateParcelPriceStays =>
-      'يبقى سعرك كما هو تمامًا. لا رسوم إضافية.';
+      'يبقى سعرك كما هو تمامًا. لا تكلفة إضافية.';
 
   @override
   String updateParcelHandOver(String pickupCity, String deliveryCity) {
@@ -6797,11 +6767,8 @@ class LAr extends L {
   String get postingPaymentPayActionGeneric => 'ادفع للنشر';
 
   @override
-  String get requestTravelerReward => 'مكافأة المسافر';
-
-  @override
   String get requestFixedPriceCaption =>
-      'هذا هو السعر الثابت الذي دفعته عند النشر. يستلمه مسافرك كاملاً.';
+      'هذا هو السعر الثابت الذي دفعته عند النشر.';
 
   @override
   String get requestDeadlinePassedTitle => 'لم ينقله أحد في الموعد';
@@ -6822,7 +6789,7 @@ class LAr extends L {
 
   @override
   String requestRefundConfirmBody(String amount) {
-    return 'ستسترد $amount بما في ذلك أي تعزيز مدفوع وجميع الرسوم. تُردّ مدفوعات البطاقة تلقائيًا وتتولى وصلة ردّ المدفوعات بالدينار.';
+    return 'ستسترد $amount بما في ذلك أي تعزيز مدفوع. تُردّ مدفوعات البطاقة تلقائيًا وتتولى وصلة ردّ المدفوعات بالدينار.';
   }
 
   @override
@@ -6852,11 +6819,6 @@ class LAr extends L {
   @override
   String discoveryAskToCarry(String name) {
     return 'اطلب من $name حمله';
-  }
-
-  @override
-  String discoveryTheyReceive(String amount) {
-    return 'يحصل المسافر على $amount';
   }
 
   @override
@@ -8121,11 +8083,6 @@ class LAr extends L {
   String get requestDetails => 'التفاصيل';
 
   @override
-  String moneySplit(String reward, String fee) {
-    return '$reward للمسافر + $fee لـ Wassla';
-  }
-
-  @override
   String get payStoryYouPay => 'أنت تدفع';
 
   @override
@@ -8144,29 +8101,21 @@ class LAr extends L {
   String get guestPaymentHint => 'عبر رابط، دون حساب';
 
   @override
-  String get boostAddTitle => 'إضافة مكافأة؟';
+  String get boostAddTitle => 'إضافة تعزيز؟';
 
   @override
-  String get boostRaiseTitle => 'رفع المكافأة؟';
+  String get boostRaiseTitle => 'رفع التعزيز؟';
 
   @override
   String get boostOnlyUp =>
-      'بعد الدفع يمكن رفع المكافأة، لا خفضها. وإن لم ينقل أحد طردك تستردها.';
+      'بعد الدفع يمكن رفع التعزيز، لا خفضه. وإن لم ينقل أحد طردك تسترده.';
 
   @override
-  String boostSplit(String bonus, String fee) {
-    return '$bonus مكافأة + $fee رسوم';
-  }
-
-  @override
-  String get boostTravelerWillGet => 'سيحصل المسافر على';
-
-  @override
-  String get boostAsSoonAsYouPay => 'فور الدفع.';
+  String get boostAsSoonAsYouPay => 'يرى المسافرون طردك أولًا فور الدفع.';
 
   @override
   String boostGoesUp(String from, String to) {
-    return 'ترتفع مكافأتك من $from إلى $to.';
+    return 'يرتفع تعزيزك من $from إلى $to.';
   }
 
   @override
@@ -8174,9 +8123,6 @@ class LAr extends L {
 
   @override
   String get boostPaidBody => 'يرى المسافرون طردك قبل الطرود الأخرى.';
-
-  @override
-  String get boostTravelerGets => 'يحصل المسافر على';
 
   @override
   String get boostIfNoOne => 'إن لم ينقله أحد';
@@ -8242,7 +8188,7 @@ class LAr extends L {
 
   @override
   String get boostKeptOrRefunded =>
-      'تبقى مكافأتك إن واصلت البحث، وتُعاد مع المبلغ المسترد.';
+      'يبقى تعزيزك إن واصلت البحث، ويُعاد مع المبلغ المسترد.';
 
   @override
   String offerSaidYes(String name) {
@@ -10354,14 +10300,6 @@ class LAr extends L {
   String get refusedMoneyYouPaid => 'ما دفعته';
 
   @override
-  String refusedMoneyToTraveler(String name) {
-    return 'لـ $name مقابل الحضور';
-  }
-
-  @override
-  String get refusedMoneyWasslaFee => 'رسوم Wassla';
-
-  @override
   String get refusedMoneyBackToYou => 'يُعاد إليك';
 
   @override
@@ -10374,4 +10312,31 @@ class LAr extends L {
 
   @override
   String get refusedSeeWhatHappensNext => 'معرفة الخطوة التالية';
+
+  @override
+  String get moneyTotalPaid => 'إجمالي المدفوع';
+
+  @override
+  String get moneyNotRefunded => 'غير مسترد';
+
+  @override
+  String cancelTravelerCompensation(String amount) {
+    return 'تحصل على $amount مقابل الحضور.';
+  }
+
+  @override
+  String get cancelTravelerFullRefund =>
+      'يسترد المُرسِل المبلغ كاملًا ولا يُدفع لك شيء.';
+
+  @override
+  String get cancelTravelerNoPay => 'لا يُدفع لك شيء عن هذا التوصيل.';
+
+  @override
+  String offerAcceptSenderConfirmTitle(String amount) {
+    return 'القبول مقابل $amount؟';
+  }
+
+  @override
+  String get offerAcceptSenderBody =>
+      'بعد القبول، يمكنك المراسلة لترتيب التسليم.';
 }

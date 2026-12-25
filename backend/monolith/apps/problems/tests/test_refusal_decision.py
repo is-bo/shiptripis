@@ -151,13 +151,11 @@ class ReasonTests(RefusalWorld, TestCase):
         money = read_deal_money(self.deal)
         assert self.view(self.sender)["refusal_settlement"] == {
             "collected_eur_cents": money.collected_eur_cents,
-            "traveler_compensation_eur_cents": 500,
-            "platform_fee_eur_cents": money.base_platform_fee_eur_cents,
             "sender_refund_eur_cents": (
                 money.collected_eur_cents - 500 - money.base_platform_fee_eur_cents
             ),
         }
-        # The traveler reads their own part, never what the sender paid.
+        # Each reads their own part, never the other's or Wassla's.
         assert self.view(self.traveler)["refusal_settlement"] == {"traveler_compensation_eur_cents": 500}
         confirm_pickup(self.scenario)
         assert self.view(self.sender)["refusal_settlement"] is None

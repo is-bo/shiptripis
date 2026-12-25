@@ -167,13 +167,7 @@ Map<String, dynamic> candidateFixture({
           {'code': 'identity_verified', 'params': <String, dynamic>{}},
         ],
     'caveats': <String>[],
-    'economics':
-        economics ??
-        {
-          'currency': 'EUR',
-          'minimum_reward_eur_cents': 2000,
-          'recommended_reward_eur_cents': 3500,
-        },
+    'economics': economics ?? {'currency': 'EUR'},
     'proposal':
         proposal ??
         {'journey_id': journeyId, 'start_leg_id': 1, 'end_leg_id': 1},
@@ -209,9 +203,6 @@ Map<String, dynamic> pageFixture({
         request ??
         {
           'id': 5,
-          'chosen_reward_eur_cents': 3000,
-          'boost_eur_cents': 500,
-          'total_offered_reward_eur_cents': 3500,
           'actual_weight_kg': 2.0,
           'chargeable_weight_kg': 2.0,
           'deadline_at': '2026-09-25T18:00:00Z',
@@ -274,11 +265,12 @@ void main() {
     expect(find.text('Why this trip fits'), findsOneWidget);
     await tester.tap(find.text('Request to carry'));
     await tester.pumpAndSettle();
-    // One confirmation, at the fixed amounts the server sent: base reward,
-    // Boost and the total the traveler receives. No amount to type.
-    expect(find.text('They receive €35'), findsWidgets);
-    expect(find.text('Base delivery reward'), findsOneWidget);
-    expect(find.text('Boost bonus'), findsOneWidget);
+    // One confirmation, with no traveler pay box and no amount to type.
+    expect(find.text('Ask Karim to carry it'), findsOneWidget);
+    expect(find.textContaining('They receive'), findsNothing);
+    expect(find.text('Base delivery reward'), findsNothing);
+    expect(find.text('Boost bonus'), findsNothing);
+    expect(find.textContaining('€35'), findsNothing);
     expect(find.byType(TextField), findsNothing);
     await tester.tap(find.text('Ask Karim to carry it'));
     await tester.pumpAndSettle();

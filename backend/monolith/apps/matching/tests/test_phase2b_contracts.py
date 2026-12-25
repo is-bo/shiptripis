@@ -581,7 +581,6 @@ class Phase2BTermsSnapshotTests(Phase2BContractTestCase):
 
         assert set(terms) == {
             "canonical_currency",
-            "commission_rate_bps",
             "pricing_version",
             "business_settings_version",
             "pricing",
@@ -592,7 +591,13 @@ class Phase2BTermsSnapshotTests(Phase2BContractTestCase):
         assert terms["policy"] == {"reservation": {"payment_grace_seconds": 3_600}}
         assert terms["reservation"] == {"payment_grace_seconds": 3_600}
         assert "ranking" not in terms
-        assert terms["pricing"]["minimum_reward_eur_cents"] > 0
+        assert "minimum_reward_eur_cents" not in terms["pricing"]
+        for_traveler = self.client_for(self.traveler).get(
+            reverse("matches-offers", args=[proposal.data["match"]])
+        )
+        assert (
+            for_traveler.data[0]["terms_snapshot"]["pricing"]["minimum_reward_eur_cents"] > 0
+        )
 
         stored = Offer.objects.get(pk=proposal.data["id"]).terms_snapshot
         assert stored["policy"]["ranking"]["weights"]["route_fit"] == 30
@@ -616,7 +621,7 @@ class Phase2BTermsSnapshotTests(Phase2BContractTestCase):
             "reservation": {"payment_grace_seconds": 3_600}
         }
         assert "ranking" not in policy_snapshot
-        assert detail.data["terms"]["traveler_reward_minor"] > 0
+        assert detail.data["terms"]["sender_total_minor"] > 0
 
         stored = Deal.objects.get(pk=accepted.data["id"]).terms.policy_snapshot
         assert stored["policy"]["ranking"]["boost_points_per_weight"] == 25
@@ -664,18 +669,20 @@ class Phase2BTermsSnapshotTests(Phase2BContractTestCase):
             status=Offer.Status.PENDING,
         )
 
-        data = OfferSerializer(legacy, context={"match": match}).data
+        def read_by(user):
+            return OfferSerializer(
+                legacy, context={"match": match, "request": _AuthedRequest(user)}
+            ).data
 
-        assert data["base_amount_dzd"] == 4_000
-        assert data["total_dzd"] == 5_000
+        for_traveler, for_sender = read_by(self.traveler), read_by(self.sender)
+        assert for_traveler["base_amount_dzd"] == 4_000
+        assert "total_dzd" not in for_traveler
+        assert for_sender["total_dzd"] == 5_000
+        assert "base_amount_dzd" not in for_sender
+        for data in (for_traveler, for_sender):
+            assert "commission_dzd" not in data
         # A legacy chain has no V1 counter/accept path, so only decline stands.
-        assert (
-            OfferSerializer(
-                legacy,
-                context={"match": match, "request": _AuthedRequest(self.sender)},
-            ).data["allowed_actions"]
-            == ["decline"]
-        )
+        assert for_sender["allowed_actions"] == ["decline"]
 
     def test_match_publishes_a_distance_band_not_the_exact_carried_distance(self):
         proposal = self.propose()
@@ -707,7 +714,7 @@ class Phase2BPublicContractUnitTests(TestCase):
 
         assert public_compatibility_payload(None) is None
         assert public_compatibility_payload("nope") is None
-        assert public_pricing_payload(None, include_recommendation=True) is None
+        assert public_pricing_payload(None) is None
         assert public_terms_snapshot([]) is None
 
     def test_a_legacy_snapshot_without_leg_summaries_still_projects(self):

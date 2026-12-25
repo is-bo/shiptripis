@@ -12,6 +12,7 @@ from django.utils import timezone
 from apps.accounts.models import User
 from apps.core import channels, redis_bus
 from apps.core.event_resources import deal_resources, match_resources
+from apps.core.party_money import SENDER, TRAVELER
 from apps.deals.models import Deal, DealEvent, DealLegAllocation, DealTermsSnapshot
 from apps.kyc.models import KycSubmission
 from apps.parcels.models import DeliveryRequest, ParcelRequest
@@ -471,29 +472,33 @@ class OfferEconomicsConfirmation:
 
 
 def _confirm_committed_economics(
-    terms: DealTermsSnapshot, confirmation: OfferEconomicsConfirmation | None
+    terms: DealTermsSnapshot,
+    confirmation: OfferEconomicsConfirmation | None,
+    *,
+    side: str,
 ) -> None:
+    """Compare the acceptor's own total, the only one they are ever shown.
+
+    The other side's is ignored, never checked: a refusal that depended on it
+    would let anyone find it by guessing.
+    """
+
     if confirmation is None:
         return
-    current = {
-        "boost_amount_minor": int(terms.boost_amount_minor),
-        "traveler_total_minor": terms.traveler_total_minor,
-        "sender_total_with_boost_minor": terms.sender_total_with_boost_minor,
-    }
-    shown = (
-        ("traveler_total_minor", confirmation.traveler_total_minor),
-        ("sender_total_with_boost_minor", confirmation.sender_total_with_boost_minor),
+    field = (
+        "traveler_total_minor" if side == TRAVELER else "sender_total_with_boost_minor"
     )
-    for field, value in shown:
-        if value is not None and int(value) != current[field]:
-            raise OfferEconomicsChanged(
-                "This offer's amounts changed. Review them before accepting.",
-                current=current,
-            )
+    current = {field: getattr(terms, field)}
+    shown = getattr(confirmation, field)
+    if shown is not None and int(shown) != current[field]:
+        raise OfferEconomicsChanged(
+            "This offer's amounts changed. Review them before accepting.",
+            current=current,
+        )
     has_boost = (
         int(terms.boost_amount_minor) > 0 or int(terms.boost_traveler_bonus_minor) > 0
     )
-    if has_boost and confirmation.traveler_total_minor is None:
+    if has_boost and shown is None:
         raise OfferEconomicsConfirmationRequired(
             "This offer includes a Boost. Confirm the total before accepting.",
             current=current,
@@ -985,7 +990,9 @@ def confirm_traveler_total(*, pending_offer_id: int, actor: User, traveler_total
 
     terms = _current_terms(offer, request_row)
     _confirm_committed_economics(
-        terms, OfferEconomicsConfirmation(traveler_total_minor=traveler_total_minor)
+        terms,
+        OfferEconomicsConfirmation(traveler_total_minor=traveler_total_minor),
+        side=TRAVELER,
     )
     if offer.traveler_seen_total_minor != terms.traveler_total_minor:
         offer.traveler_seen_total_minor = terms.traveler_total_minor
@@ -1202,7 +1209,11 @@ def _accept_offer_locked(
 
     boost = resolve_committed_boost(request_row)
     terms = commitment_terms(current, boost)
-    _confirm_committed_economics(terms, confirmation)
+    _confirm_committed_economics(
+        terms,
+        confirmation,
+        side=TRAVELER if actor.pk == match.traveler_id else SENDER,
+    )
     if needs_traveler_confirmation(current, terms.traveler_total_minor):
         redis_bus.publish_after_commit(
             channels.OFFER_UPDATED,

@@ -20,7 +20,6 @@
 ///   somebody who has never carried anything is a lie the UI must not tell.
 library;
 
-import '../core/money/money.dart';
 import 'canonical_place.dart';
 import 'delivery_request.dart' show ItemCategory;
 import 'json.dart';
@@ -189,11 +188,7 @@ enum NegotiationState {
 /// decline that closed it. A different parcel or trip is a fresh start, which
 /// is why this is read per row and nothing is remembered here.
 class CandidateNegotiation {
-  const CandidateNegotiation({
-    required this.matchId,
-    required this.state,
-    this.amount,
-  });
+  const CandidateNegotiation({required this.matchId, required this.state});
 
   /// Reads the row's `negotiation` block, or null when it is absent or
   /// unusable: a state the client cannot name is not one it may act on.
@@ -205,16 +200,12 @@ class CandidateNegotiation {
     return CandidateNegotiation(
       matchId: readInt(json['match_id']),
       state: state,
-      amount: Money.eurCentsOrNull(json['amount_eur_cents']),
     );
   }
 
   /// The request to open. Null on a [declined] row.
   final int? matchId;
   final NegotiationState state;
-
-  /// The waiting request's reward. Never the trip's own price.
-  final Money? amount;
 
   /// A request waits; the sender may view it, not propose again.
   bool get isOpen => state == NegotiationState.offerSent;
@@ -588,11 +579,8 @@ class TravelerCandidate {
 class DiscoveryRequestSummary {
   const DiscoveryRequestSummary({
     required this.id,
-    required this.fixedRewardEurCents,
     this.title = '',
     this.category = ItemCategory.unknown,
-    required this.boostEurCents,
-    required this.totalOfferedRewardEurCents,
     this.pickupPlace,
     this.deliveryPlace,
     this.actualWeightKg,
@@ -626,10 +614,6 @@ class DiscoveryRequestSummary {
       travelerAlerts: json['traveler_alerts'] is bool
           ? json['traveler_alerts'] as bool
           : null,
-      fixedRewardEurCents: readInt(json['chosen_reward_eur_cents']) ?? 0,
-      boostEurCents: readInt(json['boost_eur_cents']) ?? 0,
-      totalOfferedRewardEurCents:
-          readInt(json['total_offered_reward_eur_cents']) ?? 0,
     );
   }
 
@@ -652,13 +636,6 @@ class DiscoveryRequestSummary {
 
   /// Whether alerts for matching travelers are on; null hides the switch.
   final bool? travelerAlerts;
-
-  /// The sender's own posted economics. Belongs in the propose sheet, not on a
-  /// browse row: a sender already knows what they paid. The base reward is
-  /// null when the payload carries none; the total is always what is shown.
-  final int? fixedRewardEurCents;
-  final int boostEurCents;
-  final int totalOfferedRewardEurCents;
 }
 
 /// Real pagination: the server bounds the page and says whether there is more.

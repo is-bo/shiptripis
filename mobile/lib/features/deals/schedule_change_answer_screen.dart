@@ -525,18 +525,15 @@ class _DeclinedConsequence extends ConsumerWidget {
                   MoneyBreakdown(
                     lines: [
                       if (data.collected != null)
-                        MoneyLine(label: l.moneyTotal, amount: data.collected!),
-                      if (data.travelerCompensation != null &&
-                          data.travelerCompensation!.isPositive)
                         MoneyLine(
-                          label: l.moneyTravelerCompensation,
-                          amount: data.travelerCompensation!,
+                          label: l.moneyTotalPaid,
+                          amount: data.collected!,
                         ),
-                      if (data.platformFee != null &&
-                          data.platformFee!.isPositive)
+                      if (data.notRefunded != null &&
+                          data.notRefunded!.isPositive)
                         MoneyLine(
-                          label: l.moneyPlatformFee,
-                          amount: data.platformFee!,
+                          label: l.moneyNotRefunded,
+                          amount: data.notRefunded!,
                         ),
                       if (data.senderRefund != null)
                         MoneyLine.total(

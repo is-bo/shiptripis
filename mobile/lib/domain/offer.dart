@@ -7,10 +7,11 @@
 /// or after a race has already closed it. [Offer.allowedActions] is the only
 /// thing a screen may gate a button on.
 ///
-/// **An offer's reward is its base reward.** A sender's Boost is added on top,
-/// and the server publishes the totals that include it (J6.1) -- the same
-/// names a Deal's frozen terms use. The client reads those totals; it never
-/// adds a Boost to a reward itself.
+/// **Each side reads only its own figures.** The sender sees only what they
+/// pay (`senderTotal`, `senderTotalWithBoost`); the traveler sees only what
+/// they are paid (`travelerReward`, `boostAmount`, `boostTravelerBonus`,
+/// `travelerTotal`). Neither sees Wassla's fee or the other side's amount.
+/// The client reads those server totals and never adds a Boost itself.
 library;
 
 import '../core/money/money.dart';
@@ -73,13 +74,10 @@ class Offer {
     required this.awaitingParty,
     this.trackingNumber,
     this.travelerReward,
-    this.commissionRateBps,
-    this.platformFee,
     this.senderTotal,
     this.boostTermsStatus = BoostTermsStatus.unknown,
     this.boostAmount,
     this.boostTravelerBonus,
-    this.boostPlatformFee,
     this.travelerTotal,
     this.travelerSeenTotal,
     this.senderTotalWithBoost,
@@ -109,15 +107,12 @@ class Offer {
           ? 'EUR'
           : readText(json['currency']),
       travelerReward: Money.eurCentsOrNull(json['traveler_reward_minor']),
-      commissionRateBps: readInt(json['commission_rate_bps']),
-      platformFee: Money.eurCentsOrNull(json['platform_fee_minor']),
       senderTotal: Money.eurCentsOrNull(json['sender_total_minor']),
       boostTermsStatus: BoostTermsStatus.parse(json['boost_terms_status']),
       boostAmount: Money.eurCentsOrNull(json['boost_amount_minor']),
       boostTravelerBonus: Money.eurCentsOrNull(
         json['boost_traveler_bonus_minor'],
       ),
-      boostPlatformFee: Money.eurCentsOrNull(json['boost_platform_fee_minor']),
       travelerTotal: Money.eurCentsOrNull(json['traveler_total_minor']),
       travelerSeenTotal: Money.eurCentsOrNull(
         json['traveler_seen_total_minor'],
@@ -166,36 +161,26 @@ class Offer {
   final String? trackingNumber;
   final String currency;
 
-  /// The **base** reward fixed by the server, before any Boost. Absent on a
-  /// legacy DZD offer, whose money fields the server does not serialise into
-  /// the V1 shape.
+  /// The **base** reward fixed by the server, before any Boost. Traveler-only.
   final Money? travelerReward;
 
-  final int? commissionRateBps;
-
-  /// Added on top of the base reward. Never a deduction from it.
-  final Money? platformFee;
-
-  /// Base reward plus base fee, before any Boost. Server-computed.
+  /// What the sender pays before any Boost. Sender-only.
   final Money? senderTotal;
 
   final BoostTermsStatus boostTermsStatus;
 
-  /// The sender's Boost, and the part of it the Traveler receives. Null when
-  /// [boostTermsStatus] is not provisional or frozen.
+  /// The traveler's Boost bonus. Traveler-only; null when [boostTermsStatus]
+  /// is not provisional or frozen.
   final Money? boostAmount;
   final Money? boostTravelerBonus;
 
-  /// ShipTrip's commission on the Boost, charged to the sender.
-  final Money? boostPlatformFee;
-
-  /// What the Traveler is paid, Boost included. Server-computed.
+  /// What the Traveler is paid, Boost included. Traveler-only.
   final Money? travelerTotal;
 
-  /// What the traveler last agreed to for their projected payout.
+  /// What the traveler last agreed to for their projected payout. Traveler-only.
   final Money? travelerSeenTotal;
 
-  /// What the sender owes, Boost and its commission included. Server-computed.
+  /// What the sender pays in all, Boost included. Sender-only.
   final Money? senderTotalWithBoost;
 
   final String? pricingVersion;
@@ -226,11 +211,16 @@ class Offer {
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
-  /// True when this offer's totals include a Boost the Traveler receives.
-  bool get hasBoost => boostTravelerBonus?.isPositive ?? false;
+  /// True when this offer's totals include a Boost (traveler bonus or sender
+  /// total above the base total).
+  bool get hasBoost =>
+      (boostTravelerBonus?.isPositive ?? false) ||
+      (senderTotalWithBoost != null &&
+          senderTotal != null &&
+          senderTotalWithBoost!.minorUnits > senderTotal!.minorUnits);
 
-  /// True when the server published Boost-inclusive totals for this offer.
-  bool get hasTotals => travelerTotal != null && senderTotalWithBoost != null;
+  /// True when the server published a Boost-inclusive total for this viewer.
+  bool get hasTotals => travelerTotal != null || senderTotalWithBoost != null;
 
   bool get canAccept => allowedActions.contains(OfferAction.accept);
   bool get canConfirmTotal => allowedActions.contains(OfferAction.confirmTotal);

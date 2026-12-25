@@ -24,9 +24,9 @@ Map<String, dynamic> _offer({
   required int id,
   required String proposedBy,
   required int proposerId,
-  required int reward,
-  required int fee,
-  required int senderTotal,
+  required bool viewerIsSender,
+  int reward = 3000,
+  int senderTotal = 3500,
   required String awaitingParty,
   required int awaitingUserId,
   required List<String> allowedActions,
@@ -40,18 +40,16 @@ Map<String, dynamic> _offer({
   'proposer_id': proposerId,
   'economics_version': 'v1_eur',
   'currency': 'EUR',
-  'traveler_reward_minor': reward,
-  'commission_rate_bps': 1000,
-  'platform_fee_minor': fee,
-  'sender_total_minor': senderTotal,
-  // J6.1: a pending offer with no Boost, as the server now publishes it.
   'boost_terms_status': 'provisional',
-  'boost_economics_version': 'additive_commission_v2',
-  'boost_amount_minor': 0,
-  'boost_traveler_bonus_minor': 0,
-  'boost_platform_fee_minor': 0,
-  'traveler_total_minor': reward,
-  'sender_total_with_boost_minor': senderTotal,
+  if (viewerIsSender) ...{
+    'sender_total_minor': senderTotal,
+    'sender_total_with_boost_minor': senderTotal,
+  } else ...{
+    'traveler_reward_minor': reward,
+    'boost_amount_minor': 0,
+    'boost_traveler_bonus_minor': 0,
+    'traveler_total_minor': reward,
+  },
   'status': status,
   'note': '',
   'awaiting_party': awaitingParty,
@@ -83,18 +81,17 @@ Map<String, dynamic> _match({
   },
 };
 
-Map<String, dynamic> _terms() => {
+Map<String, dynamic> _terms({required bool viewerIsSender}) => {
   'currency': 'EUR',
-  'traveler_reward_minor': 3000,
-  'commission_rate_bps': 1667,
-  'platform_fee_minor': 500,
-  'sender_total_minor': 3500,
-  'boost_amount_minor': 1000,
-  'boost_traveler_bonus_minor': 750,
-  'boost_platform_fee_minor': 250,
-  'traveler_total_minor': 3750,
-  'platform_total_minor': 750,
-  'sender_total_with_boost_minor': 4500,
+  if (viewerIsSender) ...{
+    'sender_total_minor': 3500,
+    'sender_total_with_boost_minor': 4500,
+  } else ...{
+    'traveler_reward_minor': 3000,
+    'boost_amount_minor': 1000,
+    'boost_traveler_bonus_minor': 750,
+    'traveler_total_minor': 3750,
+  },
   'is_legacy': false,
 };
 
@@ -110,7 +107,7 @@ Map<String, dynamic> _deal({
   'traveler_id': viewerIsSender ? _otherPartyId : _viewerId,
   'status': status,
   'is_legacy': false,
-  'terms': _terms(),
+  'terms': _terms(viewerIsSender: viewerIsSender),
   'leg_allocations': <Object>[],
   'cancellation': {
     'allowed': false,
@@ -152,17 +149,28 @@ Future<L> _pumpNegotiation(
 
 void main() {
   test('party ids resolve perspective and select only server amounts', () {
-    final offer = Offer.fromJson(
+    final senderOffer = Offer.fromJson(
       _offer(
         id: 1,
         proposedBy: 'sender',
         proposerId: _viewerId,
-        reward: 3000,
-        fee: 500,
+        viewerIsSender: true,
         senderTotal: 3500,
         awaitingParty: 'traveler',
         awaitingUserId: _otherPartyId,
         allowedActions: const ['withdraw'],
+      ),
+    );
+    final travelerOffer = Offer.fromJson(
+      _offer(
+        id: 1,
+        proposedBy: 'sender',
+        proposerId: _otherPartyId,
+        viewerIsSender: false,
+        reward: 3000,
+        awaitingParty: 'traveler',
+        awaitingUserId: _viewerId,
+        allowedActions: const ['accept'],
       ),
     );
     final match = Match.fromJson(
@@ -172,8 +180,7 @@ void main() {
           id: 1,
           proposedBy: 'sender',
           proposerId: _viewerId,
-          reward: 3000,
-          fee: 500,
+          viewerIsSender: true,
           senderTotal: 3500,
           awaitingParty: 'traveler',
           awaitingUserId: _otherPartyId,
@@ -181,15 +188,29 @@ void main() {
         ),
       ),
     );
-    final terms = DealTerms.maybe(_terms())!;
+    final senderTerms = DealTerms.maybe(_terms(viewerIsSender: true))!;
+    final travelerTerms = DealTerms.maybe(_terms(viewerIsSender: false))!;
 
     expect(match.moneyPerspectiveFor(_viewerId), MoneyPerspective.sender);
     expect(match.moneyPerspectiveFor(_otherPartyId), MoneyPerspective.traveler);
     expect(match.moneyPerspectiveFor(777), isNull);
-    expect(offer.amountFor(MoneyPerspective.sender), Money.eurCents(3500));
-    expect(offer.amountFor(MoneyPerspective.traveler), Money.eurCents(3000));
-    expect(terms.totalFor(MoneyPerspective.sender), Money.eurCents(4500));
-    expect(terms.totalFor(MoneyPerspective.traveler), Money.eurCents(3750));
+    expect(
+      senderOffer.amountFor(MoneyPerspective.sender),
+      Money.eurCents(3500),
+    );
+    expect(senderOffer.amountFor(MoneyPerspective.traveler), isNull);
+    expect(
+      travelerOffer.amountFor(MoneyPerspective.traveler),
+      Money.eurCents(3000),
+    );
+    expect(travelerOffer.amountFor(MoneyPerspective.sender), isNull);
+    expect(senderTerms.totalFor(MoneyPerspective.sender), Money.eurCents(4500));
+    expect(senderTerms.totalFor(MoneyPerspective.traveler), isNull);
+    expect(
+      travelerTerms.totalFor(MoneyPerspective.traveler),
+      Money.eurCents(3750),
+    );
+    expect(travelerTerms.totalFor(MoneyPerspective.sender), isNull);
   });
 
   testWidgets('traveler request stays earnings-oriented', (tester) async {
@@ -197,9 +218,8 @@ void main() {
       id: 1,
       proposedBy: 'sender',
       proposerId: _otherPartyId,
+      viewerIsSender: false,
       reward: 2800,
-      fee: 280,
-      senderTotal: 3080,
       awaitingParty: 'traveler',
       awaitingUserId: _viewerId,
       allowedActions: const ['accept', 'decline'],
@@ -211,8 +231,10 @@ void main() {
 
     expect(find.text(l.offerTravelerHeading('Karim')), findsOneWidget);
     expect(find.text(l.offerYouEarn), findsOneWidget);
+    expect(find.text('€28'), findsOneWidget);
     expect(find.text(l.moneyYouPay), findsNothing);
-    expect(find.text(l.moneyPlatformFee), findsNothing);
+    expect(find.textContaining('Wassla fee'), findsNothing);
+    expect(find.textContaining('€30.80'), findsNothing);
     final accept = l.offerYes;
     expect(find.widgetWithText(AppButton, accept), findsOneWidget);
     expect(find.widgetWithText(AppButton, l.offerNo), findsOneWidget);
@@ -226,9 +248,8 @@ void main() {
       id: 1,
       proposedBy: 'sender',
       proposerId: _otherPartyId,
+      viewerIsSender: false,
       reward: 2800,
-      fee: 280,
-      senderTotal: 3080,
       awaitingParty: 'traveler',
       awaitingUserId: _viewerId,
       allowedActions: const ['accept'],
@@ -254,13 +275,14 @@ void main() {
     );
   });
 
-  testWidgets('sender request uses the server sender total', (tester) async {
+  testWidgets('sender request uses the server sender total only', (
+    tester,
+  ) async {
     final initial = _offer(
       id: 4,
       proposedBy: 'sender',
       proposerId: _viewerId,
-      reward: 3000,
-      fee: 300,
+      viewerIsSender: true,
       senderTotal: 3300,
       awaitingParty: 'traveler',
       awaitingUserId: _otherPartyId,
@@ -275,15 +297,17 @@ void main() {
     expect(find.text(l.offerWaitingForAnswer('Karim')), findsOneWidget);
     await tester.tap(find.text(l.requestDetails));
     await tester.pumpAndSettle();
-    final total = tester
+    final lines = tester
         .widget<MoneyBreakdown>(find.byType(MoneyBreakdown))
-        .lines
-        .last;
-    expect(total.amount, Money.eurCents(3300));
-    expect(total.label, l.offerYouPaid);
-    expect(find.text(l.moneyTravelerReceives), findsOneWidget);
-    expect(find.text(l.moneyPlatformFee), findsOneWidget);
+        .lines;
+    expect(lines, hasLength(1));
+    expect(lines.single.amount, Money.eurCents(3300));
+    expect(lines.single.label, l.offerYouPaid);
     expect(find.textContaining(amount), findsWidgets);
+    // No fee and no traveler reward shown to the sender.
+    expect(find.textContaining('Wassla fee'), findsNothing);
+    expect(find.textContaining('Traveler receives'), findsNothing);
+    expect(find.textContaining('€30'), findsNothing);
     expect(find.text(l.offerYouEarn), findsNothing);
     expect(find.widgetWithText(AppButton, l.offerWithdraw), findsOneWidget);
     expect(find.widgetWithText(AppButton, l.offerYes), findsNothing);
@@ -297,9 +321,8 @@ void main() {
           id: 1,
           proposedBy: 'sender',
           proposerId: _otherPartyId,
+          viewerIsSender: false,
           reward: 2800,
-          fee: 280,
-          senderTotal: 3080,
           awaitingParty: 'traveler',
           awaitingUserId: _viewerId,
           allowedActions: const ['accept', 'decline'],
@@ -375,8 +398,9 @@ void main() {
     expect(find.text(l.moneyBoostBonus), findsOneWidget);
     expect(find.text(l.moneyTotalYouReceive), findsOneWidget);
     expect(find.text(l.moneyYouPay), findsNothing);
-    expect(find.text(l.moneyPlatformFee), findsNothing);
-    expect(find.text(l.moneyBoostFee), findsNothing);
+    expect(find.textContaining('Wassla fee'), findsNothing);
+    expect(find.textContaining('Boost fee'), findsNothing);
+    expect(find.textContaining('€45'), findsNothing);
     expect(find.textContaining('€37.50'), findsWidgets);
   });
 
@@ -397,10 +421,8 @@ void main() {
           'deal_id': 7,
           'deal_status': 'payment_required',
           'currency': 'EUR',
-          'traveler_reward_eur_cents': 3000,
-          'traveler_boost_bonus_eur_cents': 750,
           'traveler_total_eur_cents': 3750,
-          'order': {'status': 'required', 'outstanding_eur_cents': 4500},
+          'order': {'status': 'required'},
         }),
       );
     await pumpApp(
@@ -415,6 +437,8 @@ void main() {
     expect(find.text(l.moneyTotalYouReceive), findsOneWidget);
     expect(find.text(l.dealTravelerAwaitingPayment), findsOneWidget);
     expect(find.text(l.moneyYouPay), findsNothing);
+    expect(find.textContaining('€45'), findsNothing);
+    expect(find.textContaining('Wassla fee'), findsNothing);
     expect(find.bySemanticsLabel(l.paymentChooseProvider), findsNothing);
     expect(find.textContaining('€37.50'), findsOneWidget);
   });

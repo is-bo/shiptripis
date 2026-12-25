@@ -118,7 +118,7 @@ Map<String, dynamic> _partial({
   'primary_mode': 'FLIGHT',
   'match_reasons': <Map<String, dynamic>>[],
   'caveats': <String>[],
-  'economics': {'currency': 'EUR', 'minimum_reward_eur_cents': 2000},
+  'economics': {'currency': 'EUR'},
   'proposal': null,
   'actions': [
     {'code': 'view_journey', 'available': true},
@@ -129,9 +129,6 @@ Map<String, dynamic> _partial({
 
 Map<String, dynamic> _summary() => {
   'id': _requestId,
-  'chosen_reward_eur_cents': 3000,
-  'boost_eur_cents': 0,
-  'total_offered_reward_eur_cents': 3000,
   'pickup_place': _place(11, 'Jijel'),
   'delivery_place': _place(11, 'Jijel'),
   'ready_window_start': '2026-12-02T08:00:00Z',
@@ -574,9 +571,10 @@ void main() {
       expect(backend.to('GET', '/api/matches/find-travelers').length, 2);
       expect(find.text('Parcel updated.'), findsOneWidget);
       // The re-read row can propose, so the sender lands on the confirmation,
-      // which names the traveler and the fixed €30 they receive.
+      // naming the traveler with no traveler pay box.
       expect(find.text('Ask Karim to carry it'), findsOneWidget);
-      expect(find.text('They receive €30'), findsWidgets);
+      expect(find.textContaining('They receive'), findsNothing);
+      expect(find.textContaining('€30'), findsNothing);
     },
   );
 

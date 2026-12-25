@@ -226,10 +226,15 @@ def refund_posting_share(request, shortfall=625):
 
 
 def boost_order(delivery_request_id, actor_id, amount_eur_cents):
-    from apps.boosts.services import set_boost_intent
+    """An order for a Boost paying the traveler `amount_eur_cents` more."""
+    from apps.boosts.services import _request_policy, calculate_boost_reward, set_boost_intent
 
+    policy = _request_policy(DeliveryRequest.objects.get(pk=delivery_request_id))
     pending = set_boost_intent(
-        delivery_request_id=delivery_request_id, actor_id=actor_id, amount_eur_cents=amount_eur_cents,
+        delivery_request_id=delivery_request_id, actor_id=actor_id,
+        sender_cost_eur_cents=calculate_boost_reward(
+            amount_eur_cents=amount_eur_cents, policy=policy
+        ).sender_cost_eur_cents,
     )["pending_payment"]
     return PaymentOrder.objects.get(public_reference=pending["public_reference"])
 

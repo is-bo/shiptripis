@@ -309,7 +309,6 @@ class _PostingPaymentScreenState extends ConsumerState<PostingPaymentScreen> {
     PostingPrice? price,
     DeliveryRequest? request,
   ) {
-    final locale = Localizations.localeOf(context);
     final due = order.outstanding ?? price?.senderTotal ?? order.amount;
     final partly = order.paid?.isPositive ?? false;
     final needsApproval =
@@ -332,30 +331,16 @@ class _PostingPaymentScreenState extends ConsumerState<PostingPaymentScreen> {
             MoneyHero(
               amount: due,
               label: partly ? l.moneyRemainingToPay : l.moneyYouPay,
-              caption: price == null || partly
-                  ? null
-                  : l.moneySplit(
-                      price.travelerReward.format(locale),
-                      price.platformFee.format(locale),
-                    ),
             ),
             const SizedBox(height: AppSpace.md),
           ],
           _header(context, l, request),
-          // Only an order that already took money has a sum to follow.
-          if (partly && price != null) ...[
+          // Only an order that already took money has paid vs remaining to show.
+          if (partly) ...[
             MoneyBreakdown(
-              title: l.moneyBreakdownTitle,
               lines: [
-                MoneyLine(
-                  label: l.moneyTravelerReceives,
-                  amount: price.travelerReward,
-                ),
-                MoneyLine(label: l.moneyPlatformFee, amount: price.platformFee),
-                MoneyLine.total(
-                  label: l.moneyYouPay,
-                  amount: price.senderTotal,
-                ),
+                if (price?.senderTotal ?? order.amount case final total?)
+                  MoneyLine(label: l.moneyYouPay, amount: total),
                 MoneyLine(
                   label: l.paymentSummaryAlreadyPaid,
                   amount: order.paid!,

@@ -1,9 +1,9 @@
 /// Authoritative posting pricing and request pricing domain models.
 ///
-/// Every monetary calculation (the fixed reward, Wassla's fee, the sender's
-/// total, boosts and balances) is calculated by the backend. This file defines
-/// the read contracts returned by `POST /api/parcels/pricing-quote` and
-/// `GET /api/parcels/<id>/pricing`.
+/// The sender sees only what they pay (the fixed price and any Boost) and what
+/// comes back to them. Neither Wassla's fee nor the traveler's pay is sent on
+/// these endpoints. This file defines the read contracts returned by
+/// `POST /api/parcels/pricing-quote` and `GET /api/parcels/<id>/pricing`.
 library;
 
 import '../core/money/money.dart';
@@ -26,22 +26,14 @@ bool pricedBySize({
     volumetricKg > actualKg &&
     chargeableKg >= volumetricKg;
 
-/// One economics breakdown block: traveler payout, platform fee, sender total.
+/// The sender's price total, computed server-side.
 class EconomicsBlock {
-  const EconomicsBlock({
-    required this.travelerReward,
-    required this.platformFee,
-    required this.senderTotal,
-  });
+  const EconomicsBlock({required this.senderTotal});
 
   factory EconomicsBlock.fromJson(Map<String, dynamic> json) => EconomicsBlock(
-    travelerReward: Money.eurCents(readInt(json['traveler_reward_minor']) ?? 0),
-    platformFee: Money.eurCents(readInt(json['platform_fee_minor']) ?? 0),
     senderTotal: Money.eurCents(readInt(json['sender_total_minor']) ?? 0),
   );
 
-  final Money travelerReward;
-  final Money platformFee;
   final Money senderTotal;
 }
 
@@ -50,9 +42,7 @@ class EconomicsBlock {
 class PostingPrice {
   const PostingPrice({
     required this.currency,
-    required this.travelerReward,
     required this.economics,
-    required this.commissionRateBps,
     required this.pricingVersion,
     this.actualWeightKg,
     this.volumetricWeightKg,
@@ -64,16 +54,11 @@ class PostingPrice {
     final economics = EconomicsBlock.fromJson(
       readObject(json['economics']) ?? const {},
     );
-    final rewardCents = readInt(json['traveler_reward_eur_cents']);
     return PostingPrice(
       currency: readText(json['currency']).isEmpty
           ? 'EUR'
           : readText(json['currency']),
-      travelerReward: rewardCents != null
-          ? Money.eurCents(rewardCents)
-          : economics.travelerReward,
       economics: economics,
-      commissionRateBps: readInt(json['commission_rate_bps']) ?? 0,
       pricingVersion: readText(json['pricing_version']),
       actualWeightKg: readDouble(json['actual_weight_kg']),
       volumetricWeightKg: readDouble(json['volumetric_weight_kg']),
@@ -83,9 +68,7 @@ class PostingPrice {
   }
 
   final String currency;
-  final Money travelerReward;
   final EconomicsBlock economics;
-  final int commissionRateBps;
   final String pricingVersion;
 
   /// The three weights the server priced with. All null when the server sent
@@ -98,7 +81,6 @@ class PostingPrice {
   /// posted.
   final bool requiresApproval;
 
-  Money get platformFee => economics.platformFee;
   Money get senderTotal => economics.senderTotal;
 
   /// True when the server priced this parcel by its size, not its weight.
@@ -111,53 +93,37 @@ class PostingPrice {
 
 /// Boost pricing block from request pricing.
 ///
-/// Describes the Boost on its own. The sender's whole obligation, Boost
-/// included, is [ChosenTerms.senderTotalWithBoost] — never a sum of this block
-/// and the base economics.
+/// Describes what the sender has paid for the Boost and the limits for a new
+/// one. The sender's whole obligation, Boost included, is
+/// [ChosenTerms.senderTotalWithBoost] — never a sum of this block and the base
+/// price.
 class PricingBoostQuote {
   const PricingBoostQuote({
-    required this.amount,
-    required this.commissionFee,
+    this.currency = 'EUR',
     required this.senderCost,
-    required this.travelerBonus,
-    this.baseReward,
-    this.totalOfferedReward,
     this.policy,
   });
 
   factory PricingBoostQuote.fromJson(Map<String, dynamic> json) {
     final policyRaw = readObject(json['policy']);
-    final baseCents = readInt(json['base_reward_eur_cents']);
-    final totalCents = readInt(json['total_offered_reward_eur_cents']);
+    final currency = readText(json['currency']);
     return PricingBoostQuote(
-      amount: Money.eurCents(readInt(json['boost_eur_cents']) ?? 0),
-      commissionFee: Money.eurCents(
-        readInt(json['boost_platform_fee_eur_cents']) ?? 0,
-      ),
+      currency: currency.isEmpty ? 'EUR' : currency,
       senderCost: Money.eurCents(
         readInt(json['boost_sender_cost_eur_cents']) ?? 0,
       ),
-      travelerBonus: Money.eurCents(
-        readInt(json['boost_traveler_bonus_eur_cents']) ?? 0,
-      ),
-      baseReward: baseCents != null ? Money.eurCents(baseCents) : null,
-      totalOfferedReward: totalCents != null
-          ? Money.eurCents(totalCents)
-          : null,
       policy: policyRaw != null ? BoostPolicy.fromJson(policyRaw) : null,
     );
   }
 
-  final Money amount;
-  final Money commissionFee;
+  final String currency;
   final Money senderCost;
-  final Money travelerBonus;
-  final Money? baseReward;
-  final Money? totalOfferedReward;
   final BoostPolicy? policy;
+
+  bool get isBoosted => senderCost.isPositive;
 }
 
-/// What committing the request's terms with its Boost freezes, published by
+/// What the sender pays for this request with any Boost included, published by
 /// the server as `chosen_terms`.
 ///
 /// The same field names and meanings as an Offer and a Deal's terms, parsed
@@ -182,25 +148,12 @@ class ChosenTerms {
   final String status;
   final DealTerms? terms;
 
-  /// Base reward. Same meaning as `traveler_reward_minor` everywhere.
-  Money? get baseReward => terms?.travelerReward;
-  Money? get platformFee => terms?.platformFee;
-
-  /// Base reward + base fee. Not the whole obligation when a Boost is set.
+  /// Fixed price before any Boost.
   Money? get baseSenderTotal => terms?.senderTotal;
-  Money? get boostAmount => terms?.boostAmount;
-  Money? get boostFee => terms?.boostPlatformFee;
-  Money? get travelerTotal => terms?.travelerTotal;
   Money? get senderTotalWithBoost => terms?.senderTotalWithBoost;
 
-  /// True only when both totals are published. A screen that cannot show
-  /// both shows neither, rather than a base total posing as the whole.
-  bool get hasTotals =>
-      status != unavailable &&
-      travelerTotal != null &&
-      senderTotalWithBoost != null;
-
-  bool get hasBoost => boostAmount?.isPositive ?? false;
+  /// True only when the server published a Boost-inclusive total.
+  bool get hasTotals => status != unavailable && senderTotalWithBoost != null;
 }
 
 /// The posting payment summary in `GET /api/parcels/<id>/pricing`.
@@ -303,7 +256,7 @@ class RequestPricing {
   final PostingPrice price;
   final PricingBoostQuote boost;
 
-  /// Reward + fee + boost + boost fee.
+  /// What the sender pays, with any Boost included.
   final ChosenTerms chosenTerms;
   final RequestPayment? payment;
   final bool deadlinePassed;

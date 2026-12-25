@@ -256,20 +256,13 @@ Map<String, dynamic> _pricing({
   'currency': 'EUR',
   'price': {
     'currency': 'EUR',
-    'traveler_reward_eur_cents': 3000,
-    'economics': {
-      'traveler_reward_minor': 3000,
-      'commission_rate_bps': 2500,
-      'platform_fee_minor': 750,
-      'sender_total_minor': 3750,
-    },
-    'commission_rate_bps': 2500,
+    'economics': {'sender_total_minor': 3750},
     'pricing_version': 'v1',
     'actual_weight_kg': '2.50',
     'volumetric_weight_kg': '1.50',
     'chargeable_weight_kg': '2.5',
   },
-  'boost': {'currency': 'EUR', 'boost_eur_cents': 0},
+  'boost': {'currency': 'EUR', 'boost_sender_cost_eur_cents': 0},
   'chosen_terms': {'terms_status': 'unavailable', 'currency': 'EUR'},
   'payment': {
     'reference': 'pay-42',
@@ -305,14 +298,11 @@ Map<String, dynamic> _askMatch({int? dealId, String status = 'pending'}) => {
           'match': 701,
           'status': 'pending',
           'currency': 'EUR',
-          'traveler_reward_minor': 3000,
-          'traveler_total_minor': 3000,
           'sender_total_minor': 3500,
           'sender_total_with_boost_minor': 3500,
-          'platform_fee_minor': 500,
           'awaiting_party': 'traveler',
           'awaiting_user_id': 99,
-          'allowed_actions': const ['accept', 'decline'],
+          'allowed_actions': const ['withdraw'],
           'expires_at': _future(),
         },
 };
@@ -337,13 +327,7 @@ FakeBackend _requestBackend({
         'order': null,
         'price': {
           'currency': 'EUR',
-          'traveler_reward_eur_cents': 3000,
-          'economics': {
-            'traveler_reward_minor': 3000,
-            'commission_rate_bps': 2500,
-            'platform_fee_minor': 750,
-            'sender_total_minor': 3750,
-          },
+          'economics': {'sender_total_minor': 3750},
         },
       }),
     );

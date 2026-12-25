@@ -133,7 +133,7 @@ class DealDisputesView(APIView):
         disputes = visible_disputes_for(request.user.id).filter(deal_id=pk)
         return Response(
             DisputeSerializer(
-                disputes, many=True, context={"is_staff": False}
+                disputes, many=True, context={"viewer_id": request.user.id}
             ).data
         )
 
@@ -153,7 +153,7 @@ class DealDisputesView(APIView):
         return Response(
             DisputeSerializer(
                 visible_disputes_for(request.user.id).get(pk=dispute.pk),
-                context={"is_staff": False},
+                context={"viewer_id": request.user.id},
             ).data,
             status=http.HTTP_201_CREATED,
         )
@@ -170,7 +170,7 @@ class DisputeDetailView(APIView):
     def get(self, request: Request, pk: int) -> Response:
         dispute = get_object_or_404(visible_disputes_for(request.user.id), pk=pk)
         return Response(
-            DisputeSerializer(dispute, context={"is_staff": False}).data
+            DisputeSerializer(dispute, context={"viewer_id": request.user.id}).data
         )
 
 

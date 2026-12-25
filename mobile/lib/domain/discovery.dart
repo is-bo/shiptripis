@@ -4,12 +4,6 @@
 /// does not score, does not decide compatibility and does not price. It shows
 /// what came back and, when a candidate is refused, shows why using the
 /// machine `rejection_codes` — never a parsed English string.
-///
-/// One asymmetry the API enforces and this file records honestly:
-/// `recommendedReward` is present for a **sender** browsing travellers or
-/// quoting, and absent for a **traveller** browsing requests. That is an
-/// anti-harvest rule, not an oversight, so [PricingQuote.recommendedReward] is
-/// nullable and the traveller UI must not imply a recommendation exists.
 library;
 
 import '../core/money/money.dart';
@@ -19,40 +13,6 @@ import 'json.dart';
 import 'location.dart';
 import 'pricing.dart' show pricedBySize;
 import 'transport_mode.dart';
-
-/// The four numbers that describe one price, all server-computed.
-class Economics {
-  const Economics({
-    required this.travelerReward,
-    required this.commissionRateBps,
-    required this.platformFee,
-    required this.senderTotal,
-  });
-
-  static Economics? maybe(Object? raw) {
-    final json = readObject(raw);
-    if (json == null) return null;
-    return Economics(
-      travelerReward: Money.eurCentsOrNull(json['traveler_reward_minor']),
-      commissionRateBps: readInt(json['commission_rate_bps']),
-      platformFee: Money.eurCentsOrNull(json['platform_fee_minor']),
-      senderTotal: Money.eurCentsOrNull(json['sender_total_minor']),
-    );
-  }
-
-  /// What the traveller is paid.
-  final Money? travelerReward;
-
-  /// Commission in basis points. Displayed, never applied.
-  final int? commissionRateBps;
-
-  /// Added **on top of** the reward, never deducted from it.
-  final Money? platformFee;
-
-  /// Reward plus fee. Comes from the server as its own field; this class never
-  /// computes it.
-  final Money? senderTotal;
-}
 
 class TimeWindow {
   const TimeWindow({this.start, this.end});
@@ -194,11 +154,10 @@ class Compatibility {
   final List<String> limitations;
 }
 
-/// The server's price for one candidate.
+/// The server's price metadata for one candidate.
 class PricingQuote {
   const PricingQuote({
     required this.currency,
-    required this.commissionRateBps,
     required this.globalFloorApplied,
     required this.detourAdjustmentApplied,
     required this.urgencyAdjustmentApplied,
@@ -207,9 +166,6 @@ class PricingQuote {
     this.volumetricWeightKg,
     this.chargeableWeightKg,
     this.minimumReward,
-    this.minimumEconomics,
-    this.recommendedReward,
-    this.recommendedEconomics,
     this.pricingVersion,
     this.businessSettingsVersion,
   });
@@ -226,12 +182,6 @@ class PricingQuote {
       volumetricWeightKg: readDouble(json['volumetric_weight_kg']),
       chargeableWeightKg: readDouble(json['chargeable_weight_kg']),
       minimumReward: Money.eurCentsOrNull(json['minimum_reward_eur_cents']),
-      minimumEconomics: Economics.maybe(json['minimum_economics']),
-      recommendedReward: Money.eurCentsOrNull(
-        json['recommended_reward_eur_cents'],
-      ),
-      recommendedEconomics: Economics.maybe(json['recommended_economics']),
-      commissionRateBps: readInt(json['commission_rate_bps']),
       globalFloorApplied: readBool(json['global_floor_applied']),
       detourAdjustmentApplied: readBool(json['detour_adjustment_applied']),
       urgencyAdjustmentApplied: readBool(json['urgency_adjustment_applied']),
@@ -250,23 +200,14 @@ class PricingQuote {
   /// shows which one won, it does not compare them itself.
   final double? chargeableWeightKg;
 
-  /// The floor. An offer below this is refused server-side.
+  /// The traveler's own floor on trip requests; absent for senders.
   final Money? minimumReward;
-  final Economics? minimumEconomics;
 
-  /// Present for a sender browsing or quoting; **absent** for a traveller
-  /// browsing requests.
-  final Money? recommendedReward;
-  final Economics? recommendedEconomics;
-
-  final int? commissionRateBps;
   final bool globalFloorApplied;
   final bool detourAdjustmentApplied;
   final bool urgencyAdjustmentApplied;
   final String? pricingVersion;
   final int? businessSettingsVersion;
-
-  bool get hasRecommendation => recommendedReward != null;
 
   /// True when volumetric weight is what is being charged — the fact that
   /// makes a light, bulky parcel cost more than the scales suggest.

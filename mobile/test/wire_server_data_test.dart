@@ -172,8 +172,6 @@ Map<String, dynamic> _matchJson({
     'awaiting_user_id': 42,
     'traveler_reward_eur_cents': 2000,
     'traveler_total_eur_cents': 2000,
-    'sender_total_eur_cents': 2300,
-    'sender_total_with_boost_eur_cents': 2300,
     'expires_at': DateTime.utc(2026, 12, 23, 10).toIso8601String(),
     'allowed_actions': {
       'can_accept': true,

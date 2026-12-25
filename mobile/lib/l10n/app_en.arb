@@ -115,17 +115,13 @@
   "moneyYouReceive": "You receive",
   "moneyYourEarnings": "Your earnings",
   "moneyTotalYouReceive": "Total you receive",
-  "moneyTravelerReceives": "Traveler receives",
-  "moneyPlatformFee": "Wassla fee",
   "moneyMinimumReward": "Minimum reward",
   "moneyTotal": "Total",
   "moneyDepositPaid": "Payments already applied",
   "moneyRemainingToPay": "Remaining to pay",
   "moneyRefundToYou": "Refund to you",
-  "moneyTravelerCompensation": "Traveler compensation",
   "moneyBreakdownTitle": "How this adds up",
-  "moneyRewardNotReduced": "The traveler receives this full amount. The Wassla fee is added on top, not taken out of it.",
-  "moneyDepositNotExtra": "This is credited towards your final payment. It isn't an extra fee.",
+  "moneyDepositNotExtra": "This is credited towards your final payment. It isn't an extra charge.",
   "moneyAmountCharged": "You'll be charged",
   "moneyExchangeRate": "Rate: {rate}",
   "@moneyExchangeRate": {
@@ -733,14 +729,14 @@
   "disputeResolutionTitle": "Decision",
   "disputeResolutionRefunded": "Refund decided for the sender",
   "disputeResolutionTravelerPaid": "Payout decided for the traveler",
-  "disputeResolutionPartial": "Costs split between both sides",
+  "disputeResolutionPartial": "Shared between both sides",
   "disputeWindowClosedTitle": "The dispute window has closed",
   "disputeWindowClosedBody": "Disputes can be opened for 48 hours after delivery.",
   "cancelTitle": "Cancel this delivery",
   "cancelConfirmAction": "Cancel delivery",
   "cancelKeepAction": "Keep it",
   "cancelFullRefund": "You'll be refunded in full.",
-  "cancelWithCompensation": "Because it's close to pickup, the traveler is compensated for holding the space.",
+  "cancelWithCompensation": "Because it's close to pickup, part of your payment isn't refunded. It covers the traveler's time and Wassla's service.",
   "cancelNotAllowedTitle": "This can't be cancelled here",
   "cancelAfterPickupBody": "The parcel has already been picked up. If something's wrong, open a dispute instead.",
   "cancelOutcomeTitle": "What happens",
@@ -773,7 +769,7 @@
   "ratingWindowClosed": "The rating window has closed.",
   "ratingEmptyTitle": "No ratings yet",
   "ratingEmptyBody": "Ratings appear after a delivery is completed.",
-  "boostExplainer": "Travelers see your parcel first, and get the full bonus.",
+  "boostExplainer": "Travelers see your parcel first.",
   "chatTitle": "Messages",
   "chatEmptyTitle": "No conversations",
   "chatEmptyBody": "Chat opens once a delivery is paid for.",
@@ -1299,7 +1295,7 @@
   "requestFindTravelers": "Find travelers",
   "requestCancelAction": "Cancel this parcel",
   "requestCancelConfirmTitle": "Cancel this request?",
-  "requestCancelConfirmBody": "Travelers will stop seeing your parcel. You’ll get a full refund, including any paid Boost and all fees.",
+  "requestCancelConfirmBody": "Travelers will stop seeing your parcel. You’ll get a full refund, including any paid Boost.",
   "requestCancelled": "Request cancelled",
   "requestCancelNotCancellableBody": "A traveler is already matched with this request, so it can't be cancelled here.",
   "requestCancelViaDealBody": "This request has become a delivery. Cancel it from the delivery instead.",
@@ -1327,10 +1323,9 @@
       }
     }
   },
-  "boostCompatibilityNote": "Only travelers who can take your parcel see it. A bonus doesn’t change that.",
+  "boostCompatibilityNote": "Only travelers who can take your parcel see it. A Boost doesn’t change that.",
   "moneyBaseReward": "Base delivery reward",
   "moneyBoostBonus": "Boost bonus",
-  "moneyBoostFee": "Boost fee",
   "validationReadyWindowOrder": "The pickup window has to end after it starts",
   "validationWeightRange": "Enter a weight between {min} and {max} kg",
   "@validationWeightRange": {
@@ -1553,10 +1548,6 @@
   "disputeAmountsExplainer": "These amounts are Wassla's decision. Nothing here is worked out on your phone.",
   "@disputeAmountsExplainer": {
     "description": "Explainer under the settlement breakdown."
-  },
-  "disputeCollectedTotal": "Collected from the sender",
-  "@disputeCollectedTotal": {
-    "description": "Breakdown line for the total the sender originally paid."
   },
   "disputeResolutionNoteLabel": "Note from Wassla",
   "@disputeResolutionNoteLabel": {
@@ -1876,8 +1867,8 @@
   "boostPreset5": "€5",
   "boostPreset10": "€10",
   "boostPresetCustom": "Other",
-  "boostCustomAmountLabel": "Total bonus",
-  "boostCurrentActive": "Your bonus now: {amount}",
+  "boostCustomAmountLabel": "Total Boost",
+  "boostCurrentActive": "Your Boost now: {amount}",
   "@boostCurrentActive": {
     "placeholders": {
       "amount": {
@@ -1885,12 +1876,12 @@
       }
     }
   },
-  "boostAddAction": "Add a bonus",
+  "boostAddAction": "Add a Boost",
   "boostReview": "See the price",
-  "boostHigherRequired": "Enter a total higher than the bonus you paid.",
+  "boostHigherRequired": "Enter a total higher than the Boost you paid.",
   "boostAmountBelowMinimum": "Enter at least {amount}",
-  "boostChangeQuote": "Change the bonus",
-  "boostRefresh": "Check your bonus and payment again before continuing.",
+  "boostChangeQuote": "Change the Boost",
+  "boostRefresh": "Check your Boost and payment again before continuing.",
   "situationBalancePaymentNeeded": "Balance due",
   "@boostAmountBelowMinimum": {
     "placeholders": {
@@ -1899,8 +1890,8 @@
       }
     }
   },
-  "boostHistoryTitle": "Bonus details",
-  "boostNotEditable": "You can’t add or raise a bonus on this parcel right now.",
+  "boostHistoryTitle": "Boost details",
+  "boostNotEditable": "You can’t add or raise a Boost on this parcel right now.",
   "guestPaymentTitle": "Someone else pays",
   "guestCreateAction": "Create payment link",
   "guestShareLead": "Share this secure payment link with someone you trust. They can pay without a Wassla account.",
@@ -1974,7 +1965,7 @@
   "paymentStatusRefreshFailed": "We couldn’t refresh the payment status. You’re seeing the last confirmed status.",
   "guestPayPurposeDeposit": "Payment for a delivery request",
   "guestPayPurposeDelivery": "Payment for a delivery",
-  "guestPayPurposeBoost": "Extra reward for a delivery",
+  "guestPayPurposeBoost": "Boost for a delivery",
   "guestPayHandoff": "You’ll finish on our payment provider’s secure page. Wassla never sees your card details.",
   "paymentSuccessAmountPaid": "Amount paid",
   "paymentSuccessViewRequestAction": "View request",
@@ -1983,15 +1974,11 @@
   "@boostBreakdownTitle": {
     "description": "boostBreakdownTitle"
   },
-  "boostTravelerBonusLabel": "Traveler bonus",
-  "@boostTravelerBonusLabel": {
-    "description": "boostTravelerBonusLabel"
-  },
   "boostYourCostLabel": "Paid for the Boost",
   "@boostYourCostLabel": {
     "description": "boostYourCostLabel"
   },
-  "boostAddsOnTop": "You only pay for the increase and its fee. Extending your deadline keeps your paid Boost at no extra cost.",
+  "boostAddsOnTop": "You only pay for the increase. Extending your deadline keeps your paid Boost at no extra charge.",
   "@boostAddsOnTop": {
     "description": "boostAddsOnTop"
   },
@@ -2059,7 +2046,7 @@
   "@journeyPostNew": {
     "description": "journeyPostNew"
   },
-  "offerBoostIncludedTraveler": "Includes the sender's Boost of {amount}. The total is locked in when you accept.",
+  "offerBoostIncludedTraveler": "Includes a Boost bonus of {amount}. The total is locked in when you accept.",
   "@offerBoostIncludedTraveler": {
     "description": "offerBoostIncludedTraveler",
     "placeholders": {
@@ -2068,14 +2055,9 @@
       }
     }
   },
-  "offerBoostIncludedSender": "Includes your paid Boost of {amount}. Paying for an increase updates this request.",
+  "offerBoostIncludedSender": "Includes your paid Boost. Paying for an increase updates this request.",
   "@offerBoostIncludedSender": {
-    "description": "offerBoostIncludedSender",
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
+    "description": "Hint shown to the sender when an open offer includes their paid Boost."
   },
   "moneyTotalExcludingBoost": "Total before any Boost",
   "@moneyTotalExcludingBoost": {
@@ -2598,14 +2580,6 @@
   "dealHandoverTitle": "Where and when to meet",
   "dealHandoverPickup": "Pickup",
   "dealHandoverDropoff": "Drop-off",
-  "findTravelersOfferSent": "Offer sent · {amount}",
-  "@findTravelersOfferSent": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
   "trackingNumberLabel": "Tracking number",
   "trackingNumberCopy": "Copy tracking number",
   "trackingNumberCopied": "Tracking number copied",
@@ -3611,8 +3585,7 @@
     }
   },
   "postingPaymentPayActionGeneric": "Pay to post",
-  "requestTravelerReward": "Traveler's reward",
-  "requestFixedPriceCaption": "This is the fixed price you paid when you posted. Your traveler receives it in full.",
+  "requestFixedPriceCaption": "This is the fixed price you paid when you posted.",
   "requestDeadlinePassedTitle": "No one took it in time",
   "requestDeadlineAutoRefund": "If you do nothing, we refund you on {date}.",
   "@requestDeadlineAutoRefund": {
@@ -3625,7 +3598,7 @@
   "requestExtendDeadlineAction": "Keep looking",
   "requestFullRefundAction": "Get a full refund",
   "requestRefundConfirmTitle": "Get a full refund?",
-  "requestRefundConfirmBody": "You’ll get {amount} back, including any paid Boost and all fees. Card refunds are automatic. Wassla handles dinar refunds.",
+  "requestRefundConfirmBody": "You’ll get {amount} back, including any paid Boost. Card refunds are automatic. Wassla handles dinar refunds.",
   "@requestRefundConfirmBody": {
     "description": "Confirmation before cancelling a request after its deadline for a full refund.",
     "placeholders": {
@@ -3651,14 +3624,6 @@
   "@discoveryAskToCarry": {
     "placeholders": {
       "name": {
-        "type": "String"
-      }
-    }
-  },
-  "discoveryTheyReceive": "They receive {amount}",
-  "@discoveryTheyReceive": {
-    "placeholders": {
-      "amount": {
         "type": "String"
       }
     }
@@ -4417,40 +4382,17 @@
     }
   },
   "requestDetails": "Details",
-  "moneySplit": "{reward} traveler + {fee} Wassla",
-  "@moneySplit": {
-    "placeholders": {
-      "reward": {
-        "type": "String"
-      },
-      "fee": {
-        "type": "String"
-      }
-    }
-  },
   "payStoryYouPay": "You pay",
   "payStoryWeHold": "We hold it",
   "payStoryDelivered": "It’s delivered",
   "payStoryPaidLater": "Traveler paid 48 h after delivery.",
   "payStoryRefund": "No traveler? You get it all back.",
   "guestPaymentHint": "By link, no account needed",
-  "boostAddTitle": "Add a bonus?",
-  "boostRaiseTitle": "Raise your bonus?",
+  "boostAddTitle": "Add a Boost?",
+  "boostRaiseTitle": "Raise your Boost?",
   "boostOnlyUp": "Once paid, it can only go up. If no one takes your parcel, you get it back.",
-  "boostSplit": "{bonus} bonus + {fee} fee",
-  "@boostSplit": {
-    "placeholders": {
-      "bonus": {
-        "type": "String"
-      },
-      "fee": {
-        "type": "String"
-      }
-    }
-  },
-  "boostTravelerWillGet": "The traveler will get",
-  "boostAsSoonAsYouPay": "As soon as you pay.",
-  "boostGoesUp": "Your bonus goes from {from} to {to}.",
+  "boostAsSoonAsYouPay": "Travelers see your parcel first as soon as you pay.",
+  "boostGoesUp": "Your Boost goes from {from} to {to}.",
   "@boostGoesUp": {
     "placeholders": {
       "from": {
@@ -4463,7 +4405,6 @@
   },
   "boostPaidTitle": "Your parcel is first",
   "boostPaidBody": "Travelers see your parcel before other parcels.",
-  "boostTravelerGets": "The traveler gets",
   "boostIfNoOne": "If no one takes it",
   "boostYouGetItBack": "You get it back",
   "boostSeeParcel": "See my parcel",
@@ -4532,7 +4473,7 @@
   },
   "requestAllOfIt": "All of it",
   "requestKeepLookingHint": "New date, same price",
-  "boostKeptOrRefunded": "Your bonus stays if you keep looking, and comes back with a refund.",
+  "boostKeptOrRefunded": "Your Boost stays if you keep looking, and comes back with a refund.",
   "offerSaidYes": "{name} said yes",
   "@offerSaidYes": {
     "placeholders": {
@@ -6404,15 +6345,6 @@
   },
   "refusedSenderCancelTitle": "Or cancel",
   "refusedMoneyYouPaid": "You paid",
-  "refusedMoneyToTraveler": "To {name}, for coming",
-  "@refusedMoneyToTraveler": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "refusedMoneyWasslaFee": "Wassla’s fee",
   "refusedMoneyBackToYou": "Back to you",
   "refusedMessagePerson": "Message {name}",
   "@refusedMessagePerson": {
@@ -6423,5 +6355,43 @@
     }
   },
   "refusedCancelDelivery": "Cancel the delivery",
-  "refusedSeeWhatHappensNext": "See what happens next"
+  "refusedSeeWhatHappensNext": "See what happens next",
+  "moneyTotalPaid": "Total paid",
+  "@moneyTotalPaid": {
+    "description": "Label for the total amount the sender has paid."
+  },
+  "moneyNotRefunded": "Not refunded",
+  "@moneyNotRefunded": {
+    "description": "Label for the portion of the sender payment that is not refunded on a late cancellation."
+  },
+  "cancelTravelerCompensation": "You receive {amount} for coming.",
+  "@cancelTravelerCompensation": {
+    "description": "Shown to the traveler when a cancellation pays them compensation for coming.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "cancelTravelerFullRefund": "The sender gets a full refund and you are not paid.",
+  "@cancelTravelerFullRefund": {
+    "description": "Shown to the traveler when cancelling refunds the sender in full and pays the traveler nothing."
+  },
+  "cancelTravelerNoPay": "You are not paid for this delivery.",
+  "@cancelTravelerNoPay": {
+    "description": "Shown to the traveler when cancelling pays them nothing."
+  },
+  "offerAcceptSenderConfirmTitle": "Accept for {amount}?",
+  "@offerAcceptSenderConfirmTitle": {
+    "description": "Confirmation dialog title shown to the sender when accepting an offer.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "offerAcceptSenderBody": "Once you accept, you can chat to arrange pickup.",
+  "@offerAcceptSenderBody": {
+    "description": "Confirmation dialog body shown to the sender when accepting an offer."
+  }
 }

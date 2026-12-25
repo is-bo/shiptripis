@@ -660,34 +660,30 @@ class _MoneySection extends StatelessWidget {
     final terms = deal.terms;
     if (terms == null) return const SizedBox.shrink();
 
-    return MoneyBreakdown(
-      // The traveller is shown what they receive and nothing about the
-      // sender's fee; the sender is shown the full build-up.
-      explainer: isSender ? l.moneyRewardNotReduced : null,
-      lines: [
+    if (isSender) {
+      final total = terms.totalFor(MoneyPerspective.sender);
+      if (total == null) return const SizedBox.shrink();
+      return MoneyBreakdown(
+        lines: [MoneyLine.total(label: l.moneyYouPay, amount: total)],
+      );
+    }
+
+    final hasBoost = terms.boostTravelerBonus?.isPositive ?? false;
+    final lines = <MoneyLine>[
+      if (hasBoost) ...[
         if (terms.travelerReward != null)
           MoneyLine(label: l.moneyBaseReward, amount: terms.travelerReward!),
-        if (terms.boostTravelerBonus?.isPositive ?? false)
-          MoneyLine(
-            label: l.moneyBoostBonus,
-            amount: terms.boostTravelerBonus!,
-          ),
+        MoneyLine(label: l.moneyBoostBonus, amount: terms.boostTravelerBonus!),
         if (terms.travelerTotal != null)
           MoneyLine.total(
-            label: isSender ? l.moneyTravelerReceives : l.moneyTotalYouReceive,
+            label: l.moneyTotalYouReceive,
             amount: terms.travelerTotal!,
           ),
-        if (isSender && terms.platformFee != null)
-          MoneyLine(label: l.moneyPlatformFee, amount: terms.platformFee!),
-        if (isSender && (terms.boostPlatformFee?.isPositive ?? false))
-          MoneyLine(label: l.moneyBoostFee, amount: terms.boostPlatformFee!),
-        if (isSender && terms.senderTotalWithBoost != null)
-          MoneyLine.total(
-            label: l.moneyYouPay,
-            amount: terms.senderTotalWithBoost!,
-          ),
-      ],
-    );
+      ] else if (terms.totalFor(MoneyPerspective.traveler) case final total?)
+        MoneyLine.total(label: l.moneyTotalYouReceive, amount: total),
+    ];
+    if (lines.isEmpty) return const SizedBox.shrink();
+    return MoneyBreakdown(lines: lines);
   }
 }
 
