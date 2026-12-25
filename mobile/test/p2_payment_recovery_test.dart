@@ -307,8 +307,8 @@ void main() {
       expect(find.text(l.paymentOpenFailedTitle), findsOneWidget);
       expect(find.text(l.paymentWaitingTitle), findsNothing);
       expect(find.text(l.paymentCopyLink), findsOneWidget);
-      // External first, then a browser tab inside Wassla.
-      expect(launched.map((call) => call['useWebView']), [false, true]);
+      // A browser tab over Wassla first, then the phone's own browser.
+      expect(launched.map((call) => call['useWebView']), [true, false]);
 
       await _tap(tester, find.text(l.paymentCopyLink));
       await tester.pump();
@@ -316,13 +316,13 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
-    testWidgets('the in-app browser tab is the fallback when the external '
-        'browser refuses', (tester) async {
+    testWidgets('the phone browser is the fallback when the tab over the '
+        'app refuses', (tester) async {
       final launched = <Map<String, dynamic>>[];
       _stubBrowser(
         tester,
         launched,
-        opens: (call) => call['useWebView'] == true,
+        opens: (call) => call['useWebView'] == false,
       );
       await _openPayment(tester, _backend());
       final l = lookupL(const Locale('en'));
