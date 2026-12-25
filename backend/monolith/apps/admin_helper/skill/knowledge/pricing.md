@@ -7,11 +7,11 @@ All money is stored in EUR cents. The numbers below are the defaults of the seed
 
 ## What are the main price terms?
 - Traveler reward: the fixed amount the traveler earns for carrying the parcel, computed by the server for the parcel's route, weight, size and dates. The sender never chooses it.
-- Wassla fee (commission): added ON TOP of the reward. It is not taken out of the traveler's reward. The app says: "The traveler receives this full amount. The Wassla fee is added on top, not taken out of it."
+- Wassla fee (commission): added ON TOP of the reward. It is not taken out of the traveler's reward. Staff only: the app never shows it. The sender sees one total, the traveler what they are paid (Ismail, 2026-12-25).
 - Sender total: reward + Wassla fee. This is the whole amount the sender pays before the request is published.
 - Wassla minimum: the lowest reward the formula allows for a given parcel and route. Enforced by the server.
 - Suggested price: the formula's price for the posting estimate. It becomes the traveler's fixed reward at posting.
-- Boost: extra reward the sender adds after publishing, goes whole to the traveler, with its own fee on top.
+- Boost: extra money the sender adds after publishing. The amount they pick is what they pay; Wassla's fee on it is inside.
 <!-- src: backend/monolith/apps/core/business_settings.py, matching/posting_pricing.py -->
 
 ## How is the Wassla fee calculated?
@@ -53,8 +53,8 @@ Server-side, per parcel and route. At posting no journey exists yet, so the dist
 <!-- src: backend/monolith/apps/matching/pricing.py, matching/posting_pricing.py -->
 
 ## What price does the sender see when posting a request, and what is enforced?
-- Before posting, the app sends the route, selected products, size when needed, ready window and deadline to `POST /api/parcels/pricing-quote`. The server returns the traveler reward, Wassla fee, sender total, commission rate, weights, pricing version and whether approval is required.
-- The sender sees the price, fee and total before posting and cannot change them. There is no chosen reward, minimum band or recommendation to edit, and no reward or boost is accepted with the create call.
+- Before posting, the app sends the route, selected products, size when needed, ready window and deadline to `POST /api/parcels/pricing-quote`. The server returns the sender's total, weights, pricing version and whether approval is required. It leaves out the traveler reward and Wassla's fee.
+- The sender sees the total before posting and cannot change it. There is no chosen reward, minimum band or recommendation to edit, and no reward or boost is accepted with the create call.
 - Creating a request always starts it unpublished (`awaiting_deposit`, shown "Payment needed") with one posting payment order for the whole total. It opens after payment and any required category approval.
 - The price is frozen on the posting payment order (`terms_snapshot["posting_price"]`) when the order is created and is never recomputed: a later settings change, a deadline change or a Boost never changes it.
 - Every offer for the request carries exactly the frozen numbers (reward, commission rate, fee, total), recomputed from the posting order's own settings version and checked equal to the amount paid. There is no matched-route minimum: the traveler accepts the fixed reward or declines.
@@ -80,9 +80,9 @@ Server-side, per parcel and route. At posting no journey exists yet, so the dist
 <!-- src: backend/monolith/apps/matching/v1_services.py, matching/offer_economics.py, finance/services.py, core/marketplace_policy.py -->
 
 ## What is a boost, and how is it priced?
-- A boost is extra reward the sender adds on a request. The traveler receives 100% of it. Wassla's fee on the boost is charged on top to the sender, at its own rate (default 25%, separate from the delivery commission), rounded up to the cent.
-- Smallest boost 1.00 EUR, largest 500.00 EUR (50,000 cents). 0 means no boost. Refusals: `boost_amount_below_minimum`, `boost_amount_above_maximum` ("That boost is below the minimum." / "above the maximum.").
-- Worked example: reward 24.00 EUR, boost 5.00 EUR. Boost fee = 1.25. Traveler gets 24.00 + 5.00 = 29.00. Sender pays 30.00 (reward + fee) + 5.00 + 1.25 = 36.25.
+- A boost is extra money the sender adds on a request. The amount they pick is what they pay in all: 5.00 EUR picked is 5.00 EUR paid. Inside it is Wassla's fee, at its own rate (default 25% of the traveler's part, separate from the delivery commission), rounded up to the cent. The rest, the "boost" in the console and in the settings, goes to the traveler.
+- Smallest boost 1.00 EUR, largest 500.00 EUR (50,000 cents), both the traveler's part: the sender picks between 1.25 and 625.00 EUR. 0 means no boost. Refusals: `boost_amount_below_minimum`, `boost_amount_above_maximum` ("That boost is below the minimum." / "above the maximum.").
+- Worked example: reward 24.00 EUR, the sender picks a 5.00 EUR boost. Traveler gets 24.00 + 4.00 = 28.00. Boost fee = 1.00. Sender pays 30.00 (reward + fee) + 5.00 = 35.00.
 - Only verified payment activates a Boost. Its ranking lasts while the request is open and before its deadline. Extending the deadline keeps the paid amount for free.
 - The sender can only increase the paid Boost while the request is open before its deadline. An equal or lower total, including zero, is refused with `boost_increase_required`. After acceptance the refusal is `boost_request_not_active`, after the deadline `boost_request_expired`, and when switched off `boost_disabled`.
 - Each increase uses the posting currency, payment method and frozen exchange rate. The first paid Boost fixes its commission rate. The sender pays the increase plus the difference between the new and previous rounded fees. A failed or pending checkout leaves the old paid amount in place. A provider may refuse a very small increase.
