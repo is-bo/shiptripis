@@ -749,6 +749,34 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('A new trip fits your parcel'), findsOneWidget);
     });
+
+    testWidgets('parcels waiting for a new trip open the parcels that fit it', (
+      tester,
+    ) async {
+      const channel = 'discovery.requests_waiting';
+      final row = {
+        'id': 12,
+        'channel': channel,
+        'title': '3 parcels fit your trip',
+        'payload': {'journey_id': 9, 'count': 3},
+        'created_at': '2026-12-25T12:00:00Z',
+      };
+      expect(
+        NotificationChannel.parse(channel),
+        NotificationChannel.discoveryRequestsWaiting,
+      );
+      final open = AppNotification.fromJson(row).destination;
+      expect((open! as OpenTripRequests).journeyId, 9);
+      expect(
+        pushLocation({'channel': channel, 'journey_id': '9'}),
+        '/journeys/9/requests',
+      );
+      expect(pushLocation({'channel': channel}), '/notifications');
+      expect(
+        resourcesForLiveEvent(channel, {'journey_id': 9}),
+        contains(const LiveResource.notifications()),
+      );
+    });
   });
 
   group('Chat after yes', () {

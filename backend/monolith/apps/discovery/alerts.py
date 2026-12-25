@@ -37,7 +37,12 @@ from .listings import listable_journeys, listable_requests
 from .models import MAX_ACTIVE_ALERTS, RouteAlert
 from .places import PlaceNotFound, resolve_locality
 from .profiles import visible_profiles
-from .trip_fit import notify_fitting_senders, notify_fitting_travelers
+from .trip_fit import (
+    fitting_requests,
+    notify_fitting_senders,
+    notify_fitting_travelers,
+    notify_waiting_requests,
+)
 
 ALERT_QUIET_PERIOD = timedelta(hours=6)
 
@@ -84,7 +89,9 @@ def handle_route_alert_fanout(payload: dict) -> str:
             return "not_listed"
         [journey] = journeys
         owner_id = journey.traveler_id
-        told_fit = notify_fitting_senders(journey, policy=policy, at=at)
+        fits = fitting_requests(journey, policy=policy, at=at)
+        notify_waiting_requests(journey, fits)
+        told_fit = notify_fitting_senders(journey, fits, at=at)
         pairs = _journey_pairs(journey)
         watches = RouteAlert.Watches.TRIPS
         item = {"journey_id": journey.pk}

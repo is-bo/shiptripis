@@ -71,6 +71,7 @@ import '../features/journeys/journey_create_screen.dart';
 import '../features/journeys/journey_detail_screen.dart';
 import '../features/journeys/journey_edit_screen.dart';
 import '../features/journeys/leg_proof_screen.dart';
+import '../features/journeys/trip_requests_page.dart';
 import '../features/kyc/kyc_screen.dart';
 import '../features/location/canonical_place_picker_screen.dart';
 import '../features/notifications/notifications_screen.dart';
@@ -140,6 +141,7 @@ abstract final class Routes {
   static const journeyEdit = 'journey-edit';
   static const legProof = 'leg-proof';
   static const journeyChangeTimes = 'journey-change-times';
+  static const journeyRequests = 'journey-requests';
 
   static const negotiation = 'negotiation';
 
@@ -659,6 +661,13 @@ final routerProvider = Provider<GoRouter>((ref) {
             parentNavigatorKey: rootNavigatorKey,
             builder: (context, state) =>
                 ChangeTimesScreen(journeyId: _id(state, 'id')),
+          ),
+          GoRoute(
+            path: 'requests',
+            name: Routes.journeyRequests,
+            parentNavigatorKey: rootNavigatorKey,
+            builder: (context, state) =>
+                TripRequestsPage(journeyId: _id(state, 'id'), live: true),
           ),
         ],
       ),

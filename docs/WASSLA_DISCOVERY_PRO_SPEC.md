@@ -472,6 +472,10 @@ stay valid.
   activity" notification choice.
 - A traveler who would also receive a route alert (section 4.4) for the same request receives only
   this one.
+- When a trip goes live, by hand or by itself after the last approval, its traveler is told how many
+  open requests already fit it: one alert for all of them, once per trip, "3 parcels fit your trip"
+  (Ismail, 2026-12-25). It opens the parcels that fit that trip. Direct fits only, and the same
+  notification choice and switch.
 - Switch: on or off. It ships on.
 
 ## 18. Reviews, reports and moderation

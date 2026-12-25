@@ -30,6 +30,7 @@ import 'package:shiptrip/domain/account.dart';
 import 'package:shiptrip/domain/push.dart';
 import 'package:shiptrip/features/auth/sign_in_screen.dart';
 import 'package:shiptrip/features/home/home_screen.dart';
+import 'package:shiptrip/features/journeys/trip_requests_page.dart';
 import 'package:shiptrip/features/profile/notification_settings_screen.dart';
 import 'package:shiptrip/features/splash/splash_screen.dart';
 
@@ -516,6 +517,35 @@ void main() {
       final router = container.read(routerProvider);
       expect(router.state.uri.toString(), reminderUri);
       expect(backend.to('POST', read), hasLength(1));
+      expect(await tester.binding.handlePopRoute(), isTrue);
+      await _settle(tester);
+      expect(find.byType(HomeScreen), findsOneWidget);
+      await _shutdown(tester);
+    });
+
+    testWidgets('waiting parcels open the parcels that fit the trip', (
+      tester,
+    ) async {
+      final backend = FakeBackend()
+        ..on('GET', '/api/me', FakeResponse(200, meFixture()))
+        ..fallback = (_) => const FakeResponse(404);
+      final container = await _boot(
+        tester,
+        backend: backend,
+        tokens: _PushTokenStore(),
+        push: _FakePushMessaging(
+          launchMessage: const PushMessage(
+            data: {'channel': 'discovery.requests_waiting', 'journey_id': '9'},
+          ),
+          currentPermission: PushPermission.settingsRequired,
+        ),
+      );
+      await _settle(tester);
+      expect(_topLocation(container), '/journeys/9/requests');
+      final page = tester.widget<TripRequestsPage>(
+        find.byType(TripRequestsPage),
+      );
+      expect((page.journeyId, page.live), (9, true));
       expect(await tester.binding.handlePopRoute(), isTrue);
       await _settle(tester);
       expect(find.byType(HomeScreen), findsOneWidget);
