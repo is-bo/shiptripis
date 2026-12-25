@@ -14,6 +14,7 @@ import '../../app/app_state.dart';
 import '../../app/router.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/format/locale_formats.dart';
+import '../../core/money/local_prices.dart';
 import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/money.dart';
@@ -116,50 +117,57 @@ class _ScheduleChangeAnswerScreenState
   Widget build(BuildContext context) {
     final l = L.of(context);
     final change = ref.watch(dealScheduleChangeProvider(widget.dealId));
+    final paidRate = ref
+        .watch(dealDetailProvider(widget.dealId))
+        .value
+        ?.paidRate;
     final loaded = change.value;
 
-    return AppScaffold(
-      topBar: AppTopBar(
-        title: l.scheduleAnswerTitle,
-        showBack: true,
-        showTitle: loaded == null && change.hasValue,
-      ),
-      body: RefreshIndicator(
-        onRefresh: () async =>
-            ref.invalidate(dealScheduleChangeProvider(widget.dealId)),
-        child: AsyncView<SenderScheduleChange?>(
-          value: change,
-          onRetry: () =>
+    return LocalMoney.paid(
+      rate: paidRate,
+      child: AppScaffold(
+        topBar: AppTopBar(
+          title: l.scheduleAnswerTitle,
+          showBack: true,
+          showTitle: loaded == null && change.hasValue,
+        ),
+        body: RefreshIndicator(
+          onRefresh: () async =>
               ref.invalidate(dealScheduleChangeProvider(widget.dealId)),
-          loading: () => ListView(
-            padding: AppScrollPadding.page(context),
-            children: const [SkeletonDetail()],
-          ),
-          data: (data) {
-            if (data == null) {
+          child: AsyncView<SenderScheduleChange?>(
+            value: change,
+            onRetry: () =>
+                ref.invalidate(dealScheduleChangeProvider(widget.dealId)),
+            loading: () => ListView(
+              padding: AppScrollPadding.page(context),
+              children: const [SkeletonDetail()],
+            ),
+            data: (data) {
+              if (data == null) {
+                return ListView(
+                  padding: AppScrollPadding.page(context),
+                  children: [
+                    AppEmptyState(
+                      title: l.scheduleNoneTitle,
+                      body: l.scheduleNoneBody,
+                      icon: Icons.event_available_outlined,
+                    ),
+                  ],
+                );
+              }
               return ListView(
-                padding: AppScrollPadding.page(context),
+                padding: AppScrollPadding.pageWithFooter(context),
                 children: [
-                  AppEmptyState(
-                    title: l.scheduleNoneTitle,
-                    body: l.scheduleNoneBody,
-                    icon: Icons.event_available_outlined,
-                  ),
+                  _Body(change: data, dealId: widget.dealId, error: _error),
                 ],
               );
-            }
-            return ListView(
-              padding: AppScrollPadding.pageWithFooter(context),
-              children: [
-                _Body(change: data, dealId: widget.dealId, error: _error),
-              ],
-            );
-          },
+            },
+          ),
         ),
+        footer: loaded != null && loaded.canAnswer
+            ? _Footer(change: loaded, busy: _busy, onAnswer: _answer)
+            : null,
       ),
-      footer: loaded != null && loaded.canAnswer
-          ? _Footer(change: loaded, busy: _busy, onAnswer: _answer)
-          : null,
     );
   }
 }
@@ -523,6 +531,7 @@ class _DeclinedConsequence extends ConsumerWidget {
                   InfoNotice(message: l.depositRefundNote)
                 else ...[
                   MoneyBreakdown(
+                    side: MoneySide.pays,
                     lines: [
                       if (data.collected != null)
                         MoneyLine(

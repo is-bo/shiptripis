@@ -18,6 +18,7 @@ import '../../app/app_state.dart';
 import '../../app/router.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/format/locale_formats.dart';
+import '../../core/money/local_prices.dart';
 import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/money.dart';
@@ -42,9 +43,8 @@ class CancelScreen extends ConsumerStatefulWidget {
 class _CancelScreenState extends ConsumerState<CancelScreen> {
   bool _busy = false;
 
-  Future<void> _cancel(CancellationQuote quote) async {
+  Future<void> _cancel(CancellationQuote quote, {LocalRate? paidRate}) async {
     final l = L.of(context);
-    final locale = Localizations.localeOf(context);
 
     final body = quote.isMoneyless
         ? l.cancelKeepAction
@@ -52,7 +52,7 @@ class _CancelScreenState extends ConsumerState<CancelScreen> {
         ? (quote.isFullRefund ? l.cancelFullRefund : l.cancelWithCompensation)
         : quote.compensatesTraveler
         ? l.cancelTravelerCompensation(
-            quote.travelerCompensation!.format(locale),
+            quote.travelerCompensation!.textFor(context, MoneySide.earns),
           )
         : quote.isFullRefund
         ? l.cancelTravelerFullRefund
@@ -69,7 +69,10 @@ class _CancelScreenState extends ConsumerState<CancelScreen> {
       // on the screen: this is the moment the money actually moves.
       consequence: quote.isMoneyless || !quote.isSender
           ? null
-          : _Outcome(quote: quote, locale: locale),
+          : LocalMoney.paid(
+              rate: paidRate,
+              child: _Outcome(quote: quote),
+            ),
     );
     if (!confirmed || !mounted) return;
 
@@ -108,73 +111,79 @@ class _CancelScreenState extends ConsumerState<CancelScreen> {
     final l = L.of(context);
     final locale = Localizations.localeOf(context);
     final quote = ref.watch(dealCancellationQuoteProvider(widget.dealId));
+    final paidRate = ref
+        .watch(dealDetailProvider(widget.dealId))
+        .value
+        ?.paidRate;
 
-    return AppScaffold(
-      topBar: AppTopBar(title: l.cancelTitle, showBack: true),
-      body: AsyncView<CancellationQuote>(
-        value: quote,
-        onRetry: () =>
-            ref.invalidate(dealCancellationQuoteProvider(widget.dealId)),
-        loading: () => const Padding(
-          padding: EdgeInsets.all(AppSpace.gutter),
-          child: SkeletonDetail(),
-        ),
-        data: (data) {
-          if (!data.allowed) return _Refused(quote: data);
+    return LocalMoney.paid(
+      rate: paidRate,
+      child: AppScaffold(
+        topBar: AppTopBar(title: l.cancelTitle, showBack: true),
+        body: AsyncView<CancellationQuote>(
+          value: quote,
+          onRetry: () =>
+              ref.invalidate(dealCancellationQuoteProvider(widget.dealId)),
+          loading: () => const Padding(
+            padding: EdgeInsets.all(AppSpace.gutter),
+            child: SkeletonDetail(),
+          ),
+          data: (data) {
+            if (!data.allowed) return _Refused(quote: data);
 
-          return ListView(
-            padding: AppScrollPadding.pageWithFooter(context),
-            children: [
-              SectionHeader(title: l.cancelOutcomeTitle),
+            return ListView(
+              padding: AppScrollPadding.pageWithFooter(context),
+              children: [
+                SectionHeader(title: l.cancelOutcomeTitle),
 
-              if (data.isMoneyless)
-                InfoNotice(
-                  message: l.depositRefundNote,
-                  icon: Icons.info_outline_rounded,
-                )
-              else
-                _Outcome(quote: data, locale: locale),
+                if (data.isMoneyless)
+                  InfoNotice(
+                    message: l.depositRefundNote,
+                    icon: Icons.info_outline_rounded,
+                  )
+                else
+                  _Outcome(quote: data),
 
-              if (data.isLate) ...[
-                const SizedBox(height: AppSpace.lg),
-                InfoNotice(
-                  message: l.cancelWithCompensation,
-                  tone: StatusTone.waiting,
-                  icon: Icons.schedule_rounded,
-                ),
-              ],
-
-              if (data.cutoffAt != null && !data.isLate) ...[
-                const SizedBox(height: AppSpace.lg),
-                Text(
-                  LocaleFormats.dateTime(locale, data.cutoffAt!),
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: context.colors.textTertiary,
+                if (data.isLate) ...[
+                  const SizedBox(height: AppSpace.lg),
+                  InfoNotice(
+                    message: l.cancelWithCompensation,
+                    tone: StatusTone.waiting,
+                    icon: Icons.schedule_rounded,
                   ),
-                ),
+                ],
+
+                if (data.cutoffAt != null && !data.isLate) ...[
+                  const SizedBox(height: AppSpace.lg),
+                  Text(
+                    LocaleFormats.dateTime(locale, data.cutoffAt!),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: context.colors.textTertiary,
+                    ),
+                  ),
+                ],
               ],
-            ],
-          );
-        },
+            );
+          },
+        ),
+        footer: quote.value?.allowed ?? false
+            ? AppButton(
+                label: l.cancelConfirmAction,
+                variant: AppButtonVariant.destructive,
+                isLoading: _busy,
+                onPressed: () => _cancel(quote.value!, paidRate: paidRate),
+              )
+            : null,
       ),
-      footer: quote.value?.allowed ?? false
-          ? AppButton(
-              label: l.cancelConfirmAction,
-              variant: AppButtonVariant.destructive,
-              isLoading: _busy,
-              onPressed: () => _cancel(quote.value!),
-            )
-          : null,
     );
   }
 }
 
 /// The server's outcome for this side, rendered. Nothing here is derived.
 class _Outcome extends StatelessWidget {
-  const _Outcome({required this.quote, required this.locale});
+  const _Outcome({required this.quote});
 
   final CancellationQuote quote;
-  final Locale locale;
 
   @override
   Widget build(BuildContext context) {
@@ -183,7 +192,7 @@ class _Outcome extends StatelessWidget {
     if (!quote.isSender) {
       final message = quote.compensatesTraveler
           ? l.cancelTravelerCompensation(
-              quote.travelerCompensation!.format(locale),
+              quote.travelerCompensation!.textFor(context, MoneySide.earns),
             )
           : quote.isFullRefund
           ? l.cancelTravelerFullRefund
@@ -197,6 +206,7 @@ class _Outcome extends StatelessWidget {
     }
 
     return MoneyBreakdown(
+      side: MoneySide.pays,
       lines: [
         if (quote.collected != null)
           MoneyLine(label: l.moneyTotalPaid, amount: quote.collected!),

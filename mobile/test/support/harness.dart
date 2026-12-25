@@ -11,6 +11,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shiptrip/app/app.dart';
 import 'package:shiptrip/app/app_settings.dart';
+import 'package:shiptrip/app/local_currency.dart';
+import 'package:shiptrip/core/money/local_prices.dart';
 import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/core/session/session_core.dart';
 import 'package:shiptrip/design/theme.dart';
@@ -173,7 +175,11 @@ Future<void> pumpApp(
             : EdgeInsets.only(bottom: keyboardInset),
         textScaler: TextScaler.linear(device.textScale),
       ),
-      child: inner ?? const SizedBox.shrink(),
+      child: Consumer(
+        builder: (_, ref, child) =>
+            LocalMoney(rate: ref.watch(localRateProvider), child: child!),
+        child: inner ?? const SizedBox.shrink(),
+      ),
     );
     return captureBoundary == null
         ? media

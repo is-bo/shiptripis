@@ -25,6 +25,7 @@ import '../../core/format/sentences.dart';
 import '../../app/app_state.dart';
 import '../../app/router.dart';
 import '../../core/format/locale_formats.dart';
+import '../../core/money/local_prices.dart';
 import '../../core/session/session.dart';
 import '../../core/time/clock.dart';
 import '../../design/components/navigation.dart';
@@ -138,10 +139,14 @@ class _DealScreenState extends ConsumerState<DealScreen> {
     final position = step.stage == DeliveryStage.inPossession
         ? tripPosition(deal.route, deal.tracking, now)
         : null;
-    if (position != null) {
-      return _way(context, deal, step, position, now, isSender: isSender);
-    }
-    return _plain(context, deal, step, now, isSender: isSender);
+    return LocalMoney.paid(
+      rate: isSender ? deal.paidRate : null,
+      child: Builder(
+        builder: (context) => position != null
+            ? _way(context, deal, step, position, now, isSender: isSender)
+            : _plain(context, deal, step, now, isSender: isSender),
+      ),
+    );
   }
 
   void _leave() {
@@ -553,8 +558,8 @@ class _DealScreenState extends ConsumerState<DealScreen> {
               const SizedBox(height: AppSpace.lg),
               HintLine(
                 text: isSender
-                    ? l.readyMoney(total.format(locale))
-                    : l.readyEarn(total.format(locale)),
+                    ? l.readyMoney(total.textFor(context, MoneySide.pays))
+                    : l.readyEarn(total.textFor(context, MoneySide.earns)),
                 icon: Icons.verified_user_outlined,
                 color: context.colors.success,
               ),

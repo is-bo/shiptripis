@@ -202,9 +202,13 @@ class LocalMoney extends InheritedWidget {
   const LocalMoney({required this.rate, required super.child, super.key});
 
   /// Money a card already paid, at the [rate] it paid. Without one (euros, or
-  /// someone else's card), the reader's own rate stays.
+  /// someone else's card), the reader's own rate stays. The tree keeps its
+  /// shape, so a rate that arrives late does not reset the screen under it.
   static Widget paid({required LocalRate? rate, required Widget child}) =>
-      rate == null ? child : LocalMoney(rate: rate, child: child);
+      Builder(
+        builder: (context) =>
+            LocalMoney(rate: rate ?? rateOf(context), child: child),
+      );
 
   final LocalRate? rate;
 

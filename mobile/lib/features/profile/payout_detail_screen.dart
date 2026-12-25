@@ -16,6 +16,7 @@ import '../../core/api/error_codes.dart';
 import '../../core/session/session.dart';
 import '../../data/repositories.dart';
 import '../../core/format/locale_formats.dart';
+import '../../core/money/local_prices.dart';
 import '../../core/money/money.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/money.dart';
@@ -28,6 +29,7 @@ import '../../design/tokens.dart';
 import '../../domain/payout.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/status_copy.dart';
+import 'payouts_screen.dart' show travelerPayoutCopy;
 
 class PayoutDetailScreen extends ConsumerStatefulWidget {
   const PayoutDetailScreen({required this.reference, super.key});
@@ -81,6 +83,10 @@ class _PayoutDetailState extends ConsumerState<PayoutDetailScreen> {
     final c = context.colors;
 
     final payoutAsync = ref.watch(payoutDetailProvider(reference));
+    final hasLocalRate = LocalMoney.rateOf(context) != null;
+    final eurMethod = hasLocalRate
+        ? ref.watch(payoutMethodsProvider).asData?.value.eur
+        : null;
 
     return AppScaffold(
       topBar: AppTopBar(
@@ -135,20 +141,54 @@ class _PayoutDetailState extends ConsumerState<PayoutDetailScreen> {
                 ],
 
                 // What the traveler gets: dinars at the rate frozen for this
-                // payout when it settles in dinars, euros otherwise.
-                MoneyHero(
-                  label: stateCopy.label,
-                  amount: isDzd
-                      ? Money.minor(dzdAmount, 'DZD', 0)
-                      : payout.canonicalEurAmount,
-                  caption: !isDzd
-                      ? null
-                      : [
-                          payout.canonicalEurAmount.format(locale),
-                          if (fxRate != null)
-                            l.payoutRateLabel(dzdRateEquation(context, fxRate)),
-                        ].join(' · '),
-                ),
+                // payout when it settles in dinars, euros (with local estimate)
+                // otherwise.
+                if (isDzd)
+                  MoneyHero.exact(
+                    label: stateCopy.label,
+                    amount: Money.minor(dzdAmount, 'DZD', 0),
+                    caption: [
+                      payout.canonicalEurAmount.format(locale),
+                      if (fxRate != null)
+                        l.payoutRateLabel(dzdRateEquation(context, fxRate)),
+                    ].join(' · '),
+                  )
+                else ...[
+                  Builder(
+                    builder: (context) {
+                      final payoutCopy =
+                          payout.displayState == PayoutDisplayState.paid
+                          ? null
+                          : travelerPayoutCopy(
+                              context,
+                              eur: eurMethod,
+                              isManualRail: payout.rail == PayoutRail.manualEur,
+                            );
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          MoneyHero(
+                            label: stateCopy.label,
+                            amount: payout.canonicalEurAmount,
+                            side: MoneySide.earns,
+                            subline: payoutCopy?.subline(
+                              payout.canonicalEurAmount.format(locale),
+                            ),
+                          ),
+                          if (payoutCopy != null) ...[
+                            const SizedBox(height: AppSpace.md),
+                            InfoNotice(
+                              title: payoutCopy.noteTitle,
+                              message: payoutCopy.noteBody,
+                              tone: StatusTone.progress,
+                              icon: Icons.account_balance_outlined,
+                            ),
+                          ],
+                        ],
+                      );
+                    },
+                  ),
+                ],
                 const SizedBox(height: AppSpace.lg),
 
                 if (change != null) ...[

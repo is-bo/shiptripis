@@ -30,6 +30,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/app_state.dart';
 import '../../app/router.dart';
 import '../../core/live/live_updates.dart';
+import '../../core/money/local_prices.dart';
 import '../../core/money/money.dart';
 import '../../core/session/session.dart';
 import '../../data/repositories.dart';
@@ -48,6 +49,7 @@ import '../../domain/payment.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/next_step.dart' show Perspective, dealParcelName;
 import '../common/parcel_context.dart';
+import '../common/payment_money.dart';
 import '../common/payment_result.dart';
 import '../common/status_copy.dart';
 import '../requests/checkout_section.dart';
@@ -304,6 +306,7 @@ class _DealPaymentScreenState extends ConsumerState<DealPaymentScreen> {
           tone: StatusTone.waiting,
           icon: Icons.sync_rounded,
           amount: order.refunded,
+          charged: chargedRefundOf(order),
           amountLabel: l.moneyRefundToYou,
         );
       case PaymentOrderStatus.refunded:
@@ -318,6 +321,7 @@ class _DealPaymentScreenState extends ConsumerState<DealPaymentScreen> {
           tone: copy.tone,
           icon: copy.icon,
           amount: order.refunded,
+          charged: chargedRefundOf(order),
           amountLabel: l.moneyRefundToYou,
         );
       case PaymentOrderStatus.cancelled:
@@ -344,6 +348,7 @@ class _DealPaymentScreenState extends ConsumerState<DealPaymentScreen> {
     required StatusTone tone,
     required IconData icon,
     Money? amount,
+    Money? charged,
     String? amountLabel,
   }) {
     return ListView(
@@ -353,7 +358,11 @@ class _DealPaymentScreenState extends ConsumerState<DealPaymentScreen> {
         InfoNotice(title: title, message: message, tone: tone, icon: icon),
         if (amount != null && amount.isPositive) ...[
           const SizedBox(height: AppSpace.lg),
-          MoneyHero(amount: amount, label: amountLabel ?? title),
+          MoneyHero.exact(
+            amount: amount,
+            charged: charged,
+            label: amountLabel ?? title,
+          ),
         ],
       ],
     );
@@ -398,7 +407,10 @@ class _Summary extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (hero != null) ...[
-          MoneyHero(amount: hero, label: heroLabel),
+          if (isTraveler)
+            MoneyHero(amount: hero, label: heroLabel, side: MoneySide.earns)
+          else
+            PaymentAmountHero(amount: hero, label: heroLabel),
           const SizedBox(height: AppSpace.md),
         ],
         parcel,
@@ -426,6 +438,7 @@ class _Summary extends StatelessWidget {
               ]
               case final lines when lines.isNotEmpty)
             MoneyBreakdown(
+              side: MoneySide.pays,
               title: l.moneyBreakdownTitle,
               // The deposit is credit, not another charge. `MoneyLine.credit`
               // renders it as a subtraction in the success tone precisely so it

@@ -70,6 +70,7 @@ import '../../core/media/pick_guard.dart';
 import '../../core/media/pick_blocked_message.dart';
 import '../../core/api/error_codes.dart';
 import '../../core/format/locale_formats.dart';
+import '../../core/money/local_prices.dart';
 import '../../core/money/money.dart';
 import '../../core/session/session.dart';
 import '../../core/session/token_store.dart' show randomUuid;
@@ -3322,13 +3323,13 @@ class _ReviewCard extends StatelessWidget {
         if (dates != null) Text(dates!, style: quiet),
       ],
     );
-    final figure = price == null
+    Widget figure(CrossAxisAlignment alignment) => price == null
         ? (loading
               ? const SizedBox.square(
                   dimension: AppIconSize.large,
                   child: CircularProgressIndicator(strokeWidth: 2.2),
                 )
-              : null)
+              : const SizedBox.shrink())
         : Semantics(
             liveRegion: !priceIsCurrent,
             label: priceIsCurrent ? null : l.pricingUpdating,
@@ -3337,12 +3338,16 @@ class _ReviewCard extends StatelessWidget {
               opacity: priceIsCurrent ? 1 : 0.4,
               child: MoneyText(
                 price!,
+                side: MoneySide.pays,
+                showEuros: true,
+                alignment: alignment,
                 size: AppTypography.page,
                 weight: 700,
                 semanticPrefix: l.moneyYouPay,
               ),
             ),
           );
+    final hasFigure = price != null || loading;
     return AppCard(
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -3370,15 +3375,15 @@ class _ReviewCard extends StatelessWidget {
                     const SizedBox(width: AppSpace.md),
                   ],
                   Expanded(child: words),
-                  if (!large && figure != null) ...[
+                  if (!large && hasFigure) ...[
                     const SizedBox(width: AppSpace.sm),
-                    figure,
+                    figure(CrossAxisAlignment.end),
                   ],
                 ],
               ),
-              if (large && figure != null) ...[
+              if (large && hasFigure) ...[
                 const SizedBox(height: AppSpace.sm),
-                figure,
+                figure(CrossAxisAlignment.start),
               ],
             ],
           );
@@ -3406,7 +3411,7 @@ class _PricingTotalsCard extends StatelessWidget {
       key: const ValueKey('request-pricing-totals'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        MoneyBreakdown(lines: lines),
+        MoneyBreakdown(side: MoneySide.pays, lines: lines),
         const SizedBox(height: AppSpace.md),
         InfoNotice(
           message: l.postingPaymentFullPriceNote,

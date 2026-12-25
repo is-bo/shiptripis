@@ -46,6 +46,7 @@ import '../../core/api/error_codes.dart';
 import '../../core/format/locale_formats.dart';
 import '../../core/live/live_updates.dart';
 import '../../core/session/session.dart';
+import '../../core/money/local_prices.dart';
 import '../../core/money/money.dart';
 import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
@@ -251,7 +252,6 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
     setState(() => _acceptPending = true);
     try {
       final l = L.of(context);
-      final locale = Localizations.localeOf(context);
       final isSender = perspective.isSender;
       final total = offer.amountFor(perspective);
       final confirmed = await confirmAction(
@@ -259,8 +259,12 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
         title: total == null
             ? l.offerAccept
             : isSender
-            ? l.offerAcceptSenderConfirmTitle(total.format(locale))
-            : l.offerAcceptTravelerConfirmTitle(total.format(locale)),
+            ? l.offerAcceptSenderConfirmTitle(
+                total.textFor(context, MoneySide.pays),
+              )
+            : l.offerAcceptTravelerConfirmTitle(
+                total.textFor(context, MoneySide.earns),
+              ),
         body: isSender ? l.offerAcceptSenderBody : l.offerAcceptTravelerBody,
         confirmLabel: l.offerAccept,
       );
@@ -406,48 +410,61 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
                   ),
                 ];
 
-          return RefreshIndicator(
-            onRefresh: () async {
-              ref.invalidate(matchDetailProvider(widget.matchId));
-            },
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: photo
-                  ? EdgeInsets.zero
-                  : AppScrollPadding.pageWithFooter(context, top: AppSpace.sm),
-              children: inset([
-                if (offer != null)
-                  if (_refusal case final refusal?
-                      when refusal.offerId == offer.id) ...[
-                    _RefusalNotice(
-                      key: _refusalKey,
-                      error: refusal.error,
-                      onOpenPayout: () =>
-                          _openFix(() => context.openPayoutMethods()),
-                      onOpenKyc: () => _openFix(context.openKyc),
+          final paidRate =
+              perspective.isSender &&
+                  offer?.status == OfferStatus.accepted &&
+                  data.dealId != null
+              ? ref.watch(dealDetailProvider(data.dealId!)).value?.paidRate
+              : null;
+
+          return LocalMoney.paid(
+            rate: paidRate,
+            child: RefreshIndicator(
+              onRefresh: () async {
+                ref.invalidate(matchDetailProvider(widget.matchId));
+              },
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: photo
+                    ? EdgeInsets.zero
+                    : AppScrollPadding.pageWithFooter(
+                        context,
+                        top: AppSpace.sm,
+                      ),
+                children: inset([
+                  if (offer != null)
+                    if (_refusal case final refusal?
+                        when refusal.offerId == offer.id) ...[
+                      _RefusalNotice(
+                        key: _refusalKey,
+                        error: refusal.error,
+                        onOpenPayout: () =>
+                            _openFix(() => context.openPayoutMethods()),
+                        onOpenKyc: () => _openFix(context.openKyc),
+                      ),
+                      const SizedBox(height: AppSpace.lg),
+                    ],
+                  if (offer != null && _updatedOfferId == offer.id) ...[
+                    InfoNotice(
+                      message: l.offerEconomicsUpdated,
+                      tone: StatusTone.progress,
+                      icon: Icons.update_rounded,
                     ),
-                    const SizedBox(height: AppSpace.lg),
+                    const SizedBox(height: AppSpace.md),
                   ],
-                if (offer != null && _updatedOfferId == offer.id) ...[
-                  InfoNotice(
-                    message: l.offerEconomicsUpdated,
-                    tone: StatusTone.progress,
-                    icon: Icons.update_rounded,
-                  ),
-                  const SizedBox(height: AppSpace.md),
-                ],
-                if (deciding)
-                  ..._decide(
-                    context,
-                    l,
-                    data,
-                    offer!,
-                    account.id,
-                    onPhoto: photo,
-                  )
-                else
-                  ..._told(context, l, data, offer, account.id, perspective),
-              ]),
+                  if (deciding)
+                    ..._decide(
+                      context,
+                      l,
+                      data,
+                      offer!,
+                      account.id,
+                      onPhoto: photo,
+                    )
+                  else
+                    ..._told(context, l, data, offer, account.id, perspective),
+                ]),
+              ),
             ),
           );
         },
@@ -630,10 +647,13 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
           base != null &&
           boost != null) ...[
         MoneyBreakdown(
+          side: MoneySide.earns,
           explainer:
               offer.boostTermsStatus == BoostTermsStatus.provisional &&
                   !offer.canConfirmTotal
-              ? l.offerBoostIncludedTraveler(boost.format(locale))
+              ? l.offerBoostIncludedTraveler(
+                  boost.textFor(context, MoneySide.earns),
+                )
               : null,
           lines: [
             MoneyLine(label: l.moneyBaseReward, amount: base),
@@ -779,7 +799,11 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
           HintLine(text: l.offerBoostIncludedSender),
           const SizedBox(height: AppSpace.md),
         ] else if (boost != null) ...[
-          HintLine(text: l.offerBoostIncludedTraveler(boost.format(locale))),
+          HintLine(
+            text: l.offerBoostIncludedTraveler(
+              boost.textFor(context, MoneySide.earns),
+            ),
+          ),
           const SizedBox(height: AppSpace.md),
         ],
       ],
@@ -795,12 +819,19 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
             if (isSender) ...[
               if (_senderLines(l, offer) case final lines
                   when lines.isNotEmpty) ...[
-                MoneyBreakdown(lines: lines),
+                MoneyBreakdown(side: MoneySide.pays, lines: lines),
                 const SizedBox(height: AppSpace.md),
               ],
             ] else if (offer.travelerTotal ?? offer.travelerReward
                 case final amount?) ...[
-              DetailRow(label: l.offerYouEarn, value: MoneyText(amount)),
+              DetailRow(
+                label: l.offerYouEarn,
+                value: MoneyText(
+                  amount,
+                  side: MoneySide.earns,
+                  showEuros: true,
+                ),
+              ),
               const SizedBox(height: AppSpace.md),
             ],
             _OfferHistory(offer: offer),
@@ -847,7 +878,6 @@ class OfferFigure extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final value = amount.format(Localizations.localeOf(context));
     return MergeSemantics(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.end,
@@ -858,7 +888,12 @@ class OfferFigure extends StatelessWidget {
               context,
             ).textTheme.titleSmall?.copyWith(color: c.success),
           ),
-          Text(value, style: AppTypography.figure(context, color: c.success)),
+          MoneyText(
+            amount,
+            side: MoneySide.earns,
+            showEuros: true,
+            style: AppTypography.figure(context, color: c.success),
+          ),
         ],
       ),
     );
@@ -1175,7 +1210,6 @@ class _Actions extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = L.of(context);
-    final locale = Localizations.localeOf(context);
     final match = ref.watch(matchDetailProvider(matchId)).value;
     final offer = match?.latestOffer;
     if (offer != null && offer.status == OfferStatus.expired) {
@@ -1243,7 +1277,9 @@ class _Actions extends ConsumerWidget {
       children: [
         if (showConfirm) ...[
           InfoNotice(
-            message: l.offerLoweredBoost(offer.travelerTotal!.format(locale)),
+            message: l.offerLoweredBoost(
+              offer.travelerTotal!.textFor(context, MoneySide.earns),
+            ),
             icon: Icons.price_change_outlined,
             tone: StatusTone.action,
           ),

@@ -28,6 +28,7 @@ import '../deals/deal_parts.dart' show ParcelRow, otherPerson;
 import '../support/support_widgets.dart';
 import '../../app/app_state.dart';
 import '../../app/router.dart';
+import '../../core/money/local_prices.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/media/pick_guard.dart';
 import '../../core/media/pick_blocked_message.dart';
@@ -277,6 +278,7 @@ class _DisputeDetailScreenState extends ConsumerState<DisputeDetailScreen> {
           ),
           data: (data) {
             final isSender = _viewerIsSender(data, accountId);
+            final deal = ref.watch(dealDetailProvider(data.dealId)).value;
             final evidence = _Evidence(
               dispute: data,
               busy: _busy,
@@ -285,35 +287,42 @@ class _DisputeDetailScreenState extends ConsumerState<DisputeDetailScreen> {
               onAddPhoto: _addPhoto,
               onView: _view,
             );
-            return SingleChildScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: canAddPhoto
-                  ? AppScrollPadding.pageWithFooter(context, top: AppSpace.xs)
-                  : AppScrollPadding.page(context, top: AppSpace.xs),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // While they can still show something, that comes first;
-                  // afterwards the outcome does.
-                  if (collecting) ...[
-                    evidence,
+            return LocalMoney.paid(
+              rate: deal?.paidRate,
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: canAddPhoto
+                    ? AppScrollPadding.pageWithFooter(context, top: AppSpace.xs)
+                    : AppScrollPadding.page(context, top: AppSpace.xs),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // While they can still show something, that comes first;
+                    // afterwards the outcome does.
+                    if (collecting) ...[
+                      evidence,
+                      const SizedBox(height: AppSpace.lg),
+                    ],
+                    _Outcome(dispute: data, isSender: isSender ?? true),
+                    _NextSteps(dispute: data),
+                    if (data.hasResolution)
+                      _Settlement(
+                        dispute: data,
+                        isSender: isSender ?? (data.travelerPayout == null),
+                      ),
+                    const SizedBox(height: AppSpace.xxl),
+                    _Header(dispute: data, viewerIsSender: isSender),
+                    if (!collecting) ...[
+                      SectionHeader(title: l.disputeEvidenceTitle),
+                      evidence,
+                    ],
+                    _Timeline(dispute: data),
                     const SizedBox(height: AppSpace.lg),
+                    _CaseDelivery(dealId: data.dealId),
+                    const SizedBox(height: AppSpace.md),
+                    _DisputeSupportRow(dealId: data.dealId),
                   ],
-                  _Outcome(dispute: data, isSender: isSender ?? true),
-                  _NextSteps(dispute: data),
-                  if (data.hasResolution) _Settlement(dispute: data),
-                  const SizedBox(height: AppSpace.xxl),
-                  _Header(dispute: data, viewerIsSender: isSender),
-                  if (!collecting) ...[
-                    SectionHeader(title: l.disputeEvidenceTitle),
-                    evidence,
-                  ],
-                  _Timeline(dispute: data),
-                  const SizedBox(height: AppSpace.lg),
-                  _CaseDelivery(dealId: data.dealId),
-                  const SizedBox(height: AppSpace.md),
-                  _DisputeSupportRow(dealId: data.dealId),
-                ],
+                ),
               ),
             );
           },
@@ -578,9 +587,10 @@ class _Outcome extends StatelessWidget {
 
 /// The amounts the platform decided. Rendered, never derived.
 class _Settlement extends StatelessWidget {
-  const _Settlement({required this.dispute});
+  const _Settlement({required this.dispute, required this.isSender});
 
   final Dispute dispute;
+  final bool isSender;
 
   @override
   Widget build(BuildContext context) {
@@ -613,7 +623,11 @@ class _Settlement extends StatelessWidget {
       children: [
         SectionHeader(title: l.disputeAmountsTitle, subtitle: outcome),
         if (lines.isNotEmpty)
-          MoneyBreakdown(explainer: l.disputeAmountsExplainer, lines: lines),
+          MoneyBreakdown(
+            side: isSender ? MoneySide.pays : MoneySide.earns,
+            explainer: l.disputeAmountsExplainer,
+            lines: lines,
+          ),
         const SizedBox(height: AppSpace.md),
         InfoNotice(
           message: l.disputeDecisionNotReceipt,

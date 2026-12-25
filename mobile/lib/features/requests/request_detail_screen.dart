@@ -26,6 +26,7 @@ import '../../core/format/locale_formats.dart';
 import '../../core/live/live_updates.dart';
 import '../../core/session/session.dart';
 import '../../core/time/place_clock.dart';
+import '../../core/money/local_prices.dart';
 import '../../core/money/money.dart';
 import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
@@ -139,15 +140,16 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
     }
   }
 
-  Future<void> _refund(DeliveryRequest request, RequestPricing pricing) async {
+  Future<void> _refund(
+    DeliveryRequest request, {
+    required String? amountText,
+  }) async {
     final l = L.of(context);
-    final locale = Localizations.localeOf(context);
-    final amount = pricing.payment?.refundable;
     await _cancel(
       request,
       title: l.requestRefundConfirmTitle,
-      body: amount != null && amount.isPositive
-          ? l.requestRefundConfirmBody(amount.format(locale))
+      body: amountText != null
+          ? l.requestRefundConfirmBody(amountText)
           : l.requestCancelConfirmBody,
       confirmLabel: l.requestFullRefundAction,
     );
@@ -268,53 +270,58 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
           ),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: () async => refresh(),
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: stand.action == null
-              ? AppScrollPadding.page(context, top: AppSpace.xs)
-              : AppScrollPadding.pageWithFooter(context, top: AppSpace.xs),
-          children: [
-            if (_blockedNotice != null) ...[
-              InfoNotice(
-                title: l.cancelNotAllowedTitle,
-                message: _blockedNotice!,
-                tone: StatusTone.waiting,
-                icon: Icons.info_outline_rounded,
-              ),
-              const SizedBox(height: AppSpace.md),
-            ],
-            if (timedOut)
-              ..._timedOut(
-                context,
-                l,
-                data,
-                pricing,
-                pricingError: pricing == null && pricingAsync.hasError
-                    ? pricingAsync.error
-                    : null,
-                onRetryPricing: () =>
-                    ref.invalidate(requestPricingProvider(data.id)),
-              )
-            else
-              ..._parcel(
-                context,
-                l,
-                data,
-                pricing: pricing,
-                travelerName: _firstName(dealMatch?.travelerName),
-                canBoost:
-                    !bookedByStatus &&
-                    !deadlinePassed &&
-                    data.status == RequestStatus.open,
-              ),
-            if (data.status != RequestStatus.awaitingDeposit &&
-                data.status != RequestStatus.pendingApproval &&
-                data.status != RequestStatus.rejected &&
-                !bookedByStatus)
-              _MatchesSection(requestId: data.id),
-          ],
+      body: LocalMoney.paid(
+        rate: pricing?.payment?.paidRate,
+        child: Builder(
+          builder: (context) => RefreshIndicator(
+            onRefresh: () async => refresh(),
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: stand.action == null
+                  ? AppScrollPadding.page(context, top: AppSpace.xs)
+                  : AppScrollPadding.pageWithFooter(context, top: AppSpace.xs),
+              children: [
+                if (_blockedNotice != null) ...[
+                  InfoNotice(
+                    title: l.cancelNotAllowedTitle,
+                    message: _blockedNotice!,
+                    tone: StatusTone.waiting,
+                    icon: Icons.info_outline_rounded,
+                  ),
+                  const SizedBox(height: AppSpace.md),
+                ],
+                if (timedOut)
+                  ..._timedOut(
+                    context,
+                    l,
+                    data,
+                    pricing,
+                    pricingError: pricing == null && pricingAsync.hasError
+                        ? pricingAsync.error
+                        : null,
+                    onRetryPricing: () =>
+                        ref.invalidate(requestPricingProvider(data.id)),
+                  )
+                else
+                  ..._parcel(
+                    context,
+                    l,
+                    data,
+                    pricing: pricing,
+                    travelerName: _firstName(dealMatch?.travelerName),
+                    canBoost:
+                        !bookedByStatus &&
+                        !deadlinePassed &&
+                        data.status == RequestStatus.open,
+                  ),
+                if (data.status != RequestStatus.awaitingDeposit &&
+                    data.status != RequestStatus.pendingApproval &&
+                    data.status != RequestStatus.rejected &&
+                    !bookedByStatus)
+                  _MatchesSection(requestId: data.id),
+              ],
+            ),
+          ),
         ),
       ),
       footer: stand.action,
@@ -494,7 +501,7 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
     final boostSubtitle = isBoosted
         ? [
             if (boostCost != null && boostCost.isPositive)
-              l.boostCurrentActive(boostCost.format(locale)),
+              l.boostCurrentActive(boostCost.textFor(context, MoneySide.pays)),
             if (!canEditBoost) l.boostNotEditable,
           ].join('\n')
         : l.boostAddAction;
@@ -553,7 +560,9 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
                             [
                               if (weight.isNotEmpty) weight,
                               if (held != null && held.isPositive)
-                                l.requestHeld(held.format(locale)),
+                                l.requestHeld(
+                                  held.textFor(context, MoneySide.pays),
+                                ),
                             ].join(' · '),
                             style: quiet,
                           ),
@@ -615,11 +624,10 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
     String by,
     RequestPricing? pricing,
   ) {
-    final locale = Localizations.localeOf(context);
     final back = _refundable(pricing);
     return back == null
         ? l.requestIfNoOnePlain(by)
-        : l.requestIfNoOne(by, back.format(locale));
+        : l.requestIfNoOne(by, back.textFor(context, MoneySide.pays));
   }
 
   static Money? _refundable(RequestPricing? pricing) {
@@ -667,10 +675,20 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
               ),
               title: amount == null
                   ? l.requestFullRefundAction
-                  : l.requestGetAmountBack(amount.format(locale)),
+                  : l.requestGetAmountBack(
+                      amount.textFor(context, MoneySide.pays),
+                    ),
               subtitle: l.requestAllOfIt,
               onTap: pricing.actions.canCancel && !_cancelling
-                  ? () => _refund(request, pricing)
+                  ? () {
+                      final refundable = pricing.payment?.refundable;
+                      _refund(
+                        request,
+                        amountText: refundable != null && refundable.isPositive
+                            ? refundable.textFor(context, MoneySide.pays)
+                            : null,
+                      );
+                    }
                   : null,
             ),
           AppRow(
@@ -752,44 +770,48 @@ class _DetailsSheet extends ConsumerWidget {
     final l = L.of(context);
     final request = ref.watch(requestDetailProvider(requestId)).value;
     final pricing = ref.watch(requestPricingProvider(requestId)).value;
+    final paid = (pricing?.payment?.orderStatus ?? '').toLowerCase() == 'paid';
     return AppSheet(
       title: request == null
           ? l.requestDetails
           : requestTitleLabel(context, l, request),
       child: request == null
           ? const SkeletonLines(count: 4)
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (requestHasRoute(request))
-                  RouteSummary(
-                    from: requestPickupLabel(l, request),
-                    to: requestDeliveryLabel(l, request),
-                    fromCountry: request.pickupPlace?.countryCode,
-                    toCountry: request.deliveryPlace?.countryCode,
-                  )
-                else
-                  Text(l.requestRouteNotRecorded),
-                const SizedBox(height: AppSpace.md),
-                if ((request.trackingNumber ?? '').trim().isNotEmpty) ...[
-                  TrackingNumberView(number: request.trackingNumber),
+          : LocalMoney.paid(
+              rate: paid ? pricing?.payment?.paidRate : null,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (requestHasRoute(request))
+                    RouteSummary(
+                      from: requestPickupLabel(l, request),
+                      to: requestDeliveryLabel(l, request),
+                      fromCountry: request.pickupPlace?.countryCode,
+                      toCountry: request.deliveryPlace?.countryCode,
+                    )
+                  else
+                    Text(l.requestRouteNotRecorded),
                   const SizedBox(height: AppSpace.md),
+                  if ((request.trackingNumber ?? '').trim().isNotEmpty) ...[
+                    TrackingNumberView(number: request.trackingNumber),
+                    const SizedBox(height: AppSpace.md),
+                  ],
+                  _ParcelDetails(
+                    request: request,
+                    pickup: request.pickupLocation,
+                    delivery: request.deliveryLocation,
+                  ),
+                  SectionHeader(title: l.requestPriceSection),
+                  _PriceSection(request: request, pricing: pricing),
+                  SectionHeader(title: l.requestDatesSection),
+                  _DatesSection(
+                    request: request,
+                    pickupZone: request.pickupPlace?.timeZone,
+                    deliveryZone: request.deliveryPlace?.timeZone,
+                    locale: Localizations.localeOf(context),
+                  ),
                 ],
-                _ParcelDetails(
-                  request: request,
-                  pickup: request.pickupLocation,
-                  delivery: request.deliveryLocation,
-                ),
-                SectionHeader(title: l.requestPriceSection),
-                _PriceSection(request: request, pricing: pricing),
-                SectionHeader(title: l.requestDatesSection),
-                _DatesSection(
-                  request: request,
-                  pickupZone: request.pickupPlace?.timeZone,
-                  deliveryZone: request.deliveryPlace?.timeZone,
-                  locale: Localizations.localeOf(context),
-                ),
-              ],
+              ),
             ),
     );
   }
@@ -803,17 +825,21 @@ class _PostingPaymentButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = L.of(context);
-    final locale = Localizations.localeOf(context);
     final payment = ref.watch(postingPaymentProvider(requestId)).asData?.value;
     final order = payment?.order;
     final resumable = order?.checkoutState == CheckoutState.resumable;
     final amount =
         order?.outstanding ?? order?.amount ?? payment?.price?.senderTotal;
+    final hasLocalRate = LocalMoney.rateOf(context) != null;
     return AppButton(
       label: resumable
           ? l.paymentContinueAction
+          : hasLocalRate
+          ? l.paymentPayByCard
           : amount != null
-          ? l.postingPaymentPayAction(amount.format(locale))
+          ? l.postingPaymentPayAction(
+              amount.format(Localizations.localeOf(context)),
+            )
           : l.postingPaymentPayActionGeneric,
       icon: Icons.lock_outline_rounded,
       onPressed: () => context.openPostingPayment(requestId),
@@ -906,7 +932,7 @@ class _ParcelDetails extends StatelessWidget {
               if (declared != null)
                 DetailRow(
                   label: l.requestDeclaredValue,
-                  value: MoneyText(
+                  value: MoneyText.exact(
                     declared,
                     semanticPrefix: l.requestDeclaredValue,
                   ),
@@ -981,6 +1007,7 @@ class _PriceSection extends StatelessWidget {
     return MoneyHero(
       amount: total,
       label: paid ? l.offerYouPaid : l.moneyYouPay,
+      side: MoneySide.pays,
       caption: paid && !isBoosted ? l.requestFixedPriceCaption : null,
     );
   }

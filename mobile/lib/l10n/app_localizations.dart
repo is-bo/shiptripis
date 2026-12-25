@@ -17095,6 +17095,102 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Once you accept, you can chat to arrange pickup.'**
   String get offerAcceptSenderBody;
+
+  /// Plural currency word used inside a sentence.
+  ///
+  /// In en, this message translates to:
+  /// **'{code, select, AED{dirhams} CAD{Canadian dollars} CHF{Swiss francs} CNY{yuan} GBP{pounds} MAD{dirhams} QAR{riyals} SAR{riyals} TRY{lira} USD{dollars} other{{code}}}'**
+  String currencyWord(String code);
+
+  /// An approximate local-currency amount.
+  ///
+  /// In en, this message translates to:
+  /// **'about {amount}'**
+  String moneyAbout(String amount);
+
+  /// Screen reader announcement for an estimated local amount with canonical euros.
+  ///
+  /// In en, this message translates to:
+  /// **'about {local}, {euros}'**
+  String a11yMoneyEstimate(String local, String euros);
+
+  /// Card payment rail name when the payer can pay in their own local currency.
+  ///
+  /// In en, this message translates to:
+  /// **'Card'**
+  String get paymentProviderCard;
+
+  /// Primary pay button label when Stripe takes the payer's local currency.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay by card'**
+  String get paymentPayByCard;
+
+  /// Line on the payment page when paying in a local currency.
+  ///
+  /// In en, this message translates to:
+  /// **'The card page shows the exact amount in {currency}. It can differ a little. You can choose euros there too.'**
+  String paymentCardExactAmount(String currency);
+
+  /// Notice title on the payment page when the payer is in Algeria or Tunisia.
+  ///
+  /// In en, this message translates to:
+  /// **'{country, select, DZ{You\'re in Algeria now} TN{You\'re in Tunisia now} other{}}'**
+  String paymentPlaceNowTitle(String country);
+
+  /// Notice body on the payment page when the payer is in Algeria or Tunisia.
+  ///
+  /// In en, this message translates to:
+  /// **'{country, select, DZ{Payments made from Algeria are in euros.} TN{Payments made from Tunisia are in euros.} other{}}'**
+  String paymentPlaceEurosBody(String country);
+
+  /// Row title on a paid result showing the exact refund amount in the charged currency.
+  ///
+  /// In en, this message translates to:
+  /// **'If you get a full refund'**
+  String get payResultFullRefundTitle;
+
+  /// Row subtitle on a paid result stating the exact refund amount in the charged currency.
+  ///
+  /// In en, this message translates to:
+  /// **'You get {amount} back'**
+  String payResultFullRefundBody(String amount);
+
+  /// Subline under the local hero amount for a traveler paid manually in euros.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re sent {amount}'**
+  String earningsSentEuros(String amount);
+
+  /// Note title on traveler money screen for manual euro bank transfers.
+  ///
+  /// In en, this message translates to:
+  /// **'We send you euros'**
+  String get earningsManualNoteTitle;
+
+  /// Note body on traveler money screen for manual euro bank transfers.
+  ///
+  /// In en, this message translates to:
+  /// **'Your bank changes them to {currency} at its own rate, so the amount can differ.'**
+  String earningsManualNoteBody(String currency);
+
+  /// Subline under the local hero amount for a traveler paid via Stripe in a non-euro currency.
+  ///
+  /// In en, this message translates to:
+  /// **'From {amount}'**
+  String earningsFromEuros(String amount);
+
+  /// Note title on traveler money screen for Stripe accounts paid in a non-euro currency.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re paid in {currency}'**
+  String earningsStripeNoteTitle(String currency);
+
+  /// Note body on traveler money screen for Stripe accounts paid in a non-euro currency.
+  ///
+  /// In en, this message translates to:
+  /// **'Stripe changes the euros on the day we pay you, so the amount can move a little.'**
+  String get earningsStripeNoteBody;
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

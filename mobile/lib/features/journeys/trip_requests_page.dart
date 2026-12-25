@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/app_state.dart';
 import '../../app/router.dart';
 import '../../core/format/locale_formats.dart';
+import '../../core/money/local_prices.dart';
 import '../../core/session/session.dart';
 import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
@@ -225,6 +226,8 @@ class _AskCard extends StatelessWidget {
                 const SizedBox(width: AppSpace.md),
                 MoneyText(
                   amount,
+                  side: MoneySide.earns,
+                  showEuros: true,
                   semanticPrefix: l.moneyYouReceive,
                   color: c.textPrimary,
                 ),
@@ -425,7 +428,7 @@ class _CandidateCard extends StatelessWidget {
             const SizedBox(height: AppSpace.md),
             Text(
               '${l.moneyMinimumReward}: '
-              '${pricing!.minimumReward!.format(locale)}',
+              '${pricing!.minimumReward!.textFor(context, MoneySide.earns)}',
               style: text.labelMedium?.copyWith(color: c.textSecondary),
             ),
           ],

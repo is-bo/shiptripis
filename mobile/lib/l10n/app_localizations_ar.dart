@@ -10368,4 +10368,98 @@ class LAr extends L {
   @override
   String get offerAcceptSenderBody =>
       'بعد القبول، يمكنك المراسلة لترتيب التسليم.';
+
+  @override
+  String currencyWord(String code) {
+    String _temp0 = intl.Intl.selectLogic(code, {
+      'AED': 'بالدرهم',
+      'CAD': 'بالدولار الكندي',
+      'CHF': 'بالفرنك السويسري',
+      'CNY': 'باليوان',
+      'GBP': 'بالجنيه الإسترليني',
+      'MAD': 'بالدرهم',
+      'QAR': 'بالريال',
+      'SAR': 'بالريال',
+      'TRY': 'بالليرة التركية',
+      'USD': 'بالدولار',
+      'other': '$code',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String moneyAbout(String amount) {
+    return 'نحو $amount';
+  }
+
+  @override
+  String a11yMoneyEstimate(String local, String euros) {
+    return 'نحو $local، $euros';
+  }
+
+  @override
+  String get paymentProviderCard => 'بطاقة بنكية';
+
+  @override
+  String get paymentPayByCard => 'ادفع بالبطاقة';
+
+  @override
+  String paymentCardExactAmount(String currency) {
+    return 'تعرض صفحة البطاقة المبلغ الدقيق $currency. قد يختلف قليلًا. يمكنك أيضًا اختيار اليورو هناك.';
+  }
+
+  @override
+  String paymentPlaceNowTitle(String country) {
+    String _temp0 = intl.Intl.selectLogic(country, {
+      'DZ': 'أنت في الجزائر الآن',
+      'TN': 'أنت في تونس الآن',
+      'other': '',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String paymentPlaceEurosBody(String country) {
+    String _temp0 = intl.Intl.selectLogic(country, {
+      'DZ': 'الدفع من الجزائر باليورو.',
+      'TN': 'الدفع من تونس باليورو.',
+      'other': '',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get payResultFullRefundTitle => 'عند الاسترداد الكامل';
+
+  @override
+  String payResultFullRefundBody(String amount) {
+    return 'يعود إليك $amount';
+  }
+
+  @override
+  String earningsSentEuros(String amount) {
+    return 'نُرسل إليك $amount';
+  }
+
+  @override
+  String get earningsManualNoteTitle => 'نُرسل إليك باليورو';
+
+  @override
+  String earningsManualNoteBody(String currency) {
+    return 'يصرفها بنكك $currency بسعره الخاص، لذا قد يختلف المبلغ.';
+  }
+
+  @override
+  String earningsFromEuros(String amount) {
+    return 'محوّل من $amount';
+  }
+
+  @override
+  String earningsStripeNoteTitle(String currency) {
+    return 'يُدفع لك $currency';
+  }
+
+  @override
+  String get earningsStripeNoteBody =>
+      'يحوّل Stripe اليورو في يوم الدفع، لذا قد يتغيّر المبلغ قليلًا.';
 }

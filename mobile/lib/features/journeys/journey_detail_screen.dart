@@ -21,6 +21,7 @@ import '../../core/format/sentences.dart';
 import '../../app/app_state.dart';
 import '../../app/router.dart';
 import '../../core/format/locale_formats.dart';
+import '../../core/money/local_prices.dart';
 import '../../core/session/session.dart';
 import '../../core/time/clock.dart';
 import '../../design/components/feedback.dart';
@@ -508,7 +509,7 @@ class _JourneyDetailScreenState extends ConsumerState<JourneyDetailScreen>
               [] => null,
               final earnings => l.tripYouEarn(
                 earnings
-                    .map((m) => m.format(Localizations.localeOf(context)))
+                    .map((m) => m.textFor(context, MoneySide.earns))
                     .join(' + '),
               ),
             },

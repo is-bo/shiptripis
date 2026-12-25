@@ -21,6 +21,7 @@ import '../../app/router.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/api/error_codes.dart';
 import '../../core/format/locale_formats.dart';
+import '../../core/money/local_prices.dart';
 import '../../core/session/session.dart';
 import '../../data/discovery_repository.dart';
 import '../../data/repositories.dart' show parcelCategoriesProvider;
@@ -856,6 +857,8 @@ class _RequestPreviewPageState extends ConsumerState<_RequestPreviewPage> {
                           ),
                           MoneyText(
                             reward,
+                            side: MoneySide.earns,
+                            showEuros: true,
                             color: c.success,
                             size: AppTypography.title,
                             weight: 700,

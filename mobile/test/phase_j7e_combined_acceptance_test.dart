@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/core/format/locale_formats.dart';
+import 'package:shiptrip/core/money/local_prices.dart';
 import 'package:shiptrip/core/money/money.dart';
 import 'package:shiptrip/design/components/money.dart';
 import 'package:shiptrip/design/components/route.dart';
@@ -146,7 +147,9 @@ void main() {
       await pumpApp(
         tester,
         Scaffold(
-          body: Center(child: MoneyText(eur, key: const Key('mt'))),
+          body: Center(
+            child: MoneyText(eur, side: MoneySide.pays, key: const Key('mt')),
+          ),
         ),
         locale: ar,
       );
@@ -170,7 +173,13 @@ void main() {
       await pumpApp(
         tester,
         Scaffold(
-          body: Center(child: MoneyText(dzd, key: const Key('dzd_mt'))),
+          body: Center(
+            child: MoneyText(
+              dzd,
+              side: MoneySide.pays,
+              key: const Key('dzd_mt'),
+            ),
+          ),
         ),
         locale: ar,
       );

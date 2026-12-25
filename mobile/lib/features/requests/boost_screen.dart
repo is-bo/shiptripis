@@ -9,6 +9,7 @@ import '../../app/router.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/api/error_codes.dart';
 import '../../core/format/locale_formats.dart';
+import '../../core/money/local_prices.dart';
 import '../../core/money/money.dart';
 import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
@@ -25,6 +26,7 @@ import '../../domain/payment.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/details_fold.dart';
 import '../common/parcel_moment.dart';
+import '../common/payment_money.dart';
 import '../common/payment_result.dart';
 import '../common/status_copy.dart';
 import 'checkout_section.dart';
@@ -207,6 +209,7 @@ class _BoostScreenState extends ConsumerState<BoostScreen> {
           ? _BoostPaid(
               requestId: widget.requestId,
               paid: lastPaymentOf(receipt),
+              charged: chargedPaymentOf(receipt),
             )
           : receipt != null
           ? ListView(
@@ -313,7 +316,9 @@ class _BoostScreenState extends ConsumerState<BoostScreen> {
         ],
         if (state.rankingBoostActive && state.isBoosted) ...[
           InfoNotice(
-            message: l.boostCurrentActive(state.senderCost.format(locale)),
+            message: l.boostCurrentActive(
+              state.senderCost.textFor(context, MoneySide.pays),
+            ),
             tone: StatusTone.good,
             icon: Icons.rocket_launch_rounded,
           ),
@@ -333,6 +338,7 @@ class _BoostScreenState extends ConsumerState<BoostScreen> {
                   Expanded(
                     child: _AmountTile(
                       label: preset.value,
+                      euros: Money.eurCents(preset.key),
                       selected: !other && cents == preset.key,
                       isAmount: true,
                       onTap: locked
@@ -374,6 +380,18 @@ class _BoostScreenState extends ConsumerState<BoostScreen> {
                 _error = null;
               }),
             ),
+            if (cents != null && cents > 0 && error == null)
+              if (Money.eurCents(cents).localOf(context, MoneySide.pays)
+                  case final local?)
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpace.xs),
+                  child: Text(
+                    l.moneyAbout(local.format(locale)),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: context.colors.textSecondary,
+                    ),
+                  ),
+                ),
           ] else if (error ?? _error case final problem?) ...[
             const SizedBox(height: AppSpace.md),
             InfoNotice(
@@ -398,6 +416,7 @@ class _BoostScreenState extends ConsumerState<BoostScreen> {
             children: [
               if (state.isBoosted) ...[
                 MoneyBreakdown(
+                  side: MoneySide.pays,
                   title: l.boostBreakdownTitle,
                   explainer: l.boostAddsOnTop,
                   lines: [
@@ -413,7 +432,11 @@ class _BoostScreenState extends ConsumerState<BoostScreen> {
                 AppRow(
                   title: _historyReason(l, ev.reason),
                   subtitle: LocaleFormats.fullDate(locale, ev.createdAt),
-                  trailing: MoneyText(ev.senderCost),
+                  trailing: MoneyText(
+                    ev.senderCost,
+                    side: MoneySide.pays,
+                    showEuros: true,
+                  ),
                 ),
             ],
           ),
@@ -429,10 +452,12 @@ class _AmountTile extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.euros,
     this.isAmount = false,
   });
 
   final String label;
+  final Money? euros;
   final bool selected;
   final bool isAmount;
   final VoidCallback? onTap;
@@ -440,12 +465,19 @@ class _AmountTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final locale = Localizations.localeOf(context);
     final ink = selected ? c.onBrand : c.textPrimary;
+    final quiet = selected ? c.onBrand.withValues(alpha: 0.8) : c.textSecondary;
+    final local = euros?.localOf(context, MoneySide.pays);
+    final localText = local?.format(locale);
+    final semantic = localText == null
+        ? label
+        : L.of(context).a11yMoneyEstimate(localText, label);
     return Semantics(
       button: true,
       selected: selected,
       enabled: onTap != null,
-      label: label,
+      label: semantic,
       onTap: onTap,
       excludeSemantics: true,
       child: Material(
@@ -463,14 +495,34 @@ class _AmountTile extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
               child: Center(
                 child: FittedBox(
-                  child: Text(
-                    label,
-                    style: isAmount
-                        ? AppTypography.figure(context, color: ink)
-                        : Theme.of(
-                            context,
-                          ).textTheme.titleMedium?.copyWith(color: ink),
-                  ),
+                  fit: BoxFit.scaleDown,
+                  child: localText == null
+                      ? Text(
+                          label,
+                          style: isAmount
+                              ? AppTypography.figure(context, color: ink)
+                              : Theme.of(
+                                  context,
+                                ).textTheme.titleMedium?.copyWith(color: ink),
+                        )
+                      : Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              localText,
+                              style: AppTypography.figure(context, color: ink),
+                            ),
+                            Text(
+                              label,
+                              style: AppTypography.money(
+                                context,
+                                color: quiet,
+                                size: AppTypography.label,
+                                weight: 400,
+                              ),
+                            ),
+                          ],
+                        ),
                 ),
               ),
             ),
@@ -522,10 +574,11 @@ class _Fact extends StatelessWidget {
 /// The Boost is live: what was paid and what happens if nobody takes the
 /// parcel.
 class _BoostPaid extends ConsumerWidget {
-  const _BoostPaid({required this.requestId, required this.paid});
+  const _BoostPaid({required this.requestId, required this.paid, this.charged});
 
   final int requestId;
   final Money? paid;
+  final Money? charged;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -541,13 +594,22 @@ class _BoostPaid extends ConsumerWidget {
           body: l.boostPaidBody,
           isDone: true,
         ),
-        AppRowCard(
-          children: [
-            if (paid case final paid?)
-              _Fact(label: l.payResultPaidNow, value: paid.format(locale)),
-            _Fact(label: l.boostIfNoOne, value: l.boostYouGetItBack),
-          ],
-        ),
+        if (charged != null && paid != null) ...[
+          MoneyHero.exact(
+            amount: paid!,
+            charged: charged,
+            label: l.offerYouPaid,
+          ),
+          const SizedBox(height: AppSpace.md),
+          PaidFullRefundCard(charged: charged!),
+        ] else
+          AppRowCard(
+            children: [
+              if (paid case final paid?)
+                _Fact(label: l.payResultPaidNow, value: paid.format(locale)),
+              _Fact(label: l.boostIfNoOne, value: l.boostYouGetItBack),
+            ],
+          ),
       ],
     );
   }
@@ -606,7 +668,6 @@ class _BoostCheckoutState extends ConsumerState<_BoostCheckout> {
     final provider = paymentOrderProvider(quote.reference);
     final order = ref.watch(provider);
     final state = widget.state;
-    final locale = Localizations.localeOf(context);
     ref.listen(provider, (_, after) {
       // The order can close before CheckoutSection even mounts.
       if (after.asData?.value case final order?) _onClosed(order);
@@ -675,19 +736,21 @@ class _BoostCheckoutState extends ConsumerState<_BoostCheckout> {
           summary: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              MoneyHero(
+              PaymentAmountHero(
                 amount: quote.cost,
                 label: l.moneyYouPay,
                 caption: l.boostAsSoonAsYouPay,
               ),
               if (state.isBoosted) ...[
                 const SizedBox(height: AppSpace.md),
-                HintLine(
-                  text: l.boostGoesUp(
-                    state.senderCost.format(locale),
-                    quote.target.format(locale),
+                Builder(
+                  builder: (context) => HintLine(
+                    text: l.boostGoesUp(
+                      state.senderCost.textFor(context, MoneySide.pays),
+                      quote.target.textFor(context, MoneySide.pays),
+                    ),
+                    icon: Icons.rocket_launch_outlined,
                   ),
-                  icon: Icons.rocket_launch_outlined,
                 ),
               ],
             ],

@@ -48,6 +48,7 @@ import '../../core/api/api_exception.dart';
 import '../../core/api/error_codes.dart';
 import '../../core/format/locale_formats.dart';
 import '../../core/live/live_updates.dart';
+import '../../core/money/local_prices.dart';
 import '../../core/money/money.dart';
 import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
@@ -500,7 +501,10 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
       return AppSheet(
         title: l.guestPaymentTitle,
         // The one payment that settled it, not the running total (J7D).
-        child: _PaidView(amount: lastPaymentOf(order)),
+        child: _PaidView(
+          amount: lastPaymentOf(order),
+          charged: chargedPaymentOf(order),
+        ),
       );
     }
 
@@ -724,10 +728,16 @@ class _AmountHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final formatted = amount.format(Localizations.localeOf(context));
+    final locale = Localizations.localeOf(context);
+    final euros = amount.format(locale);
+    final local = amount.localOf(context, MoneySide.pays);
+    final main = local == null ? euros : local.format(locale);
+    final spoken = local == null
+        ? euros
+        : L.of(context).a11yMoneyEstimate(main, euros);
     final isArabic = Directionality.of(context) == TextDirection.rtl;
     return Semantics(
-      label: '$purpose, $formatted',
+      label: '$purpose, $spoken',
       excludeSemantics: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -741,11 +751,18 @@ class _AmountHero extends StatelessWidget {
             fit: BoxFit.scaleDown,
             alignment: AlignmentDirectional.centerStart,
             child: Text(
-              formatted,
+              main,
               style: AppTypography.heroMoney(context, color: c.textPrimary),
               maxLines: 1,
             ),
           ),
+          if (local != null)
+            Text(
+              euros,
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: c.textSecondary),
+            ),
         ],
       ),
     );
@@ -959,11 +976,15 @@ class _LoadingBlock extends StatelessWidget {
 /// The whole sheet once the obligation is paid: nothing left to share, copy
 /// or revoke — a result, and the way on.
 class _PaidView extends StatelessWidget {
-  const _PaidView({required this.amount});
+  const _PaidView({required this.amount, this.charged});
 
   /// What the server says was paid on this obligation. Null only if the order
   /// could not be re-read, in which case the sentence carries no figure.
   final Money? amount;
+
+  /// What the owner's card was charged when that was not euros. Always null for
+  /// a guest payment.
+  final Money? charged;
 
   @override
   Widget build(BuildContext context) {
@@ -971,7 +992,7 @@ class _PaidView extends StatelessWidget {
     final c = context.colors;
     final text = Theme.of(context).textTheme;
     final locale = Localizations.localeOf(context);
-    final paid = amount;
+    final shown = charged ?? amount;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -994,8 +1015,8 @@ class _PaidView extends StatelessWidget {
         ),
         const SizedBox(height: AppSpace.sm),
         Text(
-          paid != null && paid.isPositive
-              ? l.guestPaidBody(paid.format(locale))
+          shown != null && shown.isPositive
+              ? l.guestPaidBody(shown.format(locale))
               : l.guestPaidBodyPlain,
           textAlign: TextAlign.center,
           style: text.bodyMedium?.copyWith(color: c.textSecondary),
