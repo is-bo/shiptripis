@@ -51,8 +51,6 @@ nothing on the lines for Wassla's fee and the other side's amount.
 6. **On the console:** a staff password reset and a staff email, the Accounting page (how fast it opens, the summary), a
    deleted member who was paid, and their name shown to Finance with a reason.
 7. From 31 December, check that hidden file versions older than 7 days are really gone from storage.
-8. The server waits for a reboot (system updates, kernel). Not checked: that everything comes back
-   by itself after it.
 
 For any deploy:
 - The site stays up: `vps deploy IMAGE SHA`, no flag. When `--maintenance` is needed the command says so; on 25 December
@@ -63,6 +61,8 @@ For any deploy:
 - The container memory caps add up to 7.5 GB of the server's 8, and 8.25 GB during the nightly backup. If the application
   comes near 3 GB, lower `WEB_CONCURRENCY` to 2.
 - The outside uptime check on GitHub starts 3 to 21 hours apart, so a short outage can pass unseen.
+- SSH answers only over Tailscale; the firewall blocks it on the public address. The netcup Server Control Panel is the
+  only other way in. After a reboot everything starts by itself (tried on 25 December, one minute offline).
 
 ## Before the public launch
 
