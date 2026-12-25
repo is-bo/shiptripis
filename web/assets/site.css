@@ -1,611 +1,181 @@
-/* Wassla's legal, support and account pages. The home pages have their own sheet, home/home.css.
- *
- * Constraints this file works inside:
- *   - the production CSP is `default-src 'self'`, so there is no hosted font,
- *     no data: URI and no inline style anywhere;
- *   - there is no build step and no framework: one stylesheet, one 6-line
- *     script, three subset faces;
- *   - every decorative mark is drawn with borders and gradients.
- */
-
-/* ---------------------------------------------------------------------------
-   1. Tokens
-   --------------------------------------------------------------------------- */
-
-:root {
-  /* Paper. The single biggest carrier of the identity: parchment, not the
-     near-white every marketplace ships. */
-  --canvas: #f4efe6;
-  --surface: #faf6ee;
-  --surface-raised: #fffcf5;
-  --surface-sunken: #eae3d2;
-  --surface-inverse: #0e1f2c;
-
-  --hairline: rgba(14, 31, 44, .12);
-  --hairline-strong: rgba(14, 31, 44, .26);
-
-  /* Ink. The warm navy the original printed in — a colder near-black shifts
-     the temperature of every section at once. */
-  --text-primary: #0e1f2c;
-  --text-secondary: #2a3b49;
-  --text-tertiary: #616c79;
-  --text-on-inverse: #faf6ee;
-
-  /* Terracotta is split the way the app splits it: `attention-vivid` fills
-     shapes and never carries text, `attention` prints rules, borders and
-     markers. One step is added here that the app does not need: `attention`
-     is 3.6:1 on parchment, which is right for a shape and short of AA for a
-     word, so terracotta *words* take the next step down the same ramp. That
-     step is clay1 — an existing value on the app's scale, not a new colour. */
-  --attention: #c75e26;
-  --attention-print: #9b4318;
-  --attention-deep: #6e2c0e;
-  --attention-soft: #fcebe0;
-  --on-attention-soft: #6e2c0e;
-  --attention-vivid: #e8763a;
-
-  /* The sun. One marquee action per view; never a status. */
-  --accent: #fbbc04;
-
-  /* Stamp and seal metal. Decorative only. */
-  --seal: #c9a961;
-
-  --grain: rgba(14, 31, 44, .085);
-  --focus: #2a62a6;
-
-  /* Structure */
-  --radius: 14px;
-  --shell: 1140px;
-  --stamp-shadow: 4px 4px 0 rgba(14, 31, 44, .10);
-  --stamp-shadow-tight: 3px 3px 0 rgba(14, 31, 44, .09);
-
-  --font-display: "Fraunces", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
-  --font-ui: "DM Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
-
-  color-scheme: light;
-  font-family: var(--font-ui);
-  font-synthesis-weight: none;
-}
-
-/* ---------------------------------------------------------------------------
-   2. Faces — subset from the app's bundled variable fonts by
-      `tools/web/build_fonts.py`. Self-hosted because the CSP forbids anything
-      else and because a font swap on a stairwell connection is a real cost.
-   --------------------------------------------------------------------------- */
+/* Wassla's legal, support and account pages. CSP is default-src 'self'. */
 
 @font-face {
-  font-family: "Fraunces";
+  font-family: Fraunces;
   src: url("/assets/fonts/fraunces.woff2") format("woff2-variations");
   font-weight: 100 900;
-  font-style: normal;
   font-display: swap;
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC, U+2122, U+2190-2199, U+2212;
 }
-
 @font-face {
   font-family: "DM Sans";
   src: url("/assets/fonts/dmsans.woff2") format("woff2-variations");
   font-weight: 100 1000;
-  font-style: normal;
   font-display: swap;
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC, U+2122, U+2190-2199, U+2212;
 }
-
-/* Arabic is fetched only by a page that actually sets Arabic glyphs — the FR
-   and EN routes never pay for it. */
+@font-face {
+  font-family: "El Messiri";
+  src: url("/assets/home/fonts/elmessiri.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
+}
 @font-face {
   font-family: "Noto Sans Arabic";
   src: url("/assets/fonts/notosansarabic.woff2") format("woff2-variations");
   font-weight: 100 900;
-  font-style: normal;
   font-display: swap;
   unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
 }
 
-/* ---------------------------------------------------------------------------
-   3. Base
-   --------------------------------------------------------------------------- */
-
-*, *::before, *::after { box-sizing: border-box; }
-
-html {
-  scroll-behavior: smooth;
-  scroll-padding-block-start: 6rem;
-  -webkit-text-size-adjust: 100%;
+:root {
+  color-scheme: light;
+  --ivory: #F8F6F1; --line: #E9E3D6; --navy: #042D49; --ink: #0E1F2C;
+  --text: #4B5B68; --blue: #2A62A6; --sun: #FFCD28; --yellow: #F2B600;
+  --gutter: 20px;
+  --sans: "DM Sans", system-ui, sans-serif;
+  --title: Fraunces, Georgia, serif;
+  --shadow: 0 1px 2px rgba(14, 31, 44, .05), 0 6px 18px rgba(14, 31, 44, .07);
 }
-
-body {
-  margin: 0;
-  background: var(--canvas);
-  color: var(--text-primary);
-  font-size: 1rem;
-  line-height: 1.62;
-  font-optical-sizing: auto;
-  overflow-x: hidden;
-}
-
-/* Paper grain. Two offset speckles rather than an image, because an image is
-   an extra request and a data: URI is blocked by the CSP. */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background-image:
-    radial-gradient(var(--grain) .6px, transparent .7px),
-    radial-gradient(var(--grain) .5px, transparent .6px);
-  background-size: 7px 7px, 11px 11px;
-  background-position: 0 0, 4px 6px;
-}
-
-body > * { position: relative; z-index: 1; }
-
-h1, h2, h3 { margin: 0; line-height: 1.1; text-wrap: balance; }
-
-h1, h2 {
-  font-family: var(--font-display);
-  font-weight: 600;
-  letter-spacing: -.02em;
-}
-
-h1 { font-size: clamp(2.6rem, 6.4vw, 4.6rem); }
-h2 { font-size: clamp(2rem, 4.2vw, 3rem); }
-h3 { font-size: 1.12rem; font-weight: 700; letter-spacing: -.01em; }
-
-p { margin: 0; }
-ul { margin: 0; }
-
-a { color: inherit; }
-
-a:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 3px;
-  border-radius: 4px;
-}
-
-.sr-only {
-  position: absolute;
-  width: 1px; height: 1px;
-  padding: 0; margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
-}
-
-.skip-link {
-  position: absolute;
-  inset-inline-start: 1rem;
-  top: -6rem;
-  z-index: 40;
-  padding: .7rem 1.1rem;
-  border-radius: 999px;
-  background: var(--surface-inverse);
-  color: var(--text-on-inverse);
-  font-weight: 700;
-  text-decoration: none;
-}
-.skip-link:focus { top: 1rem; }
-
-.shell {
-  width: min(var(--shell), 100% - 2.5rem);
-  margin-inline: auto;
-}
-
-/* ---------------------------------------------------------------------------
-   4. Marks and buttons. Every mark is decoration: none of them carries
-      information that is not also written in words.
-   --------------------------------------------------------------------------- */
-
-/* Passport stamp: a dashed pill set a few hundredths of a radian off true. */
-.stamp {
-  display: inline-flex;
-  align-items: center;
-  gap: .45rem;
-  padding: .4rem .8rem;
-  border: 1.5px dashed var(--attention);
-  border-radius: 999px;
-  color: var(--attention-print);
-  font-size: .66rem;
-  font-weight: 700;
-  letter-spacing: .18em;
-  text-transform: uppercase;
-  rotate: -2.4deg;
-  background: color-mix(in srgb, var(--attention-soft) 55%, transparent);
-}
-.stamp-seal { border-color: var(--seal); color: var(--attention-deep); rotate: 1.8deg; }
-
-/* Wax seal. Vivid terracotta is a fill here and nothing else. */
-.seal {
-  display: grid;
-  place-items: center;
-  inline-size: 2.6rem;
-  block-size: 2.6rem;
-  border-radius: 50%;
-  background: var(--attention-vivid);
-  box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--seal);
-  color: var(--text-primary);
-  font-family: var(--font-display);
-  font-size: 1.15rem;
-  font-weight: 700;
-  flex: none;
-}
-
-.button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: .5rem;
-  min-height: 48px;
-  padding: .75rem 1.35rem;
-  border: 1.5px solid transparent;
-  border-radius: 999px;
-  font-family: var(--font-ui);
-  font-size: .97rem;
-  font-weight: 700;
-  text-decoration: none;
-  transition: translate .16s ease, background-color .16s ease, box-shadow .16s ease;
-}
-.button-ghost {
-  background: var(--surface);
-  color: var(--text-primary);
-  border-color: var(--hairline-strong);
-}
-.button-ghost:hover { background: var(--surface-raised); translate: 0 -2px; }
-
-.textlink {
-  display: inline-flex;
-  align-items: center;
-  gap: .4rem;
-  color: var(--attention-print);
-  font-weight: 700;
-  text-decoration: underline;
-  text-decoration-thickness: 1.5px;
-  text-underline-offset: .28em;
-}
-.textlink:hover { color: var(--attention-deep); }
-
-/* ---------------------------------------------------------------------------
-   5. Header
-   --------------------------------------------------------------------------- */
-
-.site-header {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  border-block-end: 1px solid var(--hairline);
-  background: var(--canvas);
-}
-
-.nav {
-  display: flex;
-  align-items: center;
-  gap: 1.25rem;
-  min-height: 74px;
-  padding-block: .6rem;
-}
-
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: .6rem;
-  font-family: var(--font-display);
-  font-size: 1.22rem;
-  font-weight: 700;
-  letter-spacing: -.02em;
-  text-decoration: none;
-  flex: none;
-}
-
-.nav-menu {
-  display: flex;
-  align-items: center;
-  gap: 1.4rem;
-  margin-inline: auto;
-  font-size: .94rem;
-}
-.nav-menu a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  white-space: nowrap;
-  color: var(--text-secondary);
-  text-decoration: none;
-  border-block-end: 2px solid transparent;
-}
-.nav-menu a:hover { color: var(--text-primary); border-block-end-color: var(--accent); }
-.nav-menu a[aria-current="page"] {
-  color: var(--text-primary);
-  font-weight: 700;
-  border-block-end-color: var(--accent);
-}
-
-.nav-side { display: flex; align-items: center; gap: .8rem; flex: none; }
-
-.language {
-  display: inline-flex;
-  gap: .15rem;
-  padding: .2rem;
-  border: 1px solid var(--hairline-strong);
-  border-radius: 999px;
-  background: var(--surface);
-}
-.language a {
-  min-height: 40px;
-  display: inline-flex;
-  align-items: center;
-  padding-inline: .65rem;
-  border-radius: 999px;
-  color: var(--text-secondary);
-  font-size: .78rem;
-  font-weight: 700;
-  text-decoration: none;
-}
-.language a:hover { color: var(--text-primary); }
-/* FR and AR open the localized home page: these pages are in English. */
-.language a[aria-current] {
-  background: var(--surface-inverse);
-  color: var(--text-on-inverse);
-}
-
-/* ---------------------------------------------------------------------------
-   6. Text and footer
-   --------------------------------------------------------------------------- */
-
-.lede {
-  max-width: 46ch;
-  margin-block-start: 1.2rem;
-  color: var(--text-secondary);
-  font-size: clamp(1.02rem, 1.6vw, 1.14rem);
-}
-
-.fineprint { color: var(--text-tertiary); font-size: .86rem; }
-.lede + .fineprint { margin-block-start: 1.1rem; }
-
-/* Footer. */
-.site-footer {
-  border-block-start: 1px solid var(--hairline);
-  padding-block: 3rem 2.2rem;
-  background: var(--surface-sunken);
-}
-.footer-grid {
-  display: grid;
-  grid-template-columns: 1.6fr repeat(3, minmax(0, 1fr));
-  gap: 2rem;
-}
-.footer-grid h3 {
-  margin-block-end: .7rem;
-  font-size: .7rem;
-  font-weight: 700;
-  letter-spacing: .14em;
-  text-transform: uppercase;
-  color: var(--text-secondary);
-}
-.footer-grid a:not(.brand) {
-  display: block;
-  padding-block: .35rem;
-  color: var(--text-secondary);
-  font-size: .92rem;
-  text-decoration: none;
-}
-.footer-grid a:hover { color: var(--text-primary); text-decoration: underline; text-underline-offset: .22em; }
-.footer-grid .brand { margin-block-end: .8rem; }
-.footer-grid .fineprint { max-width: 34ch; }
-.footer-note {
-  margin-block-start: 2.2rem;
-  padding-block-start: 1.2rem;
-  border-block-start: 1px solid var(--hairline);
-  color: var(--text-secondary);
-  font-size: .8rem;
-}
-
-/* ---------------------------------------------------------------------------
-   7. Policy, support and other document pages
-   --------------------------------------------------------------------------- */
-
-.doc-header { padding-block: clamp(2.4rem, 5vw, 3.6rem) 0; }
-.doc-header .stamp { margin-block-end: 1rem; }
-.doc-header h1 { max-width: 20ch; font-size: clamp(2.2rem, 5vw, 3.4rem); }
-.doc-header .lede { margin-block-start: 1rem; }
-
-.doc {
-  display: grid;
-  grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
-  gap: clamp(1.6rem, 4vw, 3.2rem);
-  padding-block: 2.4rem 4.5rem;
-  align-items: start;
-}
-
-.doc-aside { position: sticky; top: 6rem; }
-.doc-aside h2 {
-  font-family: var(--font-ui);
-  font-size: .7rem;
-  font-weight: 700;
-  letter-spacing: .14em;
-  text-transform: uppercase;
-  color: var(--text-tertiary);
-  margin-block-end: .7rem;
-}
-.doc-aside a {
-  display: block;
-  min-height: 40px;
-  display: flex;
-  align-items: center;
-  padding-block: .35rem;
-  color: var(--text-secondary);
-  font-size: .9rem;
-  text-decoration: none;
-  border-inline-start: 2px solid var(--hairline);
-  padding-inline-start: .8rem;
-}
-.doc-aside a:hover { color: var(--text-primary); border-inline-start-color: var(--accent); }
-
-.doc-body { max-width: 68ch; }
-.doc-body h2 {
-  margin-block: 2.6rem .8rem;
-  font-size: clamp(1.4rem, 2.6vw, 1.8rem);
-  scroll-margin-block-start: 6rem;
-}
-.doc-body h2:first-child { margin-block-start: 0; }
-.doc-body h3 { margin-block: 1.6rem .5rem; }
-.doc-body p, .doc-body li { color: var(--text-secondary); }
-.doc-body p + p { margin-block-start: .9rem; }
-.doc-body ul { margin-block: .8rem; padding-inline-start: 1.2rem; }
-.doc-body li { margin-block: .45rem; }
-.doc-body ul.plain { list-style: none; padding-inline-start: 0; }
-.doc-body ul.plain li {
-  padding-inline-start: 1.7rem;
-  position: relative;
-}
-.doc-body ul.plain li::before {
-  content: "";
-  position: absolute;
-  inset-inline-start: 0;
-  inset-block-start: .62em;
-  inline-size: .55rem;
-  block-size: .55rem;
-  border-radius: 50%;
-  border: 1.5px solid var(--attention);
-}
-
-/* Draft notice. This page is not approved text and must never look like it. */
-.notice {
-  display: flex;
-  gap: .9rem;
-  padding: 1.1rem 1.3rem;
-  border: 1.5px dashed var(--attention);
-  border-radius: var(--radius);
-  background: var(--attention-soft);
-  color: var(--on-attention-soft);
-}
-.notice p { color: inherit; font-size: .92rem; }
-.notice strong { display: block; }
-.doc-body .notice { margin-block: 0 2rem; }
-.doc-body h2 + .notice, .doc-body .notice:last-child { margin-block: 1.2rem 0; }
-.notice .seal { inline-size: 2.1rem; block-size: 2.1rem; font-size: .9rem; }
-
-.support-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 1rem;
-  margin-block: 1.4rem;
-}
-.support-card {
-  display: flex;
-  flex-direction: column;
-  gap: .45rem;
-  padding: 1.3rem;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--stamp-shadow-tight);
-}
-.support-card h3 { font-size: 1rem; }
-.support-card p { color: var(--text-secondary); font-size: .89rem; }
-.support-card a { margin-block-start: auto; padding-block-start: .5rem; }
-
-/* ---------------------------------------------------------------------------
-   8. Arabic
-   --------------------------------------------------------------------------- */
-
 [lang="ar"] {
-  --font-ui: "Noto Sans Arabic", "Segoe UI", system-ui, sans-serif;
-  /* Fraunces has no Arabic coverage. The app answers this by setting Arabic
-     display text in Noto's heaviest weight rather than falling back to an
-     unrelated serif, and so does this page. */
-  --font-display: "Noto Sans Arabic", "Segoe UI", system-ui, sans-serif;
-}
-[lang="ar"] h1, [lang="ar"] h2 { font-weight: 800; letter-spacing: 0; }
-[lang="ar"] .stamp { letter-spacing: 0; }
-[lang="ar"] .footer-grid h3, [lang="ar"] .doc-aside h2 { letter-spacing: 0; }
-[lang="ar"] body { line-height: 1.85; }
-[dir="rtl"] .stamp { rotate: 2.4deg; }
-
-/* ---------------------------------------------------------------------------
-   9. Responsive
-   --------------------------------------------------------------------------- */
-
-@media (max-width: 1000px) {
-  .doc { grid-template-columns: minmax(0, 1fr); }
-  /* The rail stops being a rail and becomes a block of contents above the
-     document. It stays a vertical list: reflowed into a wrapping row, each
-     entry carried its own underline and the six of them read as damage
-     rather than as a table of contents. */
-  .doc-aside {
-    position: static;
-    margin-block-end: 2rem;
-    padding-block-end: 1.4rem;
-    border-block-end: 1px solid var(--hairline);
-  }
+  --sans: "Noto Sans Arabic", "DM Sans", system-ui, sans-serif;
+  --title: "El Messiri", "DM Sans", "Noto Sans Arabic", serif;
+  font-family: var(--sans);
+  line-height: 1.85;
 }
 
-@media (max-width: 880px) {
-  .footer-grid { grid-template-columns: 1fr 1fr; }
-  .footer-grid > :first-child { grid-column: 1 / -1; }
-  /* Full navigation survives on a phone. The section anchors drop to their own
-     row rather than disappearing, because the language switcher lives in this
-     bar and an FR/AR audience must be able to reach it. */
-  .nav { flex-wrap: wrap; row-gap: 0; }
-  .nav-menu {
-    order: 3;
-    inline-size: 100%;
-    margin-inline: 0;
-    gap: 1.2rem;
-    padding-block: .1rem .55rem;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .nav-menu::-webkit-scrollbar { display: none; }
-  .nav-side { margin-inline-start: auto; }
+*, *::before, *::after { box-sizing: border-box; margin: 0; }
+html { background: var(--ivory); -webkit-text-size-adjust: 100%; }
+body {
+  display: flex; flex-direction: column; min-height: 100vh; min-height: 100svh;
+  background: var(--ivory); color: var(--ink);
+  font: 400 17px/1.6 var(--sans); -webkit-font-smoothing: antialiased;
+}
+main { flex: 1; min-width: 0; }
+img { display: block; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; border-radius: 4px; }
+
+h1, h2 { font-family: var(--title); font-weight: 600; color: var(--navy); letter-spacing: -.02em; text-wrap: balance; }
+h3 { font: 700 18px/1.3 var(--sans); color: var(--navy); }
+[lang="ar"] :is(h1, h2, h3) { font-family: var(--title); font-weight: 600; letter-spacing: 0; line-height: 1.3; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip {
+  position: absolute; inset-inline-start: 16px; top: -80px; z-index: 40;
+  padding: 12px 18px; border-radius: 99px; background: var(--navy); color: #fff;
+  font-weight: 700; text-decoration: none;
+}
+.skip:focus { top: 12px; }
+.shell { padding-inline: var(--gutter); }
+
+/* The bar stands exactly where the home page puts its own, so going from one to the other moves nothing. */
+.top { display: flex; align-items: center; justify-content: space-between; height: 60px; padding-inline: var(--gutter); }
+.logo { display: flex; align-items: center; min-height: 48px; }
+.logo img { width: 112px; height: auto; }
+.soon { display: none; align-items: center; min-height: 44px; margin-inline: auto 22px; color: var(--text); font-size: 15px; text-decoration: underline; text-decoration-color: #A9B8C3; text-decoration-thickness: 1px; text-underline-offset: 5px; }
+.langs { display: flex; margin-inline-end: -10px; }
+.langs a {
+  display: grid; place-items: center; min-width: 44px; min-height: 48px; padding-inline: 6px;
+  font: 500 16px/1 var(--sans); color: var(--text); text-decoration: none;
+}
+/* Avoid fetching the Arabic font solely for the header link. */
+.langs a[lang="ar"] { font-family: system-ui, sans-serif; }
+.langs a[aria-current] {
+  color: var(--ink); font-weight: 700;
+  text-decoration: underline; text-decoration-color: var(--yellow);
+  text-decoration-thickness: 3px; text-underline-offset: 7px;
+}
+:is(.soon, .langs a, .back):hover { color: var(--ink); }
+@media (min-width: 600px) { :root { --gutter: 32px; } }
+@media (min-width: 1000px) {
+  :root { --gutter: max(5.5vw, 50vw - 820px); }
+  .top { height: 76px; }
+  .logo img { width: 132px; }
+  .soon { display: flex; }
+  .langs a { font-size: 15px; }
 }
 
-@media (max-width: 560px) {
-  .shell { width: min(var(--shell), 100% - 1.75rem); }
-  /* A sticky header that grows to three stacked rows eats a third of a small
-     phone. Everything still fits on two: identity plus controls, then the
-     section anchors on a single scrolling line. */
-  .nav { min-height: 0; gap: .4rem; padding-block: .45rem; }
-  .brand { font-size: 1rem; gap: .45rem; }
-  .nav-side { gap: .4rem; margin-inline-start: auto; }
-  .language { padding: .15rem; }
-  .language a { min-height: 36px; padding-inline: .45rem; font-size: .74rem; }
-  .nav-side .button { min-height: 40px; padding-inline: .8rem; font-size: .86rem; }
-  .nav-menu { gap: 1rem; font-size: .88rem; padding-block: 0 .35rem; }
-  .nav-menu a { min-height: 38px; }
-  .button { padding-inline: 1rem; font-size: .92rem; }
-  .footer-grid { grid-template-columns: 1fr; gap: 1.4rem; }
+.back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-block-end: 6px; color: var(--blue); font-weight: 600; text-decoration: none; }
+.back svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.doc-head { padding-block: clamp(8px, 1.5vw, 20px) clamp(24px, 4vw, 36px); }
+.doc-head h1 { max-width: 22ch; font-size: clamp(34px, 7vw, 56px); line-height: 1.08; }
+.lede { max-width: 52ch; margin-block-start: 14px; color: var(--text); font-size: clamp(17px, 2vw, 19px); line-height: 1.5; }
+
+.doc { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; padding-block-end: 64px; align-items: start; }
+.doc-main { display: flex; flex-direction: column; gap: 24px; min-width: 0; max-width: 800px; }
+.card { border: 1px solid var(--line); border-radius: 20px; background: #fff; box-shadow: var(--shadow); }
+.toc { max-width: 800px; padding: 20px 20px 10px; }
+.toc h2 { margin-block-end: 6px; font: 700 15px/1.3 var(--sans); letter-spacing: 0; color: var(--navy); }
+.toc a {
+  display: flex; align-items: center; min-height: 44px; padding-block: 6px;
+  border-block-start: 1px solid var(--line); color: var(--ink);
+  font-size: 15px; line-height: 1.35; text-decoration: none;
+}
+.toc a:first-child { border-block-start: 0; }
+.toc a:hover { color: var(--blue); }
+@media (min-width: 1000px) {
+  .doc { grid-template-columns: 240px minmax(0, 800px); gap: 40px; }
+  .toc { position: sticky; top: 24px; }
 }
 
-/* Below ~360px the brand, the language switcher and the contact button no
-   longer share a row, and the sticky header grows to three — a quarter of an
-   iPhone SE, permanently. Everything is kept; it is set tighter. */
-@media (max-width: 360px) {
-  .brand { font-size: .92rem; gap: .35rem; }
-  .nav-side { gap: .3rem; }
-  .language a { padding-inline: .32rem; font-size: .72rem; }
-  .nav-side .button { padding-inline: .6rem; font-size: .82rem; }
+.doc-card { padding: 40px; overflow-wrap: anywhere; scroll-margin-block-start: 24px; }
+@media (max-width: 600px) { .doc-card { padding: 20px; } }
+.doc-card h2 { font-size: 27px; line-height: 1.2; scroll-margin-block-start: 24px; }
+.doc-card h2:not(:first-of-type) { margin-block-start: 1.5rem; padding-block-start: 1.5rem; border-block-start: 1px solid var(--line); }
+.doc-card h3 { margin-block: 1.5rem .5rem; }
+.doc-card :is(h2, h3) + :is(p, ul, ol, .notice) { margin-block-start: .75rem; }
+.doc-card p, .doc-card li { color: var(--text); }
+.doc-card :is(p, ul, ol, .notice, .support-card) + :is(p, ul, ol, .support-card) { margin-block-start: 1rem; }
+.doc-card :is(p, .notice) + h2 { margin-block-start: 1.5rem; }
+.doc-card strong { color: var(--ink); font-weight: 600; }
+.doc-card ul.plain { list-style: none; padding-inline-start: 0; }
+.doc-card ul.plain li { position: relative; padding-inline-start: 1.15rem; }
+.doc-card ul.plain li::before {
+  content: ""; position: absolute; inset-inline-start: 0; inset-block-start: .68em;
+  inline-size: 6px; block-size: 6px; border-radius: 50%; background: var(--blue);
 }
+.doc-card ol.plain { padding-inline-start: 1.4rem; }
+.doc-card li + li { margin-block-start: .5rem; }
+.lede a, .doc-card a:not(.go) {
+  color: var(--blue); font-weight: 600;
+  text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px;
+}
+.lede a:hover, .doc-card a:not(.go):hover { color: var(--navy); }
 
-/* ---------------------------------------------------------------------------
-   10. Motion and print
-   --------------------------------------------------------------------------- */
+.notice { padding: 16px 20px; border-radius: 14px; background: #FFF4CC; color: var(--ink); font-size: 16px; }
+.notice p { color: inherit; }
+.notice strong { display: block; margin-block-end: 2px; font-weight: 700; }
 
-@media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
-  *, *::before, *::after {
-    animation-duration: .01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: .01ms !important;
-  }
+.support-card {
+  display: flex; flex-direction: column; align-items: flex-start;
+  margin-block: 16px; padding: 20px; border-radius: 14px; background: var(--ivory);
+}
+.support-card h3 { margin: 0; }
+.go {
+  display: inline-flex; align-items: center; justify-content: center;
+  max-width: 100%; min-height: 48px; margin-block-start: 16px; padding: 8px 20px;
+  border: 0; border-radius: 99px; background: var(--sun); color: var(--ink);
+  font-size: 16px; font-weight: 600; line-height: 1.2; text-align: center;
+  text-decoration: none; overflow-wrap: anywhere;
+}
+.go:hover { background: #FFD94F; }
+
+.foot { background: var(--navy); color: #C9D8E3; padding-block: 24px 36px; }
+.foot-links { padding: 0; list-style: none; display: flex; flex-wrap: wrap; column-gap: 26px; }
+.foot-links a { display: inline-flex; align-items: center; min-height: 44px; color: #fff; font-size: 15px; text-decoration: none; }
+.foot-links a:is(:hover, [aria-current]) { text-decoration: underline; text-underline-offset: 5px; }
+.foot-note { margin-block-start: 10px; font-size: 13.5px; line-height: 1.55; color: #C9D8E3; }
+.foot :focus-visible { outline-color: var(--sun); }
+@media (max-width: 600px) {
+  .foot-links { flex-direction: column; align-items: flex-start; }
+  .foot-links a { font-size: 16px; }
 }
 
 @media print {
-  .site-header, .skip-link { display: none; }
-  body { background: #fff; }
-  body::before { display: none; }
+  .top, .toc, .skip, .foot-links { display: none; }
+  body, .foot { background: #fff; color: #000; }
+  .card { border: 0; box-shadow: none; padding: 0; }
+  .foot-note { color: #000; }
 }
-
-/* Supplied bilingual artwork: intrinsic ratio, no stretching or recoloring. */
-.brand-logo { display: block; inline-size: 8rem; block-size: auto; object-fit: contain; }
-@media (max-width: 359px) { .brand-logo { inline-size: 6.5rem; } }

@@ -48,8 +48,10 @@ This covers `web/`; the root DESIGN.md covers the app, whose look the home page 
 
 ## Legal, support and account pages
 
-They keep the earlier paper look of `assets/site.css`: parchment, a stamp above the title, a contents
-rail, one dashed notice while the text is a draft.
+Ivory ground, navy titles in Fraunces (El Messiri in Arabic), DM Sans body, all in `assets/site.css`.
+The top bar and footer are the home page's own, in the same place, so the site never seems to change;
+"Home" stands above each title. Each document sits in white rounded cards beside a contents card that
+stays in view on wide screens, with soft yellow notices and one yellow action, on Support.
 
 ## Always
 
