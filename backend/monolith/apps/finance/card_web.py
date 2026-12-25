@@ -24,7 +24,7 @@ from .guest_web import (
     stripe_fonts,
 )
 from .mode_safety import require_object_mode
-from .models import HELD_PAYMENT_CODES, PaymentAttempt, PaymentProvider
+from .models import HELD_PAYMENT, PaymentAttempt, PaymentProvider
 from .payment_return_web import RETURN_COPY
 from .providers import ProviderError, ProviderNotConfigured, get_gateway
 from .services import resolve_card_page_attempt
@@ -124,7 +124,7 @@ def card_payment_page(request: HttpRequest, token: str) -> HttpResponse:
     done = _done_url(attempt, lang)
     if (
         attempt.status in (PaymentAttempt.Status.SUCCEEDED, PaymentAttempt.Status.PROCESSING)
-        or attempt.failure_code in HELD_PAYMENT_CODES
+        or PaymentAttempt.objects.filter(HELD_PAYMENT, pk=attempt.pk).exists()
     ):
         return _apply_headers(HttpResponseRedirect(done), nonce)
     if (
