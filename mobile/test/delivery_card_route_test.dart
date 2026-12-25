@@ -32,6 +32,22 @@ FakeBackend _backend() =>
     discoveryBackend()
       ..on('GET', '/api/deals', FakeResponse(200, [_activeDeal()]));
 
+/// The sender's delivery code is out, so the card asks for something.
+FakeBackend _codeReadyBackend() => discoveryBackend()
+  ..on(
+    'GET',
+    '/api/deals',
+    FakeResponse(200, [
+      {
+        ..._activeDeal(),
+        'handover': {
+          'deal_status': 'in_transit',
+          'can_reveal_delivery_code': true,
+        },
+      },
+    ]),
+  );
+
 void main() {
   test('Deal parses the public pickup and delivery cities', () {
     final deal = Deal.fromJson(_activeDeal());
@@ -63,7 +79,7 @@ void main() {
     await pumpDiscovery(
       tester,
       const MyParcelsScreen(),
-      _backend(),
+      _codeReadyBackend(),
       device: _tall,
     );
 
