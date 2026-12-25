@@ -1,8 +1,8 @@
 /// Manual EUR bank-details setup screen.
 ///
-/// Modelled on the DZD CCP/RIP screen: holder name, bank country (chosen as
-/// the EUR preference), IBAN or account number, SWIFT/BIC, bank name and a
-/// bank document upload. The server validates and reviews the details before
+/// Modelled on the DZD CCP/RIP screen: bank country (chosen as the EUR
+/// preference), holder name, IBAN or account number, SWIFT/BIC, bank name and
+/// a bank document upload. The server validates and reviews the details before
 /// the first manual EUR payout.
 library;
 
@@ -23,6 +23,7 @@ import '../../core/media/pick_guard.dart';
 import '../../core/session/session.dart';
 import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
+import '../../design/components/flag.dart';
 import '../../design/components/forms.dart';
 import '../../design/components/images.dart';
 import '../../design/components/navigation.dart';
@@ -60,8 +61,30 @@ class EurManualSetupScreen extends ConsumerWidget {
     final l = L.of(context);
     final session = ref.watch(accountSessionProvider);
     final summary = ref.watch(payoutMethodsProvider);
+    final methods = summary.asData?.value;
+    final eur = methods?.eur;
+    if (methods != null &&
+        session != null &&
+        methods.setupAvailable &&
+        eur?.canEditManualProfile == true &&
+        eur?.isManual == true &&
+        (eur?.country ?? '').isNotEmpty) {
+      return _EurManualForm(
+        key: ValueKey(session),
+        session: session,
+        revision: methods.revisionFor('EUR'),
+        country: eur!.country!,
+        readingAvailability: summary.isLoading || summary.hasError,
+        availabilityError: summary.error,
+      );
+    }
+
     return AppScaffold(
-      topBar: AppTopBar(title: l.payoutEurManualTitle, showBack: true),
+      topBar: AppTopBar(
+        title: l.payoutEurManualTitle,
+        subtitle: l.payoutEurManualSubtitle,
+        showBack: true,
+      ),
       body: AsyncView(
         value: summary,
         onRetry: () => ref.invalidate(payoutMethodsProvider),
@@ -70,23 +93,8 @@ class EurManualSetupScreen extends ConsumerWidget {
           child: SkeletonDetail(),
         ),
         data: (methods) {
-          final eur = methods.eur;
-          if (session != null &&
-              methods.setupAvailable &&
-              eur?.canEditManualProfile == true &&
-              eur?.isManual == true &&
-              (eur?.country ?? '').isNotEmpty) {
-            return _EurManualForm(
-              key: ValueKey(session),
-              session: session,
-              revision: methods.revisionFor('EUR'),
-              country: eur!.country!,
-              readingAvailability: summary.isLoading || summary.hasError,
-              availabilityError: summary.error,
-            );
-          }
           final reason =
-              methods.setupUnavailableReason ?? eur?.unavailableReason;
+              methods.setupUnavailableReason ?? methods.eur?.unavailableReason;
           return ListView(
             padding: AppScrollPadding.page(context),
             children: [
@@ -490,258 +498,312 @@ class _EurManualFormState extends ConsumerState<_EurManualForm> {
     final text = Theme.of(context).textTheme;
     final c = context.colors;
     final validators = Validators.of(context);
+    final sideBySide = hasRoomBeside(context);
 
-    return Form(
-      key: _formKey,
-      child: SingleChildScrollView(
-        padding: AppScrollPadding.page(context),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            InfoNotice(
-              message: l.payoutEurManualScopeExplainer,
-              tone: StatusTone.neutral,
-              icon: Icons.info_outline_rounded,
-            ),
-            const SizedBox(height: AppSpace.lg),
-            InfoNotice(
-              message: l.payoutEurManualFeeNotice,
-              tone: StatusTone.neutral,
-              icon: Icons.payments_outlined,
-            ),
-            const SizedBox(height: AppSpace.lg),
-            InfoNotice(
-              message: l.payoutEurManualReviewNotice,
-              tone: StatusTone.waiting,
-              icon: Icons.verified_user_outlined,
-            ),
-            const SizedBox(height: AppSpace.lg),
-            if (widget.availabilityError case final error?) ...[
-              InfoNotice(
-                message: describeFailure(context, error).body,
-                actionLabel: l.actionRetry,
-                onAction: () => ref.invalidate(payoutMethodsProvider),
-              ),
-              const SizedBox(height: AppSpace.lg),
-            ],
-            if (_refreshRequired || _revisionChanged) ...[
-              InfoNotice(
-                message: _refreshRequired
-                    ? l.payoutRevisionChanged
-                    : l.payoutEurManualRevisionChanged,
-                tone: StatusTone.waiting,
-                icon: Icons.sync_problem_outlined,
-                actionLabel: _refreshRequired ? l.actionRefresh : null,
-                onAction:
-                    _refreshRequired && !_isSubmitting && !_refreshingRevision
-                    ? _refreshRevision
-                    : null,
-              ),
-              const SizedBox(height: AppSpace.lg),
-            ],
-            DetailRow(
-              label: l.payoutEurBankCountryLabel,
-              value: Text(
-                countryDisplayName(l, widget.country),
-                style: text.bodyMedium,
-              ),
-            ),
-            const SizedBox(height: AppSpace.lg),
-            AppTextField(
-              label: l.dzdFirstNameLabel,
-              controller: _firstNameController,
-              enabled: !_isSubmitting,
-              isRequired: true,
-              errorText: _fieldErrors['first_name'],
-              textCapitalization: TextCapitalization.words,
-              textInputAction: TextInputAction.next,
-              validator: validators.required,
-            ),
-            const SizedBox(height: AppSpace.lg),
-            AppTextField(
-              label: l.dzdLastNameLabel,
-              controller: _lastNameController,
-              enabled: !_isSubmitting,
-              isRequired: true,
-              errorText: _fieldErrors['last_name'],
-              textCapitalization: TextCapitalization.words,
-              textInputAction: TextInputAction.next,
-              validator: validators.required,
-            ),
-            const SizedBox(height: AppSpace.lg),
-            AppTextField(
-              label: l.payoutEurManualIbanLabel,
-              controller: _accountController,
-              enabled: !_isSubmitting,
-              helper: l.payoutEurManualIbanHint,
-              isRequired: true,
-              errorText: _fieldErrors['iban'],
-              textCapitalization: TextCapitalization.characters,
-              textInputAction: TextInputAction.next,
-              validator: _validateAccount,
-            ),
-            const SizedBox(height: AppSpace.lg),
-            AppTextField(
-              label: l.payoutEurManualBicLabel,
-              controller: _bicController,
-              enabled: !_isSubmitting,
-              hint: l.payoutEurManualBicHint,
-              isRequired: true,
-              errorText: _fieldErrors['bic'],
-              textCapitalization: TextCapitalization.characters,
-              textInputAction: TextInputAction.next,
-              validator: _validateBic,
-            ),
-            const SizedBox(height: AppSpace.lg),
-            AppTextField(
-              label: l.payoutEurManualBankNameLabel,
-              controller: _bankNameController,
-              enabled: !_isSubmitting,
-              isRequired: true,
-              errorText: _fieldErrors['bank_name'],
-              textCapitalization: TextCapitalization.words,
-              textInputAction: TextInputAction.done,
-              validator: validators.required,
-            ),
-            const SizedBox(height: AppSpace.lg),
-            AppCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.document_scanner_outlined,
-                        size: AppIconSize.medium,
-                        color: c.brandInk,
-                      ),
-                      const SizedBox(width: AppSpace.sm),
-                      Expanded(
-                        child: Text(
-                          l.payoutEurManualDocumentLabel,
-                          style: text.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpace.xs),
-                  Text(
-                    l.payoutEurManualDocumentHelper,
-                    style: text.bodySmall?.copyWith(color: c.textSecondary),
+    final firstNameField = AppTextField(
+      label: l.dzdFirstNameLabel,
+      labelInside: true,
+      controller: _firstNameController,
+      enabled: !_isSubmitting,
+      isRequired: true,
+      starred: false,
+      errorText: _fieldErrors['first_name'],
+      textCapitalization: TextCapitalization.words,
+      textInputAction: TextInputAction.next,
+      validator: validators.required,
+    );
+    final lastNameField = AppTextField(
+      label: l.dzdLastNameLabel,
+      labelInside: true,
+      controller: _lastNameController,
+      enabled: !_isSubmitting,
+      isRequired: true,
+      starred: false,
+      errorText: _fieldErrors['last_name'],
+      textCapitalization: TextCapitalization.words,
+      textInputAction: TextInputAction.next,
+      validator: validators.required,
+    );
+    final bicField = AppTextField(
+      label: l.payoutEurManualBicLabel,
+      labelInside: true,
+      controller: _bicController,
+      enabled: !_isSubmitting,
+      isRequired: true,
+      starred: false,
+      errorText: _fieldErrors['bic'],
+      textCapitalization: TextCapitalization.characters,
+      textInputAction: TextInputAction.next,
+      validator: _validateBic,
+    );
+    final bankNameField = AppTextField(
+      label: l.payoutEurManualBankShortLabel,
+      labelInside: true,
+      controller: _bankNameController,
+      enabled: !_isSubmitting,
+      isRequired: true,
+      starred: false,
+      errorText: _fieldErrors['bank_name'],
+      textCapitalization: TextCapitalization.words,
+      textInputAction: TextInputAction.done,
+      validator: validators.required,
+    );
+
+    return DismissKeyboardOnTap(
+      child: AppScaffold(
+        topBar: AppTopBar(
+          title: l.payoutEurManualTitle,
+          subtitle: l.payoutEurManualSubtitle,
+          showBack: true,
+        ),
+        body: Form(
+          key: _formKey,
+          child: SingleChildScrollView(
+            padding: AppScrollPadding.pageWithFooter(context, top: AppSpace.sm),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (widget.availabilityError case final error?) ...[
+                  InfoNotice(
+                    message: describeFailure(context, error).body,
+                    actionLabel: l.actionRetry,
+                    onAction: () => ref.invalidate(payoutMethodsProvider),
                   ),
                   const SizedBox(height: AppSpace.md),
-                  if (_documentPdf != null)
-                    Semantics(
-                      label: l.payoutEurManualPdfSelected,
-                      container: true,
-                      child: ExcludeSemantics(
-                        child: Container(
-                          padding: const EdgeInsets.all(AppSpace.md),
-                          decoration: BoxDecoration(
-                            color: c.surfaceSunken,
-                            borderRadius: BorderRadius.circular(AppRadius.md),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                Icons.picture_as_pdf_outlined,
-                                size: AppIconSize.large,
-                                color: c.brandInk,
-                              ),
-                              const SizedBox(width: AppSpace.sm),
-                              Expanded(
-                                child: Text(
-                                  l.payoutEurManualPdfSelected,
-                                  style: text.bodyMedium?.copyWith(
-                                    fontWeight: FontWeight.w600,
+                ],
+                if (_refreshRequired || _revisionChanged) ...[
+                  InfoNotice(
+                    message: _refreshRequired
+                        ? l.payoutRevisionChanged
+                        : l.payoutEurManualRevisionChanged,
+                    tone: StatusTone.waiting,
+                    icon: Icons.sync_problem_outlined,
+                    actionLabel: _refreshRequired ? l.actionRefresh : null,
+                    onAction:
+                        _refreshRequired &&
+                            !_isSubmitting &&
+                            !_refreshingRevision
+                        ? _refreshRevision
+                        : null,
+                  ),
+                  const SizedBox(height: AppSpace.md),
+                ],
+
+                AppRowCard(
+                  children: [
+                    AppRow(
+                      leading: ClipRRect(
+                        borderRadius: AppRadius.rXs,
+                        child: SizedBox(
+                          width: 28,
+                          height: 20,
+                          child: CountryFlag(widget.country),
+                        ),
+                      ),
+                      title: countryDisplayName(l, widget.country),
+                      subtitle: l.payoutEurBankCountrySub,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpace.md),
+
+                if (sideBySide)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: firstNameField),
+                      const SizedBox(width: AppSpace.md),
+                      Expanded(child: lastNameField),
+                    ],
+                  )
+                else ...[
+                  firstNameField,
+                  const SizedBox(height: AppSpace.md),
+                  lastNameField,
+                ],
+                const SizedBox(height: AppSpace.md),
+
+                AppTextField(
+                  label: l.payoutEurManualIbanLabel,
+                  labelInside: true,
+                  controller: _accountController,
+                  enabled: !_isSubmitting,
+                  helper: l.payoutEurManualIbanHint,
+                  isRequired: true,
+                  starred: false,
+                  errorText: _fieldErrors['iban'],
+                  textCapitalization: TextCapitalization.characters,
+                  textInputAction: TextInputAction.next,
+                  validator: _validateAccount,
+                ),
+                const SizedBox(height: AppSpace.md),
+
+                if (sideBySide)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(flex: 2, child: bicField),
+                      const SizedBox(width: AppSpace.md),
+                      Expanded(flex: 3, child: bankNameField),
+                    ],
+                  )
+                else ...[
+                  bicField,
+                  const SizedBox(height: AppSpace.md),
+                  bankNameField,
+                ],
+                const SizedBox(height: AppSpace.md),
+
+                AppRowCard(
+                  children: [
+                    AppRow(
+                      leading: Container(
+                        width: 40,
+                        height: 40,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: c.surfaceSunken,
+                          borderRadius: AppRadius.rSm,
+                        ),
+                        child: Icon(
+                          Icons.photo_camera_outlined,
+                          size: AppIconSize.medium,
+                          color: c.brandInk,
+                        ),
+                      ),
+                      title: l.payoutEurManualDocumentTitle,
+                      subtitle: l.payoutEurManualDocumentSub,
+                      onTap: _isSubmitting || _pickingDocument
+                          ? null
+                          : _showDocumentSourceDialog,
+                    ),
+                    if (_documentPdf != null || _documentFile != null)
+                      Padding(
+                        padding: const EdgeInsets.only(
+                          top: AppSpace.sm,
+                          bottom: AppSpace.sm,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (_documentPdf != null)
+                              Semantics(
+                                label: l.payoutEurManualPdfSelected,
+                                container: true,
+                                child: ExcludeSemantics(
+                                  child: AppInsetGroup(
+                                    padding: const EdgeInsets.all(AppSpace.md),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          Icons.picture_as_pdf_outlined,
+                                          size: AppIconSize.large,
+                                          color: c.brandInk,
+                                        ),
+                                        const SizedBox(width: AppSpace.sm),
+                                        Expanded(
+                                          child: Text(
+                                            l.payoutEurManualPdfSelected,
+                                            style: text.bodyMedium?.copyWith(
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              )
+                            else
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.md,
+                                ),
+                                child: LayoutBuilder(
+                                  builder: (context, constraints) => Image.file(
+                                    File(_documentFile!.path),
+                                    height: 180,
+                                    width: double.infinity,
+                                    fit: BoxFit.cover,
+                                    cacheWidth: decodeWidthFor(
+                                      context,
+                                      constraints.maxWidth,
+                                    ),
+                                    errorBuilder: (_, _, _) => Container(
+                                      height: 120,
+                                      color: c.surfaceSunken,
+                                      alignment: Alignment.center,
+                                      child: Icon(
+                                        Icons.broken_image_rounded,
+                                        color: c.textTertiary,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    )
-                  else if (_documentFile != null)
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(AppRadius.md),
-                      child: LayoutBuilder(
-                        builder: (context, constraints) => Image.file(
-                          File(_documentFile!.path),
-                          height: 180,
-                          width: double.infinity,
-                          fit: BoxFit.cover,
-                          cacheWidth: decodeWidthFor(
-                            context,
-                            constraints.maxWidth,
-                          ),
-                          errorBuilder: (_, _, _) => Container(
-                            height: 120,
-                            color: c.surfaceSunken,
-                            alignment: Alignment.center,
-                            child: Icon(
-                              Icons.broken_image_rounded,
-                              color: c.textTertiary,
+                            const SizedBox(height: AppSpace.xs),
+                            Wrap(
+                              alignment: WrapAlignment.end,
+                              spacing: AppSpace.sm,
+                              children: [
+                                TextButton.icon(
+                                  onPressed: _isSubmitting || _pickingDocument
+                                      ? null
+                                      : _showDocumentSourceDialog,
+                                  icon: const Icon(
+                                    Icons.edit_rounded,
+                                    size: AppIconSize.small,
+                                  ),
+                                  label: Text(l.payoutEurManualDocumentReplace),
+                                ),
+                                TextButton.icon(
+                                  onPressed: _isSubmitting || _pickingDocument
+                                      ? null
+                                      : () => setState(() {
+                                          _documentFile = null;
+                                          _documentPdf = null;
+                                        }),
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: c.danger,
+                                  ),
+                                  icon: const Icon(
+                                    Icons.delete_outline_rounded,
+                                    size: AppIconSize.small,
+                                  ),
+                                  label: Text(l.journeyPickupWindowRemove),
+                                ),
+                              ],
                             ),
-                          ),
+                          ],
                         ),
                       ),
-                    ),
-                  if (_documentPdf != null || _documentFile != null) ...[
-                    const SizedBox(height: AppSpace.sm),
-                    Align(
-                      alignment: AlignmentDirectional.centerEnd,
-                      child: TextButton.icon(
-                        onPressed: _isSubmitting || _pickingDocument
-                            ? null
-                            : _showDocumentSourceDialog,
-                        icon: const Icon(
-                          Icons.edit_rounded,
-                          size: AppIconSize.small,
+                    if (_documentError != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpace.sm),
+                        child: Text(
+                          _documentError!,
+                          style: text.bodySmall?.copyWith(color: c.danger),
                         ),
-                        label: Text(l.payoutEurManualDocumentReplace),
                       ),
-                    ),
-                  ] else ...[
-                    OutlinedButton.icon(
-                      onPressed: _isSubmitting || _pickingDocument
-                          ? null
-                          : _showDocumentSourceDialog,
-                      icon: const Icon(Icons.add_a_photo_outlined),
-                      label: Text(l.payoutEurManualDocumentAdd),
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(double.infinity, 52),
-                      ),
-                    ),
                   ],
-                  if (_documentError != null) ...[
-                    const SizedBox(height: AppSpace.sm),
-                    Text(
-                      _documentError!,
-                      style: text.bodySmall?.copyWith(color: c.danger),
-                    ),
-                  ],
-                ],
-              ),
+                ),
+                const SizedBox(height: AppSpace.md),
+                HintLine(text: l.payoutEurManualHint),
+              ],
             ),
-            const SizedBox(height: AppSpace.xxl),
-            AppButton(
-              label: l.payoutEurManualSubmitAction,
-              variant: AppButtonVariant.primary,
-              icon: Icons.check_circle_outline_rounded,
-              isLoading: _isSubmitting,
-              onPressed:
-                  _isSubmitting ||
-                      _pickingDocument ||
-                      _refreshRequired ||
-                      widget.readingAvailability
-                  ? null
-                  : _submit,
-            ),
-            const SizedBox(height: AppSpace.xxl),
-          ],
+          ),
+        ),
+        footer: AppButton(
+          label: l.payoutEurManualSubmitAction,
+          variant: AppButtonVariant.primary,
+          isLoading: _isSubmitting,
+          onPressed:
+              _isSubmitting ||
+                  _pickingDocument ||
+                  _refreshRequired ||
+                  widget.readingAvailability
+              ? null
+              : _submit,
         ),
       ),
     );
