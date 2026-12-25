@@ -15,7 +15,7 @@ import time
 import uuid
 from datetime import timedelta
 from unittest import mock
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from django.core.cache import cache
@@ -728,6 +728,25 @@ class ReturnPageTests(_PostingCase):
             with self.subTest(lang=lang):
                 text = self.page(lang)
                 assert amount in text and back in text and "€" in text
+
+    def test_only_the_guests_own_browser_reads_the_guests_currency(self):
+        attempt = self.guest_attempt()
+        self.pay(attempt, charged_minor=13_641, charged_currency="AED")
+        back = urlsplit(attempt.checkout_request["success_url"])
+        html = Client().get(f"{back.path}?{back.query}&lang=en").content.decode()
+        assert "136.41 AED" in visible_page_text(html)
+        # Changing the language keeps it.
+        proof = parse_qs(back.query)["payer"][0]
+        assert f"lang=fr&amp;payer={proof}" in html
+
+        # The owner knows the page's address, and not the proof.
+        for payer in ("", "x", "\u00e9"):
+            html = Client().get(back.path, {"payer": payer, "lang": "en"}).content.decode()
+            text = visible_page_text(html)
+            assert "Payment complete" in text and "€" in text
+            assert "AED" not in text
+        res = self.sender.get(f"/api/payments/orders/{self.order.public_reference}")
+        assert proof not in json.dumps(res.json())
 
     def test_a_euro_payment_reads_as_before(self):
         self.pay(open_mock_checkout(self.order))

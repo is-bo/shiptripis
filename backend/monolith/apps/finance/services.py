@@ -45,6 +45,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import CharField, Exists, OuterRef, Q, Sum, Value
 from django.db.models.functions import Cast, Concat
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 
 from apps.core import channels, redis_bus
 from apps.core.event_resources import payment_resources
@@ -463,8 +464,6 @@ def derive_guest_token(seed: str) -> str:
     """
 
     from base64 import urlsafe_b64encode
-
-    from django.utils.crypto import salted_hmac
 
     digest = salted_hmac(_GUEST_TOKEN_KEY_SALT, seed, algorithm="sha256").digest()
     return urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
@@ -1904,11 +1903,25 @@ def _settle_before_checkout(attempt: PaymentAttempt) -> None:
         raise CheckoutInProgress("The open checkout is taking a payment.")
 
 
+def guest_return_proof(attempt: PaymentAttempt) -> str:
+    """What only this guest's browser brings back from the provider.
+
+    The order's owner knows the return page's address too, and must not read
+    there which currency, so which country, the guest paid from.
+    """
+
+    return salted_hmac(
+        "finance.guest_return", str(attempt.pk), algorithm="sha256"
+    ).hexdigest()
+
+
 def _new_checkout_request(attempt: PaymentAttempt, *, local_currency: bool) -> dict:
     """The provider request for a new attempt, as it is frozen on the row (G1)."""
 
     order = attempt.order
     success_url, failure_url, webhook_url = _checkout_urls(order, attempt.provider)
+    if attempt.guest_link_id:
+        success_url += f"&payer={guest_return_proof(attempt)}"
     return asdict(
         CheckoutRequest(
             reference=str(order.public_reference),

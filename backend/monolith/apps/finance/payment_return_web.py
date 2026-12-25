@@ -22,7 +22,8 @@ came back through the success door and the webhook has not landed yet"
 (pending). Neither branch ever claims money moved. A forged `result=success` on
 an unpaid order renders the pending state, then the slow state -- never success.
 
-**What the page discloses.** The amount, in the money the card was charged in,
+**What the page discloses.** The amount, in the money the card was charged in
+(a guest's only to the browser that comes back from paying, `guest_return_proof`),
 the purpose in generic words, the outcome, and to the Sender that their parcel
 is posted -- the same class of facts the guest page shows to its token holder.
 Never a party, an email, an address, a route, a parcel, a deal or an order id.
@@ -38,8 +39,11 @@ the app updates by itself.
 
 from __future__ import annotations
 
+from urllib.parse import quote
+
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
+from django.utils.crypto import constant_time_compare
 from django.views.decorators.http import require_GET
 
 from apps.parcels.models import DeliveryRequest
@@ -54,7 +58,7 @@ from .models import (
     PaymentProvider,
     PaymentRefund,
 )
-from .services import guest_receipt_email_required
+from .services import guest_receipt_email_required, guest_return_proof
 
 #: Backing-off re-check delays, in seconds, for a return still being confirmed.
 #: Six re-reads over ~46 s: long enough for a webhook that is merely slow, short
@@ -353,6 +357,7 @@ def payment_return_page(request: HttpRequest, reference) -> HttpResponse:
     except ValueError:
         check = 0
     check = max(0, min(check, len(RECHECK_DELAYS)))
+    payer = request.GET.get("payer", "")
 
     if _throttled(request):
         # Answer, but do not re-check: a throttled page is told it is slow,
@@ -401,7 +406,10 @@ def payment_return_page(request: HttpRequest, reference) -> HttpResponse:
             )
         context["amount_display"] = _amount(latest.amount_eur_cents, lang)
         context["amount_label"] = t["amount_paid"]
-        if charged := charged_fields(latest):
+        charged = charged_fields(latest)
+        if charged and (
+            not is_guest or constant_time_compare(payer, guest_return_proof(latest))
+        ):
             exact = format_local(
                 charged["charged_minor"], charged["charged_currency"], lang
             )
@@ -436,10 +444,12 @@ def payment_return_page(request: HttpRequest, reference) -> HttpResponse:
         context["amount_label"] = t["amount_pending"]
         if state == "pending":
             context["recheck_after"] = RECHECK_DELAYS[check]
-            context["recheck_href"] = _href(lang, "success", check + 1)
+            context["recheck_href"] = _href(lang, "success", check + 1, payer=payer)
         # A manual check re-reads once and does not restart the automatic
         # schedule: the reader asked for one look, not another minute of it.
-        context["check_href"] = _href(lang, "success", len(RECHECK_DELAYS))
+        context["check_href"] = _href(
+            lang, "success", len(RECHECK_DELAYS), payer=payer
+        )
     elif state in ("failed", "cancelled", "not_completed"):
         if order.outstanding_eur_cents > 0:
             context["amount_display"] = _amount(order.outstanding_eur_cents, lang)
@@ -459,10 +469,12 @@ def payment_return_page(request: HttpRequest, reference) -> HttpResponse:
     )
 
 
-def _href(lang: str, result: str, check: int | None = None) -> str:
+def _href(lang: str, result: str, check: int | None = None, *, payer: str = "") -> str:
     query = f"?result={result}&lang={lang}" if result else f"?lang={lang}"
     if check:
         query += f"&check={check}"
+    if payer:
+        query += f"&payer={quote(payer, safe='')}"
     return query
 
 
@@ -488,7 +500,7 @@ def _render(
                 "code": code,
                 "name": LANGUAGE_NAMES[code],
                 "current": code == lang,
-                "href": _href(code, result),
+                "href": _href(code, result, payer=request.GET.get("payer", "")),
             }
             for code in LANGUAGES
         ],
