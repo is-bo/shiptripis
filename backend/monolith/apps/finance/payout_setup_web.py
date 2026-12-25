@@ -38,7 +38,6 @@ from .payout_accounts import (
     STATUS_SETUP_REQUIRED,
     STATUS_UNAVAILABLE,
     ConnectUnavailable,
-    _method_for,
     evaluate_readiness,
     read_onboarding_state,
     refresh_account,
@@ -284,6 +283,7 @@ def setup_context(
     *,
     nonce: str = "",
     page_data: dict | None = None,
+    retry_href: str = "",
 ) -> dict:
     """Build the template context with no account data whatsoever."""
 
@@ -308,6 +308,7 @@ def setup_context(
         "csp_nonce": nonce,
         "referrer_policy": "strict-origin",
         "page_data": page_data,
+        "retry_href": retry_href,
     }
     if lang == "ar" and state in ("start", "missing"):
         context["glossary_fr"] = FORM_GLOSSARY_FR
@@ -387,20 +388,25 @@ def _render_page(
     response = render(
         request,
         "payments/payout_setup.html",
-        setup_context(lang, state, nonce=nonce, page_data=page_data),
+        setup_context(
+            lang,
+            state,
+            nonce=nonce,
+            page_data=page_data,
+            # An empty address is this one: an unused link is tried again as it is.
+            retry_href="" if "state" in request.GET else f"?lang={lang}",
+        ),
         status=status,
     )
     response["Content-Security-Policy"] = _csp(nonce)
     return response
 
 
-def _read_page_cookie(request: HttpRequest):
+def _read_page_cookie(request: HttpRequest) -> dict:
     raw = request.COOKIES.get(SETUP_COOKIE_NAME, "")
     if not raw:
         raise ValidationError("Missing payout setup cookie.")
-    payload = read_onboarding_state(raw, purpose=STATE_PAGE)
-    account = resolve_state_account(payload)
-    return payload, account
+    return read_onboarding_state(raw, purpose=STATE_PAGE)
 
 
 def _refresh_account_cooled(account, *, left_form: bool):
@@ -432,7 +438,7 @@ def _open_with_state(request: HttpRequest, lang: str) -> HttpResponse:
     state = request.GET.get("state", "")
     try:
         payload = read_onboarding_state(state, purpose=STATE_OPEN)
-        account = resolve_state_account(payload)
+        method, account = resolve_state_account(payload)
     except ValidationError:
         return _render_page(request, lang, "expired", status=400)
 
@@ -446,7 +452,7 @@ def _open_with_state(request: HttpRequest, lang: str) -> HttpResponse:
 
     if not claimed:
         try:
-            _, cookie_account = _read_page_cookie(request)
+            _, cookie_account = resolve_state_account(_read_page_cookie(request))
         except ValidationError:
             return _render_page(request, lang, "expired", status=400)
         if cookie_account.pk != account.pk:
@@ -454,7 +460,7 @@ def _open_with_state(request: HttpRequest, lang: str) -> HttpResponse:
 
     page_state = sign_onboarding_state(
         user=account.traveler,
-        method=_method_for(account.traveler),
+        method=method,
         account=account,
         purpose=STATE_PAGE,
     )
@@ -486,7 +492,7 @@ def _handle_get(request: HttpRequest) -> HttpResponse:
         return _open_with_state(request, lang)
 
     try:
-        _, account = _read_page_cookie(request)
+        _, account = resolve_state_account(_read_page_cookie(request))
     except ValidationError:
         return _render_page(request, lang, "expired", status=400)
 
@@ -507,16 +513,12 @@ def _handle_post(request: HttpRequest) -> HttpResponse:
         return JsonResponse({"code": "setup_unavailable"}, status=503)
 
     try:
-        payload, _ = _read_page_cookie(request)
-    except ValidationError:
-        return JsonResponse({"code": "setup_link_expired"}, status=400)
-
-    try:
-        secret = setup_form_secret(payload)
+        secret = setup_form_secret(_read_page_cookie(request))
     except ConnectUnavailable:
         return JsonResponse({"code": "setup_unavailable"}, status=503)
     except (ValidationError, PermissionDenied):
-        return JsonResponse({"code": "setup_unavailable"}, status=403)
+        # One answer for every refusal: the app says what changed, this page does not.
+        return JsonResponse({"code": "setup_link_expired"}, status=400)
     except ProviderError as exc:
         logger.warning("finance.payout_setup_provider_error code=%s", exc.code)
         return JsonResponse({"code": "stripe_unavailable"}, status=502)

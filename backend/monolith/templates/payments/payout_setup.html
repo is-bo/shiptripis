@@ -203,7 +203,7 @@ and `missing` only.
     <a class="button" href="{{ app_link }}">{{ t.back_to_app }}</a>
   </footer>
   {% elif state == "error" %}<footer>
-    <a class="button" href="?lang={{ lang }}">{{ t.retry }}</a>
+    <a class="button" href="{{ retry_href }}">{{ t.retry }}</a>
     <a class="button secondary" href="{{ app_link }}">{{ t.back_to_app }}</a>
   </footer>{% endif %}
 {% endblock %}

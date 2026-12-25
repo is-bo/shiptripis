@@ -866,9 +866,9 @@ class TestOnboardingSecurity:
 
         signer = TimestampSigner(salt=STATE_PAGE)
         for broken in (
-            {"u": "not-an-int", "m": "m", "a": "a", "p": PLATFORM, "d": "test"},
-            {"u": traveler.pk, "m": "", "a": "a", "p": PLATFORM, "d": "test"},
-            {"u": traveler.pk, "m": "m", "a": 7, "p": PLATFORM, "d": "test"},
+            {"u": "not-an-int", "m": "m", "a": "a", "p": PLATFORM, "d": "test", "n": "n"},
+            {"u": traveler.pk, "m": "", "a": "a", "p": PLATFORM, "d": "test", "n": "n"},
+            {"u": traveler.pk, "m": "m", "a": 7, "p": PLATFORM, "d": "test", "n": "n"},
         ):
             with pytest.raises(ValidationError):
                 read_onboarding_state(
@@ -886,12 +886,13 @@ class TestOnboardingSecurity:
                     "a": "not-a-uuid",
                     "p": PLATFORM,
                     "d": "test",
+                    "n": "n",
                 }
             )
 
     def test_a_forged_state_is_refused(self, db, h2, traveler):
         forged = TimestampSigner(salt="not-the-right-salt").sign(
-            json.dumps({"u": traveler.pk, "m": "x", "a": "y", "p": PLATFORM, "d": "test"})
+            json.dumps({"u": traveler.pk, "m": "x", "a": "y", "p": PLATFORM, "d": "test", "n": "n"})
         )
         for purpose in (STATE_OPEN, STATE_PAGE):
             with pytest.raises(ValidationError):
@@ -1073,21 +1074,48 @@ class TestSetupForm:
     ):
         type(traveler).objects.filter(pk=traveler.pk).update(**change)
         gateway = FakeGateway()
-        with pytest.raises(Exception) as refused:
+        with pytest.raises(ValidationError):
             setup_form_secret(page_state, gateway=gateway)
-        assert refused.type.__name__ in ("TravelerRequired", "EmailVerificationRequired")
         assert gateway.calls == []
+
+    @pytest.mark.parametrize("change", ["turned_off", "country_closed"])
+    def test_a_setup_that_no_longer_counts_never_reaches_stripe(
+        self, traveler, page_state, change
+    ):
+        settings = {}
+        if change == "turned_off":
+            TravelerPayoutMethod.objects.filter(traveler=traveler).update(enabled=False)
+        else:
+            settings = {"STRIPE_CONNECT_ALLOWED_COUNTRIES": ["DE"]}
+        gateway = FakeGateway()
+        with override_settings(**{**H2, **settings}), pytest.raises(ValidationError):
+            setup_form_secret(page_state, gateway=gateway)
+        assert gateway.calls == []
+
+    def test_two_links_made_in_the_same_second_are_two_links(
+        self, traveler, account, monkeypatch
+    ):
+        method = bind_version(traveler, account)
+        now = time.time()
+        monkeypatch.setattr("django.core.signing.time.time", lambda: now)
+        links = {
+            sign_onboarding_state(
+                user=traveler, method=method, account=account, purpose=STATE_OPEN
+            )
+            for _ in range(2)
+        }
+        assert len(links) == 2
 
     def test_a_replaced_account_never_reaches_stripe(self, traveler, account, page_state):
         StripePayoutAccount.objects.filter(pk=account.pk).update(active=False)
         newer = make_account(traveler, provider_account_id="acct_1TESTnewer")
         bind_version(traveler, newer)
         gateway = FakeGateway()
-        with pytest.raises(PreferenceChanged):
+        with pytest.raises(ValidationError):
             setup_form_secret(page_state, gateway=gateway)
         assert gateway.calls == []
 
-    @pytest.mark.parametrize("change", ["ban", "turn_off", "new_declaration"])
+    @pytest.mark.parametrize("change", ["ban", "turn_off", "new_declaration", "retire"])
     def test_a_change_while_stripe_answers_keeps_the_secret_back(
         self, traveler, account, page_state, change
     ):
@@ -1099,6 +1127,8 @@ class TestSetupForm:
                     type(traveler).objects.filter(pk=traveler.pk).update(is_banned=True)
                 elif change == "turn_off":
                     TravelerPayoutMethod.objects.filter(traveler=traveler).update(enabled=False)
+                elif change == "retire":
+                    StripePayoutAccount.objects.filter(pk=account.pk).update(active=False)
                 else:
                     bind_version(traveler, account)
                 return super().create_setup_form_session(account_id=account_id)

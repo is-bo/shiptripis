@@ -17,7 +17,7 @@
     clearTimeout(timer);
     location.replace(target);
   };
-  const timer = setTimeout(() => leave(failedUrl), 20000);
+  const timer = setTimeout(() => leave(failedUrl), 30000);
 
   document.addEventListener("error", (e) => {
     if (e.target && e.target.id === "stripe-connect-js") leave(failedUrl);

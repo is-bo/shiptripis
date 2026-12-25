@@ -281,6 +281,7 @@ class TestStateValidationAndSingleUse:
                     "a": "00000000-0000-0000-0000-000000000000",
                     "p": account.platform_id,
                     "d": account.provider_mode,
+                    "n": "n",
                 },
                 sort_keys=True,
                 separators=(",", ":"),
@@ -392,6 +393,8 @@ class TestStateValidationAndSingleUse:
         assert response.status_code == 503
         assert SETUP_COOKIE_NAME not in response.cookies
         assert SETUP_COPY["en"]["error_title"] in html_lib.unescape(response.content.decode())
+        # "Try again" keeps the unused link: the address of this very page.
+        assert '<a class="button" href="">' in response.content.decode()
         _assert_setup_headers(response)
 
         # Full cache failure on throttle also fails closed with 503 on GET and POST.
@@ -409,7 +412,7 @@ class TestStateValidationAndSingleUse:
         assert post_503.json() == {"code": "setup_unavailable"}
         _assert_setup_headers(post_503)
 
-    def test_replaced_account_shows_problem_and_refuses_secret(
+    def test_a_replaced_account_reads_as_an_expired_link(
         self, traveler, monkeypatch  # noqa: F811
     ):
         method, account = _unfinished_account(traveler)
@@ -423,17 +426,17 @@ class TestStateValidationAndSingleUse:
         browser.cookies[SETUP_COOKIE_NAME] = cookie
 
         page = browser.get(SETUP_URL)
-        assert page.status_code == 200
+        assert page.status_code == 400
         text = html_lib.unescape(page.content.decode())
-        assert SETUP_COPY["en"]["problem_title"] in text
+        assert SETUP_COPY["en"]["expired_title"] in text
         assert SETUP_COPY["en"]["ready_title"] not in text
         assert 'id="payout-form"' not in page.content.decode()
         assert "csrfmiddlewaretoken" not in page.content.decode()
 
         gateway.calls.clear()
         posted = browser.post(SETUP_URL)
-        assert posted.status_code == 403
-        assert posted.json() == {"code": "setup_unavailable"}
+        assert posted.status_code == 400
+        assert posted.json() == {"code": "setup_link_expired"}
         assert gateway.calls == []
 
     @pytest.mark.parametrize(
@@ -617,8 +620,8 @@ class TestPostFormSecret:
         gateway = _set_gateway(monkeypatch, FakeGateway())
 
         response = browser.post(SETUP_URL)
-        assert response.status_code == 403
-        assert response.json() == {"code": "setup_unavailable"}
+        assert response.status_code == 400
+        assert response.json() == {"code": "setup_link_expired"}
         _assert_setup_headers(response)
         assert not AdminAuditLog.objects.filter(
             actor=traveler, action="payout_account.setup_form_opened"
@@ -639,14 +642,17 @@ class TestPostFormSecret:
         gateway = _set_gateway(monkeypatch, FakeGateway())
 
         response = browser.post(SETUP_URL)
-        assert response.status_code == 403
-        assert response.json() == {"code": "setup_unavailable"}
+        assert response.status_code == 400
+        assert response.json() == {"code": "setup_link_expired"}
         _assert_setup_headers(response)
         assert not AdminAuditLog.objects.filter(
             actor=traveler, action="payout_account.setup_form_opened"
         ).exists()
-        if change == "replaced":
-            assert gateway.calls == []
+        assert gateway.calls == []
+        # Reloading tells the same truth instead of offering the form again.
+        assert SETUP_COPY["en"]["expired_title"] in html_lib.unescape(
+            browser.get(SETUP_URL).content.decode()
+        )
 
     @pytest.mark.parametrize(
         "flag", ["STRIPE_CONNECT_ENABLED", "PAYOUT_PROFILES_ENABLED"]

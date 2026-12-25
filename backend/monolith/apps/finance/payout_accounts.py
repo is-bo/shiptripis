@@ -29,6 +29,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import secrets
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -1259,6 +1260,8 @@ def sign_onboarding_state(*, user, method, account, purpose: str) -> str:
             "a": str(account.public_reference),
             "p": account.platform_id,
             "d": account.provider_mode,
+            # Two links made in the same second are still two links.
+            "n": secrets.token_hex(8),
         },
         sort_keys=True,
         separators=(",", ":"),
@@ -1275,48 +1278,48 @@ def read_onboarding_state(state: str, *, purpose: str) -> dict:
         payload = json.loads(raw)
     except (SignatureExpired, BadSignature, ValueError, TypeError):
         raise ValidationError("This onboarding link is no longer valid.") from None
-    if not isinstance(payload, dict) or set(payload) != {"u", "m", "a", "p", "d"}:
+    if not isinstance(payload, dict) or set(payload) != {"u", "m", "a", "p", "d", "n"}:
         raise ValidationError("This onboarding link is no longer valid.")
     # Shape-check even though the payload is signed. A state that reached here
     # is authentic, not necessarily well-formed, and the fields below go
     # straight into a typed query.
     if type(payload["u"]) is not int or any(
         not isinstance(payload[key], str) or not payload[key]
-        for key in ("m", "a", "p", "d")
+        for key in ("m", "a", "p", "d", "n")
     ):
         raise ValidationError("This onboarding link is no longer valid.")
     return payload
 
 
-def resolve_state_account(payload: dict) -> StripePayoutAccount:
-    """Load the account a signed state names, checking every binding again.
+def resolve_state_account(payload: dict):
+    """The method and account a signed state names, checking every binding again.
 
-    Signature validity is not authority on its own. The account must still
-    belong to the named user, still sit under the configured platform, and still
-    be in the expected mode; any of those can have changed since the link was
-    minted.
+    Signature validity is not authority on its own. The Traveler must still be
+    allowed to set up payouts, and the account must still be the one their
+    euros go to, under the configured platform and mode, in an open country; any
+    of those can have changed since the link was minted. Every refusal reads the same, so a dead
+    link says nothing about why.
     """
 
+    user = User.objects.filter(pk=payload["u"]).first()
     try:
-        account = StripePayoutAccount.objects.filter(
-            public_reference=payload["a"],
-            traveler_id=payload["u"],
-            platform_id=payload["p"],
-            provider_mode=payload["d"],
-        ).first()
-    except (ValueError, TypeError, ValidationError):
-        raise ValidationError("This onboarding link is no longer valid.") from None
-    if not account:
+        method, account = destination_account(_traveler(user)) if user else (None, None)
+    except (ValidationError, PermissionDenied):
+        method = account = None
+    if (
+        account is None
+        or not method.enabled
+        or account_country(account) not in allowed_countries()
+        or (payload["m"], payload["a"], payload["p"], payload["d"])
+        != (
+            str(method.public_reference),
+            str(account.public_reference),
+            account.platform_id,
+            account.provider_mode,
+        )
+    ):
         raise ValidationError("This onboarding link is no longer valid.")
-    platform = str(getattr(settings, "STRIPE_CONNECT_PLATFORM_ACCOUNT_ID", "") or "")
-    if platform and account.platform_id != platform:
-        raise ValidationError("This onboarding link is no longer valid.")
-    if account.provider_mode != expected_mode():
-        raise ValidationError("This onboarding link is no longer valid.")
-    method = _method_for(account.traveler)
-    if not method or str(method.public_reference) != payload["m"]:
-        raise ValidationError("This onboarding link is no longer valid.")
-    return account
+    return method, account
 
 
 def _setup_page_base() -> str:
@@ -1357,6 +1360,8 @@ def _link_pass(actor, country, gateway) -> dict:
         raise ConnectUnavailable("STRIPE_PUBLISHABLE_KEY is not configured.")
     account = _account_pass(actor, country, gateway)
     method = _method_for(actor)
+    if method is None:
+        raise PreferenceChanged("The payout preference changed while the link was issued.")
     served = method.current_version_id
     with transaction.atomic():
         user, locked = _lock_served(actor.pk, method.pk, served, account)
@@ -1379,7 +1384,7 @@ def _link_pass(actor, country, gateway) -> dict:
 
 
 def _lock_served(traveler_id, method_id, version_id, account):
-    """Lock the Traveler and method, still eligible and still served by `account`."""
+    """Lock the Traveler, method and account, still eligible and still served by it."""
 
     user = _traveler(User.objects.select_for_update(no_key=True).get(pk=traveler_id))
     locked = TravelerPayoutMethod.objects.select_for_update(no_key=True).get(pk=method_id)
@@ -1387,6 +1392,9 @@ def _lock_served(traveler_id, method_id, version_id, account):
         not locked.enabled
         or locked.current_version_id != version_id
         or not _destination_of(locked, account)
+        or not StripePayoutAccount.objects.select_for_update(no_key=True)
+        .get(pk=account.pk)
+        .active
     ):
         raise PreferenceChanged("The payout preference changed while the link was issued.")
     return user, locked
@@ -1404,11 +1412,8 @@ def setup_form_secret(payload: dict, *, gateway=None) -> str:
 
     _open_rail()
     gateway = gateway or get_connect_gateway()
-    named = resolve_state_account(payload)
     # Refused before Stripe is asked, and again under the locks after it answers.
-    method, account = destination_account(_traveler(named.traveler))
-    if account.pk != named.pk:
-        raise PreferenceChanged("The payout account changed since the page was opened.")
+    method, account = resolve_state_account(payload)
     session = gateway.create_setup_form_session(account_id=account.provider_account_id)
     with transaction.atomic():
         user, _ = _lock_served(
