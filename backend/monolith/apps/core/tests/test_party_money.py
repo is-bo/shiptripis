@@ -61,7 +61,9 @@ def money_leaks(payload, forbidden: set[int], path: str = "") -> list[str]:
             if any(word in str(key) for word in ("platform_fee", "commission", "platform_total"))
         ]
         for key, value in payload.items():
-            found += money_leaks(value, forbidden, f"{path}.{key}")
+            # A record's number is no amount: place 733 is not a €7.33 Boost.
+            if not re.search(r"(^|_)ids?$", str(key)):
+                found += money_leaks(value, forbidden, f"{path}.{key}")
         return found
     if isinstance(payload, (list, tuple)):
         return [
@@ -124,6 +126,12 @@ class SeenByTests(SimpleTestCase):
             "currency": "EUR", "terms": [{"snapshot": {"kept": None}}]
         }
         assert payload["terms"][0]["platform_fee_minor"] == 1
+
+    def test_the_sweep_tells_an_amount_from_a_record_number(self):
+        assert money_leaks({"id": 733, "place_id": 733, "leg_ids": [733]}, {733}) == []
+        assert money_leaks({"paid": [{"cents": 733}], "text": "€7.33"}, {733}) == [
+            ".paid[0].cents=733", ".text=€7.33"
+        ]
 
     def test_only_the_two_parties_have_a_side(self):
         assert side_of(1, sender_id=1, traveler_id=2) == SENDER
