@@ -8,6 +8,7 @@ amounts themselves, so a new endpoint or a new key cannot leak one unseen.
 
 from __future__ import annotations
 
+import re
 from datetime import timedelta
 
 import pytest
@@ -76,7 +77,7 @@ def money_leaks(payload, forbidden: set[int], path: str = "") -> list[str]:
     return [
         f"{path}={text}"
         for amount in forbidden
-        if f"{amount / 100:.2f}" in text or f"{amount / 100:.2f}".replace(".", ",") in text
+        if re.search(rf"(?<!\d){amount // 100}[.,]{amount % 100:02d}(?!\d)", text)
     ]
 
 
