@@ -160,7 +160,20 @@ Future<L> _pumpDetail(
   );
   await tester.pumpAndSettle();
   await openParcelDetails(tester);
-  return L.of(tester.element(find.byType(RequestDetailScreen)));
+  final l = L.of(
+    tester.element(find.byType(RequestDetailScreen, skipOffstage: false)),
+  );
+  final fold = find.text(l.requestDetails);
+  if (fold.evaluate().isNotEmpty) {
+    await tester.scrollUntilVisible(
+      fold,
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(fold);
+    await tester.pumpAndSettle();
+  }
+  return l;
 }
 
 /// The route on the details sheet, which [_pumpDetail] opened: it is there

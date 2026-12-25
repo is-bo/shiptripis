@@ -1432,7 +1432,10 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
-      // Payout section rendered
+      // Payout section rendered inside "All the steps"
+      await tester.tap(find.byKey(const ValueKey('deal-all-steps')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
       await tester.scrollUntilVisible(
         find.text('View payout'),
         200,

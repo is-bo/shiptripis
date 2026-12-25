@@ -158,15 +158,15 @@ Future<void> _openDelivery(
     locale: locale,
     device: _phone,
   );
-  final section = find.text(lookupL(locale).dealParcelDetails);
+  final row = find.byKey(const ValueKey('deal-the-parcel'));
   await tester.scrollUntilVisible(
-    section,
+    row,
     200,
     scrollable: find.byType(Scrollable).first,
   );
-  await tester.ensureVisible(section);
+  await tester.ensureVisible(row);
   await tester.pumpAndSettle();
-  await tester.tap(section);
+  await tester.tap(row);
   await tester.pumpAndSettle();
 }
 
@@ -318,15 +318,15 @@ void main() {
           backend,
           device: _phone,
         );
-        final section = find.text(en.dealParcelDetails);
+        final row = find.byKey(const ValueKey('deal-the-parcel'));
         await tester.scrollUntilVisible(
-          section,
+          row,
           200,
           scrollable: find.byType(Scrollable).first,
         );
-        await tester.ensureVisible(section);
+        await tester.ensureVisible(row);
         await tester.pumpAndSettle();
-        await tester.tap(section);
+        await tester.tap(row);
         await tester.pumpAndSettle();
         expect(find.text('Food'), findsOneWidget);
         expect(find.text(en.requestCategory), findsNothing);

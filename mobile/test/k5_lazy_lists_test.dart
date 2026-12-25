@@ -20,7 +20,6 @@ import 'package:shiptrip/features/journeys/journey_detail_screen.dart';
 import 'package:shiptrip/features/profile/ratings_screen.dart';
 import 'package:shiptrip/features/requests/request_detail_screen.dart';
 import 'package:shiptrip/features/trips/my_trips_screen.dart';
-import 'package:shiptrip/design/components/sheets.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/fake_api.dart';
@@ -412,19 +411,10 @@ void main() {
       decodesAsDrawn(remote);
       expect(MediaQuery.devicePixelRatioOf(tester.element(remote)), 3);
 
-      // Large in the details behind it.
+      // Large on the pushed parcel details page.
       await tester.tap(find.byKey(const ValueKey('parcel-details')));
       await tester.pumpAndSettle();
-      final sheet = find.byType(AppSheet);
-      final photo = find.descendant(of: sheet, matching: remote);
-      await tester.scrollUntilVisible(
-        photo,
-        200,
-        scrollable: find
-            .descendant(of: sheet, matching: find.byType(Scrollable))
-            .first,
-      );
-      decodesAsDrawn(photo);
+      decodesAsDrawn(remote);
       expect(cache.keys, ['parcel:501:small', 'parcel:501']);
     });
   });

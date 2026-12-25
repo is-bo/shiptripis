@@ -176,11 +176,11 @@ void main() {
 
       final l = await _catalogue(tester);
       await openTripDetails(tester);
-      final button = find.widgetWithText(AppButton, l.journeyEditAction);
+      final button = find.widgetWithText(AppRow, l.journeyEditTitle);
       await tester.scrollUntilVisible(button, 300);
       await tester.pumpAndSettle();
       expect(button, findsOneWidget);
-      expect(tester.widget<AppButton>(button).onPressed, isNotNull);
+      expect(tester.widget<AppRow>(button).onTap, isNotNull);
     });
 
     testWidgets('a journey the server refuses shows the reason, not a gap', (
@@ -228,11 +228,11 @@ void main() {
       final l = await _catalogue(tester);
       await openTripDetails(tester);
       // Present but inert, with the explanation beside it.
-      final button = find.widgetWithText(AppButton, l.journeyEditAction);
+      final button = find.widgetWithText(AppRow, l.journeyEditTitle);
       await tester.scrollUntilVisible(button, 300);
       await tester.pumpAndSettle();
       expect(button, findsOneWidget);
-      expect(tester.widget<AppButton>(button).onPressed, isNull);
+      expect(tester.widget<AppRow>(button).onTap, isNull);
       expect(find.text(l.journeyEditBlockedStatus), findsOneWidget);
     });
 

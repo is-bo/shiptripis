@@ -420,14 +420,6 @@ void main() {
       );
       await tester.pumpAndSettle();
       final l = L.of(tester.element(find.byType(DealDetailsScreen)));
-      final moneyHeader = find.text(l.dealMoneySection);
-      await tester.scrollUntilVisible(
-        moneyHeader,
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(moneyHeader);
-      await tester.pumpAndSettle();
 
       expect(find.text(l.moneyYouPay), findsOneWidget);
       expect(find.textContaining(_eur(4550)), findsWidgets);
@@ -731,12 +723,13 @@ void main() {
       final negotiation = _Negotiation();
       final screen = await _open(tester, negotiation);
       final l = screen.l;
-      expect(find.text(l.moneyBoostBonus), findsOneWidget);
+      expect(find.text(l.offerBoostLine(_eur(500))), findsOneWidget);
 
       negotiation.boost = 0;
       await _deliver(tester, screen.container, [_signal('remove')]);
 
       expect(_hero(tester), Money.eurCents(3000));
+      expect(find.text(l.offerBoostLine(_eur(500))), findsNothing);
       expect(find.text(l.moneyBoostBonus), findsNothing);
       expect(find.text(l.moneyBaseReward), findsNothing);
       expect(find.text(l.offerBoostIncludedTraveler(_eur(500))), findsNothing);

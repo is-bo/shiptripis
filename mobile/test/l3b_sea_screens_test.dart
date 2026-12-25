@@ -1126,8 +1126,8 @@ void main() {
       await _scrollTo(tester, find.text(l.journeyCarryRefuses('Electronics')));
       expect(find.text(l.journeyCarryRefuses('Electronics')), findsOneWidget);
       expect(find.text(l.journeyCarryNoFragile), findsOneWidget);
-      await _scrollTo(tester, find.text('Café by the terminal'));
-      expect(find.text('Café by the terminal'), findsOneWidget);
+      await _scrollTo(tester, find.textContaining('Café by the terminal'));
+      expect(find.textContaining('Café by the terminal'), findsOneWidget);
       // Let the rebuilt detail finish laying out.
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);

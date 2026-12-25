@@ -323,7 +323,9 @@ void main() {
           candidates: [j5.candidateFixture(routeFit: 'a_later_classification')],
         ),
       );
-      final l = L.of(tester.element(find.byType(DiscoveryScreen)));
+      final l = L.of(
+        tester.element(find.byType(DiscoveryScreen, skipOffstage: false)),
+      );
       expect(find.text(l.findTravelersRouteFitCompatible), findsNothing);
       // The rest of the card still renders.
       expect(find.text('Karim'), findsOneWidget);
@@ -336,7 +338,9 @@ void main() {
           candidates: [j5.candidateFixture(travelerName: '')],
         ),
       );
-      final l = L.of(tester.element(find.byType(DiscoveryScreen)));
+      final l = L.of(
+        tester.element(find.byType(DiscoveryScreen, skipOffstage: false)),
+      );
       // The page keeps its plain title and the button asks nobody by name.
       expect(find.text(l.discoveryTravelersTitle), findsOneWidget);
       expect(
@@ -357,7 +361,9 @@ void main() {
           total: 0,
         ),
       );
-      final l = L.of(tester.element(find.byType(DiscoveryScreen)));
+      final l = L.of(
+        tester.element(find.byType(DiscoveryScreen, skipOffstage: false)),
+      );
       expect(find.text(l.findTravelersIneligibleClosed), findsNothing);
       expect(find.text(l.findTravelersIneligibleUnknown), findsOneWidget);
     });
@@ -368,55 +374,22 @@ void main() {
       await pumpDiscovery(tester);
       await tester.tap(find.text('Karim').first);
       await tester.pumpAndSettle();
-      final l = L.of(tester.element(find.byType(DiscoveryScreen)));
-
-      final sheet = find.byType(BottomSheet);
-      expect(
-        find.descendant(
-          of: sheet,
-          matching: find.text(l.findTravelersWhyThisFits),
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(
-          of: sheet,
-          matching: find.text(l.findTravelersTrustTitle),
-        ),
-        findsOneWidget,
-      );
-      // The traveler panel carries the verified line, and the checks list
-      // names it again among what ShipTrip checked. The card behind the
-      // sheet also names it now.
-      expect(
-        find.descendant(
-          of: sheet,
-          matching: find.text(l.findTravelersIdentityVerified),
-        ),
-        findsNWidgets(2),
+      final l = L.of(
+        tester.element(find.byType(DiscoveryScreen, skipOffstage: false)),
       );
 
-      // "Identity verified" used to sit in the ticked list under "Why this
-      // trip fits", where it read as a reason the route suited the parcel.
+      expect(find.text(l.tripWhatPeopleSay), findsOneWidget);
+      // The checks row names "Identity verified" with "Checks Wassla has done"
+      // as its subtitle, kept separate from the route fit rows above it.
+      expect(find.text(l.findTravelersTrustTitle), findsOneWidget);
+      expect(find.text(l.findTravelersIdentityVerified), findsOneWidget);
+      final fitY = tester
+          .getTopLeft(find.text(l.findTravelersRouteFitExcellent))
+          .dy;
       final checksY = tester
-          .getTopLeft(
-            find.descendant(
-              of: sheet,
-              matching: find.text(l.findTravelersTrustTitle),
-            ),
-          )
+          .getTopLeft(find.text(l.findTravelersTrustTitle))
           .dy;
-      final verifiedY = tester
-          .getTopLeft(
-            find
-                .descendant(
-                  of: sheet,
-                  matching: find.text(l.findTravelersIdentityVerified),
-                )
-                .last,
-          )
-          .dy;
-      expect(verifiedY, greaterThan(checksY));
+      expect(checksY, greaterThan(fitY));
     });
 
     testWidgets('the trip sheet keeps the schedule the card showed', (
@@ -458,12 +431,10 @@ void main() {
       await tester.tap(find.text('Karim').first);
       await tester.pumpAndSettle();
 
-      // The sheet used to render no departure at all when the stops carried no
-      // per-stop times, so opening a row lost information. Each time is read
-      // on the clock of the city it belongs to: Paris is two hours ahead of
-      // UTC in September, Algiers one.
-      expect(find.text('Departure at 12:00'), findsOneWidget);
-      expect(find.text('Final arrival at 15:00'), findsOneWidget);
+      // Each time is read on the clock of the city it belongs to: Paris is two
+      // hours ahead of UTC in September, Algiers one.
+      expect(find.text('12:00'), findsOneWidget);
+      expect(find.text('15:00'), findsOneWidget);
       expect(find.text('Times are local to each city'), findsOneWidget);
     });
 
@@ -476,15 +447,16 @@ void main() {
       await tester.tap(find.text('Request to carry').first);
       await tester.pumpAndSettle();
 
-      final l = L.of(tester.element(find.byType(DiscoveryScreen)));
+      final l = L.of(
+        tester.element(find.byType(DiscoveryScreen, skipOffstage: false)),
+      );
       expect(find.text(l.discoveryAskToCarry('Karim')), findsOneWidget);
       // No traveler pay shown to the sender.
       expect(find.textContaining('€35'), findsNothing);
       expect(find.textContaining('€30'), findsNothing);
-      // The trip sheet used to stay mounted underneath, so returning from the
-      // request screen landed on a live "Request to carry" for a Traveler the
-      // sender had already asked.
-      expect(find.text(l.findTravelersWhyThisFits), findsNothing);
+      // The trip page closed when proposing, so returning from the request
+      // screen cannot land on a live "Request to carry" for this traveler.
+      expect(find.text(l.tripWhatPeopleSay), findsNothing);
     });
 
     testWidgets('the confirmation shows no traveler pay and no price field', (
@@ -496,7 +468,9 @@ void main() {
       await tester.tap(find.text('Request to carry').first);
       await tester.pumpAndSettle();
 
-      final l = L.of(tester.element(find.byType(DiscoveryScreen)));
+      final l = L.of(
+        tester.element(find.byType(DiscoveryScreen, skipOffstage: false)),
+      );
       expect(find.text(l.discoveryAskToCarry('Karim')), findsOneWidget);
       expect(find.textContaining('€35'), findsNothing);
       expect(find.text(l.moneyBaseReward), findsNothing);

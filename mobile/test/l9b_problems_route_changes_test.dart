@@ -1252,9 +1252,9 @@ void main() {
       final l = _l(tester);
       await tester.tap(find.text(l.tripTabDetails));
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.text(l.scheduleChangeAction), 300);
+      await tester.scrollUntilVisible(find.text(l.tripChangeTimesTitle), 300);
       await tester.pumpAndSettle();
-      expect(find.text(l.scheduleChangeAction), findsOneWidget);
+      expect(find.text(l.tripChangeTimesTitle), findsOneWidget);
       expect(find.text(l.scheduleWithdrawAction), findsNothing);
     });
 
@@ -1284,7 +1284,7 @@ void main() {
       expect(find.text(l.scheduleWaitingPill(1)), findsOneWidget);
       expect(find.text('WSL-3NZ5FHHQ'), findsOneWidget);
       // No second change while one waits.
-      expect(find.text(l.scheduleChangeAction), findsNothing);
+      expect(find.text(l.tripChangeTimesTitle), findsNothing);
       await tester.ensureVisible(find.text(l.scheduleWithdrawAction));
       await tester.tap(find.text(l.scheduleWithdrawAction));
       await tester.pumpAndSettle();
@@ -1319,7 +1319,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text(l.scheduleWithdrawnNoLongerValid), findsOneWidget);
-      expect(find.text(l.scheduleChangeAction), findsOneWidget);
+      expect(find.text(l.tripChangeTimesTitle), findsOneWidget);
     });
 
     Future<void> pickNextDay(WidgetTester tester, String label) async {

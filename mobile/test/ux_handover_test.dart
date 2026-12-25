@@ -1077,6 +1077,16 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text(l.dealDetails));
       await tester.pumpAndSettle();
+      final allSteps = find.byKey(const ValueKey('deal-all-steps'));
+      await tester.scrollUntilVisible(
+        allSteps,
+        200,
+        scrollable: _verticalScroll.last,
+      );
+      await tester.ensureVisible(allSteps);
+      await tester.pumpAndSettle();
+      await tester.tap(allSteps);
+      await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
         find.text(l.protectionTitle),
         200,

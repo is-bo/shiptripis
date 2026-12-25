@@ -28,6 +28,7 @@ import 'package:shiptrip/core/media/pick_guard.dart';
 import 'package:shiptrip/core/session/pending_pick_store.dart';
 import 'package:shiptrip/design/components/forms.dart';
 import 'package:shiptrip/design/components/primitives.dart';
+import 'package:shiptrip/features/common/details_fold.dart';
 import 'package:shiptrip/design/theme.dart';
 import 'package:shiptrip/domain/canonical_place.dart';
 import 'package:shiptrip/domain/pricing.dart';
@@ -915,6 +916,19 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('parcel-details')));
       await tester.pumpAndSettle();
 
+      // The note is a labelled row, not bare text at the top of the card.
+      expect(
+        find.descendant(
+          of: find.widgetWithText(AppRow, l.parcelNoteToTraveler),
+          matching: find.text('"Keep it upright"'),
+        ),
+        findsOneWidget,
+      );
+
+      await _scrollTo(tester, find.byType(DetailsFold));
+      await tester.tap(find.byType(DetailsFold));
+      await tester.pumpAndSettle();
+
       // The category row says Documents, and no weight row repeats it.
       await _scrollTo(tester, find.text(l.requestCategory));
       expect(
@@ -926,16 +940,6 @@ void main() {
       );
       expect(find.text(l.requestWeight), findsNothing);
       expect(find.text('2.5 kg'), findsNothing);
-
-      // The note is a labelled row, not bare text at the top of the card.
-      await _scrollTo(tester, find.text('Keep it upright'));
-      expect(
-        find.descendant(
-          of: find.widgetWithText(DetailRow, l.requestNoteLabel),
-          matching: find.text('Keep it upright'),
-        ),
-        findsOneWidget,
-      );
     });
 
     testWidgets('a parcel that fits a trip shows no weight for documents', (
@@ -2118,6 +2122,9 @@ void main() {
       );
       final phoneClock = LocaleFormats.dateTime(locale, deadline);
       await tester.tap(find.byKey(const ValueKey('parcel-details')));
+      await tester.pumpAndSettle();
+      await _scrollTo(tester, find.byType(DetailsFold));
+      await tester.tap(find.byType(DetailsFold));
       await tester.pumpAndSettle();
       await _scrollTo(tester, find.text(l.requestDeadline));
       expect(find.text(cityClock), findsOneWidget);

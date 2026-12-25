@@ -1166,12 +1166,12 @@ void main() {
         expect(find.textContaining(_fmt(_aed(135), locale)), findsWidgets);
         expect(find.textContaining(_fmt(_aed(20), locale)), findsOneWidget);
 
-        // Open details sheet: price hero in AED + euros, declared value stays EUR.
+        // Open details page: price in AED + euros, declared value stays EUR.
         await tester.tap(find.byKey(const ValueKey('parcel-details')));
         await tester.pumpAndSettle();
         expect(find.text(_fmt(Money.eurCents(15000), locale)), findsWidgets);
         expect(find.text(_fmt(_aed(600), locale)), findsNothing);
-        expect(find.text(l.requestDeclaredValue), findsOneWidget);
+        expect(find.text(l.parcelWorthLabel), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
 
@@ -1231,6 +1231,7 @@ void main() {
       testWidgets('offer negotiation (traveler and sender) in $locale', (
         tester,
       ) async {
+        final l = lookupL(locale);
         Map<String, dynamic> matchJson({required bool viewerIsSender}) => {
           'id': 55,
           'status': 'proposed',
@@ -1289,10 +1290,13 @@ void main() {
           container: _localContainer(travelerBackend),
         );
         await tester.pumpAndSettle();
+        // Traveler sees 110 AED / €27.50 and Boost line (20 AED), never sender's 155 AED.
         expect(find.text(_fmt(_aed(110), locale)), findsOneWidget);
         expect(find.text(_fmt(Money.eurCents(2750), locale)), findsOneWidget);
-        expect(find.text(_fmt(_aed(90), locale)), findsOneWidget);
-        expect(find.text(_fmt(_aed(20), locale)), findsOneWidget);
+        expect(
+          find.text(l.offerBoostLine(_fmt(_aed(20), locale))),
+          findsOneWidget,
+        );
         expect(find.text(_fmt(_aed(155), locale)), findsNothing);
         expect(tester.takeException(), isNull);
 
@@ -2008,14 +2012,6 @@ void main() {
           device: _phone360,
           container: _localContainer(dealBackend(withCardCharge: true)),
         );
-        await tester.pumpAndSettle();
-        final moneySection = find.text(l.dealMoneySection);
-        await tester.scrollUntilVisible(
-          moneySection,
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.tap(moneySection);
         await tester.pumpAndSettle();
         expect(find.text(paidAed), findsOneWidget);
         expect(find.text(todayAed), findsNothing);

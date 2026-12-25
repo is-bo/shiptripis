@@ -335,7 +335,10 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('parcel-details')));
         await tester.pumpAndSettle();
         expect(_numberText, withNumber ? findsOneWidget : findsNothing);
-        expect(_shown, withNumber ? findsOneWidget : findsNothing);
+        expect(
+          find.byType(TrackingNumberRow),
+          withNumber ? findsOneWidget : findsNothing,
+        );
         await _drain(tester);
       });
 
