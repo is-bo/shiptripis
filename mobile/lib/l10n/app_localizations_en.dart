@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -907,7 +906,8 @@ class LEn extends L {
       locale: localeName,
       other:
           'Journey updated. $count flight proofs went back for review because those flights changed.',
-      one: 'Journey updated. One flight proof went back for review because that flight changed.',
+      one:
+          'Journey updated. One flight proof went back for review because that flight changed.',
     );
     return '$_temp0';
   }

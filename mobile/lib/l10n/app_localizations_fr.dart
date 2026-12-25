@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -918,7 +917,8 @@ class LFr extends L {
       locale: localeName,
       other:
           'Trajet mis à jour. $count justificatifs de vol repassent en vérification car ces vols ont changé.',
-      one: 'Trajet mis à jour. Un justificatif de vol repasse en vérification car ce vol a changé.',
+      one:
+          'Trajet mis à jour. Un justificatif de vol repasse en vérification car ce vol a changé.',
     );
     return '$_temp0';
   }
