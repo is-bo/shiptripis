@@ -513,6 +513,24 @@ abstract class L {
   /// **'We couldn\'t complete that. Try again, and tell us if it keeps happening.'**
   String get stateUnexpectedBody;
 
+  /// No description provided for @notFoundTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This page is gone'**
+  String get notFoundTitle;
+
+  /// No description provided for @notFoundBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The link may be old.'**
+  String get notFoundBody;
+
+  /// No description provided for @notFoundGoHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to Home'**
+  String get notFoundGoHome;
+
   /// No description provided for @stateSessionNotSavedTitle.
   ///
   /// In en, this message translates to:
@@ -2463,23 +2481,59 @@ abstract class L {
   /// **'Payment request'**
   String get guestPayTitle;
 
-  /// No description provided for @guestPayExplainer.
+  /// No description provided for @guestPayAsked.
   ///
   /// In en, this message translates to:
-  /// **'The person who sent you this link is asking you to pay this for their Wassla delivery. You don’t need an account.'**
-  String get guestPayExplainer;
+  /// **'You’re asked to pay'**
+  String get guestPayAsked;
 
-  /// No description provided for @guestPayExpiresAt.
+  /// No description provided for @guestPayWith.
   ///
   /// In en, this message translates to:
-  /// **'Expires {when}'**
-  String guestPayExpiresAt(String when);
+  /// **'Pay with'**
+  String get guestPayWith;
 
-  /// No description provided for @guestPayWarning.
+  /// No description provided for @guestPayNoAccount.
   ///
   /// In en, this message translates to:
-  /// **'This link only lets you pay this amount. It gives no access to the delivery or to anyone’s details.'**
-  String get guestPayWarning;
+  /// **'You don’t need an account.'**
+  String get guestPayNoAccount;
+
+  /// No description provided for @guestPayPaidTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This is already paid'**
+  String get guestPayPaidTitle;
+
+  /// No description provided for @guestPayPaidBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing more to do. You can close this page.'**
+  String get guestPayPaidBody;
+
+  /// No description provided for @guestPayLessThanHour.
+  ///
+  /// In en, this message translates to:
+  /// **'less than an hour'**
+  String get guestPayLessThanHour;
+
+  /// No description provided for @guestPayHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 more hour} other{{count} more hours}}'**
+  String guestPayHours(int count);
+
+  /// No description provided for @guestPayDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 more day} other{{count} more days}}'**
+  String guestPayDays(int count);
+
+  /// No description provided for @guestPayValidFor.
+  ///
+  /// In en, this message translates to:
+  /// **'This link works for {duration}.'**
+  String guestPayValidFor(String duration);
 
   /// No description provided for @guestPayPayerEmail.
   ///
@@ -2490,19 +2544,19 @@ abstract class L {
   /// No description provided for @guestPayPayerEmailHelp.
   ///
   /// In en, this message translates to:
-  /// **'We’ll send your receipt here, and tell you if a refund is ever due. It doesn’t create an account.'**
+  /// **'Also used if you get a refund. No account is created.'**
   String get guestPayPayerEmailHelp;
 
   /// No description provided for @guestPayInvalidTitle.
   ///
   /// In en, this message translates to:
-  /// **'This link isn\'t valid'**
+  /// **'This link is no longer active'**
   String get guestPayInvalidTitle;
 
   /// No description provided for @guestPayInvalidBody.
   ///
   /// In en, this message translates to:
-  /// **'It may have expired, been cancelled, or already been paid.'**
+  /// **'It may have expired or been stopped by the person who sent it. If a payment is still needed, ask them for a new link.'**
   String get guestPayInvalidBody;
 
   /// No description provided for @recipientTitle.
@@ -5892,8 +5946,14 @@ abstract class L {
   /// No description provided for @payoutEurManualTitle.
   ///
   /// In en, this message translates to:
-  /// **'EUR payouts by bank transfer'**
+  /// **'Your bank account'**
   String get payoutEurManualTitle;
+
+  /// No description provided for @payoutEurManualSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'We send you euros by transfer.'**
+  String get payoutEurManualSubtitle;
 
   /// No description provided for @payoutEurManualNotConfiguredBody.
   ///
@@ -5961,6 +6021,12 @@ abstract class L {
   /// **'Bank country'**
   String get payoutEurBankCountryLabel;
 
+  /// No description provided for @payoutEurBankCountrySub.
+  ///
+  /// In en, this message translates to:
+  /// **'Country of your bank'**
+  String get payoutEurBankCountrySub;
+
   /// No description provided for @payoutEurManualIbanLabel.
   ///
   /// In en, this message translates to:
@@ -5979,17 +6045,11 @@ abstract class L {
   /// **'SWIFT/BIC'**
   String get payoutEurManualBicLabel;
 
-  /// No description provided for @payoutEurManualBicHint.
+  /// No description provided for @payoutEurManualBankShortLabel.
   ///
   /// In en, this message translates to:
-  /// **'8 or 11 characters'**
-  String get payoutEurManualBicHint;
-
-  /// No description provided for @payoutEurManualBankNameLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Bank name'**
-  String get payoutEurManualBankNameLabel;
+  /// **'Bank'**
+  String get payoutEurManualBankShortLabel;
 
   /// No description provided for @payoutEurManualDocumentLabel.
   ///
@@ -5997,17 +6057,17 @@ abstract class L {
   /// **'Bank account document'**
   String get payoutEurManualDocumentLabel;
 
-  /// No description provided for @payoutEurManualDocumentHelper.
+  /// No description provided for @payoutEurManualDocumentTitle.
   ///
   /// In en, this message translates to:
-  /// **'Upload a clear photo or PDF of a bank statement or account confirmation showing the account holder and IBAN or account number. PDF files up to 8 MB.'**
-  String get payoutEurManualDocumentHelper;
+  /// **'Bank statement'**
+  String get payoutEurManualDocumentTitle;
 
-  /// No description provided for @payoutEurManualDocumentAdd.
+  /// No description provided for @payoutEurManualDocumentSub.
   ///
   /// In en, this message translates to:
-  /// **'Upload document'**
-  String get payoutEurManualDocumentAdd;
+  /// **'Photo or PDF with your name and IBAN, up to 8 MB'**
+  String get payoutEurManualDocumentSub;
 
   /// No description provided for @payoutEurManualDocumentReplace.
   ///
@@ -6045,28 +6105,16 @@ abstract class L {
   /// **'Couldn\'t open the file. Try again.'**
   String get payoutEurManualPdfFailed;
 
-  /// No description provided for @payoutEurManualFeeNotice.
+  /// No description provided for @payoutEurManualHint.
   ///
   /// In en, this message translates to:
-  /// **'Wassla sends your earnings in euros by bank transfer and pays the sending fee. Your bank may charge a small fee to receive it.'**
-  String get payoutEurManualFeeNotice;
-
-  /// No description provided for @payoutEurManualReviewNotice.
-  ///
-  /// In en, this message translates to:
-  /// **'Staff check these details before your first payout.'**
-  String get payoutEurManualReviewNotice;
-
-  /// No description provided for @payoutEurManualScopeExplainer.
-  ///
-  /// In en, this message translates to:
-  /// **'Your bank details and document are checked before your first manual EUR payout. Bank details apply to future payouts only.'**
-  String get payoutEurManualScopeExplainer;
+  /// **'We check it before your first payout. Wassla pays the transfer; your bank may take a small fee. Applies to future payouts only.'**
+  String get payoutEurManualHint;
 
   /// No description provided for @payoutEurManualSubmitAction.
   ///
   /// In en, this message translates to:
-  /// **'Submit bank details'**
+  /// **'Send for checking'**
   String get payoutEurManualSubmitAction;
 
   /// No description provided for @payoutEurManualSubmitSuccess.
@@ -6186,14 +6234,14 @@ abstract class L {
   /// No description provided for @dzdFormTitle.
   ///
   /// In en, this message translates to:
-  /// **'Set up DZD payouts'**
+  /// **'Your CCP account'**
   String get dzdFormTitle;
 
-  /// No description provided for @dzdFormScopeExplainer.
+  /// No description provided for @dzdFormSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Upload your full crossed cheque for review. You choose whether to accept DZD for future payments separately.'**
-  String get dzdFormScopeExplainer;
+  /// **'We check it once, then pay you there.'**
+  String get dzdFormSubtitle;
 
   /// No description provided for @dzdFirstNameLabel.
   ///
@@ -6219,11 +6267,11 @@ abstract class L {
   /// **'1 to 10 digits'**
   String get dzdCcpNumberHint;
 
-  /// No description provided for @dzdCcpKeyLabel.
+  /// No description provided for @dzdCcpKeyShortLabel.
   ///
   /// In en, this message translates to:
-  /// **'CCP key'**
-  String get dzdCcpKeyLabel;
+  /// **'Key'**
+  String get dzdCcpKeyShortLabel;
 
   /// No description provided for @dzdCcpKeyHint.
   ///
@@ -6231,11 +6279,11 @@ abstract class L {
   /// **'2 digits'**
   String get dzdCcpKeyHint;
 
-  /// No description provided for @dzdRipLabel.
+  /// No description provided for @dzdRipFieldLabel.
   ///
   /// In en, this message translates to:
-  /// **'RIP'**
-  String get dzdRipLabel;
+  /// **'RIP, 20 digits'**
+  String get dzdRipFieldLabel;
 
   /// No description provided for @dzdRipHint.
   ///
@@ -6255,22 +6303,28 @@ abstract class L {
   /// **'Upload a clear photo of the full crossed cheque.'**
   String get dzdChequeProofHelper;
 
-  /// No description provided for @dzdChequeAddPhoto.
-  ///
-  /// In en, this message translates to:
-  /// **'Upload photo'**
-  String get dzdChequeAddPhoto;
-
   /// No description provided for @dzdChequeReplacePhoto.
   ///
   /// In en, this message translates to:
   /// **'Replace photo'**
   String get dzdChequeReplacePhoto;
 
+  /// No description provided for @dzdPrivacyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Only our staff see these details.'**
+  String get dzdPrivacyHint;
+
+  /// No description provided for @dzdSeparateChoiceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'You choose separately whether to accept dinars for future payments.'**
+  String get dzdSeparateChoiceHint;
+
   /// No description provided for @dzdSubmitAction.
   ///
   /// In en, this message translates to:
-  /// **'Submit payout information'**
+  /// **'Send for checking'**
   String get dzdSubmitAction;
 
   /// No description provided for @dzdSubmitSuccess.
@@ -6338,6 +6392,48 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Payout detail'**
   String get payoutDetailTitle;
+
+  /// No description provided for @payoutDetailPaidLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid to you'**
+  String get payoutDetailPaidLabel;
+
+  /// No description provided for @payoutDetailFromSender.
+  ///
+  /// In en, this message translates to:
+  /// **'From {name}'**
+  String payoutDetailFromSender(String name);
+
+  /// No description provided for @payoutToBank.
+  ///
+  /// In en, this message translates to:
+  /// **'To your bank account'**
+  String get payoutToBank;
+
+  /// No description provided for @payoutToCcp.
+  ///
+  /// In en, this message translates to:
+  /// **'To your CCP account'**
+  String get payoutToCcp;
+
+  /// No description provided for @payoutByStripe.
+  ///
+  /// In en, this message translates to:
+  /// **'By Stripe'**
+  String get payoutByStripe;
+
+  /// No description provided for @payoutByWassla.
+  ///
+  /// In en, this message translates to:
+  /// **'By Wassla'**
+  String get payoutByWassla;
+
+  /// No description provided for @payoutPaymentNumberHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment number, if you ask us about it'**
+  String get payoutPaymentNumberHelp;
 
   /// No description provided for @payoutRailLabel.
   ///
@@ -6615,22 +6711,64 @@ abstract class L {
   /// **'Someone else pays'**
   String get guestPaymentTitle;
 
+  /// No description provided for @guestPaymentSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'They need no account.'**
+  String get guestPaymentSubtitle;
+
+  /// No description provided for @guestHeroLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'They pay'**
+  String get guestHeroLabel;
+
+  /// No description provided for @guestWorksUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'The link works until {date}.'**
+  String guestWorksUntil(String date);
+
+  /// No description provided for @guestTrustHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Only send it to someone you trust'**
+  String get guestTrustHint;
+
+  /// No description provided for @guestNewLinkRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Make a new link'**
+  String get guestNewLinkRow;
+
+  /// No description provided for @guestNewLinkRowHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The old one stops working'**
+  String get guestNewLinkRowHint;
+
+  /// No description provided for @guestNewLinkConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Make a new payment link?'**
+  String get guestNewLinkConfirmTitle;
+
+  /// No description provided for @guestNewLinkConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The current link stops working as soon as the new one is ready.'**
+  String get guestNewLinkConfirmBody;
+
   /// No description provided for @guestCreateAction.
   ///
   /// In en, this message translates to:
   /// **'Create payment link'**
   String get guestCreateAction;
 
-  /// No description provided for @guestShareLead.
-  ///
-  /// In en, this message translates to:
-  /// **'Share this secure payment link with someone you trust. They can pay without a Wassla account.'**
-  String get guestShareLead;
-
   /// No description provided for @guestShareAction.
   ///
   /// In en, this message translates to:
-  /// **'Share link'**
+  /// **'Share the link'**
   String get guestShareAction;
 
   /// No description provided for @guestCopyAction.
@@ -6668,18 +6806,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Payment link'**
   String get guestLinkLabel;
-
-  /// No description provided for @guestStatusReady.
-  ///
-  /// In en, this message translates to:
-  /// **'Payment link ready'**
-  String get guestStatusReady;
-
-  /// No description provided for @guestStatusExpiresOn.
-  ///
-  /// In en, this message translates to:
-  /// **'Expires {when}'**
-  String guestStatusExpiresOn(String when);
 
   /// No description provided for @guestStatusPaying.
   ///
@@ -6744,7 +6870,7 @@ abstract class L {
   /// No description provided for @guestRevokeAction.
   ///
   /// In en, this message translates to:
-  /// **'Revoke link'**
+  /// **'Turn the link off'**
   String get guestRevokeAction;
 
   /// No description provided for @guestRevokeConfirmTitle.
@@ -6894,25 +7020,25 @@ abstract class L {
   /// No description provided for @guestPayPurposeDeposit.
   ///
   /// In en, this message translates to:
-  /// **'Payment for a delivery request'**
+  /// **'For a Wassla delivery'**
   String get guestPayPurposeDeposit;
 
   /// No description provided for @guestPayPurposeDelivery.
   ///
   /// In en, this message translates to:
-  /// **'Payment for a delivery'**
+  /// **'For a Wassla delivery'**
   String get guestPayPurposeDelivery;
 
   /// No description provided for @guestPayPurposeBoost.
   ///
   /// In en, this message translates to:
-  /// **'Boost for a delivery'**
+  /// **'Extra reward for a delivery'**
   String get guestPayPurposeBoost;
 
   /// No description provided for @guestPayHandoff.
   ///
   /// In en, this message translates to:
-  /// **'You’ll finish on our payment provider’s secure page. Wassla never sees your card details.'**
+  /// **'You finish on a secure card page. Wassla never sees your card.'**
   String get guestPayHandoff;
 
   /// No description provided for @paymentSuccessAmountPaid.
@@ -10940,23 +11066,131 @@ abstract class L {
   /// **'Delete your account'**
   String get deleteAccountTitle;
 
-  /// No description provided for @deleteAccountIntro.
+  /// No description provided for @deleteAccountSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Deleting your account is permanent. You can’t sign in to it again, and we erase your name, email, phone number, sign-in methods, notifications, alerts and public profile.'**
-  String get deleteAccountIntro;
+  /// **'You can’t get it back.'**
+  String get deleteAccountSubtitle;
 
-  /// No description provided for @deleteAccountKeptTitle.
+  /// No description provided for @deleteAccountBlockersTitle.
   ///
   /// In en, this message translates to:
-  /// **'What we keep'**
-  String get deleteAccountKeptTitle;
+  /// **'{count, plural, =1{One thing to finish first} =2{Two things to finish first} other{{count} things to finish first}}'**
+  String deleteAccountBlockersTitle(int count);
 
-  /// No description provided for @deleteAccountKeptBody.
+  /// No description provided for @deleteAccountFinishAfter.
   ///
   /// In en, this message translates to:
-  /// **'The records other people and the law rely on stay, without your contact details: past deliveries, payments, payouts, ID check decisions, reviews, disputes and chat messages. If you ever paid or were paid, your name stays locked with those payment records for ten years.'**
-  String get deleteAccountKeptBody;
+  /// **'Confirm now and your account deletes itself after.'**
+  String get deleteAccountFinishAfter;
+
+  /// No description provided for @deleteAccountListPair.
+  ///
+  /// In en, this message translates to:
+  /// **'{first} and {second}'**
+  String deleteAccountListPair(String first, String second);
+
+  /// No description provided for @deleteAccountListLast.
+  ///
+  /// In en, this message translates to:
+  /// **'{items}, and {last}'**
+  String deleteAccountListLast(String items, String last);
+
+  /// No description provided for @deleteAccountBlockerShortDeliveries.
+  ///
+  /// In en, this message translates to:
+  /// **'a delivery'**
+  String get deleteAccountBlockerShortDeliveries;
+
+  /// No description provided for @deleteAccountBlockerShortDisputes.
+  ///
+  /// In en, this message translates to:
+  /// **'an open dispute'**
+  String get deleteAccountBlockerShortDisputes;
+
+  /// No description provided for @deleteAccountBlockerShortProblems.
+  ///
+  /// In en, this message translates to:
+  /// **'a report being reviewed'**
+  String get deleteAccountBlockerShortProblems;
+
+  /// No description provided for @deleteAccountBlockerShortPayouts.
+  ///
+  /// In en, this message translates to:
+  /// **'a payout on its way'**
+  String get deleteAccountBlockerShortPayouts;
+
+  /// No description provided for @deleteAccountBlockerShortRefunds.
+  ///
+  /// In en, this message translates to:
+  /// **'a refund on its way'**
+  String get deleteAccountBlockerShortRefunds;
+
+  /// No description provided for @deleteAccountBlockerShortPayments.
+  ///
+  /// In en, this message translates to:
+  /// **'a payment being settled or disputed'**
+  String get deleteAccountBlockerShortPayments;
+
+  /// No description provided for @deleteAccountBlockerShortRequests.
+  ///
+  /// In en, this message translates to:
+  /// **'an open parcel request'**
+  String get deleteAccountBlockerShortRequests;
+
+  /// No description provided for @deleteAccountBlockerShortJourneys.
+  ///
+  /// In en, this message translates to:
+  /// **'an active trip'**
+  String get deleteAccountBlockerShortJourneys;
+
+  /// No description provided for @deleteAccountBlockerShortPreservation.
+  ///
+  /// In en, this message translates to:
+  /// **'records we must keep for now'**
+  String get deleteAccountBlockerShortPreservation;
+
+  /// No description provided for @deleteAccountBlockerShortOther.
+  ///
+  /// In en, this message translates to:
+  /// **'something still open'**
+  String get deleteAccountBlockerShortOther;
+
+  /// No description provided for @deleteAccountRightAwayTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Right away'**
+  String get deleteAccountRightAwayTitle;
+
+  /// No description provided for @deleteAccountRightAwayBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your profile disappears, you can’t sign in again, and nothing new can be started. Parcels nobody took are cancelled, and paid ones are refunded in full. Trips without a delivery are cancelled. Deliveries under way must finish first.'**
+  String get deleteAccountRightAwayBody;
+
+  /// No description provided for @deleteAccountEraseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'We erase'**
+  String get deleteAccountEraseTitle;
+
+  /// No description provided for @deleteAccountEraseBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your name, email, phone number, sign-in methods, notifications, alerts and public profile.'**
+  String get deleteAccountEraseBody;
+
+  /// No description provided for @deleteAccountKeepTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'We must keep'**
+  String get deleteAccountKeepTitle;
+
+  /// No description provided for @deleteAccountKeepBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Without your contact details: past deliveries, payments, payouts, ID check decisions, reviews, disputes and chat messages. If you ever paid or were paid, your name stays locked with those payment records for ten years.'**
+  String get deleteAccountKeepBody;
 
   /// No description provided for @deleteAccountBeingDeletedTitle.
   ///
@@ -10981,18 +11215,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Your account is being deleted, so you can’t start anything new.'**
   String get deleteAccountRestrictedBody;
-
-  /// No description provided for @deleteAccountFinishOpenTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'What happens when you confirm'**
-  String get deleteAccountFinishOpenTitle;
-
-  /// No description provided for @deleteAccountFinishOpenBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Your profile disappears and nothing new can be started. Parcels nobody has accepted are cancelled, and paid ones are refunded in full. Trips without a delivery are cancelled. Deliveries under way must be finished. Then your account deletes itself.'**
-  String get deleteAccountFinishOpenBody;
 
   /// No description provided for @deleteAccountConfirmedNotice.
   ///
@@ -11173,12 +11395,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Your password'**
   String get deleteAccountPasswordLabel;
-
-  /// No description provided for @deleteAccountPasswordHelp.
-  ///
-  /// In en, this message translates to:
-  /// **'To confirm it’s you.'**
-  String get deleteAccountPasswordHelp;
 
   /// No description provided for @deleteAccountPasswordMissing.
   ///
@@ -11455,6 +11671,66 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Change my parcel\'s dates'**
   String get updateParcelDates;
+
+  /// No description provided for @updateDatesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New dates'**
+  String get updateDatesTitle;
+
+  /// No description provided for @updateDatesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The price stays the same.'**
+  String get updateDatesSubtitle;
+
+  /// No description provided for @updateDatesWindowLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'A traveler can collect it'**
+  String get updateDatesWindowLabel;
+
+  /// No description provided for @updateDatesFromValue.
+  ///
+  /// In en, this message translates to:
+  /// **'From {when}'**
+  String updateDatesFromValue(String when);
+
+  /// No description provided for @updateDatesUntilValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Until {when}'**
+  String updateDatesUntilValue(String when);
+
+  /// No description provided for @updateDatesFromEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose start date'**
+  String get updateDatesFromEmpty;
+
+  /// No description provided for @updateDatesUntilEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose end date'**
+  String get updateDatesUntilEmpty;
+
+  /// No description provided for @updateDatesArriveLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'It must arrive'**
+  String get updateDatesArriveLabel;
+
+  /// No description provided for @updateDatesByValue.
+  ///
+  /// In en, this message translates to:
+  /// **'By {when}'**
+  String updateDatesByValue(String when);
+
+  /// No description provided for @updateDatesSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save the new dates'**
+  String get updateDatesSave;
 
   /// updateParcelToFit
   ///

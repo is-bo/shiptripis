@@ -84,6 +84,9 @@
   "stateRateLimitedBody": "Wait a moment before trying again.",
   "stateUnexpectedTitle": "Something unexpected happened",
   "stateUnexpectedBody": "We couldn't complete that. Try again, and tell us if it keeps happening.",
+  "notFoundTitle": "This page is gone",
+  "notFoundBody": "The link may be old.",
+  "notFoundGoHome": "Go to Home",
   "stateSessionNotSavedTitle": "This phone couldn't save that",
   "stateSessionNotSavedBody": "Nothing changed. Try again, and restart your phone if it keeps happening.",
   "stateAppOutdatedTitle": "This version is out of date",
@@ -585,20 +588,40 @@
   "paymentStatusRefunded": "Refunded",
   "paymentRedirectNotProof": "We confirm every payment with the provider before marking it paid.",
   "guestPayTitle": "Payment request",
-  "guestPayExplainer": "The person who sent you this link is asking you to pay this for their Wassla delivery. You don’t need an account.",
-  "guestPayExpiresAt": "Expires {when}",
-  "@guestPayExpiresAt": {
+  "guestPayAsked": "You’re asked to pay",
+  "guestPayWith": "Pay with",
+  "guestPayNoAccount": "You don’t need an account.",
+  "guestPayPaidTitle": "This is already paid",
+  "guestPayPaidBody": "Nothing more to do. You can close this page.",
+  "guestPayLessThanHour": "less than an hour",
+  "guestPayHours": "{count, plural, =1{1 more hour} other{{count} more hours}}",
+  "@guestPayHours": {
     "placeholders": {
-      "when": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "guestPayDays": "{count, plural, =1{1 more day} other{{count} more days}}",
+  "@guestPayDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "guestPayValidFor": "This link works for {duration}.",
+  "@guestPayValidFor": {
+    "placeholders": {
+      "duration": {
         "type": "String"
       }
     }
   },
-  "guestPayWarning": "This link only lets you pay this amount. It gives no access to the delivery or to anyone’s details.",
   "guestPayPayerEmail": "Email for your receipt",
-  "guestPayPayerEmailHelp": "We’ll send your receipt here, and tell you if a refund is ever due. It doesn’t create an account.",
-  "guestPayInvalidTitle": "This link isn't valid",
-  "guestPayInvalidBody": "It may have expired, been cancelled, or already been paid.",
+  "guestPayPayerEmailHelp": "Also used if you get a refund. No account is created.",
+  "guestPayInvalidTitle": "This link is no longer active",
+  "guestPayInvalidBody": "It may have expired or been stopped by the person who sent it. If a payment is still needed, ask them for a new link.",
   "recipientTitle": "Who receives it?",
   "recipientName": "Name",
   "recipientEmail": "Email",
@@ -1758,7 +1781,8 @@
   "payoutActionResumeEur": "Resume setup",
   "payoutActionManageEur": "Manage with Stripe",
   "payoutActionRefresh": "Refresh status",
-  "payoutEurManualTitle": "EUR payouts by bank transfer",
+  "payoutEurManualTitle": "Your bank account",
+  "payoutEurManualSubtitle": "We send you euros by transfer.",
   "payoutEurManualNotConfiguredBody": "Add your bank details and bank document to receive EUR payouts by bank transfer.",
   "payoutEurManualSetupRequiredBody": "Submit your bank details and bank document to enable EUR payouts.",
   "payoutEurManualPendingReviewBody": "Your bank details and bank document are being reviewed by our team.",
@@ -1770,24 +1794,22 @@
   "payoutActionSetupEurManual": "Set up EUR bank transfer",
   "payoutActionReplaceEurManual": "Update bank details",
   "payoutEurBankCountryLabel": "Bank country",
+  "payoutEurBankCountrySub": "Country of your bank",
   "payoutEurManualIbanLabel": "IBAN or account number",
   "payoutEurManualIbanHint": "IBAN, or 6 to 34 letters and digits where the country has no IBAN",
   "payoutEurManualBicLabel": "SWIFT/BIC",
-  "payoutEurManualBicHint": "8 or 11 characters",
-  "payoutEurManualBankNameLabel": "Bank name",
+  "payoutEurManualBankShortLabel": "Bank",
   "payoutEurManualDocumentLabel": "Bank account document",
-  "payoutEurManualDocumentHelper": "Upload a clear photo or PDF of a bank statement or account confirmation showing the account holder and IBAN or account number. PDF files up to 8 MB.",
-  "payoutEurManualDocumentAdd": "Upload document",
+  "payoutEurManualDocumentTitle": "Bank statement",
+  "payoutEurManualDocumentSub": "Photo or PDF with your name and IBAN, up to 8 MB",
   "payoutEurManualDocumentReplace": "Replace document",
   "payoutEurManualPickPdf": "Choose a PDF",
   "payoutEurManualPdfSelected": "PDF selected",
   "payoutEurManualPdfInvalid": "Choose a valid PDF document.",
   "payoutEurManualPdfTooLarge": "Choose a PDF no larger than 8 MB.",
   "payoutEurManualPdfFailed": "Couldn't open the file. Try again.",
-  "payoutEurManualFeeNotice": "Wassla sends your earnings in euros by bank transfer and pays the sending fee. Your bank may charge a small fee to receive it.",
-  "payoutEurManualReviewNotice": "Staff check these details before your first payout.",
-  "payoutEurManualScopeExplainer": "Your bank details and document are checked before your first manual EUR payout. Bank details apply to future payouts only.",
-  "payoutEurManualSubmitAction": "Submit bank details",
+  "payoutEurManualHint": "We check it before your first payout. Wassla pays the transfer; your bank may take a small fee. Applies to future payouts only.",
+  "payoutEurManualSubmitAction": "Send for checking",
   "payoutEurManualSubmitSuccess": "Bank details submitted for review.",
   "payoutEurManualRevisionChanged": "Your saved EUR payout information changed. Review this form before submitting it again.",
   "payoutEurManualLastFourLabel": "Account",
@@ -1807,21 +1829,22 @@
   "payoutActionReplaceDzd": "Update payout information",
   "payoutDzdCcpLabel": "CCP account",
   "payoutDzdRipLabel": "RIP",
-  "dzdFormTitle": "Set up DZD payouts",
-  "dzdFormScopeExplainer": "Upload your full crossed cheque for review. You choose whether to accept DZD for future payments separately.",
+  "dzdFormTitle": "Your CCP account",
+  "dzdFormSubtitle": "We check it once, then pay you there.",
   "dzdFirstNameLabel": "First name",
   "dzdLastNameLabel": "Last name",
   "dzdCcpNumberLabel": "CCP account number",
   "dzdCcpNumberHint": "1 to 10 digits",
-  "dzdCcpKeyLabel": "CCP key",
+  "dzdCcpKeyShortLabel": "Key",
   "dzdCcpKeyHint": "2 digits",
-  "dzdRipLabel": "RIP",
+  "dzdRipFieldLabel": "RIP, 20 digits",
   "dzdRipHint": "20 digits",
   "dzdChequeProofLabel": "Photo of the full crossed cheque",
   "dzdChequeProofHelper": "Upload a clear photo of the full crossed cheque.",
-  "dzdChequeAddPhoto": "Upload photo",
   "dzdChequeReplacePhoto": "Replace photo",
-  "dzdSubmitAction": "Submit payout information",
+  "dzdPrivacyHint": "Only our staff see these details.",
+  "dzdSeparateChoiceHint": "You choose separately whether to accept dinars for future payments.",
+  "dzdSubmitAction": "Send for checking",
   "dzdSubmitSuccess": "Cheque submitted for review.",
   "payoutReasonSetupRequired": "Payout setup required",
   "payoutReasonUnderReview": "Profile under review",
@@ -1840,6 +1863,20 @@
     }
   },
   "payoutDetailTitle": "Payout detail",
+  "payoutDetailPaidLabel": "Paid to you",
+  "payoutDetailFromSender": "From {name}",
+  "@payoutDetailFromSender": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutToBank": "To your bank account",
+  "payoutToCcp": "To your CCP account",
+  "payoutByStripe": "By Stripe",
+  "payoutByWassla": "By Wassla",
+  "payoutPaymentNumberHelp": "Payment number, if you ask us about it",
   "payoutRailLabel": "Payout rail",
   "payoutRailStripeEur": "Stripe EUR",
   "payoutRailManualDzd": "CCP Transfer (DZD)",
@@ -1900,9 +1937,23 @@
   "boostHistoryTitle": "Boost details",
   "boostNotEditable": "You can’t add or raise a Boost on this parcel right now.",
   "guestPaymentTitle": "Someone else pays",
+  "guestPaymentSubtitle": "They need no account.",
+  "guestHeroLabel": "They pay",
+  "guestWorksUntil": "The link works until {date}.",
+  "@guestWorksUntil": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "guestTrustHint": "Only send it to someone you trust",
+  "guestNewLinkRow": "Make a new link",
+  "guestNewLinkRowHint": "The old one stops working",
+  "guestNewLinkConfirmTitle": "Make a new payment link?",
+  "guestNewLinkConfirmBody": "The current link stops working as soon as the new one is ready.",
   "guestCreateAction": "Create payment link",
-  "guestShareLead": "Share this secure payment link with someone you trust. They can pay without a Wassla account.",
-  "guestShareAction": "Share link",
+  "guestShareAction": "Share the link",
   "guestCopyAction": "Copy link",
   "guestCopiedAction": "Copied",
   "guestLinkCopied": "Link copied",
@@ -1919,15 +1970,6 @@
     }
   },
   "guestLinkLabel": "Payment link",
-  "guestStatusReady": "Payment link ready",
-  "guestStatusExpiresOn": "Expires {when}",
-  "@guestStatusExpiresOn": {
-    "placeholders": {
-      "when": {
-        "type": "String"
-      }
-    }
-  },
   "guestStatusPaying": "Someone is paying now",
   "guestStatusPayingBody": "This updates by itself as soon as their payment goes through.",
   "guestStatusExpired": "This payment link has expired",
@@ -1938,7 +1980,7 @@
   "guestStatusClosed": "This payment can no longer be made by link.",
   "guestCreateNewAction": "Create a new payment link",
   "guestMoreActions": "More options",
-  "guestRevokeAction": "Revoke link",
+  "guestRevokeAction": "Turn the link off",
   "guestRevokeConfirmTitle": "Revoke this payment link?",
   "guestRevokeConfirmBody": "Anyone who has it won’t be able to pay with it. You can create a new link afterwards.",
   "guestRevokeKeep": "Keep link",
@@ -1970,10 +2012,10 @@
   "paymentUnderReviewTitle": "A payment is being checked",
   "paymentUnderReviewBody": "A payment for this order is being checked. Please don’t pay again. Check again for an update.",
   "paymentStatusRefreshFailed": "We couldn’t refresh the payment status. You’re seeing the last confirmed status.",
-  "guestPayPurposeDeposit": "Payment for a delivery request",
-  "guestPayPurposeDelivery": "Payment for a delivery",
-  "guestPayPurposeBoost": "Boost for a delivery",
-  "guestPayHandoff": "You’ll finish on our payment provider’s secure page. Wassla never sees your card details.",
+  "guestPayPurposeDeposit": "For a Wassla delivery",
+  "guestPayPurposeDelivery": "For a Wassla delivery",
+  "guestPayPurposeBoost": "Extra reward for a delivery",
+  "guestPayHandoff": "You finish on a secure card page. Wassla never sees your card.",
   "paymentSuccessAmountPaid": "Amount paid",
   "paymentSuccessViewRequestAction": "View request",
   "paymentSuccessViewDeliveryAction": "View delivery",
@@ -3286,15 +3328,58 @@
   },
   "profileDeleteAccount": "Delete account",
   "deleteAccountTitle": "Delete your account",
-  "deleteAccountIntro": "Deleting your account is permanent. You can’t sign in to it again, and we erase your name, email, phone number, sign-in methods, notifications, alerts and public profile.",
-  "deleteAccountKeptTitle": "What we keep",
-  "deleteAccountKeptBody": "The records other people and the law rely on stay, without your contact details: past deliveries, payments, payouts, ID check decisions, reviews, disputes and chat messages. If you ever paid or were paid, your name stays locked with those payment records for ten years.",
+  "deleteAccountSubtitle": "You can’t get it back.",
+  "deleteAccountBlockersTitle": "{count, plural, =1{One thing to finish first} =2{Two things to finish first} other{{count} things to finish first}}",
+  "@deleteAccountBlockersTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteAccountFinishAfter": "Confirm now and your account deletes itself after.",
+  "deleteAccountListPair": "{first} and {second}",
+  "@deleteAccountListPair": {
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "second": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteAccountListLast": "{items}, and {last}",
+  "@deleteAccountListLast": {
+    "placeholders": {
+      "items": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteAccountBlockerShortDeliveries": "a delivery",
+  "deleteAccountBlockerShortDisputes": "an open dispute",
+  "deleteAccountBlockerShortProblems": "a report being reviewed",
+  "deleteAccountBlockerShortPayouts": "a payout on its way",
+  "deleteAccountBlockerShortRefunds": "a refund on its way",
+  "deleteAccountBlockerShortPayments": "a payment being settled or disputed",
+  "deleteAccountBlockerShortRequests": "an open parcel request",
+  "deleteAccountBlockerShortJourneys": "an active trip",
+  "deleteAccountBlockerShortPreservation": "records we must keep for now",
+  "deleteAccountBlockerShortOther": "something still open",
+  "deleteAccountRightAwayTitle": "Right away",
+  "deleteAccountRightAwayBody": "Your profile disappears, you can’t sign in again, and nothing new can be started. Parcels nobody took are cancelled, and paid ones are refunded in full. Trips without a delivery are cancelled. Deliveries under way must finish first.",
+  "deleteAccountEraseTitle": "We erase",
+  "deleteAccountEraseBody": "Your name, email, phone number, sign-in methods, notifications, alerts and public profile.",
+  "deleteAccountKeepTitle": "We must keep",
+  "deleteAccountKeepBody": "Without your contact details: past deliveries, payments, payouts, ID check decisions, reviews, disputes and chat messages. If you ever paid or were paid, your name stays locked with those payment records for ten years.",
   "deleteAccountBeingDeletedTitle": "Your account is being deleted",
   "deleteAccountHomeNoticeBody": "Your profile is hidden and you can’t start anything new. Your account deletes itself once everything open finishes.",
   "deleteAccountViewDetails": "See status",
   "deleteAccountRestrictedBody": "Your account is being deleted, so you can’t start anything new.",
-  "deleteAccountFinishOpenTitle": "What happens when you confirm",
-  "deleteAccountFinishOpenBody": "Your profile disappears and nothing new can be started. Parcels nobody has accepted are cancelled, and paid ones are refunded in full. Trips without a delivery are cancelled. Deliveries under way must be finished. Then your account deletes itself.",
   "deleteAccountConfirmedNotice": "Started on {date}.\nReference: {reference}",
   "@deleteAccountConfirmedNotice": {
     "placeholders": {
@@ -3335,7 +3420,6 @@
   "deleteAccountAppleElsewhereTitle": "Delete it from an iPhone",
   "deleteAccountAppleElsewhereBody": "Your account uses Sign in with Apple, and only Apple can confirm its deletion. Open Wassla on an iPhone or iPad to delete it, or write to support.",
   "deleteAccountPasswordLabel": "Your password",
-  "deleteAccountPasswordHelp": "To confirm it’s you.",
   "deleteAccountPasswordMissing": "Enter your password.",
   "deleteAccountPasswordIncorrect": "That password isn’t right.",
   "deleteAccountAction": "Delete my account",
@@ -3416,6 +3500,37 @@
   "@updateParcelDates": {
     "description": "updateParcelDates"
   },
+  "updateDatesTitle": "New dates",
+  "updateDatesSubtitle": "The price stays the same.",
+  "updateDatesWindowLabel": "A traveler can collect it",
+  "updateDatesFromValue": "From {when}",
+  "@updateDatesFromValue": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "updateDatesUntilValue": "Until {when}",
+  "@updateDatesUntilValue": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "updateDatesFromEmpty": "Choose start date",
+  "updateDatesUntilEmpty": "Choose end date",
+  "updateDatesArriveLabel": "It must arrive",
+  "updateDatesByValue": "By {when}",
+  "@updateDatesByValue": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "updateDatesSave": "Save the new dates",
   "updateParcelToFit": "Update my parcel to fit",
   "@updateParcelToFit": {
     "description": "updateParcelToFit"

@@ -229,6 +229,15 @@ class LAr extends L {
       'لم نتمكن من إتمام ذلك. أعد المحاولة، وأخبرنا إذا استمر حدوث هذا.';
 
   @override
+  String get notFoundTitle => 'هذه الصفحة لم تعد موجودة';
+
+  @override
+  String get notFoundBody => 'ربما يكون الرابط قديمًا.';
+
+  @override
+  String get notFoundGoHome => 'الذهاب إلى الرئيسية';
+
+  @override
   String get stateSessionNotSavedTitle => 'تعذّر على هذا الهاتف حفظ ذلك';
 
   @override
@@ -1361,31 +1370,72 @@ class LAr extends L {
   String get guestPayTitle => 'طلب دفع';
 
   @override
-  String get guestPayExplainer =>
-      'الشخص الذي أرسل إليك هذا الرابط يطلب منك دفع هذا المبلغ مقابل توصيله عبر Wassla. لا حاجة إلى حساب.';
+  String get guestPayAsked => 'يُطلب منك دفع';
 
   @override
-  String guestPayExpiresAt(String when) {
-    return 'تنتهي صلاحيته $when';
+  String get guestPayWith => 'الدفع عبر';
+
+  @override
+  String get guestPayNoAccount => 'لا حاجة إلى حساب.';
+
+  @override
+  String get guestPayPaidTitle => 'تم الدفع بالفعل';
+
+  @override
+  String get guestPayPaidBody =>
+      'لا حاجة إلى أي إجراء آخر. يمكنك إغلاق هذه الصفحة.';
+
+  @override
+  String get guestPayLessThanHour => 'أقل من ساعة';
+
+  @override
+  String guestPayHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ساعة',
+      many: '$count ساعة',
+      few: '$count ساعات',
+      two: 'ساعتين',
+      one: 'ساعة واحدة',
+      zero: 'أقل من ساعة',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get guestPayWarning =>
-      'يتيح لك هذا الرابط دفع هذا المبلغ فقط، ولا يمنح أي اطلاع على التوصيل أو على بيانات أي شخص.';
+  String guestPayDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count يوم',
+      many: '$count يومًا',
+      few: '$count أيام',
+      two: 'يومين',
+      one: 'يوم واحد',
+      zero: 'أقل من يوم',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String guestPayValidFor(String duration) {
+    return 'هذا الرابط صالح لمدة $duration.';
+  }
 
   @override
   String get guestPayPayerEmail => 'بريدك الإلكتروني لاستلام الإيصال';
 
   @override
   String get guestPayPayerEmailHelp =>
-      'سنرسل إليه إيصال الدفع، ونبلغك إن استحق لك أي استرداد. لن يُنشأ لك أي حساب.';
+      'يُستخدم أيضًا إذا استحققت استردادًا. لن يُنشأ لك أي حساب.';
 
   @override
-  String get guestPayInvalidTitle => 'هذا الرابط غير صالح';
+  String get guestPayInvalidTitle => 'لم يعد هذا الرابط صالحًا';
 
   @override
   String get guestPayInvalidBody =>
-      'ربما انتهت صلاحيته، أو تم إلغاؤه، أو تم دفعه بالفعل.';
+      'ربما انتهت صلاحيته أو أوقفه الشخص الذي أرسله. إن كان الدفع لا يزال مطلوبًا، اطلب منه رابطًا جديدًا.';
 
   @override
   String get recipientTitle => 'من سيستلمه؟';
@@ -3401,7 +3451,10 @@ class LAr extends L {
   String get payoutActionRefresh => 'تحديث الحالة';
 
   @override
-  String get payoutEurManualTitle => 'تحويل الأرباح باليورو عبر البنك';
+  String get payoutEurManualTitle => 'حسابك البنكي';
+
+  @override
+  String get payoutEurManualSubtitle => 'نرسل لك اليورو عبر تحويل بنكي.';
 
   @override
   String get payoutEurManualNotConfiguredBody =>
@@ -3445,6 +3498,9 @@ class LAr extends L {
   String get payoutEurBankCountryLabel => 'بلد البنك';
 
   @override
+  String get payoutEurBankCountrySub => 'بلد بنكك';
+
+  @override
   String get payoutEurManualIbanLabel => 'IBAN أو رقم الحساب';
 
   @override
@@ -3455,20 +3511,17 @@ class LAr extends L {
   String get payoutEurManualBicLabel => 'SWIFT/BIC';
 
   @override
-  String get payoutEurManualBicHint => '8 أو 11 حرفًا';
-
-  @override
-  String get payoutEurManualBankNameLabel => 'اسم البنك';
+  String get payoutEurManualBankShortLabel => 'البنك';
 
   @override
   String get payoutEurManualDocumentLabel => 'وثيقة الحساب البنكي';
 
   @override
-  String get payoutEurManualDocumentHelper =>
-      'أرسل صورة واضحة أو ملف PDF لكشف حساب أو تأكيد حساب يظهر اسم صاحب الحساب وIBAN أو رقم الحساب. حجم ملف PDF حتى 8 ميغابايت.';
+  String get payoutEurManualDocumentTitle => 'كشف حساب بنكي';
 
   @override
-  String get payoutEurManualDocumentAdd => 'إضافة وثيقة';
+  String get payoutEurManualDocumentSub =>
+      'صورة أو ملف PDF يتضمن اسمك ورقم IBAN، بحد أقصى 8 ميغابايت';
 
   @override
   String get payoutEurManualDocumentReplace => 'استبدال الوثيقة';
@@ -3490,19 +3543,11 @@ class LAr extends L {
   String get payoutEurManualPdfFailed => 'تعذر فتح الملف. حاول مرة أخرى.';
 
   @override
-  String get payoutEurManualFeeNotice =>
-      'ترسل Wassla أرباحك باليورو عبر تحويل بنكي وتتحمل رسوم الإرسال. قد يفرض بنكك رسمًا بسيطًا للاستلام.';
+  String get payoutEurManualHint =>
+      'نراجعها قبل أول تحويل لك. تتحمل Wassla رسوم التحويل، وقد يفرض بنكك رسمًا بسيطًا. تنطبق على التحويلات المستقبلية فقط.';
 
   @override
-  String get payoutEurManualReviewNotice =>
-      'يراجع موظفونا هذه البيانات قبل أول تحويل لك.';
-
-  @override
-  String get payoutEurManualScopeExplainer =>
-      'تُراجع بياناتك البنكية ووثيقتك قبل أول تحويل يدوي باليورو. تنطبق البيانات على التحويلات المستقبلية فقط.';
-
-  @override
-  String get payoutEurManualSubmitAction => 'إرسال البيانات البنكية';
+  String get payoutEurManualSubmitAction => 'إرسال للتحقق';
 
   @override
   String get payoutEurManualSubmitSuccess =>
@@ -3574,11 +3619,10 @@ class LAr extends L {
   String get payoutDzdRipLabel => 'RIP';
 
   @override
-  String get dzdFormTitle => 'حساب التحويل بالدينار';
+  String get dzdFormTitle => 'حساب CCP الخاص بك';
 
   @override
-  String get dzdFormScopeExplainer =>
-      'حمّل الشيك المُسطَّر الكامل لمراجعته. يمكنك اختيار قبول الدينار للدفعات القادمة بشكل مستقل.';
+  String get dzdFormSubtitle => 'نراجعه مرة واحدة، ثم نحوّل إليك أرباحك عليه.';
 
   @override
   String get dzdFirstNameLabel => 'الاسم';
@@ -3593,13 +3637,13 @@ class LAr extends L {
   String get dzdCcpNumberHint => 'من 1 إلى 10 رقماً';
 
   @override
-  String get dzdCcpKeyLabel => 'مفتاح CCP';
+  String get dzdCcpKeyShortLabel => 'المفتاح';
 
   @override
   String get dzdCcpKeyHint => 'رقمان';
 
   @override
-  String get dzdRipLabel => 'رقم الحساب البريدي الجاري (RIP)';
+  String get dzdRipFieldLabel => 'رقم RIP (20 رقمًا)';
 
   @override
   String get dzdRipHint => '20 رقماً';
@@ -3611,13 +3655,17 @@ class LAr extends L {
   String get dzdChequeProofHelper => 'حمّل صورة واضحة وكاملة للشيك المُسطَّر.';
 
   @override
-  String get dzdChequeAddPhoto => 'اختيار صورة';
-
-  @override
   String get dzdChequeReplacePhoto => 'تغيير الصورة';
 
   @override
-  String get dzdSubmitAction => 'حفظ بيانات تحويل الأرباح';
+  String get dzdPrivacyHint => 'فريقنا فقط يطّلع على هذه البيانات.';
+
+  @override
+  String get dzdSeparateChoiceHint =>
+      'تختار قبول الدينار للدفعات القادمة بشكل مستقل.';
+
+  @override
+  String get dzdSubmitAction => 'إرسال للتحقق';
 
   @override
   String get dzdSubmitSuccess => 'أُرسل الشيك للمراجعة.';
@@ -3654,6 +3702,29 @@ class LAr extends L {
 
   @override
   String get payoutDetailTitle => 'تفاصيل تحويل الأرباح';
+
+  @override
+  String get payoutDetailPaidLabel => 'تم تحويلها إليك';
+
+  @override
+  String payoutDetailFromSender(String name) {
+    return 'من $name';
+  }
+
+  @override
+  String get payoutToBank => 'إلى حسابك البنكي';
+
+  @override
+  String get payoutToCcp => 'إلى حساب CCP الخاص بك';
+
+  @override
+  String get payoutByStripe => 'عبر Stripe';
+
+  @override
+  String get payoutByWassla => 'عبر Wassla';
+
+  @override
+  String get payoutPaymentNumberHelp => 'رقم الدفعة، إن احتجت للسؤال عنها';
 
   @override
   String get payoutRailLabel => 'قناة تحويل الأرباح';
@@ -3803,11 +3874,34 @@ class LAr extends L {
   String get guestPaymentTitle => 'شخص آخر يدفع';
 
   @override
-  String get guestCreateAction => 'إنشاء رابط الدفع';
+  String get guestPaymentSubtitle => 'لا يحتاج إلى حساب.';
 
   @override
-  String get guestShareLead =>
-      'شارك رابط الدفع الآمن هذا مع شخص تثق به، ويمكنه الدفع دون حساب في Wassla.';
+  String get guestHeroLabel => 'يدفع';
+
+  @override
+  String guestWorksUntil(String date) {
+    return 'يعمل الرابط حتى $date.';
+  }
+
+  @override
+  String get guestTrustHint => 'أرسله فقط إلى شخص تثق به';
+
+  @override
+  String get guestNewLinkRow => 'إنشاء رابط جديد';
+
+  @override
+  String get guestNewLinkRowHint => 'سيتوقف الرابط القديم عن العمل';
+
+  @override
+  String get guestNewLinkConfirmTitle => 'إنشاء رابط دفع جديد؟';
+
+  @override
+  String get guestNewLinkConfirmBody =>
+      'سيتوقف الرابط الحالي عن العمل فور جهوزية الرابط الجديد.';
+
+  @override
+  String get guestCreateAction => 'إنشاء رابط الدفع';
 
   @override
   String get guestShareAction => 'مشاركة الرابط';
@@ -3831,14 +3925,6 @@ class LAr extends L {
 
   @override
   String get guestLinkLabel => 'رابط الدفع';
-
-  @override
-  String get guestStatusReady => 'رابط الدفع جاهز';
-
-  @override
-  String guestStatusExpiresOn(String when) {
-    return 'ينتهي في $when';
-  }
 
   @override
   String get guestStatusPaying => 'هناك من يدفع الآن';
@@ -3874,7 +3960,7 @@ class LAr extends L {
   String get guestMoreActions => 'خيارات إضافية';
 
   @override
-  String get guestRevokeAction => 'إلغاء الرابط';
+  String get guestRevokeAction => 'إيقاف الرابط';
 
   @override
   String get guestRevokeConfirmTitle => 'إلغاء رابط الدفع هذا؟';
@@ -3960,17 +4046,17 @@ class LAr extends L {
       'تعذّر تحديث حالة الدفع. تُعرض آخر حالة مؤكّدة.';
 
   @override
-  String get guestPayPurposeDeposit => 'دفع لطلب توصيل';
+  String get guestPayPurposeDeposit => 'مقابل توصيل عبر Wassla';
 
   @override
-  String get guestPayPurposeDelivery => 'دفع مقابل توصيل';
+  String get guestPayPurposeDelivery => 'مقابل توصيل عبر Wassla';
 
   @override
-  String get guestPayPurposeBoost => 'تعزيز لتوصيل';
+  String get guestPayPurposeBoost => 'مكافأة إضافية لتوصيل';
 
   @override
   String get guestPayHandoff =>
-      'ستُكمل الدفع على الصفحة الآمنة لمزوّد الدفع لدينا. لا تطّلع Wassla على بيانات بطاقتك أبدًا.';
+      'تُكمل الدفع على صفحة بطاقات آمنة. لا ترى Wassla بطاقتك أبدًا.';
 
   @override
   String get paymentSuccessAmountPaid => 'المبلغ المدفوع';
@@ -6351,15 +6437,89 @@ class LAr extends L {
   String get deleteAccountTitle => 'حذف حسابك';
 
   @override
-  String get deleteAccountIntro =>
-      'حذف حسابك نهائي. لن تتمكن من تسجيل الدخول إليه مجددًا، ونمحو اسمك وبريدك الإلكتروني ورقم هاتفك وطرق تسجيل الدخول والإشعارات والتنبيهات وملفك العام.';
+  String get deleteAccountSubtitle => 'لا يمكنك استعادته.';
 
   @override
-  String get deleteAccountKeptTitle => 'ما نحتفظ به';
+  String deleteAccountBlockersTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count أمر يجب إنهاؤها أولًا',
+      many: '$count أمرًا يجب إنهاؤها أولًا',
+      few: '$count أمور يجب إنهاؤها أولًا',
+      two: 'أمران يجب إنهاؤهما أولًا',
+      one: 'أمر واحد يجب إنهاؤه أولًا',
+      zero: 'لا يوجد ما يجب إنهاؤه',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String get deleteAccountKeptBody =>
-      'تبقى السجلات التي يحتاجها الآخرون ويفرضها القانون، دون بيانات التواصل الخاصة بك: التوصيلات السابقة والمدفوعات وتحويلات الأرباح وقرارات التحقق من الهوية والتقييمات والنزاعات ورسائل المحادثة. إذا سبق أن دفعت أو تلقيت أموالًا، يبقى اسمك مقفلًا مع سجلات الدفع هذه لمدة عشر سنوات.';
+  String get deleteAccountFinishAfter =>
+      'أكّد الآن وسيُحذف حسابك تلقائيًا بعد ذلك.';
+
+  @override
+  String deleteAccountListPair(String first, String second) {
+    return '$first و$second';
+  }
+
+  @override
+  String deleteAccountListLast(String items, String last) {
+    return '$items، و$last';
+  }
+
+  @override
+  String get deleteAccountBlockerShortDeliveries => 'توصيل';
+
+  @override
+  String get deleteAccountBlockerShortDisputes => 'نزاع مفتوح';
+
+  @override
+  String get deleteAccountBlockerShortProblems => 'بلاغ قيد المراجعة';
+
+  @override
+  String get deleteAccountBlockerShortPayouts => 'تحويل أرباح في الطريق';
+
+  @override
+  String get deleteAccountBlockerShortRefunds => 'استرداد في الطريق';
+
+  @override
+  String get deleteAccountBlockerShortPayments =>
+      'دفعة قيد التسوية أو الاعتراض';
+
+  @override
+  String get deleteAccountBlockerShortRequests => 'طلب إرسال مفتوح';
+
+  @override
+  String get deleteAccountBlockerShortJourneys => 'رحلة نشطة';
+
+  @override
+  String get deleteAccountBlockerShortPreservation =>
+      'سجلات يجب الاحتفاظ بها حاليًا';
+
+  @override
+  String get deleteAccountBlockerShortOther => 'أمر لا يزال مفتوحًا';
+
+  @override
+  String get deleteAccountRightAwayTitle => 'فورًا';
+
+  @override
+  String get deleteAccountRightAwayBody =>
+      'يختفي ملفك الشخصي، ولا يمكنك تسجيل الدخول مجددًا، ولا يمكن بدء أي شيء جديد. تُلغى الطرود التي لم يقبلها أحد، وتُسترد المدفوعة بالكامل. تُلغى الرحلات التي لا تتضمن توصيلًا. يجب إنهاء التوصيلات الجارية أولًا.';
+
+  @override
+  String get deleteAccountEraseTitle => 'نمحي';
+
+  @override
+  String get deleteAccountEraseBody =>
+      'اسمك وبريدك الإلكتروني ورقم هاتفك وطرق تسجيل الدخول والإشعارات والتنبيهات وملفك العام.';
+
+  @override
+  String get deleteAccountKeepTitle => 'علينا الاحتفاظ بـ';
+
+  @override
+  String get deleteAccountKeepBody =>
+      'دون بيانات التواصل الخاصة بك: التوصيلات السابقة والمدفوعات وتحويلات الأرباح وقرارات التحقق من الهوية والتقييمات والنزاعات ورسائل المحادثة. إذا سبق أن دفعت أو تلقيت أموالًا، يبقى اسمك مقفلًا مع سجلات الدفع هذه لمدة عشر سنوات.';
 
   @override
   String get deleteAccountBeingDeletedTitle => 'جارٍ حذف حسابك';
@@ -6374,13 +6534,6 @@ class LAr extends L {
   @override
   String get deleteAccountRestrictedBody =>
       'جارٍ حذف حسابك، لذا لا يمكنك بدء أي شيء جديد.';
-
-  @override
-  String get deleteAccountFinishOpenTitle => 'ما سيحدث عند التأكيد';
-
-  @override
-  String get deleteAccountFinishOpenBody =>
-      'يختفي ملفك الشخصي ولا يمكن بدء أي شيء جديد. تُلغى الطرود التي لم يقبلها أحد، وتُسترد المدفوعة بالكامل. تُلغى الرحلات التي لا تتضمن توصيلًا. يجب إنهاء التوصيلات الجارية. بعد ذلك يُحذف حسابك تلقائيًا.';
 
   @override
   String deleteAccountConfirmedNotice(String reference, String date) {
@@ -6483,9 +6636,6 @@ class LAr extends L {
 
   @override
   String get deleteAccountPasswordLabel => 'كلمة المرور';
-
-  @override
-  String get deleteAccountPasswordHelp => 'للتأكد من أنك صاحب الحساب.';
 
   @override
   String get deleteAccountPasswordMissing => 'أدخل كلمة المرور.';
@@ -6654,6 +6804,42 @@ class LAr extends L {
 
   @override
   String get updateParcelDates => 'تغيير تواريخ طردي';
+
+  @override
+  String get updateDatesTitle => 'تواريخ جديدة';
+
+  @override
+  String get updateDatesSubtitle => 'يبقى السعر كما هو.';
+
+  @override
+  String get updateDatesWindowLabel => 'يمكن للمسافر استلامه';
+
+  @override
+  String updateDatesFromValue(String when) {
+    return 'من $when';
+  }
+
+  @override
+  String updateDatesUntilValue(String when) {
+    return 'حتى $when';
+  }
+
+  @override
+  String get updateDatesFromEmpty => 'اختر تاريخ البدء';
+
+  @override
+  String get updateDatesUntilEmpty => 'اختر تاريخ الانتهاء';
+
+  @override
+  String get updateDatesArriveLabel => 'يجب أن يصل';
+
+  @override
+  String updateDatesByValue(String when) {
+    return 'قبل $when';
+  }
+
+  @override
+  String get updateDatesSave => 'حفظ التواريخ الجديدة';
 
   @override
   String get updateParcelToFit => 'تحديث طردي ليتوافق';

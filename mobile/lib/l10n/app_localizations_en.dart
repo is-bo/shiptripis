@@ -231,6 +231,15 @@ class LEn extends L {
       'We couldn\'t complete that. Try again, and tell us if it keeps happening.';
 
   @override
+  String get notFoundTitle => 'This page is gone';
+
+  @override
+  String get notFoundBody => 'The link may be old.';
+
+  @override
+  String get notFoundGoHome => 'Go to Home';
+
+  @override
   String get stateSessionNotSavedTitle => 'This phone couldn\'t save that';
 
   @override
@@ -1360,31 +1369,63 @@ class LEn extends L {
   String get guestPayTitle => 'Payment request';
 
   @override
-  String get guestPayExplainer =>
-      'The person who sent you this link is asking you to pay this for their Wassla delivery. You don’t need an account.';
+  String get guestPayAsked => 'You’re asked to pay';
 
   @override
-  String guestPayExpiresAt(String when) {
-    return 'Expires $when';
+  String get guestPayWith => 'Pay with';
+
+  @override
+  String get guestPayNoAccount => 'You don’t need an account.';
+
+  @override
+  String get guestPayPaidTitle => 'This is already paid';
+
+  @override
+  String get guestPayPaidBody => 'Nothing more to do. You can close this page.';
+
+  @override
+  String get guestPayLessThanHour => 'less than an hour';
+
+  @override
+  String guestPayHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count more hours',
+      one: '1 more hour',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get guestPayWarning =>
-      'This link only lets you pay this amount. It gives no access to the delivery or to anyone’s details.';
+  String guestPayDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count more days',
+      one: '1 more day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String guestPayValidFor(String duration) {
+    return 'This link works for $duration.';
+  }
 
   @override
   String get guestPayPayerEmail => 'Email for your receipt';
 
   @override
   String get guestPayPayerEmailHelp =>
-      'We’ll send your receipt here, and tell you if a refund is ever due. It doesn’t create an account.';
+      'Also used if you get a refund. No account is created.';
 
   @override
-  String get guestPayInvalidTitle => 'This link isn\'t valid';
+  String get guestPayInvalidTitle => 'This link is no longer active';
 
   @override
   String get guestPayInvalidBody =>
-      'It may have expired, been cancelled, or already been paid.';
+      'It may have expired or been stopped by the person who sent it. If a payment is still needed, ask them for a new link.';
 
   @override
   String get recipientTitle => 'Who receives it?';
@@ -3392,7 +3433,10 @@ class LEn extends L {
   String get payoutActionRefresh => 'Refresh status';
 
   @override
-  String get payoutEurManualTitle => 'EUR payouts by bank transfer';
+  String get payoutEurManualTitle => 'Your bank account';
+
+  @override
+  String get payoutEurManualSubtitle => 'We send you euros by transfer.';
 
   @override
   String get payoutEurManualNotConfiguredBody =>
@@ -3436,6 +3480,9 @@ class LEn extends L {
   String get payoutEurBankCountryLabel => 'Bank country';
 
   @override
+  String get payoutEurBankCountrySub => 'Country of your bank';
+
+  @override
   String get payoutEurManualIbanLabel => 'IBAN or account number';
 
   @override
@@ -3446,20 +3493,17 @@ class LEn extends L {
   String get payoutEurManualBicLabel => 'SWIFT/BIC';
 
   @override
-  String get payoutEurManualBicHint => '8 or 11 characters';
-
-  @override
-  String get payoutEurManualBankNameLabel => 'Bank name';
+  String get payoutEurManualBankShortLabel => 'Bank';
 
   @override
   String get payoutEurManualDocumentLabel => 'Bank account document';
 
   @override
-  String get payoutEurManualDocumentHelper =>
-      'Upload a clear photo or PDF of a bank statement or account confirmation showing the account holder and IBAN or account number. PDF files up to 8 MB.';
+  String get payoutEurManualDocumentTitle => 'Bank statement';
 
   @override
-  String get payoutEurManualDocumentAdd => 'Upload document';
+  String get payoutEurManualDocumentSub =>
+      'Photo or PDF with your name and IBAN, up to 8 MB';
 
   @override
   String get payoutEurManualDocumentReplace => 'Replace document';
@@ -3480,19 +3524,11 @@ class LEn extends L {
   String get payoutEurManualPdfFailed => 'Couldn\'t open the file. Try again.';
 
   @override
-  String get payoutEurManualFeeNotice =>
-      'Wassla sends your earnings in euros by bank transfer and pays the sending fee. Your bank may charge a small fee to receive it.';
+  String get payoutEurManualHint =>
+      'We check it before your first payout. Wassla pays the transfer; your bank may take a small fee. Applies to future payouts only.';
 
   @override
-  String get payoutEurManualReviewNotice =>
-      'Staff check these details before your first payout.';
-
-  @override
-  String get payoutEurManualScopeExplainer =>
-      'Your bank details and document are checked before your first manual EUR payout. Bank details apply to future payouts only.';
-
-  @override
-  String get payoutEurManualSubmitAction => 'Submit bank details';
+  String get payoutEurManualSubmitAction => 'Send for checking';
 
   @override
   String get payoutEurManualSubmitSuccess =>
@@ -3564,11 +3600,10 @@ class LEn extends L {
   String get payoutDzdRipLabel => 'RIP';
 
   @override
-  String get dzdFormTitle => 'Set up DZD payouts';
+  String get dzdFormTitle => 'Your CCP account';
 
   @override
-  String get dzdFormScopeExplainer =>
-      'Upload your full crossed cheque for review. You choose whether to accept DZD for future payments separately.';
+  String get dzdFormSubtitle => 'We check it once, then pay you there.';
 
   @override
   String get dzdFirstNameLabel => 'First name';
@@ -3583,13 +3618,13 @@ class LEn extends L {
   String get dzdCcpNumberHint => '1 to 10 digits';
 
   @override
-  String get dzdCcpKeyLabel => 'CCP key';
+  String get dzdCcpKeyShortLabel => 'Key';
 
   @override
   String get dzdCcpKeyHint => '2 digits';
 
   @override
-  String get dzdRipLabel => 'RIP';
+  String get dzdRipFieldLabel => 'RIP, 20 digits';
 
   @override
   String get dzdRipHint => '20 digits';
@@ -3602,13 +3637,17 @@ class LEn extends L {
       'Upload a clear photo of the full crossed cheque.';
 
   @override
-  String get dzdChequeAddPhoto => 'Upload photo';
-
-  @override
   String get dzdChequeReplacePhoto => 'Replace photo';
 
   @override
-  String get dzdSubmitAction => 'Submit payout information';
+  String get dzdPrivacyHint => 'Only our staff see these details.';
+
+  @override
+  String get dzdSeparateChoiceHint =>
+      'You choose separately whether to accept dinars for future payments.';
+
+  @override
+  String get dzdSubmitAction => 'Send for checking';
 
   @override
   String get dzdSubmitSuccess => 'Cheque submitted for review.';
@@ -3645,6 +3684,30 @@ class LEn extends L {
 
   @override
   String get payoutDetailTitle => 'Payout detail';
+
+  @override
+  String get payoutDetailPaidLabel => 'Paid to you';
+
+  @override
+  String payoutDetailFromSender(String name) {
+    return 'From $name';
+  }
+
+  @override
+  String get payoutToBank => 'To your bank account';
+
+  @override
+  String get payoutToCcp => 'To your CCP account';
+
+  @override
+  String get payoutByStripe => 'By Stripe';
+
+  @override
+  String get payoutByWassla => 'By Wassla';
+
+  @override
+  String get payoutPaymentNumberHelp =>
+      'Payment number, if you ask us about it';
 
   @override
   String get payoutRailLabel => 'Payout rail';
@@ -3797,14 +3860,37 @@ class LEn extends L {
   String get guestPaymentTitle => 'Someone else pays';
 
   @override
+  String get guestPaymentSubtitle => 'They need no account.';
+
+  @override
+  String get guestHeroLabel => 'They pay';
+
+  @override
+  String guestWorksUntil(String date) {
+    return 'The link works until $date.';
+  }
+
+  @override
+  String get guestTrustHint => 'Only send it to someone you trust';
+
+  @override
+  String get guestNewLinkRow => 'Make a new link';
+
+  @override
+  String get guestNewLinkRowHint => 'The old one stops working';
+
+  @override
+  String get guestNewLinkConfirmTitle => 'Make a new payment link?';
+
+  @override
+  String get guestNewLinkConfirmBody =>
+      'The current link stops working as soon as the new one is ready.';
+
+  @override
   String get guestCreateAction => 'Create payment link';
 
   @override
-  String get guestShareLead =>
-      'Share this secure payment link with someone you trust. They can pay without a Wassla account.';
-
-  @override
-  String get guestShareAction => 'Share link';
+  String get guestShareAction => 'Share the link';
 
   @override
   String get guestCopyAction => 'Copy link';
@@ -3825,14 +3911,6 @@ class LEn extends L {
 
   @override
   String get guestLinkLabel => 'Payment link';
-
-  @override
-  String get guestStatusReady => 'Payment link ready';
-
-  @override
-  String guestStatusExpiresOn(String when) {
-    return 'Expires $when';
-  }
 
   @override
   String get guestStatusPaying => 'Someone is paying now';
@@ -3868,7 +3946,7 @@ class LEn extends L {
   String get guestMoreActions => 'More options';
 
   @override
-  String get guestRevokeAction => 'Revoke link';
+  String get guestRevokeAction => 'Turn the link off';
 
   @override
   String get guestRevokeConfirmTitle => 'Revoke this payment link?';
@@ -3954,17 +4032,17 @@ class LEn extends L {
       'We couldn’t refresh the payment status. You’re seeing the last confirmed status.';
 
   @override
-  String get guestPayPurposeDeposit => 'Payment for a delivery request';
+  String get guestPayPurposeDeposit => 'For a Wassla delivery';
 
   @override
-  String get guestPayPurposeDelivery => 'Payment for a delivery';
+  String get guestPayPurposeDelivery => 'For a Wassla delivery';
 
   @override
-  String get guestPayPurposeBoost => 'Boost for a delivery';
+  String get guestPayPurposeBoost => 'Extra reward for a delivery';
 
   @override
   String get guestPayHandoff =>
-      'You’ll finish on our payment provider’s secure page. Wassla never sees your card details.';
+      'You finish on a secure card page. Wassla never sees your card.';
 
   @override
   String get paymentSuccessAmountPaid => 'Amount paid';
@@ -6365,15 +6443,86 @@ class LEn extends L {
   String get deleteAccountTitle => 'Delete your account';
 
   @override
-  String get deleteAccountIntro =>
-      'Deleting your account is permanent. You can’t sign in to it again, and we erase your name, email, phone number, sign-in methods, notifications, alerts and public profile.';
+  String get deleteAccountSubtitle => 'You can’t get it back.';
 
   @override
-  String get deleteAccountKeptTitle => 'What we keep';
+  String deleteAccountBlockersTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count things to finish first',
+      two: 'Two things to finish first',
+      one: 'One thing to finish first',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String get deleteAccountKeptBody =>
-      'The records other people and the law rely on stay, without your contact details: past deliveries, payments, payouts, ID check decisions, reviews, disputes and chat messages. If you ever paid or were paid, your name stays locked with those payment records for ten years.';
+  String get deleteAccountFinishAfter =>
+      'Confirm now and your account deletes itself after.';
+
+  @override
+  String deleteAccountListPair(String first, String second) {
+    return '$first and $second';
+  }
+
+  @override
+  String deleteAccountListLast(String items, String last) {
+    return '$items, and $last';
+  }
+
+  @override
+  String get deleteAccountBlockerShortDeliveries => 'a delivery';
+
+  @override
+  String get deleteAccountBlockerShortDisputes => 'an open dispute';
+
+  @override
+  String get deleteAccountBlockerShortProblems => 'a report being reviewed';
+
+  @override
+  String get deleteAccountBlockerShortPayouts => 'a payout on its way';
+
+  @override
+  String get deleteAccountBlockerShortRefunds => 'a refund on its way';
+
+  @override
+  String get deleteAccountBlockerShortPayments =>
+      'a payment being settled or disputed';
+
+  @override
+  String get deleteAccountBlockerShortRequests => 'an open parcel request';
+
+  @override
+  String get deleteAccountBlockerShortJourneys => 'an active trip';
+
+  @override
+  String get deleteAccountBlockerShortPreservation =>
+      'records we must keep for now';
+
+  @override
+  String get deleteAccountBlockerShortOther => 'something still open';
+
+  @override
+  String get deleteAccountRightAwayTitle => 'Right away';
+
+  @override
+  String get deleteAccountRightAwayBody =>
+      'Your profile disappears, you can’t sign in again, and nothing new can be started. Parcels nobody took are cancelled, and paid ones are refunded in full. Trips without a delivery are cancelled. Deliveries under way must finish first.';
+
+  @override
+  String get deleteAccountEraseTitle => 'We erase';
+
+  @override
+  String get deleteAccountEraseBody =>
+      'Your name, email, phone number, sign-in methods, notifications, alerts and public profile.';
+
+  @override
+  String get deleteAccountKeepTitle => 'We must keep';
+
+  @override
+  String get deleteAccountKeepBody =>
+      'Without your contact details: past deliveries, payments, payouts, ID check decisions, reviews, disputes and chat messages. If you ever paid or were paid, your name stays locked with those payment records for ten years.';
 
   @override
   String get deleteAccountBeingDeletedTitle => 'Your account is being deleted';
@@ -6388,13 +6537,6 @@ class LEn extends L {
   @override
   String get deleteAccountRestrictedBody =>
       'Your account is being deleted, so you can’t start anything new.';
-
-  @override
-  String get deleteAccountFinishOpenTitle => 'What happens when you confirm';
-
-  @override
-  String get deleteAccountFinishOpenBody =>
-      'Your profile disappears and nothing new can be started. Parcels nobody has accepted are cancelled, and paid ones are refunded in full. Trips without a delivery are cancelled. Deliveries under way must be finished. Then your account deletes itself.';
 
   @override
   String deleteAccountConfirmedNotice(String reference, String date) {
@@ -6507,9 +6649,6 @@ class LEn extends L {
 
   @override
   String get deleteAccountPasswordLabel => 'Your password';
-
-  @override
-  String get deleteAccountPasswordHelp => 'To confirm it’s you.';
 
   @override
   String get deleteAccountPasswordMissing => 'Enter your password.';
@@ -6682,6 +6821,42 @@ class LEn extends L {
 
   @override
   String get updateParcelDates => 'Change my parcel\'s dates';
+
+  @override
+  String get updateDatesTitle => 'New dates';
+
+  @override
+  String get updateDatesSubtitle => 'The price stays the same.';
+
+  @override
+  String get updateDatesWindowLabel => 'A traveler can collect it';
+
+  @override
+  String updateDatesFromValue(String when) {
+    return 'From $when';
+  }
+
+  @override
+  String updateDatesUntilValue(String when) {
+    return 'Until $when';
+  }
+
+  @override
+  String get updateDatesFromEmpty => 'Choose start date';
+
+  @override
+  String get updateDatesUntilEmpty => 'Choose end date';
+
+  @override
+  String get updateDatesArriveLabel => 'It must arrive';
+
+  @override
+  String updateDatesByValue(String when) {
+    return 'By $when';
+  }
+
+  @override
+  String get updateDatesSave => 'Save the new dates';
 
   @override
   String get updateParcelToFit => 'Update my parcel to fit';
