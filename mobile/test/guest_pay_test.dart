@@ -384,28 +384,34 @@ void main() {
   }
 
   group('guest checkout email contract', () {
-    test('sends the trimmed payer email and provider only', () async {
-      final backend = _guestBackend();
-      final container = containerFor(backend);
-      addTearDown(container.dispose);
+    test(
+      'sends the trimmed payer email, the provider and the place only',
+      () async {
+        final backend = _guestBackend();
+        final container = containerFor(backend);
+        addTearDown(container.dispose);
 
-      await container
-          .read(paymentRepositoryProvider)
-          .guestCheckout(
-            token: 'opaque',
-            provider: PaymentProviderId.stripe,
-            email: '  payer@example.eu  ',
-          );
+        await container
+            .read(paymentRepositoryProvider)
+            .guestCheckout(
+              token: 'opaque',
+              provider: PaymentProviderId.stripe,
+              payInEuros: false,
+              email: '  payer@example.eu  ',
+            );
 
-      expect(
-        backend.lastTo('POST', '/api/payments/guest/opaque/checkout')!.body,
-        {
-          'provider': 'stripe',
-          'email': 'payer@example.eu',
-          'accept_terms': true,
-        },
-      );
-    });
+        expect(
+          backend.lastTo('POST', '/api/payments/guest/opaque/checkout')!.body,
+          {
+            'provider': 'stripe',
+            'time_zone': 'Europe/Paris',
+            'pay_in_euros': false,
+            'email': 'payer@example.eu',
+            'accept_terms': true,
+          },
+        );
+      },
+    );
 
     test(
       'does not send a blank email or grant any extra guest fields',
@@ -419,13 +425,19 @@ void main() {
             .guestCheckout(
               token: 'opaque',
               provider: PaymentProviderId.stripe,
+              payInEuros: false,
               email: '   ',
             );
 
         final body = backend
             .lastTo('POST', '/api/payments/guest/opaque/checkout')!
             .body;
-        expect(body, {'provider': 'stripe', 'accept_terms': true});
+        expect(body, {
+          'provider': 'stripe',
+          'time_zone': 'Europe/Paris',
+          'pay_in_euros': false,
+          'accept_terms': true,
+        });
         expect(body.keys, containsAll(<String>['provider', 'accept_terms']));
         expect(body.keys, isNot(contains('deal_id')));
         expect(body.keys, isNot(contains('recipient')));

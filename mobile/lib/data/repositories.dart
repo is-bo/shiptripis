@@ -24,6 +24,7 @@ import '../core/api/error_codes.dart';
 import '../core/env/app_config.dart';
 import '../core/media/photo_prepare.dart'
     show extensionFor, readHead, sniffImageType;
+import '../core/money/local_prices.dart';
 import '../core/money/money.dart';
 import '../core/session/session.dart';
 import '../domain/boost.dart';
@@ -1495,7 +1496,9 @@ class PaymentRepository {
   /// nothing else usable — there is no client secret and no embedded form.
   ///
   /// Amounts, currencies and rates are **not** sent: the server rejects the
-  /// whole request if any of them appear.
+  /// whole request if any of them appear. It is told where the phone is, which
+  /// decides the money a card is charged in, and [payInEuros] when this payer
+  /// reads prices in euros.
   ///
   /// [restart] asks the server to close the payer's open checkout at its
   /// provider and open a fresh one, or refuse — the payer's explicit way out
@@ -1503,11 +1506,17 @@ class PaymentRepository {
   Future<PaymentAttempt> checkout({
     required String reference,
     required PaymentProviderId provider,
+    required bool payInEuros,
     bool restart = false,
   }) async => PaymentAttempt.fromJson(
     await _api.postObject(
       '/api/payments/orders/$reference/checkout',
-      body: {'provider': provider.wire, if (restart) 'restart': true},
+      body: {
+        'provider': provider.wire,
+        'time_zone': await deviceTimeZone(),
+        'pay_in_euros': payInEuros,
+        if (restart) 'restart': true,
+      },
     ),
     includeCheckoutUrl: true,
   );
@@ -1578,12 +1587,15 @@ class PaymentRepository {
   Future<GuestCheckout> guestCheckout({
     required String token,
     required PaymentProviderId provider,
+    required bool payInEuros,
     String? email,
   }) async => GuestCheckout.fromJson(
     await _api.postObject(
       '/api/payments/guest/$token/checkout',
       body: {
         'provider': provider.wire,
+        'time_zone': await deviceTimeZone(),
+        'pay_in_euros': payInEuros,
         if (email != null && email.trim().isNotEmpty) 'email': email.trim(),
         'accept_terms': true,
       },

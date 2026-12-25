@@ -25,6 +25,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../app/local_currency.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/api/error_codes.dart';
 import '../../core/format/locale_formats.dart';
@@ -122,6 +123,7 @@ class _GuestPayScreenState extends ConsumerState<GuestPayScreen> {
           .guestCheckout(
             token: token,
             provider: provider,
+            payInEuros: ref.read(currencyProvider) == 'EUR',
             email: wantsEmail ? _email.text.trim() : '',
           );
 

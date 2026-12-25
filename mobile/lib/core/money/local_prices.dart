@@ -73,6 +73,18 @@ class LocalRate {
     _ => null,
   };
 
+  @override
+  bool operator ==(Object other) =>
+      other is LocalRate &&
+      other.currency == currency &&
+      other.payRateMicros == payRateMicros &&
+      other.earnRateMicros == earnRateMicros &&
+      other.stepMinor == stepMinor;
+
+  @override
+  int get hashCode =>
+      Object.hash(currency, payRateMicros, earnRateMicros, stepMinor);
+
   Map<String, Object> toJson() => {
     'code': currency,
     'pay_rate_micros': payRateMicros,

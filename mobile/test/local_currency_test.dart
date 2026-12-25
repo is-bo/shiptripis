@@ -14,6 +14,8 @@ import 'package:shiptrip/core/format/locale_formats.dart';
 import 'package:shiptrip/core/money/local_prices.dart';
 import 'package:shiptrip/core/money/money.dart';
 import 'package:shiptrip/core/session/session.dart';
+import 'package:shiptrip/data/repositories.dart';
+import 'package:shiptrip/domain/payment.dart';
 import 'package:shiptrip/features/profile/currency_screen.dart';
 
 import 'support/fake_api.dart';
@@ -242,12 +244,6 @@ void main() {
         timeZoneChannel,
         (call) async => call.method == 'current' ? 'Asia/Dubai' : null,
       );
-      addTearDown(
-        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-          timeZoneChannel,
-          null,
-        ),
-      );
       expect(await deviceTimeZone(), 'Asia/Dubai');
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         timeZoneChannel,
@@ -278,6 +274,60 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+  });
+
+  group('a card payment', () {
+    test('names the place and the choice of euros, never an amount', () async {
+      final backend = FakeBackend()
+        ..on(
+          'POST',
+          '/api/payments/orders/ord_1/checkout',
+          const FakeResponse(200, <String, Object>{}),
+        )
+        ..on(
+          'POST',
+          '/api/payments/guest/tok/checkout',
+          const FakeResponse(200, <String, Object>{}),
+        );
+      final container = containerFor(backend);
+      addTearDown(container.dispose);
+      final payments = container.read(paymentRepositoryProvider);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(timeZoneChannel, (_) async => 'Asia/Dubai');
+      await payments.checkout(
+        reference: 'ord_1',
+        provider: PaymentProviderId.stripe,
+        payInEuros: false,
+      );
+      await payments.guestCheckout(
+        token: 'tok',
+        provider: PaymentProviderId.stripe,
+        payInEuros: true,
+      );
+      expect(
+        backend.lastTo('POST', '/api/payments/orders/ord_1/checkout')!.body,
+        {
+          'provider': 'stripe',
+          'time_zone': 'Asia/Dubai',
+          'pay_in_euros': false,
+        },
+      );
+      expect(backend.lastTo('POST', '/api/payments/guest/tok/checkout')!.body, {
+        'provider': 'stripe',
+        'time_zone': 'Asia/Dubai',
+        'pay_in_euros': true,
+        'accept_terms': true,
+      });
+    });
+
+    test('what the card was charged is read as the server says it', () {
+      const charged = {'amount_minor': 13641, 'currency': 'AED'};
+      final aed = Money.minor(13641, 'AED', 2);
+      expect(PaymentAttempt.fromJson({'charged': charged}).charged, aed);
+      expect(PaymentRefund.fromJson({'charged': charged}).charged, aed);
+      expect(PaymentSettlement.fromJson({'charged': charged}).charged, aed);
+      expect(PaymentAttempt.fromJson({'charged': null}).charged, isNull);
+    });
   });
 
   testWidgets(

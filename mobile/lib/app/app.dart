@@ -136,7 +136,6 @@ class ShipTripApp extends ConsumerWidget {
     // resume, and watching it rebuilt MaterialApp.router each time (K5).
     ref.listen(pushCoordinatorProvider, (_, _) {});
     ref.listen(chatOutboxProvider, (_, _) {});
-    final localRate = ref.watch(localRateProvider);
 
     // The theme is locale-dependent: Arabic swaps the whole type stack rather
     // than falling back glyph-by-glyph, so it has to be rebuilt when the
@@ -170,8 +169,9 @@ class ShipTripApp extends ConsumerWidget {
               maxScaleFactor: 1.6,
             ),
           ),
-          child: LocalMoney(
-            rate: localRate,
+          child: Consumer(
+            builder: (_, ref, child) =>
+                LocalMoney(rate: ref.watch(localRateProvider), child: child!),
             child: ResumeRefresher(
               child: UpdateGate(child: child ?? const SizedBox.shrink()),
             ),

@@ -364,6 +364,8 @@ void main() {
       await _settle(tester);
       expect(server.api.to('POST', '$_order/checkout').single.body, {
         'provider': 'stripe',
+        'time_zone': 'Europe/Paris',
+        'pay_in_euros': true,
       });
       expect(find.text(_l.payResultCheckingTitle), findsOneWidget);
       expect(find.text(_l.boostCurrentActive('€10')), findsNothing);

@@ -94,7 +94,6 @@ class PaymentAttemptSerializer(serializers.ModelSerializer):
     def get_is_guest_payment(self, obj: PaymentAttempt) -> bool:
         return obj.guest_link_id is not None
 
-
     def get_charged(self, obj: PaymentAttempt) -> dict | None:
         return own_charge(obj, attempt=obj)
 
@@ -105,6 +104,7 @@ class CheckoutAttemptSerializer(PaymentAttemptSerializer):
     class Meta(PaymentAttemptSerializer.Meta):
         fields = (*PaymentAttemptSerializer.Meta.fields, "checkout_url")
         read_only_fields = fields
+
 
 class PaymentRefundSerializer(serializers.ModelSerializer):
     charged = serializers.SerializerMethodField()

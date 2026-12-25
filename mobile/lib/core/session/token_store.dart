@@ -1,8 +1,9 @@
 /// The phone's own keys: the interface language, the appearance choice, the
-/// currency prices show in with the last exchange rates, a random installation ID, a pending push token, the count of notification
-/// permission requests, the number of the newest push registration and the last
-/// app version offered. They belong to the phone rather than to a sign-in, so
-/// they survive a sign-out.
+/// currency prices show in with the last exchange rates, a random installation
+/// ID, a pending push token, the count of notification permission requests, the
+/// number of the newest push registration and the last app version offered.
+/// They belong to the phone rather than to a sign-in, so they survive a
+/// sign-out.
 ///
 /// The sign-in itself (its tokens and the account snapshot) is not here: it is
 /// one record with one writer, `SessionCore`.

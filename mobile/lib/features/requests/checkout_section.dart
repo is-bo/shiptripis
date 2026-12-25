@@ -40,6 +40,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/app_state.dart';
+import '../../app/local_currency.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/api/error_codes.dart';
 import '../../core/money/money.dart';
@@ -368,7 +369,12 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
       // three and refuses the request outright if the client states them.
       final attempt = await ref
           .read(paymentRepositoryProvider)
-          .checkout(reference: reference, provider: provider, restart: restart);
+          .checkout(
+            reference: reference,
+            provider: provider,
+            payInEuros: ref.read(currencyProvider) == 'EUR',
+            restart: restart,
+          );
       if (!mounted || reference != widget.orderReference) return;
       await _open(attempt.checkoutUrl, reference);
     } on ApiException catch (error) {
