@@ -34,9 +34,10 @@ import 'support/harness.dart';
 /// section on the first frame, so people, the opt-in card and the member's own
 /// requests are read up front instead of on first scroll, and none of them is
 /// ever read again on the way back. One more for the hours of the one parcel
-/// on its way, and one for whether this build may still be used. It is a
-/// budget, not a per-row fan-out allowance.
-const _coldStartBudget = 13;
+/// on its way, one for whether this build may still be used, and one for the
+/// exchange rates, which the phone then keeps for an hour. It is a budget, not a
+/// per-row fan-out allowance.
+const _coldStartBudget = 14;
 
 /// A resume after a real absence. Measured at 5 after K5. One more for the
 /// support chat's unread count, which the Messages badge adds up, and one for

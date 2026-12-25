@@ -113,6 +113,7 @@ class LocalPrices {
     required this.here,
     required this.hereCountry,
     required this.rates,
+    required this.timeZone,
     required this.readAt,
   });
 
@@ -123,7 +124,19 @@ class LocalPrices {
   final String? hereCountry;
 
   final Map<String, LocalRate> rates;
+
+  /// The zone this phone was in, and when it asked.
+  final String timeZone;
   final DateTime readAt;
+
+  /// The server reads new rates about every hour.
+  static const _currentFor = Duration(hours: 1);
+
+  /// Whether asking again from [zone] would answer the same.
+  bool isCurrentAt(DateTime now, String zone) =>
+      zone == timeZone &&
+      !readAt.isAfter(now) &&
+      now.difference(readAt) < _currentFor;
 
   /// Older rates are not shown: prices go back to euros alone.
   static const _maxAge = Duration(days: 3);
@@ -131,9 +144,14 @@ class LocalPrices {
   bool isFreshAt(DateTime now) =>
       !readAt.isAfter(now) && now.difference(readAt) < _maxAge;
 
-  static LocalPrices? fromJson(Object? json, {DateTime? readAt}) {
+  static LocalPrices? fromJson(
+    Object? json, {
+    DateTime? readAt,
+    String? timeZone,
+  }) {
     if (json is! Map) return null;
     final rows = json['currencies'];
+    final zone = timeZone ?? json['time_zone'];
     final stored = json['read_at'];
     final at = readAt ?? (stored is String ? DateTime.tryParse(stored) : null);
     if (rows is! List || at == null) return null;
@@ -147,6 +165,7 @@ class LocalPrices {
       here: rates.containsKey(here) ? here as String : 'EUR',
       hereCountry: country is String ? country : null,
       rates: rates,
+      timeZone: zone is String ? zone : '',
       readAt: at,
     );
   }
@@ -155,6 +174,7 @@ class LocalPrices {
     'here': here,
     'here_country': hereCountry,
     'currencies': [for (final rate in rates.values) rate.toJson()],
+    'time_zone': timeZone,
     'read_at': readAt.toUtc().toIso8601String(),
   };
 }

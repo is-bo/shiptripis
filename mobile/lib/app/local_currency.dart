@@ -40,7 +40,8 @@ class CurrencyController extends Notifier<String> {
 }
 
 /// The server's rates: the ones kept on the phone at once, then today's.
-/// Null shows euros alone. Read again each time the app comes back.
+/// Null shows euros alone. Read again when the app comes back an hour later or in
+/// another time zone.
 final localPricesProvider =
     NotifierProvider<LocalPricesController, LocalPrices?>(
       LocalPricesController.new,
@@ -59,7 +60,11 @@ class LocalPricesController extends Notifier<LocalPrices?> {
 
   Future<void> refresh() async {
     final timeZone = await deviceTimeZone();
-    if (!ref.mounted) return;
+    if (!ref.mounted ||
+        (_settings.localPrices?.isCurrentAt(DateTime.now(), timeZone) ??
+            false)) {
+      return;
+    }
     LocalPrices? read;
     try {
       read = LocalPrices.fromJson(
@@ -70,6 +75,7 @@ class LocalPricesController extends Notifier<LocalPrices?> {
               query: {'time_zone': timeZone},
             ),
         readAt: DateTime.now(),
+        timeZone: timeZone,
       );
     } on Object {
       // No network: the kept rates serve until they are too old.

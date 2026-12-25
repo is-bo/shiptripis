@@ -44,6 +44,11 @@ Map<String, Object?> _answer({
 
 LocalRate _rate(Map<String, Object> json) => LocalRate.fromJson(json)!;
 
+void phoneIn(String zone) => TestWidgetsFlutterBinding
+    .instance
+    .defaultBinaryMessenger
+    .setMockMethodCallHandler(timeZoneChannel, (_) async => zone);
+
 void main() {
   setUpAll(LocaleFormats.ensureInitialized);
 
@@ -176,6 +181,7 @@ void main() {
         _path,
         FakeResponse(200, _answer(here: 'EUR', country: 'DZ')),
       );
+      phoneIn('Africa/Algiers');
       await container.read(localPricesProvider.notifier).refresh();
       expect(container.read(currencyProvider), 'AED');
       expect(container.read(localPricesProvider)!.here, 'EUR');
@@ -205,8 +211,35 @@ void main() {
           _path,
           FakeResponse(200, _answer(here: 'EUR', currencies: const [])),
         );
+        phoneIn('Asia/Dubai');
         await container.read(localPricesProvider.notifier).refresh();
         expect(await tokens.readCurrency(), isNull);
+      },
+    );
+
+    test(
+      'the server is asked again after an hour or in another zone',
+      () async {
+        final backend = FakeBackend()
+          ..on('GET', _path, FakeResponse(200, _answer()));
+        final container = open(backend);
+        final prices = container.read(localPricesProvider.notifier);
+        await prices.refresh();
+        await prices.refresh();
+        expect(backend.to('GET', _path), hasLength(1));
+
+        phoneIn('Asia/Dubai');
+        await prices.refresh();
+        expect(backend.to('GET', _path), hasLength(2));
+        expect(backend.lastTo('GET', _path)!.query['time_zone'], 'Asia/Dubai');
+
+        settings.localPrices = LocalPrices.fromJson(
+          _answer(),
+          readAt: DateTime.now().subtract(const Duration(minutes: 61)),
+          timeZone: 'Asia/Dubai',
+        );
+        await prices.refresh();
+        expect(backend.to('GET', _path), hasLength(3));
       },
     );
 
@@ -292,8 +325,7 @@ void main() {
       final container = containerFor(backend);
       addTearDown(container.dispose);
       final payments = container.read(paymentRepositoryProvider);
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(timeZoneChannel, (_) async => 'Asia/Dubai');
+      phoneIn('Asia/Dubai');
       await payments.checkout(
         reference: 'ord_1',
         provider: PaymentProviderId.stripe,
