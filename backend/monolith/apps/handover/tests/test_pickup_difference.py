@@ -39,6 +39,7 @@ from apps.disputes.services import _handover_block
 from apps.handover.models import HandoverAttempt, PickupDifference
 from apps.notifications.models import Notification
 from apps.notifications.push import _PUSH_SPECS
+from apps.notifications.wording import _COPY
 from apps.parcels import tracking
 from apps.parcels.models import DeliveryRequest, ParcelCategory
 
@@ -151,7 +152,8 @@ class DeclareTests(DifferenceWorld):
         row = PickupDifference.objects.get()
         for private in (row.photo_key, row.photo_sha256, "packaging", "weight"):
             assert private not in text
-        assert set(_PUSH_SPECS["handover.pickup_difference"][3]) == {"en", "fr", "ar"}
+        assert _PUSH_SPECS["handover.pickup_difference"] == ("essential", "deliveries")
+        assert set(_COPY["handover.pickup_difference"]) == {"en", "fr", "ar"}
 
     def test_a_retry_returns_the_same_row(self):
         first = self.declare(items=2)

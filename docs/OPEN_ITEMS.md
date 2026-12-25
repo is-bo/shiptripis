@@ -24,7 +24,40 @@ number is 8 or higher.
    number. Too high a number locks every member out. Builds 1 to 6 do not have this check.
 5. From 31 December, check that hidden file versions older than 7 days are really gone from storage.
 
-For the next deploy:
+## The next release
+
+`main` is ahead of the live server by #287, #288 and #290 to #297. Server first, then the app: the new app shows the
+notification texts the server writes. App 1.0.6 keeps working on the new server, except that a sender who has it cannot
+confirm a different parcel at pickup.
+
+1. **Server.** Seven migrations: `accounts.0013`, `deals.0014`, `finance.0050`, `handover.0002`, `parcels.0026`,
+   `problems.0003`, `trips.0020`. Each only adds, and the live release keeps working on them
+   (`check_rolling_migrations` accepts all seven from the live schema). No new setting.
+2. **First use of the update without a stop.** Bring the `infra/vps` scripts and the image of the same commit, stop
+   `wacla-monitor.timer`, run `vps deploy IMAGE SHA --maintenance`, check the site, start the timer again. This one time
+   visitors see "Wassla is being updated" for a few minutes. Deploys after it need no flag and no stop. A rollback to
+   `22974394` also needs `--maintenance`.
+3. **App**, build number 8 or higher, Android and iPhone from the same commit. The "Back to Wassla" button of the payment
+   page works only with this build.
+4. **On a real phone, with two accounts:**
+   - Home: swipe between several trips and parcels; it stays smooth.
+   - Find travelers: the first card, the alerts switch, and the alert itself when a trip that fits goes live.
+   - After a yes: "Chat with …" is the main button until a meeting time is set.
+   - A new trip with "Go live automatically" on: approve the ticket on the console, the trip is posted and the phone
+     says so. Then one with the switch off.
+   - Codes: type, delete and paste a code for pickup, delivery and email.
+   - Pickup: the camera for a different parcel, the sender's answer, the code after it; then a refusal with its photo,
+     and "Refusal accepted" on the console with the money it moves.
+   - Delivery: the recipient's email, the traveler's page before and after the code.
+   - Payment: pay from the app and from a guest link, then "Back to Wassla".
+   - Notifications: the text on a locked phone and in the bell, in French and Arabic too.
+   - Account deletion: an account with nothing open, one with a delivery under way, and one that signs in with Apple and
+     one with Google. The confirmation email.
+   - "How Wassla works" when signed in.
+5. **On the console:** the Accounting page (how fast it opens, the summary), a deleted member who was paid, and their name
+   shown to Finance with a reason.
+
+For any deploy:
 - The first deploy with the script that keeps the site up needs `--maintenance` ([server instructions](../infra/vps/README.md)):
   a stop for the backup, the migrations and the start.
 - A changed place list takes about 17 minutes to import on the server (6 in a cloud session), with the site up.
@@ -105,7 +138,8 @@ For the next deploy:
 - Finance exports contain names and record ids, never an email, phone, address or bank detail.
 - A member who may open a parcel sees its products, never the declared value or the proof.
 - Wassla never emails a payment link for a sender: that would let anyone use it to write to strangers.
-- Alerts carry no city names, because they show on a locked screen.
+- Notifications name the person (first name), the parcel and the cities, also on a locked screen. Never message words,
+  codes, addresses, amounts or tracking numbers; the title of a medicine or a parcel that needs approval stays in the app.
 - Manual payouts are sent one by one, with no "next" button and no batch.
 - Some `shiptrip` and `wacla` names stay: the Go module, the database role, the systemd units and the provider
   descriptions that are part of payment fingerprints.

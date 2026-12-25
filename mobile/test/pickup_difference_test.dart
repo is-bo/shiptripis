@@ -28,10 +28,12 @@ import 'package:shiptrip/domain/deal.dart';
 import 'package:shiptrip/domain/notification.dart';
 import 'package:shiptrip/features/common/next_step.dart';
 import 'package:shiptrip/features/deals/deal_details_screen.dart';
+import 'package:shiptrip/features/deals/deal_screen.dart';
 import 'package:shiptrip/features/deals/parcel_refusal.dart';
 import 'package:shiptrip/features/deals/pickup_difference.dart';
 import 'package:shiptrip/features/deals/pickup_difference_parts.dart';
 import 'package:shiptrip/features/deals/pickup_screen.dart';
+import 'package:shiptrip/features/home/home_trip.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/discovery_harness.dart';
@@ -1470,6 +1472,76 @@ void main() {
         expect(travelerStep.action, NextAction.confirmCollection);
       },
     );
+
+    testWidgets('the delivery page leads the sender to the new photo', (
+      tester,
+    ) async {
+      final l = lookupL(_en);
+      for (final openIssue in [false, true]) {
+        await _pumpWithPicker(
+          tester,
+          const DealScreen(dealId: 7),
+          _backend({
+            ..._dealJson(
+              sender: true,
+              canAnswerDifference: true,
+              difference: _differenceJson(status: 'waiting'),
+            ),
+            'match_id': 55,
+            'open_issue': openIssue,
+          }, problemRole: 'sender'),
+        );
+
+        if (openIssue) {
+          expect(
+            find.widgetWithText(AppRow, l.nextActionCheckNewPhoto),
+            findsOneWidget,
+          );
+          expect(find.text(l.nextActionShowPickupCode), findsNothing);
+        } else {
+          expect(find.text('Amine took a new photo'), findsOneWidget);
+          final check = find.widgetWithText(
+            AppButton,
+            l.nextActionCheckNewPhoto,
+          );
+          expect(find.text(l.readyWithSender('Amine')), findsNothing);
+          expect(
+            tester.getTopLeft(check).dy,
+            lessThan(
+              tester
+                  .getTopLeft(
+                    find.widgetWithText(AppButton, l.chatWith('Amine')),
+                  )
+                  .dy,
+            ),
+          );
+        }
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+    });
+
+    testWidgets('the Home card tells the sender about the new photo', (
+      tester,
+    ) async {
+      final l = lookupL(_en);
+      final deal = _dealJson(
+        sender: true,
+        canAnswerDifference: true,
+        difference: _differenceJson(status: 'waiting'),
+      );
+      await _pumpWithPicker(
+        tester,
+        Scaffold(
+          body: SingleChildScrollView(
+            child: HomeParcelTrip(deal: Deal.fromJson(deal)),
+          ),
+        ),
+        _backend(deal, problemRole: 'sender'),
+      );
+
+      expect(find.text('Amine took a new photo'), findsOneWidget);
+      expect(find.text(l.homeAgreeATime), findsNothing);
+    });
 
     test(
       'attentionProvider surfaces answerPickupDifference without falling into recipientRequired',

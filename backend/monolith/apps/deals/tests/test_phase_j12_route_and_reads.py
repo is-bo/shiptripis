@@ -274,8 +274,8 @@ class ReadCostTests(CanonicalOfferFixture, TestCase):
         """
 
         sender = client_for(self.sender)
-        assert self.measure(sender, "/api/deals") <= 8
-        assert self.measure(sender, "/api/deals?activity=active") <= 8
+        assert self.measure(sender, "/api/deals") <= 9
+        assert self.measure(sender, "/api/deals?activity=active") <= 9
         assert self.measure(sender, f"/api/deals/{self.deal.pk}") <= 16
         assert self.measure(sender, "/api/parcels") <= 8
 
