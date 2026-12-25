@@ -5708,7 +5708,7 @@ class LAr extends L {
   String get problemKindOther => 'شيء آخر';
 
   @override
-  String get problemNoteLabel => 'ملاحظة (اختياري)';
+  String get problemNoteLabel => 'ماذا حدث؟ (اختياري)';
 
   @override
   String get problemNoteHint =>

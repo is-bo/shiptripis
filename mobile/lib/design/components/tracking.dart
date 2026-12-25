@@ -46,39 +46,8 @@ class TrackingNumberView extends StatefulWidget {
   State<TrackingNumberView> createState() => _TrackingNumberViewState();
 }
 
-class _TrackingNumberViewState extends State<TrackingNumberView> {
-  bool _copied = false;
-  Timer? _reset;
-
-  @override
-  void dispose() {
-    _reset?.cancel();
-    super.dispose();
-  }
-
-  Future<void> _copy(String number) async {
-    final l = L.of(context);
-    final view = View.maybeOf(context);
-    final direction = Directionality.of(context);
-    await Clipboard.setData(ClipboardData(text: number));
-    if (!mounted) return;
-    HapticFeedback.selectionClick();
-    setState(() => _copied = true);
-    if (view != null) {
-      unawaited(
-        SemanticsService.sendAnnouncement(
-          view,
-          l.trackingNumberCopied,
-          direction,
-        ),
-      );
-    }
-    _reset?.cancel();
-    _reset = Timer(const Duration(seconds: 2), () {
-      if (mounted) setState(() => _copied = false);
-    });
-  }
-
+class _TrackingNumberViewState extends State<TrackingNumberView>
+    with _CopiesInPlace {
   @override
   Widget build(BuildContext context) {
     final number = widget.number?.trim();
@@ -87,7 +56,7 @@ class _TrackingNumberViewState extends State<TrackingNumberView> {
     final l = L.of(context);
     final c = context.colors;
     final text = Theme.of(context).textTheme;
-    final spoken = number.replaceAll('-', '').split('').join(' ');
+    final spoken = _spelledOut(number);
 
     final figure = Directionality(
       textDirection: TextDirection.ltr,
@@ -161,10 +130,10 @@ class _TrackingNumberViewState extends State<TrackingNumberView> {
           Semantics(
             button: true,
             label: _copied ? l.actionCopied : l.trackingNumberCopy,
-            onTap: () => _copy(number),
+            onTap: () => _copy(number, l.trackingNumberCopied),
             child: ExcludeSemantics(
               child: IconButton(
-                onPressed: () => _copy(number),
+                onPressed: () => _copy(number, l.trackingNumberCopied),
                 tooltip: l.trackingNumberCopy,
                 icon: Icon(
                   _copied ? Icons.check_rounded : Icons.copy_rounded,
@@ -175,6 +144,148 @@ class _TrackingNumberViewState extends State<TrackingNumberView> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// "W S L 7 K 3 M 9 Q X D".
+String _spelledOut(String number) =>
+    number.replaceAll('-', '').split('').join(' ');
+
+/// Copies a value, says so to a screen reader, and shows it for two seconds.
+mixin _CopiesInPlace<T extends StatefulWidget> on State<T> {
+  bool _copied = false;
+  Timer? _reset;
+
+  @override
+  void dispose() {
+    _reset?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _copy(String value, String announcement) async {
+    final view = View.maybeOf(context);
+    final direction = Directionality.of(context);
+    await Clipboard.setData(ClipboardData(text: value));
+    if (!mounted) return;
+    HapticFeedback.selectionClick();
+    setState(() => _copied = true);
+    if (view != null) {
+      unawaited(
+        SemanticsService.sendAnnouncement(view, announcement, direction),
+      );
+    }
+    _reset?.cancel();
+    _reset = Timer(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _copied = false);
+    });
+  }
+}
+
+/// A number to quote, as a row of an [AppRowCard]: left to right in every
+/// language, with a copy button that confirms in place.
+class CopyRow extends StatefulWidget {
+  const CopyRow({
+    required this.icon,
+    required this.value,
+    required String this.caption,
+    super.key,
+  });
+
+  /// The parcel's tracking number, spelled out for a screen reader.
+  const CopyRow.trackingNumber(
+    this.value, {
+    this.icon = Icons.tag_rounded,
+    super.key,
+  }) : caption = null;
+
+  final IconData icon;
+  final String value;
+
+  /// Null for a tracking number, which has its own words.
+  final String? caption;
+
+  @override
+  State<CopyRow> createState() => _CopyRowState();
+}
+
+class _CopyRowState extends State<CopyRow> with _CopiesInPlace {
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    final value = widget.value;
+    final isTracking = widget.caption == null;
+    final caption = widget.caption ?? l.trackingNumberLabel;
+
+    return ConstrainedBox(
+      constraints: const BoxConstraints(
+        minHeight: AppSpace.minTapTarget + AppSpace.sm,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+        child: Row(
+          children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 40),
+              child: Center(
+                widthFactor: 1,
+                child: Icon(
+                  widget.icon,
+                  size: AppIconSize.large,
+                  color: c.textPrimary,
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpace.md),
+            Expanded(
+              child: Semantics(
+                label: '$caption, ${isTracking ? _spelledOut(value) : value}',
+                excludeSemantics: true,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          value,
+                          maxLines: 1,
+                          style: isTracking
+                              ? AppTypography.code(
+                                  color: c.textPrimary,
+                                  size: AppTypography.body,
+                                  weight: 600,
+                                ).copyWith(letterSpacing: 0.8)
+                              : text.titleSmall,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      caption,
+                      style: text.bodyMedium?.copyWith(color: c.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpace.sm),
+            AppIconButton(
+              icon: _copied ? Icons.check_rounded : Icons.copy_rounded,
+              label: _copied
+                  ? l.actionCopied
+                  : (isTracking ? l.trackingNumberCopy : l.actionCopy),
+              tone: _copied ? c.success : c.textSecondary,
+              onPressed: () => _copy(
+                value,
+                isTracking ? l.trackingNumberCopied : l.actionCopied,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

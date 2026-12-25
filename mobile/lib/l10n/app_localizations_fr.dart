@@ -5782,7 +5782,7 @@ class LFr extends L {
   String get problemKindOther => 'Autre chose';
 
   @override
-  String get problemNoteLabel => 'Note (facultatif)';
+  String get problemNoteLabel => 'Que s’est-il passé ? (facultatif)';
 
   @override
   String get problemNoteHint =>

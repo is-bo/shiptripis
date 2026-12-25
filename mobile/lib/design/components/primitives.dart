@@ -704,6 +704,7 @@ class AppRow extends StatelessWidget {
     this.leading,
     this.trailing,
     this.onTap,
+    this.titleColor,
     this.subtitleColor,
     this.semanticLabel,
     super.key,
@@ -723,6 +724,9 @@ class AppRow extends StatelessWidget {
   final Widget? trailing;
   final VoidCallback? onTap;
 
+  /// Colours the [icon] and the title, for a row that ends something.
+  final Color? titleColor;
+
   /// For a line that says something is owed or done.
   final Color? subtitleColor;
 
@@ -737,11 +741,15 @@ class AppRow extends StatelessWidget {
         leading ??
         (icon == null
             ? null
-            : Icon(icon, size: AppIconSize.large, color: c.textPrimary));
+            : Icon(
+                icon,
+                size: AppIconSize.large,
+                color: titleColor ?? c.textPrimary,
+              ));
     final words = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: text.titleSmall),
+        Text(title, style: text.titleSmall?.copyWith(color: titleColor)),
         if (subtitle != null)
           Text(
             subtitle!,

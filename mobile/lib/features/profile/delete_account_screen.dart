@@ -111,6 +111,8 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
           );
       if (!mounted) return;
       if (result == null) {
+        // The member's screens end with the account: the next ones open on
+        // Home, which says the account was deleted.
         await ref.read(sessionProvider.notifier).accountDeleted();
       } else {
         _password.clear();
@@ -150,6 +152,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
       AppSnack.info(context, l.socialGoogleUnavailable);
     } else if (code == ApiErrorCode.appleAuthorizationRequired ||
         code == ApiErrorCode.googleAuthorizationRequired) {
+      // Something changed since the screen read it: read it again.
       ref.invalidate(accountDeletionCheckProvider);
       AppSnack.info(context, l.deleteAccountChanged);
     } else if (code == ApiErrorCode.appleAuthorizationRefused) {

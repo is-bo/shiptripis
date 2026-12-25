@@ -9,8 +9,6 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -28,9 +26,9 @@ import '../../design/components/money.dart';
 import '../../design/components/navigation.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/status.dart';
+import '../../design/components/tracking.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
-import '../../design/typography.dart';
 import '../../domain/delivery_request.dart' show ItemCategory;
 import '../../domain/payout.dart';
 import '../../l10n/app_localizations.dart';
@@ -388,22 +386,15 @@ class _PayoutDetailState extends ConsumerState<PayoutDetailScreen> {
                       title: destTitle,
                       subtitle: destSubtitle,
                     ),
-                    _CopyValueRow(
+                    CopyRow(
                       icon: Icons.tag_rounded,
                       value: payout.reference,
                       caption: l.payoutPaymentNumberHelp,
-                      copyTooltip: l.actionCopy,
-                      copiedAnnouncement: l.actionCopied,
                     ),
                     if (tracking != null && tracking.isNotEmpty)
-                      _CopyValueRow(
+                      CopyRow.trackingNumber(
+                        tracking,
                         icon: Icons.qr_code_2_rounded,
-                        value: tracking,
-                        caption: l.trackingNumberLabel,
-                        copyTooltip: l.trackingNumberCopy,
-                        copiedAnnouncement: l.trackingNumberCopied,
-                        spellOut: true,
-                        useCodeStyle: true,
                       ),
                   ],
                 ),
@@ -451,139 +442,6 @@ class _PayoutDetailState extends ConsumerState<PayoutDetailScreen> {
               ],
             );
           },
-        ),
-      ),
-    );
-  }
-}
-
-/// An LTR machine reference or tracking number inside an [AppRowCard], with
-/// an accessible copy button that confirms in place.
-class _CopyValueRow extends StatefulWidget {
-  const _CopyValueRow({
-    required this.icon,
-    required this.value,
-    required this.caption,
-    required this.copyTooltip,
-    required this.copiedAnnouncement,
-    this.spellOut = false,
-    this.useCodeStyle = false,
-  });
-
-  final IconData icon;
-  final String value;
-  final String caption;
-  final String copyTooltip;
-  final String copiedAnnouncement;
-  final bool spellOut;
-  final bool useCodeStyle;
-
-  @override
-  State<_CopyValueRow> createState() => _CopyValueRowState();
-}
-
-class _CopyValueRowState extends State<_CopyValueRow> {
-  bool _copied = false;
-  Timer? _reset;
-
-  @override
-  void dispose() {
-    _reset?.cancel();
-    super.dispose();
-  }
-
-  Future<void> _copy() async {
-    final view = View.maybeOf(context);
-    final direction = Directionality.of(context);
-    await Clipboard.setData(ClipboardData(text: widget.value));
-    if (!mounted) return;
-    HapticFeedback.selectionClick();
-    setState(() => _copied = true);
-    if (view != null) {
-      unawaited(
-        SemanticsService.sendAnnouncement(
-          view,
-          widget.copiedAnnouncement,
-          direction,
-        ),
-      );
-    }
-    _reset?.cancel();
-    _reset = Timer(const Duration(seconds: 2), () {
-      if (mounted) setState(() => _copied = false);
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-    final l = L.of(context);
-    final spoken = widget.spellOut
-        ? widget.value.replaceAll('-', '').split('').join(' ')
-        : widget.value;
-
-    return ConstrainedBox(
-      constraints: const BoxConstraints(
-        minHeight: AppSpace.minTapTarget + AppSpace.sm,
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
-        child: Row(
-          children: [
-            ConstrainedBox(
-              constraints: const BoxConstraints(minWidth: 40),
-              child: Center(
-                widthFactor: 1,
-                child: Icon(
-                  widget.icon,
-                  size: AppIconSize.large,
-                  color: c.textPrimary,
-                ),
-              ),
-            ),
-            const SizedBox(width: AppSpace.md),
-            Expanded(
-              child: Semantics(
-                label: '${widget.caption}, $spoken',
-                excludeSemantics: true,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Directionality(
-                        textDirection: TextDirection.ltr,
-                        child: Text(
-                          widget.value,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: widget.useCodeStyle
-                              ? AppTypography.code(
-                                  color: c.textPrimary,
-                                  size: AppTypography.body,
-                                  weight: 600,
-                                ).copyWith(letterSpacing: 0.8)
-                              : text.titleSmall,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      widget.caption,
-                      style: text.bodyMedium?.copyWith(color: c.textSecondary),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(width: AppSpace.sm),
-            AppIconButton(
-              icon: _copied ? Icons.check_rounded : Icons.copy_rounded,
-              label: _copied ? l.actionCopied : widget.copyTooltip,
-              tone: _copied ? c.success : c.textSecondary,
-              onPressed: _copy,
-            ),
-          ],
         ),
       ),
     );

@@ -476,7 +476,6 @@ class _DzdFormState extends ConsumerState<_DzdForm> {
                   labelInside: true,
                   controller: _ripController,
                   enabled: !_isSubmitting,
-                  hint: l.dzdRipHint,
                   isRequired: true,
                   starred: false,
                   errorText: _fieldErrors['rip'],

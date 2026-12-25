@@ -9851,7 +9851,7 @@ abstract class L {
   /// No description provided for @problemNoteLabel.
   ///
   /// In en, this message translates to:
-  /// **'Note (optional)'**
+  /// **'What happened? (optional)'**
   String get problemNoteLabel;
 
   /// No description provided for @problemNoteHint.

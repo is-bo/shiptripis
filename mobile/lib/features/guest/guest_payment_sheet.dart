@@ -24,8 +24,10 @@
 ///
 /// A guest paying is a websocket event first: `payment.*` invalidates this
 /// order's resource and the page re-reads within a round trip of the webhook.
-/// The fallback poll runs only while a link is live and the app is on screen,
-/// backs off from 3 s to a 20 s ceiling, and stops after ten minutes.
+/// The fallback poll exists for a Sender whose socket is down; it runs only
+/// while a link is live and the app is on screen, backs off from 3 s to a 20 s
+/// ceiling, and stops after ten minutes. Returning to the app re-reads straight
+/// away and restarts it.
 library;
 
 import 'dart:async';
@@ -129,6 +131,9 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
   /// the new one.
   int _pollGeneration = 0;
 
+  /// Off screen, typically in the messaging app the link went to. The socket
+  /// is closed then too, and the return re-reads and restarts the fallback,
+  /// so ticking while away only spends requests nobody sees.
   bool _away = false;
   bool _settled = false;
   bool _readingLink = false;
@@ -161,6 +166,9 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Back from the messaging app the link was shared in: the likeliest moment
+    // for something to have changed. Ask now, and give the fallback a fresh
+    // budget since the Sender is evidently still waiting.
     switch (state) {
       case AppLifecycleState.hidden:
       case AppLifecycleState.paused:
@@ -179,6 +187,7 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
     _restartPolling();
   }
 
+  /// The resource a `payment.*` event for this order lands on.
   LiveResource _liveResource() {
     final dealId = widget.order.dealId;
     if (dealId != null) return LiveResource.payment(dealId);
@@ -219,6 +228,8 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
     }
   }
 
+  /// A quiet re-read, for a live event or a return to the app. Never shows a
+  /// spinner and never replaces a failure notice the Sender is reading.
   Future<void> _readLink() async {
     if (_readingLink || _creating || _revoking || _settled || !mounted) return;
     if (_load == _Load.loading) return;
@@ -255,6 +266,7 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
       final link = await _repo.createGuestLink(reference: _reference);
       if (!mounted) return;
       _adopt(link);
+      // A link just handed out is the likeliest one to be paid soon.
       _restartPolling();
     } on ApiException catch (error) {
       if (!mounted) return;
@@ -367,6 +379,8 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
   // Fallback polling
   // -------------------------------------------------------------------------
 
+  /// Somebody could be paying only while a link is live, and only a Sender
+  /// looking at the page needs the fallback to notice.
   bool get _pollingApplies =>
       !_settled && !_away && _link?.state == GuestLinkState.active;
 
@@ -401,6 +415,8 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
         ? _pollSteps[_pollTick]
         : _pollCeiling;
     _pollTick++;
+    // The budget is the sum of the waits actually scheduled, not a wall-clock
+    // reading: exact, and immune to the device clock jumping.
     _pollElapsed += delay;
     final generation = _pollGeneration;
     _pollTimer = Timer(delay, () async {
@@ -466,6 +482,19 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
   // -------------------------------------------------------------------------
   // Build
   // -------------------------------------------------------------------------
+
+  Widget _revokeRow(L l) => AppRow(
+    icon: Icons.link_off_rounded,
+    title: l.guestRevokeAction,
+    titleColor: context.colors.danger,
+    trailing: _revoking
+        ? const SizedBox.square(
+            dimension: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          )
+        : null,
+    onTap: _creating || _revoking ? null : _revoke,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -649,13 +678,7 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
                   : null,
               onTap: _creating || _revoking ? null : _confirmReplace,
             ),
-            if (link.canRevoke)
-              _DangerRow(
-                icon: Icons.link_off_rounded,
-                title: l.guestRevokeAction,
-                busy: _revoking,
-                onTap: _creating || _revoking ? null : _revoke,
-              ),
+            if (link.canRevoke) _revokeRow(l),
           ],
         ),
       ],
@@ -667,16 +690,7 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
         ),
         if (link.canRevoke) ...[
           const SizedBox(height: AppSpace.lg),
-          AppRowCard(
-            children: [
-              _DangerRow(
-                icon: Icons.link_off_rounded,
-                title: l.guestRevokeAction,
-                busy: _revoking,
-                onTap: _revoking ? null : _revoke,
-              ),
-            ],
-          ),
+          AppRowCard(children: [_revokeRow(l)]),
         ],
       ],
       // Live, but issued before links could be shown again: say so, and let
@@ -827,78 +841,6 @@ class _LinkRow extends StatelessWidget {
                   onPressed: onCopy,
                 ),
               ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _DangerRow extends StatelessWidget {
-  const _DangerRow({
-    required this.icon,
-    required this.title,
-    required this.busy,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final bool busy;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-    return MergeSemantics(
-      child: Semantics(
-        button: true,
-        enabled: onTap != null,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: AppRadius.rSm,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              minHeight: AppSpace.minTapTarget + AppSpace.sm,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
-              child: Row(
-                children: [
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(minWidth: 40),
-                    child: Center(
-                      widthFactor: 1,
-                      child: Icon(
-                        icon,
-                        size: AppIconSize.large,
-                        color: c.danger,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpace.md),
-                  Expanded(
-                    child: Text(
-                      title,
-                      style: text.titleSmall?.copyWith(color: c.danger),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpace.sm),
-                  if (busy)
-                    const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  else
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      size: AppIconSize.large,
-                      color: c.textTertiary,
-                    ),
-                ],
-              ),
             ),
           ),
         ),

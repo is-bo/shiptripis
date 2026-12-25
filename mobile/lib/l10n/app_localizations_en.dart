@@ -5711,7 +5711,7 @@ class LEn extends L {
   String get problemKindOther => 'Something else';
 
   @override
-  String get problemNoteLabel => 'Note (optional)';
+  String get problemNoteLabel => 'What happened? (optional)';
 
   @override
   String get problemNoteHint =>

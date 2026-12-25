@@ -416,7 +416,7 @@ class _DisputeDetailScreenState extends ConsumerState<DisputeDetailScreen> {
                           ],
                         ),
                       ] else ...[
-                        if (data.payoutAlreadySettled) ...[
+                        if (data.payoutAlreadySettled && !decided) ...[
                           const SizedBox(height: AppSpace.md),
                           InfoNotice(message: l.disputePayoutSettledBody),
                         ],
@@ -1241,9 +1241,7 @@ class _EvidenceRow extends StatelessWidget {
     final l = L.of(context);
     final c = context.colors;
     final locale = Localizations.localeOf(context);
-    final isVideo =
-        evidence.kind == EvidenceKind.photo ||
-        evidence.kind == EvidenceKind.video;
+    final isVideo = evidence.kind == EvidenceKind.video;
     final note = (evidence.text ?? '').trim();
 
     return AppRow(

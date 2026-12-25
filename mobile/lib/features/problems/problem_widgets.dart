@@ -131,14 +131,15 @@ const _handoverKinds = {
   ProblemKind.parcelMismatch,
 };
 
-const _parcelKinds = {
+/// In the order the help page lists them.
+const _parcelKinds = [
+  ProblemKind.parcelDelayed,
   ProblemKind.parcelDamaged,
   ProblemKind.parcelLost,
   ProblemKind.parcelStolen,
   ProblemKind.parcelSeized,
-  ProblemKind.parcelDelayed,
   ProblemKind.notDelivered,
-};
+];
 
 const _travelKinds = {ProblemKind.tripDisrupted, ProblemKind.customsDelay};
 
@@ -515,15 +516,6 @@ class _HelpSupport extends _HelpResult {
   const _HelpSupport();
 }
 
-const _parcelOrder = [
-  ProblemKind.parcelDelayed,
-  ProblemKind.parcelDamaged,
-  ProblemKind.parcelLost,
-  ProblemKind.parcelStolen,
-  ProblemKind.parcelSeized,
-  ProblemKind.notDelivered,
-];
-
 /// Short words for the help and report pages; falls back to [problemKindLabel].
 String _shortProblemLabel(L l, ProblemKind kind, String otherName) =>
     switch (kind) {
@@ -617,12 +609,8 @@ class _DeliveryHelpPage extends ConsumerWidget {
         for (final kind in problems.generalKinds)
           if (_handoverKinds.contains(kind)) reportRow(kind),
       if (problems != null)
-        for (final kind in _parcelOrder)
+        for (final kind in _parcelKinds)
           if (problems.generalKinds.contains(kind)) reportRow(kind),
-      if (problems != null)
-        for (final kind in problems.generalKinds)
-          if (_parcelKinds.contains(kind) && !_parcelOrder.contains(kind))
-            reportRow(kind),
       if (problems != null)
         for (final kind in problems.generalKinds)
           if (_travelKinds.contains(kind)) reportRow(kind),
@@ -642,11 +630,7 @@ class _DeliveryHelpPage extends ConsumerWidget {
       if (deal.cancellation?.allowed ?? false)
         AppRow(
           key: const ValueKey('help-cancel'),
-          leading: Icon(
-            Icons.cancel_outlined,
-            size: AppIconSize.large,
-            color: c.danger,
-          ),
+          icon: Icons.cancel_outlined,
           title: l.refusedCancelDelivery,
           subtitle: sending ? l.deliveryHelpCancelSubtitle : null,
           onTap: () => Navigator.of(context).pop(const _HelpCancel()),
@@ -1142,7 +1126,7 @@ class _ProblemPageState extends ConsumerState<_ProblemPage> {
                 const SizedBox(height: AppSpace.md),
               ],
               AppTextField(
-                label: l.disputeDescription,
+                label: l.problemNoteLabel,
                 labelInside: true,
                 hint: l.problemNoteHint,
                 controller: _note,
