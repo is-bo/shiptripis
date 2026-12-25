@@ -495,6 +495,26 @@ class TestHostedLinks:
                 account_id="a", return_url="r", refresh_url="f"
             )
 
+    def test_the_setup_form_session_opens_the_setup_form_and_nothing_else(self):
+        client = gateway(
+            FakeResponse(body={"object": "account_session", "client_secret": "accs_secret_x"})
+        )
+        session = client.create_setup_form_session(account_id="acct_1TESTconnected")
+        call = client._session.calls[0]
+        assert call["url"].endswith("/v1/account_sessions")
+        assert call["data"] == {
+            "account": ["acct_1TESTconnected"],
+            "components[account_onboarding][enabled]": ["true"],
+        }
+        assert session.client_secret == "accs_secret_x"
+        assert "accs_secret_x" not in repr(session)
+
+    @pytest.mark.parametrize("secret", [None, "", 7])
+    def test_a_setup_form_session_without_a_secret_is_refused(self, secret):
+        client = gateway(FakeResponse(body={"client_secret": secret}))
+        with pytest.raises(ProviderError):
+            client.create_setup_form_session(account_id="a")
+
     def test_the_login_link_targets_the_account_and_returns_a_url(self):
         client = gateway(
             FakeResponse(

@@ -1222,15 +1222,25 @@ def ensure_account(*, actor, country="", gateway=None):
 # Hosted links and the signed return state
 # --------------------------------------------------------------------------
 
-_STATE_SALT = "shiptrip.payouts.stripe.onboarding.v1"
+#: Each purpose has its own salt, so a state signed for one is refused by the
+#: others: the return state, which travels through Stripe, never opens the form.
+STATE_RETURN = "shiptrip.payouts.stripe.onboarding.v1"
+#: In the address the app opens. Exchanged at once for `STATE_PAGE`.
+STATE_OPEN = "wassla.payouts.stripe.setup_open.v1"
+#: In the setup page's own cookie, for as long as someone may take to fill it in.
+STATE_PAGE = "wassla.payouts.stripe.setup_page.v1"
+
+OPEN_STATE_TTL_SECONDS = 5 * 60
 
 
-def sign_onboarding_state(*, user, method, account) -> str:
-    """Bind a return/refresh URL to one user, method, account and mode.
+def sign_onboarding_state(*, user, method, account, purpose=STATE_RETURN) -> str:
+    """Bind a browser page to one user, method, account and mode.
 
-    The state is the whole credential the return route has, so it grants
-    exactly one capability: re-read this account's readiness from Stripe. It
-    cannot mint a link, cannot reveal anything, and cannot mark anything ready.
+    The state is the whole credential a browser page has. For the return route
+    it grants one thing: re-read this account's readiness from Stripe. For the
+    setup page it also opens Stripe's form for this account, where Stripe signs
+    the account holder in itself (`setup_form_secret`). It never marks anything
+    ready.
     """
 
     payload = json.dumps(
@@ -1244,15 +1254,19 @@ def sign_onboarding_state(*, user, method, account) -> str:
         sort_keys=True,
         separators=(",", ":"),
     )
-    return TimestampSigner(salt=_STATE_SALT).sign(payload)
+    return TimestampSigner(salt=purpose).sign(payload)
 
 
-def read_onboarding_state(state: str) -> dict:
-    """Verify and unpack a return state, or refuse it."""
+def read_onboarding_state(state: str, *, purpose=STATE_RETURN) -> dict:
+    """Verify and unpack a state signed for `purpose`, or refuse it."""
 
-    ttl = int(getattr(settings, "STRIPE_CONNECT_STATE_TTL_SECONDS", 3600))
+    ttl = (
+        OPEN_STATE_TTL_SECONDS
+        if purpose == STATE_OPEN
+        else int(getattr(settings, "STRIPE_CONNECT_STATE_TTL_SECONDS", 3600))
+    )
     try:
-        raw = TimestampSigner(salt=_STATE_SALT).unsign(state, max_age=ttl)
+        raw = TimestampSigner(salt=purpose).unsign(state, max_age=ttl)
         payload = json.loads(raw)
     except (SignatureExpired, BadSignature, ValueError, TypeError):
         raise ValidationError("This onboarding link is no longer valid.") from None
@@ -1339,14 +1353,7 @@ def _link_pass(actor, country, gateway) -> dict:
             "Stripe did not return an onboarding link.", provider_code=exc.provider_code
         ) from exc
     with transaction.atomic():
-        user = _traveler(User.objects.select_for_update(no_key=True).get(pk=actor.pk))
-        locked = TravelerPayoutMethod.objects.select_for_update(no_key=True).get(pk=method.pk)
-        if (
-            not locked.enabled
-            or locked.current_version_id != served
-            or not _destination_of(locked, account)
-        ):
-            raise PreferenceChanged("The payout preference changed while the link was issued.")
+        user, locked = _lock_served(actor.pk, method.pk, served, account)
         record_admin_action(
             actor=user,
             action="payout_account.onboarding_link_issued",
@@ -1355,6 +1362,51 @@ def _link_pass(actor, country, gateway) -> dict:
         )
         answer = method_projection(locked, setup_gate(user))
     return {"method": answer, "url": link.url, "expires_at": link.expires_at}
+
+
+def _lock_served(traveler_id, method_id, version_id, account):
+    """Lock the Traveler and method, still eligible and still served by `account`."""
+
+    user = _traveler(User.objects.select_for_update(no_key=True).get(pk=traveler_id))
+    locked = TravelerPayoutMethod.objects.select_for_update(no_key=True).get(pk=method_id)
+    if (
+        not locked.enabled
+        or locked.current_version_id != version_id
+        or not _destination_of(locked, account)
+    ):
+        raise PreferenceChanged("The payout preference changed while the link was issued.")
+    return user, locked
+
+
+def setup_form_secret(payload: dict, *, gateway=None) -> str:
+    """The one-use secret that opens Stripe's setup form on our page.
+
+    `payload` is a verified `STATE_PAGE` state. Every binding is checked again,
+    and the secret is handed out only while the Traveler is still eligible and
+    the account is still the one their euros go to. Stripe's form asks for a new
+    secret whenever its session runs out, so each issue is audited; the secret
+    itself is never stored or logged.
+    """
+
+    _open_rail()
+    gateway = gateway or get_connect_gateway()
+    named = resolve_state_account(payload)
+    # Refused before Stripe is asked, and again under the locks after it answers.
+    method, account = destination_account(_traveler(named.traveler))
+    if account.pk != named.pk:
+        raise PreferenceChanged("The payout account changed since the page was opened.")
+    session = gateway.create_setup_form_session(account_id=account.provider_account_id)
+    with transaction.atomic():
+        user, _ = _lock_served(
+            account.traveler_id, method.pk, method.current_version_id, account
+        )
+        record_admin_action(
+            actor=user,
+            action="payout_account.setup_form_opened",
+            target=account,
+            after={"mode": account.provider_mode},
+        )
+    return session.client_secret
 
 
 def _state_url(base: str, state: str) -> str:

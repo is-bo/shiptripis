@@ -34,7 +34,12 @@ from apps.finance.models import (
 )
 from apps.finance import payout_accounts as accounts
 from apps.finance.payout_accounts import (
+    STATE_OPEN,
+    STATE_PAGE,
+    STATE_RETURN,
+    ConnectUnavailable,
     CountryUnsupported,
+    PreferenceChanged,
     SetupInProgress,
     ensure_account,
     evaluate_readiness,
@@ -42,6 +47,7 @@ from apps.finance.payout_accounts import (
     read_onboarding_state,
     refresh_account,
     resolve_state_account,
+    setup_form_secret,
     sign_onboarding_state,
     start_onboarding,
     stripe_setup_projection,
@@ -177,6 +183,12 @@ class FakeGateway:
             ("create_account_link", {"account": account_id, "return": return_url})
         )
         return HostedLink(url=self.link_url, expires_at=int(time.time()) + 300)
+
+    def create_setup_form_session(self, *, account_id):
+        from apps.finance.providers.stripe_connect import SetupFormSession
+
+        self.calls.append(("create_setup_form_session", account_id))
+        return SetupFormSession(client_secret="accs_secret_x")
 
     def create_login_link(self, *, account_id):
         from apps.finance.providers.stripe_connect import HostedLink
@@ -973,6 +985,128 @@ class TestOnboardingSecurity:
         assert first["url"] != second["url"]
         assert second["expires_at"] is not None
         assert StripePayoutAccount.objects.count() == 1
+
+
+class TestSetupForm:
+    @pytest.fixture
+    def account(self, traveler):
+        return make_account(traveler)
+
+    @pytest.fixture
+    def page_state(self, traveler, account):
+        method = bind_version(traveler, account)
+        return read_onboarding_state(
+            sign_onboarding_state(
+                user=traveler, method=method, account=account, purpose=STATE_PAGE
+            ),
+            purpose=STATE_PAGE,
+        )
+
+    @pytest.mark.parametrize("signed", [STATE_RETURN, STATE_OPEN, STATE_PAGE])
+    @pytest.mark.parametrize("read", [STATE_RETURN, STATE_OPEN, STATE_PAGE])
+    def test_a_state_serves_only_the_purpose_it_was_signed_for(
+        self, traveler, account, signed, read
+    ):
+        method = bind_version(traveler, account)
+        state = sign_onboarding_state(
+            user=traveler, method=method, account=account, purpose=signed
+        )
+        if signed == read:
+            assert read_onboarding_state(state, purpose=read)["u"] == traveler.pk
+        else:
+            with pytest.raises(ValidationError):
+                read_onboarding_state(state, purpose=read)
+
+    def test_the_address_the_app_opens_lives_five_minutes(self, traveler, account, monkeypatch):
+        method = bind_version(traveler, account)
+        opened, page = (
+            sign_onboarding_state(
+                user=traveler, method=method, account=account, purpose=purpose
+            )
+            for purpose in (STATE_OPEN, STATE_PAGE)
+        )
+        later = time.time() + 5 * 60 + 2
+        monkeypatch.setattr("django.core.signing.time.time", lambda: later)
+        with pytest.raises(ValidationError):
+            read_onboarding_state(opened, purpose=STATE_OPEN)
+        assert read_onboarding_state(page, purpose=STATE_PAGE)
+
+    def test_each_secret_is_for_the_travelers_own_account_and_audited_without_it(
+        self, traveler, account, page_state, caplog
+    ):
+        from apps.admin_panel.models import AdminAuditLog
+
+        gateway = FakeGateway()
+        with caplog.at_level("INFO"):
+            for _ in range(2):
+                assert setup_form_secret(page_state, gateway=gateway) == "accs_secret_x"
+        assert gateway.calls == [
+            ("create_setup_form_session", account.provider_account_id)
+        ] * 2
+        rows = AdminAuditLog.objects.filter(action="payout_account.setup_form_opened")
+        assert [row.actor_id for row in rows] == [traveler.pk] * 2
+        assert "accs_secret_x" not in json.dumps(list(rows.values()), default=str)
+        assert "accs_secret_x" not in caplog.text
+
+    @pytest.mark.parametrize(
+        "change", [{"is_banned": True}, {"is_active": False}, {"is_email_verified": False}]
+    )
+    def test_a_traveler_who_lost_access_never_reaches_stripe(
+        self, traveler, page_state, change
+    ):
+        type(traveler).objects.filter(pk=traveler.pk).update(**change)
+        gateway = FakeGateway()
+        with pytest.raises(Exception) as refused:
+            setup_form_secret(page_state, gateway=gateway)
+        assert refused.type.__name__ in ("TravelerRequired", "EmailVerificationRequired")
+        assert gateway.calls == []
+
+    def test_a_replaced_account_never_reaches_stripe(self, traveler, account, page_state):
+        StripePayoutAccount.objects.filter(pk=account.pk).update(active=False)
+        newer = make_account(traveler, provider_account_id="acct_1TESTnewer")
+        bind_version(traveler, newer)
+        gateway = FakeGateway()
+        with pytest.raises(PreferenceChanged):
+            setup_form_secret(page_state, gateway=gateway)
+        assert gateway.calls == []
+
+    @pytest.mark.parametrize("change", ["ban", "turn_off", "new_declaration"])
+    def test_a_change_while_stripe_answers_keeps_the_secret_back(
+        self, traveler, account, page_state, change
+    ):
+        from apps.admin_panel.models import AdminAuditLog
+
+        class Slow(FakeGateway):
+            def create_setup_form_session(self, *, account_id):
+                if change == "ban":
+                    type(traveler).objects.filter(pk=traveler.pk).update(is_banned=True)
+                elif change == "turn_off":
+                    TravelerPayoutMethod.objects.filter(traveler=traveler).update(enabled=False)
+                else:
+                    bind_version(traveler, account)
+                return super().create_setup_form_session(account_id=account_id)
+
+        with pytest.raises(Exception) as refused:
+            setup_form_secret(page_state, gateway=Slow())
+        assert refused.type.__name__ in ("TravelerRequired", "PreferenceChanged")
+        assert not AdminAuditLog.objects.filter(
+            action="payout_account.setup_form_opened"
+        ).exists()
+
+    def test_the_switch_is_read_when_the_form_asks(self, page_state):
+        gateway = FakeGateway()
+        with override_settings(**{**H2, "STRIPE_CONNECT_ENABLED": False}):
+            with pytest.raises(ConnectUnavailable):
+                setup_form_secret(page_state, gateway=gateway)
+        assert gateway.calls == []
+
+    def test_a_provider_failure_is_reported_as_one(self, page_state):
+        class Down(FakeGateway):
+            def create_setup_form_session(self, *, account_id):
+                raise ProviderUnavailable("down")
+
+        with pytest.raises(ProviderUnavailable):
+            setup_form_secret(page_state, gateway=Down())
 
 
 class TestDashboardLink:

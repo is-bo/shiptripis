@@ -60,6 +60,7 @@ def _timing_operation(method: str, path: str) -> str:
 
     resources = (
         ("/v1/account_links", "account_link"),
+        ("/v1/account_sessions", "account_session"),
         ("/v1/accounts", "connected_account"),
         ("/v1/payment_intents", "payment_intent"),
         ("/v1/charges", "charge"),
@@ -207,6 +208,14 @@ class HostedLink:
 
     url: str
     expires_at: int | None = None
+    request_id: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class SetupFormSession:
+    """What opens Stripe's setup form inside our page. Never persisted, never logged."""
+
+    client_secret: str = field(repr=False)
     request_id: str = ""
 
 
@@ -869,6 +878,28 @@ class StripeConnectGateway:
             expires_at=expires if isinstance(expires, int) else None,
             request_id=response.request_id,
         )
+
+    def create_setup_form_session(self, *, account_id: str) -> SetupFormSession:
+        """Open Stripe's own setup form for one account, and nothing else.
+
+        Only `account_onboarding` is enabled: a session that also carried
+        balances or payouts would show money on a page that is for setup.
+        Stripe signs the account holder in itself, because it collects the
+        requirements for these accounts (`CONTROLLER`).
+        """
+
+        response = self._request(
+            "POST",
+            "/v1/account_sessions",
+            data={
+                "account": account_id,
+                "components[account_onboarding][enabled]": "true",
+            },
+        )
+        secret = response.body.get("client_secret")
+        if not isinstance(secret, str) or not secret:
+            raise ProviderError("Stripe did not return a setup form session.")
+        return SetupFormSession(client_secret=secret, request_id=response.request_id)
 
     def create_login_link(self, *, account_id: str) -> HostedLink:
         """Single-use Express Dashboard access for the account holder."""
