@@ -555,6 +555,9 @@ class LFr extends L {
   String get requestDeclaredValue => 'Valeur déclarée';
 
   @override
+  String get parcelWorthLabel => 'Valeur';
+
+  @override
   String get requestPhotos => 'Photos';
 
   @override
@@ -571,6 +574,9 @@ class LFr extends L {
 
   @override
   String get requestNoteLabel => 'Note';
+
+  @override
+  String get parcelNoteToTraveler => 'Votre note au voyageur';
 
   @override
   String get requestFragile => 'Fragile';
@@ -1084,9 +1090,6 @@ class LFr extends L {
 
   @override
   String get findTravelersNewTraveller => 'Nouveau';
-
-  @override
-  String get findTravelersWhyThisFits => 'Pourquoi ce trajet convient';
 
   @override
   String get findTravelersIneligibleAwaitingDeposit =>
@@ -2844,9 +2847,6 @@ class LFr extends L {
   String get dealOpenChat => 'Message';
 
   @override
-  String get dealMoneySection => 'L’argent';
-
-  @override
   String get dealActionPay => 'Payer maintenant';
 
   @override
@@ -4078,7 +4078,15 @@ class LFr extends L {
   String get findTravelersTrustTitle => 'Vérifications faites par Wassla';
 
   @override
+  String get tripWhatPeopleSay => 'Ce que disent les gens';
+
+  @override
   String get journeyPostNew => 'Publier un trajet';
+
+  @override
+  String offerBoostLine(String amount) {
+    return 'dont $amount de Boost';
+  }
 
   @override
   String offerBoostIncludedTraveler(String amount) {
@@ -4505,9 +4513,6 @@ class LFr extends L {
   @override
   String get rejectTripTiming =>
       'Ce trajet a déjà quitté la ville de retrait du colis, ou n’y prend plus de colis.';
-
-  @override
-  String get findTravelersRouteDetails => 'Détails du trajet';
 
   @override
   String get rejectRoute =>
@@ -5634,16 +5639,6 @@ class LFr extends L {
 
   @override
   String get scheduleReasonPickup => 'L’heure de remise change.';
-
-  @override
-  String get scheduleSectionTitle => 'Horaires du trajet';
-
-  @override
-  String get scheduleSectionIntro =>
-      'Vos plans ont changé ? Mettez à jour vos horaires. Les expéditeurs concernés sont prévenus, et certains devront donner leur accord.';
-
-  @override
-  String get scheduleChangeAction => 'Changer les horaires';
 
   @override
   String scheduleWaitingPill(int count) {
@@ -7209,16 +7204,61 @@ class LFr extends L {
   String get tripTabDetails => 'Détails du trajet';
 
   @override
-  String get tripFigureBooked => 'Réservés';
+  String get tripYouWillEarn => 'Vous gagnerez';
 
   @override
-  String get tripFigureCollected => 'Récupérés';
+  String tripParcelsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count colis',
+      one: '1 colis',
+      zero: 'Aucun colis pour l’instant',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String get tripFigureDelivered => 'Livrés';
+  String tripCollectedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count récupérés',
+      one: '1 récupéré',
+      zero: '0 récupéré',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String get tripFigureExpected => 'Gains prévus';
+  String tripDeliveredCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count livrés',
+      one: '1 livré',
+      zero: '0 livré',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get tripTellSendersTitle => 'Dites à vos expéditeurs où vous êtes';
+
+  @override
+  String tripLastUpdate(String step, String when) {
+    return 'Dernière : $step, $when';
+  }
+
+  @override
+  String get tripChangeTimesTitle => 'Modifier mes horaires';
+
+  @override
+  String get tripChangeTimesSubtitle =>
+      'Nous prévenons les expéditeurs concernés';
+
+  @override
+  String get tripPauseRowSubtitle => 'Vos colis payés continuent';
 
   @override
   String get tripGroupAwaitingConfirmation => 'En attente de confirmation';
@@ -7244,9 +7284,6 @@ class LFr extends L {
 
   @override
   String get tripOffersCompatibleTitle => 'Colis que vous pourriez transporter';
-
-  @override
-  String get tripDetailsTicketsTitle => 'Billets';
 
   @override
   String tripProgressInCare(int count) {
@@ -7314,9 +7351,6 @@ class LFr extends L {
   String get dealHavingProblem => 'Un souci ?';
 
   @override
-  String get dealParcelDetails => 'Détails du colis';
-
-  @override
   String get recipientSectionTitle => 'Destinataire';
 
   @override
@@ -7330,12 +7364,6 @@ class LFr extends L {
   @override
   String get requestBookedExplain =>
       'Votre paiement est protégé. Suivez la livraison pour la récupération, le trajet et la livraison.';
-
-  @override
-  String get requestPriceSection => 'Prix';
-
-  @override
-  String get requestDatesSection => 'Dates';
 
   @override
   String get requestOpenTitle => 'On cherche un voyageur';
@@ -8421,6 +8449,57 @@ class LFr extends L {
 
   @override
   String get dealDetails => 'Détails';
+
+  @override
+  String get dealRailPaid => 'Payé';
+
+  @override
+  String get dealRailPickedUp => 'Récupéré';
+
+  @override
+  String dealRailPaidBy(String name) {
+    return 'Payé par $name';
+  }
+
+  @override
+  String get dealRailMoneyToYou => 'Paiement versé';
+
+  @override
+  String dealRecipientReceives(String name) {
+    return '$name le reçoit';
+  }
+
+  @override
+  String get dealYouGet => 'Vous recevez';
+
+  @override
+  String dealYouGetOn(String when) {
+    return 'Le $when, si aucun problème n’est signalé.';
+  }
+
+  @override
+  String get dealSenderHeldCaption =>
+      'Nous le gardons au moins 48 heures après la livraison.';
+
+  @override
+  String dealPayoutPaidOn(String when) {
+    return 'Payé le $when.';
+  }
+
+  @override
+  String get dealYourTrip => 'Votre trajet';
+
+  @override
+  String get dealTheParcel => 'Le colis';
+
+  @override
+  String get dealTheParcelSubtitle => 'Contenu, infos de remise';
+
+  @override
+  String get dealAllSteps => 'Toutes les étapes';
+
+  @override
+  String get dealAllStepsSubtitle => 'Avec leurs dates';
 
   @override
   String get wayMapOpen => 'Voir le trajet sur la carte';

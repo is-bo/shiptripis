@@ -1107,6 +1107,12 @@ abstract class L {
   /// **'Declared value'**
   String get requestDeclaredValue;
 
+  /// No description provided for @parcelWorthLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Worth'**
+  String get parcelWorthLabel;
+
   /// No description provided for @requestPhotos.
   ///
   /// In en, this message translates to:
@@ -1136,6 +1142,12 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Note'**
   String get requestNoteLabel;
+
+  /// No description provided for @parcelNoteToTraveler.
+  ///
+  /// In en, this message translates to:
+  /// **'Your note to the traveler'**
+  String get parcelNoteToTraveler;
 
   /// No description provided for @requestFragile.
   ///
@@ -2000,12 +2012,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'New'**
   String get findTravelersNewTraveller;
-
-  /// No description provided for @findTravelersWhyThisFits.
-  ///
-  /// In en, this message translates to:
-  /// **'Why this trip fits'**
-  String get findTravelersWhyThisFits;
 
   /// No description provided for @findTravelersIneligibleAwaitingDeposit.
   ///
@@ -4911,12 +4917,6 @@ abstract class L {
   /// **'Message'**
   String get dealOpenChat;
 
-  /// No description provided for @dealMoneySection.
-  ///
-  /// In en, this message translates to:
-  /// **'The money'**
-  String get dealMoneySection;
-
   /// No description provided for @dealActionPay.
   ///
   /// In en, this message translates to:
@@ -7035,11 +7035,23 @@ abstract class L {
   /// **'Checks Wassla has done'**
   String get findTravelersTrustTitle;
 
+  /// No description provided for @tripWhatPeopleSay.
+  ///
+  /// In en, this message translates to:
+  /// **'What people say'**
+  String get tripWhatPeopleSay;
+
   /// journeyPostNew
   ///
   /// In en, this message translates to:
   /// **'Post a trip'**
   String get journeyPostNew;
+
+  /// No description provided for @offerBoostLine.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} is Boost'**
+  String offerBoostLine(String amount);
 
   /// offerBoostIncludedTraveler
   ///
@@ -7766,12 +7778,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'This trip has already left the pickup city, or no longer takes parcels there.'**
   String get rejectTripTiming;
-
-  /// No description provided for @findTravelersRouteDetails.
-  ///
-  /// In en, this message translates to:
-  /// **'Route details'**
-  String get findTravelersRouteDetails;
 
   /// No description provided for @rejectRoute.
   ///
@@ -9637,24 +9643,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'The pickup time moves.'**
   String get scheduleReasonPickup;
-
-  /// No description provided for @scheduleSectionTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Trip times'**
-  String get scheduleSectionTitle;
-
-  /// No description provided for @scheduleSectionIntro.
-  ///
-  /// In en, this message translates to:
-  /// **'Plans changed? Update your times. Senders whose parcel is affected are told, and some may need to agree.'**
-  String get scheduleSectionIntro;
-
-  /// No description provided for @scheduleChangeAction.
-  ///
-  /// In en, this message translates to:
-  /// **'Change times'**
-  String get scheduleChangeAction;
 
   /// No description provided for @scheduleWaitingPill.
   ///
@@ -12140,29 +12128,59 @@ abstract class L {
   /// **'Trip details'**
   String get tripTabDetails;
 
-  /// No description provided for @tripFigureBooked.
+  /// No description provided for @tripYouWillEarn.
   ///
   /// In en, this message translates to:
-  /// **'Booked'**
-  String get tripFigureBooked;
+  /// **'You\'ll earn'**
+  String get tripYouWillEarn;
 
-  /// No description provided for @tripFigureCollected.
+  /// No description provided for @tripParcelsCount.
   ///
   /// In en, this message translates to:
-  /// **'Collected'**
-  String get tripFigureCollected;
+  /// **'{count, plural, =0{No parcels yet} =1{1 parcel} other{{count} parcels}}'**
+  String tripParcelsCount(int count);
 
-  /// No description provided for @tripFigureDelivered.
+  /// No description provided for @tripCollectedCount.
   ///
   /// In en, this message translates to:
-  /// **'Delivered'**
-  String get tripFigureDelivered;
+  /// **'{count} collected'**
+  String tripCollectedCount(int count);
 
-  /// No description provided for @tripFigureExpected.
+  /// No description provided for @tripDeliveredCount.
   ///
   /// In en, this message translates to:
-  /// **'Expected earnings'**
-  String get tripFigureExpected;
+  /// **'{count} delivered'**
+  String tripDeliveredCount(int count);
+
+  /// No description provided for @tripTellSendersTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tell your senders where you are'**
+  String get tripTellSendersTitle;
+
+  /// No description provided for @tripLastUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Last: {step}, {when}'**
+  String tripLastUpdate(String step, String when);
+
+  /// No description provided for @tripChangeTimesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Change my times'**
+  String get tripChangeTimesTitle;
+
+  /// No description provided for @tripChangeTimesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'We tell the senders it touches'**
+  String get tripChangeTimesSubtitle;
+
+  /// No description provided for @tripPauseRowSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your paid parcels carry on'**
+  String get tripPauseRowSubtitle;
 
   /// No description provided for @tripGroupAwaitingConfirmation.
   ///
@@ -12205,12 +12223,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Parcels you could carry'**
   String get tripOffersCompatibleTitle;
-
-  /// No description provided for @tripDetailsTicketsTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Tickets'**
-  String get tripDetailsTicketsTitle;
 
   /// No description provided for @tripProgressInCare.
   ///
@@ -12302,12 +12314,6 @@ abstract class L {
   /// **'Something wrong?'**
   String get dealHavingProblem;
 
-  /// No description provided for @dealParcelDetails.
-  ///
-  /// In en, this message translates to:
-  /// **'Parcel details'**
-  String get dealParcelDetails;
-
   /// No description provided for @recipientSectionTitle.
   ///
   /// In en, this message translates to:
@@ -12331,18 +12337,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Your payment is protected. Follow the delivery for pickup, transit and delivery updates.'**
   String get requestBookedExplain;
-
-  /// No description provided for @requestPriceSection.
-  ///
-  /// In en, this message translates to:
-  /// **'Price'**
-  String get requestPriceSection;
-
-  /// No description provided for @requestDatesSection.
-  ///
-  /// In en, this message translates to:
-  /// **'Dates'**
-  String get requestDatesSection;
 
   /// No description provided for @requestOpenTitle.
   ///
@@ -14083,6 +14077,90 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Details'**
   String get dealDetails;
+
+  /// No description provided for @dealRailPaid.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid'**
+  String get dealRailPaid;
+
+  /// No description provided for @dealRailPickedUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Picked up'**
+  String get dealRailPickedUp;
+
+  /// No description provided for @dealRailPaidBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid by {name}'**
+  String dealRailPaidBy(String name);
+
+  /// No description provided for @dealRailMoneyToYou.
+  ///
+  /// In en, this message translates to:
+  /// **'Money to you'**
+  String get dealRailMoneyToYou;
+
+  /// No description provided for @dealRecipientReceives.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} receives it'**
+  String dealRecipientReceives(String name);
+
+  /// No description provided for @dealYouGet.
+  ///
+  /// In en, this message translates to:
+  /// **'You get'**
+  String get dealYouGet;
+
+  /// No description provided for @dealYouGetOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On {when}, if no problem is reported.'**
+  String dealYouGetOn(String when);
+
+  /// No description provided for @dealSenderHeldCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'We hold it until at least 48 hours after delivery.'**
+  String get dealSenderHeldCaption;
+
+  /// No description provided for @dealPayoutPaidOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid on {when}.'**
+  String dealPayoutPaidOn(String when);
+
+  /// No description provided for @dealYourTrip.
+  ///
+  /// In en, this message translates to:
+  /// **'Your trip'**
+  String get dealYourTrip;
+
+  /// No description provided for @dealTheParcel.
+  ///
+  /// In en, this message translates to:
+  /// **'The parcel'**
+  String get dealTheParcel;
+
+  /// No description provided for @dealTheParcelSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What\'s inside, handover details'**
+  String get dealTheParcelSubtitle;
+
+  /// No description provided for @dealAllSteps.
+  ///
+  /// In en, this message translates to:
+  /// **'All the steps'**
+  String get dealAllSteps;
+
+  /// No description provided for @dealAllStepsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'With their dates'**
+  String get dealAllStepsSubtitle;
 
   /// No description provided for @wayMapOpen.
   ///

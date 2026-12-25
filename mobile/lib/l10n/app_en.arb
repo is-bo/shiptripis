@@ -190,11 +190,13 @@
   "requestSizeMediumHelp": "Up to 40 × 30 × 20 cm",
   "requestSizeExactHelp": "I’ll measure it",
   "requestDeclaredValue": "Declared value",
+  "parcelWorthLabel": "Worth",
   "requestPhotos": "Photos",
   "requestHandlingNotes": "Anything the traveler should know?",
   "requestHandlingNotesHint": "For example: keep it upright",
   "requestHandlingNotesHintDocuments": "For example: don't fold, keep it dry",
   "requestNoteLabel": "Note",
+  "parcelNoteToTraveler": "Your note to the traveler",
   "requestFragile": "Fragile",
   "requestAcknowledgementsTitle": "Tick each one if it’s true",
   "requestAckDescriptionAccurate": "My description is accurate",
@@ -406,7 +408,6 @@
   "findTravelersTimingComfortable": "Arrives with time to spare",
   "findTravelersTimingFits": "Fits your delivery window",
   "findTravelersNewTraveller": "New",
-  "findTravelersWhyThisFits": "Why this trip fits",
   "findTravelersIneligibleAwaitingDeposit": "Pay to publish this request. Travelers can't see it yet.",
   "findTravelersIneligibleAlreadyMatched": "This parcel already has a traveler.",
   "findTravelersIneligibleClosed": "This request is closed.",
@@ -1353,7 +1354,6 @@
   "dealStepProtection": "Protected payment",
   "dealStepCompleted": "Completed",
   "dealOpenChat": "Message",
-  "dealMoneySection": "The money",
   "dealActionPay": "Pay now",
   "dealActionRecipient": "Add recipient",
   "dealActionPickup": "Pickup",
@@ -2049,9 +2049,18 @@
   "@findTravelersTrustTitle": {
     "description": "findTravelersTrustTitle"
   },
+  "tripWhatPeopleSay": "What people say",
   "journeyPostNew": "Post a trip",
   "@journeyPostNew": {
     "description": "journeyPostNew"
+  },
+  "offerBoostLine": "{amount} is Boost",
+  "@offerBoostLine": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
   },
   "offerBoostIncludedTraveler": "Includes a Boost bonus of {amount}. The total is locked in when you accept.",
   "@offerBoostIncludedTraveler": {
@@ -2286,7 +2295,6 @@
   "rejectDeliveryStop": "This trip doesn't stop in the parcel's delivery city or country.",
   "rejectTiming": "This trip goes the other way or in the wrong order.",
   "rejectTripTiming": "This trip has already left the pickup city, or no longer takes parcels there.",
-  "findTravelersRouteDetails": "Route details",
   "rejectRoute": "The detour from the route is too large.",
   "rejectPlaceUnavailable": "One of the places isn't available for matching right now.",
   "rejectClosed": "One of them is no longer open.",
@@ -2953,9 +2961,6 @@
   "scheduleReasonDeadline": "The new arrival is after your deadline.",
   "scheduleReasonShift": "The arrival moves by more than the allowed margin.",
   "scheduleReasonPickup": "The pickup time moves.",
-  "scheduleSectionTitle": "Trip times",
-  "scheduleSectionIntro": "Plans changed? Update your times. Senders whose parcel is affected are told, and some may need to agree.",
-  "scheduleChangeAction": "Change times",
   "scheduleWaitingPill": "{count, plural, =1{Waiting for 1 sender} other{Waiting for {count} senders}}",
   "@scheduleWaitingPill": {
     "placeholders": {
@@ -3769,10 +3774,46 @@
   "tripsUnlinkedParcelsTitle": "Parcels you carry without a trip",
   "tripTabOffers": "Requests",
   "tripTabDetails": "Trip details",
-  "tripFigureBooked": "Booked",
-  "tripFigureCollected": "Collected",
-  "tripFigureDelivered": "Delivered",
-  "tripFigureExpected": "Expected earnings",
+  "tripYouWillEarn": "You'll earn",
+  "tripParcelsCount": "{count, plural, =0{No parcels yet} =1{1 parcel} other{{count} parcels}}",
+  "@tripParcelsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tripCollectedCount": "{count} collected",
+  "@tripCollectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tripDeliveredCount": "{count} delivered",
+  "@tripDeliveredCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tripTellSendersTitle": "Tell your senders where you are",
+  "tripLastUpdate": "Last: {step}, {when}",
+  "@tripLastUpdate": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "tripChangeTimesTitle": "Change my times",
+  "tripChangeTimesSubtitle": "We tell the senders it touches",
+  "tripPauseRowSubtitle": "Your paid parcels carry on",
   "tripGroupAwaitingConfirmation": "Awaiting confirmation",
   "tripGroupDelivered": "Delivered",
   "tripGroupHeader": "{label} · {count}",
@@ -3797,7 +3838,6 @@
     }
   },
   "tripOffersCompatibleTitle": "Parcels you could carry",
-  "tripDetailsTicketsTitle": "Tickets",
   "tripProgressInCare": "{count, plural, =0{No parcels are in your care.} =1{1 parcel is in your care.} other{{count} parcels are in your care.}}",
   "@tripProgressInCare": {
     "placeholders": {
@@ -3834,7 +3874,6 @@
   "dealExplainClosed": "This delivery is closed.",
   "dealExplainOpenProblem": "A problem has been reported on this delivery. Follow it below.",
   "dealHavingProblem": "Something wrong?",
-  "dealParcelDetails": "Parcel details",
   "recipientSectionTitle": "Recipient",
   "requestBookedWith": "Booked with {name}",
   "@requestBookedWith": {
@@ -3846,8 +3885,6 @@
   },
   "requestOpenExplain": "Your parcel is posted.",
   "requestBookedExplain": "Your payment is protected. Follow the delivery for pickup, transit and delivery updates.",
-  "requestPriceSection": "Price",
-  "requestDatesSection": "Dates",
   "requestOpenTitle": "Looking for a traveler",
   "offerSenderTitle": "Your request",
   "offerWaitingForAnswer": "Waiting for {name} to answer",
@@ -4563,6 +4600,48 @@
   "dealYourTraveler": "Your traveler",
   "dealYourSender": "Sender",
   "dealDetails": "Details",
+  "dealRailPaid": "Paid",
+  "dealRailPickedUp": "Picked up",
+  "dealRailPaidBy": "Paid by {name}",
+  "@dealRailPaidBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dealRailMoneyToYou": "Money to you",
+  "dealRecipientReceives": "{name} receives it",
+  "@dealRecipientReceives": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dealYouGet": "You get",
+  "dealYouGetOn": "On {when}, if no problem is reported.",
+  "@dealYouGetOn": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "dealSenderHeldCaption": "We hold it until at least 48 hours after delivery.",
+  "dealPayoutPaidOn": "Paid on {when}.",
+  "@dealPayoutPaidOn": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "dealYourTrip": "Your trip",
+  "dealTheParcel": "The parcel",
+  "dealTheParcelSubtitle": "What's inside, handover details",
+  "dealAllSteps": "All the steps",
+  "dealAllStepsSubtitle": "With their dates",
   "wayMapOpen": "See the route on the map",
   "wayMapHow": "We work this out from what {name} tells us. It isn’t GPS.",
   "@wayMapHow": {

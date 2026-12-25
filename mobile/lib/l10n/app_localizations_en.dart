@@ -552,6 +552,9 @@ class LEn extends L {
   String get requestDeclaredValue => 'Declared value';
 
   @override
+  String get parcelWorthLabel => 'Worth';
+
+  @override
   String get requestPhotos => 'Photos';
 
   @override
@@ -566,6 +569,9 @@ class LEn extends L {
 
   @override
   String get requestNoteLabel => 'Note';
+
+  @override
+  String get parcelNoteToTraveler => 'Your note to the traveler';
 
   @override
   String get requestFragile => 'Fragile';
@@ -1072,9 +1078,6 @@ class LEn extends L {
 
   @override
   String get findTravelersNewTraveller => 'New';
-
-  @override
-  String get findTravelersWhyThisFits => 'Why this trip fits';
 
   @override
   String get findTravelersIneligibleAwaitingDeposit =>
@@ -2813,9 +2816,6 @@ class LEn extends L {
   String get dealOpenChat => 'Message';
 
   @override
-  String get dealMoneySection => 'The money';
-
-  @override
   String get dealActionPay => 'Pay now';
 
   @override
@@ -4036,7 +4036,15 @@ class LEn extends L {
   String get findTravelersTrustTitle => 'Checks Wassla has done';
 
   @override
+  String get tripWhatPeopleSay => 'What people say';
+
+  @override
   String get journeyPostNew => 'Post a trip';
+
+  @override
+  String offerBoostLine(String amount) {
+    return '$amount is Boost';
+  }
 
   @override
   String offerBoostIncludedTraveler(String amount) {
@@ -4458,9 +4466,6 @@ class LEn extends L {
   @override
   String get rejectTripTiming =>
       'This trip has already left the pickup city, or no longer takes parcels there.';
-
-  @override
-  String get findTravelersRouteDetails => 'Route details';
 
   @override
   String get rejectRoute => 'The detour from the route is too large.';
@@ -5567,16 +5572,6 @@ class LEn extends L {
 
   @override
   String get scheduleReasonPickup => 'The pickup time moves.';
-
-  @override
-  String get scheduleSectionTitle => 'Trip times';
-
-  @override
-  String get scheduleSectionIntro =>
-      'Plans changed? Update your times. Senders whose parcel is affected are told, and some may need to agree.';
-
-  @override
-  String get scheduleChangeAction => 'Change times';
 
   @override
   String scheduleWaitingPill(int count) {
@@ -7122,16 +7117,46 @@ class LEn extends L {
   String get tripTabDetails => 'Trip details';
 
   @override
-  String get tripFigureBooked => 'Booked';
+  String get tripYouWillEarn => 'You\'ll earn';
 
   @override
-  String get tripFigureCollected => 'Collected';
+  String tripParcelsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count parcels',
+      one: '1 parcel',
+      zero: 'No parcels yet',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String get tripFigureDelivered => 'Delivered';
+  String tripCollectedCount(int count) {
+    return '$count collected';
+  }
 
   @override
-  String get tripFigureExpected => 'Expected earnings';
+  String tripDeliveredCount(int count) {
+    return '$count delivered';
+  }
+
+  @override
+  String get tripTellSendersTitle => 'Tell your senders where you are';
+
+  @override
+  String tripLastUpdate(String step, String when) {
+    return 'Last: $step, $when';
+  }
+
+  @override
+  String get tripChangeTimesTitle => 'Change my times';
+
+  @override
+  String get tripChangeTimesSubtitle => 'We tell the senders it touches';
+
+  @override
+  String get tripPauseRowSubtitle => 'Your paid parcels carry on';
 
   @override
   String get tripGroupAwaitingConfirmation => 'Awaiting confirmation';
@@ -7157,9 +7182,6 @@ class LEn extends L {
 
   @override
   String get tripOffersCompatibleTitle => 'Parcels you could carry';
-
-  @override
-  String get tripDetailsTicketsTitle => 'Tickets';
 
   @override
   String tripProgressInCare(int count) {
@@ -7226,9 +7248,6 @@ class LEn extends L {
   String get dealHavingProblem => 'Something wrong?';
 
   @override
-  String get dealParcelDetails => 'Parcel details';
-
-  @override
   String get recipientSectionTitle => 'Recipient';
 
   @override
@@ -7242,12 +7261,6 @@ class LEn extends L {
   @override
   String get requestBookedExplain =>
       'Your payment is protected. Follow the delivery for pickup, transit and delivery updates.';
-
-  @override
-  String get requestPriceSection => 'Price';
-
-  @override
-  String get requestDatesSection => 'Dates';
 
   @override
   String get requestOpenTitle => 'Looking for a traveler';
@@ -8324,6 +8337,57 @@ class LEn extends L {
 
   @override
   String get dealDetails => 'Details';
+
+  @override
+  String get dealRailPaid => 'Paid';
+
+  @override
+  String get dealRailPickedUp => 'Picked up';
+
+  @override
+  String dealRailPaidBy(String name) {
+    return 'Paid by $name';
+  }
+
+  @override
+  String get dealRailMoneyToYou => 'Money to you';
+
+  @override
+  String dealRecipientReceives(String name) {
+    return '$name receives it';
+  }
+
+  @override
+  String get dealYouGet => 'You get';
+
+  @override
+  String dealYouGetOn(String when) {
+    return 'On $when, if no problem is reported.';
+  }
+
+  @override
+  String get dealSenderHeldCaption =>
+      'We hold it until at least 48 hours after delivery.';
+
+  @override
+  String dealPayoutPaidOn(String when) {
+    return 'Paid on $when.';
+  }
+
+  @override
+  String get dealYourTrip => 'Your trip';
+
+  @override
+  String get dealTheParcel => 'The parcel';
+
+  @override
+  String get dealTheParcelSubtitle => 'What\'s inside, handover details';
+
+  @override
+  String get dealAllSteps => 'All the steps';
+
+  @override
+  String get dealAllStepsSubtitle => 'With their dates';
 
   @override
   String get wayMapOpen => 'See the route on the map';
