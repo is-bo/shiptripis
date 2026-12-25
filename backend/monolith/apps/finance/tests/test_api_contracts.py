@@ -469,11 +469,8 @@ class PostingDepositApiTests(TestCase):
         assert "deposit_required" not in response.data
         price = response.data["price"]
         assert response.data["order"]["amount_eur_cents"] == order.amount_eur_cents
-        assert price["economics"]["sender_total_minor"] == order.amount_eur_cents
-        assert (
-            price["traveler_reward_eur_cents"]
-            == self.scenario.delivery_request.traveler_reward_eur_cents
-        )
+        assert price["economics"] == {"sender_total_minor": order.amount_eur_cents}
+        assert "traveler_reward_eur_cents" not in price
 
     def test_a_stranger_cannot_see_another_senders_deposit(self):
         response = self.client_for(self.scenario.outsider).get(
