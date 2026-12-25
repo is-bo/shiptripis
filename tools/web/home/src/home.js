@@ -42,8 +42,7 @@
     while (far > BANDS[i][0]) i += 1;
     var least = Math.max(700, BANDS[i][1] + Math.ceil(kg * 2) * 125);
     var reward = Math.ceil(Math.ceil(least * 12 / 10) / 50) * 50;
-    var fee = Math.ceil(reward / 4);
-    return { reward: reward, fee: fee, total: reward + fee };
+    return { reward: reward, total: reward + Math.ceil(reward / 4) };
   }
 
   // The words ------------------------------------------------------------------------------
@@ -120,7 +119,7 @@
       asks: who.from[2] ? 'تطلب' : 'يطلب', name: name(who.by), recipient: name(who.to), sender: name(who.from), older_name: name(who.older),
       initial: name(who.by).charAt(0), sender_initial: name(who.from).charAt(0), arrow: ICONS.arrow,
       what: w.things[trip.what], icon: ICONS[trip.what], kg: weight(trip.kg, lang),
-      pay: money(said.total, lang), get: money(said.reward, lang), fee: money(said.fee, lang),
+      pay: money(said.total, lang), get: money(said.reward, lang),
       leaves: clock(t.leaves), lands: clock(t.lands), landed: clock(t.lands + 6), given: clock(given),
       bar_meet: clock(t.meet - 8), meet: clock(t.meet), bar_type: clock(t.meet + 3), met: clock(t.meet + 4), bar_landed: clock(t.lands + 6 - home), bar_given: clock(given - home),
       day_off: day(0), day_in: day(given), day_out: day(given, 2), day_paid: day(given, 3),

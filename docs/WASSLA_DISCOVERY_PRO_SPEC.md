@@ -826,16 +826,15 @@ a negotiated price, a counter-offer, a raise, a traveler's listed price or a dep
 
 - **One fixed price.** The traveler's reward is the formula's suggested price (section 8's
   recommended price, without a detour, since no trip is known at posting) for the parcel's own route,
-  weight, size and dates. Wassla's fee goes on top. The sender sees the price, the fee and the total
-  before posting and cannot change them. The price is frozen on the posting payment: a later change
+  weight, size and dates. Wassla's fee goes on top. The sender sees the total before posting and
+  cannot change it (what each side sees: section 32). The price is frozen on the posting payment: a later change
   to the commission or the formula never restates it.
 - **Paid in full before posting, no deposit.** The request is published only once the whole amount is
   paid (card in euros, or dinars at the console rate, frozen per payment). When a traveler accepts,
   the deal is funded from the posting payment and all confirmed Boost payments.
 - **Pay before Boost takes effect (Ismail, 2026-12-18).** After publishing, the sender can
-  add or increase a Boost. The traveler gets all of the extra reward. The sender pays only
-  the increase and the difference in rounded commission, on the posting rail at its frozen
-  rate. The first paid Boost fixes the commission rate for increases. A paid Boost cannot
+  add or increase a Boost. The sender picks what they pay for it in all (section 32) and pays only
+  the increase, on the posting rail at its frozen rate. The first paid Boost fixes the commission rate for increases. A paid Boost cannot
   be lowered, removed or cancelled separately. Only verified payment changes the ranking
   and traveler total. Acceptance credits that money once. Funded settlement rules still apply.
 - **No negotiation.** The sender asks a traveler to carry the parcel at the fixed price; the traveler
@@ -878,3 +877,16 @@ When the parcel is not the one in the sender's photo, the traveler refuses it or
   delivery ends with the money of a late sender cancellation, however early it is: 25% of the base
   reward to the traveler (at most €15), Wassla keeps its fee, the sender gets the rest. If the
   traveler cancels first, the sender gets a full refund and the traveler is not paid.
+
+## 32. Each side sees its own amount (Ismail, 2026-12-25)
+
+- **The sender sees what they pay**, one total, and what comes back to them. Never Wassla's fee, its
+  rate, or what the traveler is paid. When a cancellation or a refusal keeps part of the money, they
+  see "You paid", "Not refunded" and "Back to you", without how the kept part is shared.
+- **The traveler sees what they are paid.** Never the sender's total or Wassla's fee.
+- The server leaves these amounts out of what it sends, so the app cannot show them
+  (`apps/core/party_money.py`). The staff console keeps the whole split.
+- **A Boost costs the amount the sender picks.** €5 picked is €5 paid: €4 goes to the traveler and
+  €1 to Wassla, at the 25% rate. The minimum and maximum are set on the traveler's part.
+- The Terms of Service keep the sentence that Wassla adds a fee: French law (consumer code,
+  article D111-8) asks a marketplace to say so on a page anyone can open.

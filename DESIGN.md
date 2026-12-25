@@ -106,20 +106,18 @@ platform's Reduce Motion setting.
 
 **Money.** Every amount the user sees is a server value rendered verbatim. The
 Dart `Money` type deliberately has no `+` or `-` operator, so a screen
-physically cannot compute an authoritative total. Breakdowns always read as
-addition toward what the sender pays:
+physically cannot compute an authoritative total. Each side sees one figure of
+its own: the sender what they pay (and what comes back to them), the traveler
+what they are paid. Neither sees the other's, nor Wassla's fee, and no wording
+lets them work it out:
 
 ```
-Traveler receives    €30.00
-Wassla fee            €7.50
-─────────────────────────────
-You pay              €37.50
+You pay              €37.50        (the sender)
+You receive          €30.00        (the traveler)
 ```
 
-Never `€30 minus 25%`. The traveler's reward is not reduced by commission and
-the wording must never imply it is. A credited deposit is shown as a
-subtraction from the total, labelled as already paid — never as an extra line
-item that looks like a second fee.
+An amount already paid is shown as a subtraction from the total, labelled as
+already paid, never as an extra line item that looks like a second charge.
 
 **Lifecycle.** A delivery is always shown as a position on its route: what has
 happened, what is happening, what is next, and who is waiting on whom. The
