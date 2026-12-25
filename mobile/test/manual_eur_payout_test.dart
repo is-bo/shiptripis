@@ -62,7 +62,7 @@ Future<void> _pickDocument(WidgetTester tester) async {
   final messenger = tester.binding.defaultBinaryMessenger;
   messenger.setMockMethodCallHandler(channel, (_) async => path);
   addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-  final picker = find.text('Upload document');
+  final picker = find.text('Bank statement');
   await tester.ensureVisible(picker);
   await tester.pumpAndSettle();
   await tester.tap(picker);
@@ -102,7 +102,7 @@ ProviderContainer _containerWithPdfPicker(
 Future<void> _choosePdf(WidgetTester tester, {bool replace = false}) async {
   final l = L.of(tester.element(find.byType(EurManualSetupScreen)));
   final button = find.text(
-    replace ? l.payoutEurManualDocumentReplace : l.payoutEurManualDocumentAdd,
+    replace ? l.payoutEurManualDocumentReplace : l.payoutEurManualDocumentTitle,
   );
   await tester.ensureVisible(button);
   await tester.pumpAndSettle();
@@ -314,13 +314,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       find.text(
-        'Wassla sends your earnings in euros by bank transfer and pays the '
-        'sending fee. Your bank may charge a small fee to receive it.',
+        'We check it before your first payout. Wassla pays the transfer; your '
+        'bank may take a small fee. Applies to future payouts only.',
       ),
-      findsOneWidget,
-    );
-    expect(
-      find.text('Staff check these details before your first payout.'),
       findsOneWidget,
     );
     final fields = find.byType(TextFormField);
@@ -335,7 +331,7 @@ void main() {
       await tester.enterText(fields.at(index), value);
     }
     await _pickDocument(tester);
-    final submit = find.text('Submit bank details');
+    final submit = find.text('Send for checking');
     await tester.ensureVisible(submit);
     await tester.pumpAndSettle();
     await tester.tap(submit);
@@ -577,7 +573,7 @@ void main() {
       await _choosePdf(tester);
       expect(find.text('PDF selected'), findsOneWidget);
       expect(backend.to('POST', _proofPath), isEmpty);
-      final submit = find.text('Submit bank details');
+      final submit = find.text('Send for checking');
       await tester.ensureVisible(submit);
       await tester.pumpAndSettle();
       await tester.tap(submit);
@@ -633,7 +629,7 @@ void main() {
       await tester.enterText(fields.at(index), value);
     }
     await _pickDocument(tester);
-    final submit = find.text('Submit bank details');
+    final submit = find.text('Send for checking');
     await tester.ensureVisible(submit);
     await tester.pumpAndSettle();
     await tester.tap(submit);
@@ -693,7 +689,7 @@ void main() {
         final readsAfterLoad = methodReads;
         await _fillBankDetails(tester);
         await _choosePdf(tester);
-        final submit = find.text('Submit bank details');
+        final submit = find.text('Send for checking');
         await tester.ensureVisible(submit);
         await tester.pumpAndSettle();
         await tester.tap(submit);
@@ -751,8 +747,7 @@ void main() {
       TextDirection.rtl,
     );
     final l = L.of(tester.element(find.byType(EurManualSetupScreen)));
-    expect(find.text(l.payoutEurManualFeeNotice), findsOneWidget);
-    expect(find.text(l.payoutEurManualReviewNotice), findsOneWidget);
+    expect(find.text(l.payoutEurManualHint), findsOneWidget);
     await _choosePdf(tester);
     expect(find.text(l.payoutEurManualPdfSelected), findsOneWidget);
     expect(find.text(l.payoutEurManualDocumentReplace), findsOneWidget);

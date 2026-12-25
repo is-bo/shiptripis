@@ -1678,13 +1678,7 @@ void main() {
         final sheetBackend = _postingBackend(pendingOrder);
         await pumpApp(
           tester,
-          Scaffold(
-            body: SingleChildScrollView(
-              child: GuestPaymentSheet(
-                order: PaymentOrder.fromJson(pendingOrder),
-              ),
-            ),
-          ),
+          GuestPaymentSheet(order: PaymentOrder.fromJson(pendingOrder)),
           device: _phone360,
           locale: locale,
           container: _localContainer(sheetBackend),

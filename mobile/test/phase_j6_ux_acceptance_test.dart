@@ -526,8 +526,8 @@ void main() {
       await tester.pumpAndSettle();
       final l = L.of(tester.element(find.byType(GuestPaymentSheet)));
 
-      // J7C: the figure is headed by what it is for, in words.
-      expect(find.text(l.guestPurposeDelivery.toUpperCase()), findsOneWidget);
+      // J7C: the figure is headed by "They pay" (plain delivery balance).
+      expect(find.text(l.guestHeroLabel), findsOneWidget);
       expect(find.text('€35'), findsOneWidget);
       expect(find.text(l.paymentStatusPaid), findsNothing);
     });

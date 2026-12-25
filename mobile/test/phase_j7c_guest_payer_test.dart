@@ -192,8 +192,8 @@ void main() {
       expect(server.linkReads, 1);
       expect(server.creates, 1);
       expect(find.text(l.guestShareAction), findsOneWidget);
-      expect(find.text(l.guestCopyAction), findsOneWidget);
-      expect(find.text(l.guestStatusReady), findsOneWidget);
+      expect(find.byTooltip(l.guestCopyAction), findsOneWidget);
+      expect(find.text(l.guestTrustHint), findsOneWidget);
     });
 
     testWidgets('reopening reuses the live link and issues nothing', (
@@ -225,7 +225,7 @@ void main() {
 
       expect(find.text('€42.50'), findsOneWidget);
       expect(find.text('€35'), findsNothing);
-      expect(find.text(l.guestPurposeDelivery.toUpperCase()), findsOneWidget);
+      expect(find.text(l.guestHeroLabel), findsOneWidget);
       expect(find.textContaining('deal_balance'), findsNothing);
     });
 
@@ -237,7 +237,7 @@ void main() {
         order: _order(depositCredit: 500),
       );
       final l = await _pumpSheet(tester, server);
-      expect(find.text(l.guestPurposeRemaining.toUpperCase()), findsOneWidget);
+      expect(find.text(l.guestPurposeRemaining), findsOneWidget);
     });
 
     testWidgets('a deposit is named a deposit', (tester) async {
@@ -246,7 +246,7 @@ void main() {
         order: _order(purpose: 'posting_deposit', outstanding: 500),
       );
       final l = await _pumpSheet(tester, server);
-      expect(find.text(l.guestPurposeDeposit.toUpperCase()), findsOneWidget);
+      expect(find.text(l.guestPurposeDeposit), findsOneWidget);
     });
 
     testWidgets(
@@ -332,9 +332,10 @@ void main() {
       // The amount leads, and says what it is for in words.
       expect(find.text(l.guestPayPurposeDelivery), findsOneWidget);
       expect(find.text(l.guestPayHandoff), findsOneWidget);
-
-      await tester.tap(find.text('Card, in euros'));
-      await tester.pump();
+      // One usable rail is already chosen, shown as a plain row without a radio mark.
+      expect(find.text(l.paymentProviderCard), findsOneWidget);
+      expect(find.byIcon(Icons.radio_button_checked_rounded), findsNothing);
+      expect(find.byIcon(Icons.radio_button_unchecked_rounded), findsNothing);
       // Pay is refused until the required Terms box is ticked.
       final terms = find.byType(Checkbox);
       if (terms.evaluate().isEmpty) {
@@ -393,16 +394,16 @@ void main() {
       final server = _Server(link: _link('active'));
       final l = await _pumpSheet(tester, server);
 
-      await tester.tap(find.text(l.guestCopyAction));
+      await tester.tap(find.byTooltip(l.guestCopyAction));
       await tester.pump();
 
       expect(platform.clipboard, _url);
-      expect(find.text(l.guestCopiedAction), findsOneWidget);
+      expect(find.text(l.guestLinkCopied), findsOneWidget);
       expect(find.byIcon(Icons.check_rounded), findsOneWidget);
       expect(find.byType(AlertDialog), findsNothing);
 
       await tester.pump(const Duration(seconds: 3));
-      expect(find.text(l.guestCopyAction), findsOneWidget);
+      expect(find.byTooltip(l.guestCopyAction), findsOneWidget);
     });
 
     testWidgets('share hands the phone a message with the link and amount', (
@@ -423,16 +424,14 @@ void main() {
       expect(server.creates, 0);
     });
 
-    testWidgets('revoke sits behind More, asks first, then says so', (
+    testWidgets('turn off and make new link sit as rows and ask first', (
       tester,
     ) async {
       final server = _Server(link: _link('active'));
       final l = await _pumpSheet(tester, server);
 
-      // Not next to Share.
-      expect(find.text(l.guestRevokeAction), findsNothing);
-      await tester.tap(find.byTooltip(l.guestMoreActions));
-      await tester.pumpAndSettle();
+      expect(find.text(l.guestNewLinkRow), findsOneWidget);
+      expect(find.text(l.guestRevokeAction), findsOneWidget);
       await tester.tap(find.text(l.guestRevokeAction));
       await tester.pumpAndSettle();
 
@@ -441,8 +440,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(server.backend.to('POST', _revokePath), isEmpty);
 
-      await tester.tap(find.byTooltip(l.guestMoreActions));
-      await tester.pumpAndSettle();
       await tester.tap(find.text(l.guestRevokeAction));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(TextButton, l.guestRevokeAction));
@@ -451,9 +448,29 @@ void main() {
       expect(server.backend.to('POST', _revokePath), hasLength(1));
       expect(find.text(l.guestStatusRevoked), findsOneWidget);
       expect(find.text(l.guestShareAction), findsNothing);
-      expect(find.text(l.guestCopyAction), findsNothing);
-      expect(find.byTooltip(l.guestMoreActions), findsNothing);
+      expect(find.byTooltip(l.guestCopyAction), findsNothing);
+      expect(find.text(l.guestRevokeAction), findsNothing);
       expect(find.text(l.guestCreateNewAction), findsOneWidget);
+    });
+
+    testWidgets('making a new link asks first before replacing the live one', (
+      tester,
+    ) async {
+      final server = _Server(link: _link('active'));
+      final l = await _pumpSheet(tester, server);
+
+      await tester.tap(find.text(l.guestNewLinkRow));
+      await tester.pumpAndSettle();
+      expect(find.text(l.guestNewLinkConfirmTitle), findsOneWidget);
+      await tester.tap(find.text(l.guestRevokeKeep));
+      await tester.pumpAndSettle();
+      expect(server.creates, 0);
+
+      await tester.tap(find.text(l.guestNewLinkRow));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, l.guestNewLinkRow));
+      await tester.pumpAndSettle();
+      expect(server.creates, 1);
     });
 
     testWidgets('a refused revoke says why in words', (tester) async {
@@ -467,8 +484,6 @@ void main() {
       final l = await _pumpSheet(tester, server);
       server.link = _link('active', inProgress: true);
 
-      await tester.tap(find.byTooltip(l.guestMoreActions));
-      await tester.pumpAndSettle();
       await tester.tap(find.text(l.guestRevokeAction));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(TextButton, l.guestRevokeAction));
@@ -489,8 +504,11 @@ void main() {
     testWidgets('active: ready, with its expiry', (tester) async {
       final server = _Server(link: _link('active'));
       final l = await _pumpSheet(tester, server);
-      expect(find.text(l.guestStatusReady), findsOneWidget);
-      expect(find.textContaining(l.guestStatusExpiresOn('')), findsOneWidget);
+      expect(find.text(l.guestTrustHint), findsOneWidget);
+      expect(
+        find.textContaining(l.guestWorksUntil('').trim().replaceAll('.', '')),
+        findsOneWidget,
+      );
     });
 
     testWidgets('checkout in progress: no sharing, no revoking', (
@@ -501,8 +519,8 @@ void main() {
       expect(find.text(l.guestStatusPaying), findsOneWidget);
       expect(find.text(l.guestStatusPayingBody), findsOneWidget);
       expect(find.text(l.guestShareAction), findsNothing);
-      expect(find.text(l.guestCopyAction), findsNothing);
-      expect(find.byTooltip(l.guestMoreActions), findsNothing);
+      expect(find.byTooltip(l.guestCopyAction), findsNothing);
+      expect(find.text(l.guestRevokeAction), findsNothing);
     });
 
     testWidgets('expired: said plainly, renewed only on request', (
@@ -518,7 +536,7 @@ void main() {
       await tester.tap(find.text(l.guestCreateNewAction));
       await tester.pumpAndSettle();
       expect(server.creates, 1);
-      expect(find.text(l.guestStatusReady), findsOneWidget);
+      expect(find.text(l.guestTrustHint), findsOneWidget);
     });
 
     testWidgets('revoked: no longer active, renewable', (tester) async {
@@ -785,9 +803,7 @@ void main() {
       await tester.pumpAndSettle();
       final l = L.of(tester.element(find.byType(GuestPaymentSheet)));
       expect(find.text(l.guestShareAction), findsNothing);
-      expect(find.text(l.guestCopyAction), findsNothing);
-      await tester.tap(find.byTooltip(l.guestMoreActions));
-      await tester.pumpAndSettle();
+      expect(find.byTooltip(l.guestCopyAction), findsNothing);
       expect(find.text(l.guestRevokeAction), findsOneWidget);
       expect(server.creates, 0);
     });
@@ -1314,7 +1330,7 @@ void main() {
 
           expect(find.text(l.guestPaymentTitle), findsOneWidget);
           expect(find.text(l.guestShareAction), findsOneWidget);
-          expect(find.text(l.guestStatusReady), findsOneWidget);
+          expect(find.text(l.guestTrustHint), findsOneWidget);
           final sheetDirection = Directionality.of(
             tester.element(find.text(l.guestShareAction)),
           );
@@ -1339,10 +1355,12 @@ void main() {
         final other = lookupL(Locale(code));
         for (final pair in [
           (en.guestPaymentTitle, other.guestPaymentTitle),
-          (en.guestShareLead, other.guestShareLead),
+          (en.guestPaymentSubtitle, other.guestPaymentSubtitle),
+          (en.guestHeroLabel, other.guestHeroLabel),
+          (en.guestTrustHint, other.guestTrustHint),
+          (en.guestNewLinkRow, other.guestNewLinkRow),
           (en.guestShareAction, other.guestShareAction),
           (en.guestCopyAction, other.guestCopyAction),
-          (en.guestStatusReady, other.guestStatusReady),
           (en.guestStatusExpired, other.guestStatusExpired),
           (en.guestStatusRevoked, other.guestStatusRevoked),
           (en.guestPaidTitle, other.guestPaidTitle),
@@ -1398,7 +1416,7 @@ void main() {
       });
     }
 
-    testWidgets('share, copy and the menu clear a 48dp target', (tester) async {
+    testWidgets('share, copy and rows clear a 48dp target', (tester) async {
       final server = _Server(link: _link('active'));
       final l = await _pumpSheet(
         tester,
@@ -1407,8 +1425,9 @@ void main() {
       );
       for (final finder in [
         find.widgetWithText(FilledButton, l.guestShareAction),
-        find.widgetWithText(FilledButton, l.guestCopyAction),
-        find.byTooltip(l.guestMoreActions),
+        find.byTooltip(l.guestCopyAction),
+        find.widgetWithText(InkWell, l.guestRevokeAction),
+        find.widgetWithText(InkWell, l.guestNewLinkRow),
       ]) {
         final size = tester.getSize(finder);
         expect(size.height, greaterThanOrEqualTo(48), reason: '$finder');
@@ -1416,17 +1435,19 @@ void main() {
       }
     });
 
-    testWidgets('the amount and the status are announced', (tester) async {
+    testWidgets('the amount and the link status are announced', (tester) async {
       final handle = tester.ensureSemantics();
       final server = _Server(link: _link('active'));
       final l = await _pumpSheet(tester, server);
       expect(
-        find.bySemanticsLabel('${l.guestPurposeDelivery}, €42.50'),
+        find.bySemanticsLabel(
+          RegExp('${RegExp.escape(l.guestHeroLabel)} €42\\.50'),
+        ),
         findsOneWidget,
       );
       expect(
-        tester.getSemantics(find.text(l.guestStatusReady)),
-        isSemantics(isLiveRegion: true),
+        find.bySemanticsLabel('${l.guestLinkLabel}, ${l.guestTrustHint}'),
+        findsOneWidget,
       );
       handle.dispose();
     });

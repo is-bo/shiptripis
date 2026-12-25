@@ -557,7 +557,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Card, in euros'), findsOneWidget);
+      expect(find.text('Card'), findsOneWidget);
       // The rail's own charge, beside its name.
       expect(find.text('€37.50'), findsWidgets);
       // And the dinar rail is simply not there to be chosen.
