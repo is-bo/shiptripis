@@ -1,47 +1,29 @@
 # Open items
 
 What is still to do, still undecided or easy to get wrong, and written nowhere else. Checked against the code on
-24 December 2026. Remove a line when it is done; do not add history here. The older plans, phase notes and handoffs
+25 December 2026. Remove a line when it is done; do not add history here. The older plans, phase notes and handoffs
 this file replaces are in git: `git show b27245ef:docs/<file>`.
 
 Every server or build step below needs Ismail's explicit approval.
 
-## After the release of 24 December 2026
+## After the release of 25 December 2026
 
-The live server runs release `22974394` (#285), with app 1.0.6 (build 7). For the next one, follow the
-[deployment runbook](DEPLOYMENT_RUNBOOK.md) and the [server instructions](../infra/vps/README.md). Build 8 is
-taken by 1.0.7, so the Android build after it is 9 or higher.
+The live server runs release `fadb460e` (#306), with app 1.0.7 (build 8, Android; the iPhone build was never made). For
+the next one, follow the [deployment runbook](DEPLOYMENT_RUNBOOK.md) and the
+[server instructions](../infra/vps/README.md). The next Android build number is 9 or higher.
+
+With app 1.0.6 a sender cannot confirm a different parcel at pickup or buy a Boost, and its price pages show €0.00 or
+nothing on the lines for Wassla's fee and the other side's amount.
 
 1. In Stripe Connect, allow Belgium, the Netherlands, Italy and Switzerland and check Portugal, the United Kingdom,
    the United States and Canada. Then add the four new ones to `STRIPE_CONNECT_ALLOWED_COUNTRIES` on the server, restart
-   the app and make one test onboarding per country, Switzerland with an account in francs. Releases before `22974394`
-   refuse to start with these four, so take them out before going back to one.
-2. Check with app 1.0.6 on a phone: a photo upload, the live chat for more than 5 minutes, a push, a paid Boost, a parcel
-   approval and a refusal with its full refund. On the console: a staff password reset and a staff email.
-3. Once testers have the new app, staff switch on **Requires staff approval** for Medicine: Business settings, Parcel
+   the app and make one test onboarding per country, Switzerland with an account in francs.
+2. Once testers have the new app, staff switch on **Requires staff approval** for Medicine: Business settings, Parcel
    catalogue, Edit. Chargily stays off and manual euro payouts stay on.
-4. The minimum app version is 0. Publish the build first, wait until Google Play serves it to everyone, then set the
-   number. Too high a number locks every member out. Builds 1 to 6 do not have this check.
-5. From 31 December, check that hidden file versions older than 7 days are really gone from storage.
-
-## The next release
-
-`main` is ahead of the live server by #287, #288, #290 to #297 and #300 to #305. Server first, then the app
-(1.0.7, build 8): it shows the notification texts the server writes. App 1.0.6 keeps working on the new server, except that a sender who has it cannot
-confirm a different parcel at pickup or buy a Boost, and that its price pages show €0.00 or nothing on the lines for
-Wassla's fee and the other side's amount, which the server no longer sends.
-
-1. **Server.** Eight migrations: `accounts.0013`, `deals.0014`, `finance.0050`, `finance.0051`, `handover.0002`,
-   `parcels.0026`, `problems.0003`, `trips.0020`. Each only adds, and the live release keeps working on them
-   (`check_rolling_migrations` accepts all eight from the live schema). No new setting; if the server sets
-   `STRIPE_API_VERSION`, it must be 2025-03-31 or later (remove it to get the pinned default).
-2. **First use of the update without a stop.** Bring the `infra/vps` scripts and the image of the same commit, stop
-   `wacla-monitor.timer`, run `vps deploy IMAGE SHA --maintenance`, check the site, start the timer again. This one time
-   visitors see "Wassla is being updated" for a few minutes. Deploys after it need no flag and no stop. A rollback to
-   `22974394` also needs `--maintenance`.
-3. **App** 1.0.7 (build 8), Android; the iPhone build was never made. The "Back to Wassla" button of the payment
-   page works only with this build.
+3. The minimum app version is 7, which stops nobody: 1.0.6 is build 7 and builds 1 to 6 do not have this check. Raise it to
+   8 only once Google Play serves 1.0.7 to everyone. Too high a number locks every member out.
 4. **On a real phone, with two accounts:**
+   - A photo upload, the live chat for more than 5 minutes, a push, a paid Boost, a parcel approval.
    - Home: swipe between several trips and parcels; it stays smooth.
    - Find travelers: the first card, the alerts switch, and the alert itself when a trip that fits goes live.
    - After a yes: "Chat with …" is the main button until a meeting time is set.
@@ -57,23 +39,24 @@ Wassla's fee and the other side's amount, which the server no longer sends.
    - Account deletion: an account with nothing open, one with a delivery under way, and one that signs in with Apple and
      one with Google. The confirmation email.
    - "How Wassla works" when signed in.
-5. **Prices in the payer's own currency** (`finance.0051`, no new setting). Never tried against Stripe yet, so try it while
-   the server is in test mode:
-   - In Stripe, check that the webhook endpoint's API version is 2025-03-31 or later. Before that, a payment in dirhams
-     reads as the wrong amount and is held for review.
-   - After the finance worker's first hour, `GET /api/payments/currencies` lists ten currencies.
+5. **Prices in the payer's own currency.** The server has the rates of the ten currencies and both Stripe webhooks are on a
+   recent enough API version (2025-03-31 or later; before it, a payment in dirhams reads as the wrong amount). No payment
+   has been tried yet, so try it while the server is in test mode:
    - For each of the ten countries: open a payment link in a browser whose clock is there (`?tz=Asia/Dubai`), and give the
      email `name+location_AE@example.com` with that country's code: Stripe then shows its card page as if the payer were
      there. Pay with a test card, then check the amount on the "paid" page and "Charged to the card" on the console.
    - Refund one of them in full and one in part, and dispute one with Stripe's test card for disputes: the console must show
      the euros of each.
    - Once with `?tz=Africa/Algiers` and `location_DZ`: euros only.
-6. **On the console:** the Accounting page (how fast it opens, the summary), a deleted member who was paid, and their name
-   shown to Finance with a reason.
+6. **On the console:** a staff password reset and a staff email, the Accounting page (how fast it opens, the summary), a
+   deleted member who was paid, and their name shown to Finance with a reason.
+7. From 31 December, check that hidden file versions older than 7 days are really gone from storage.
+8. The server waits for a reboot (system updates, kernel). Not checked: that everything comes back
+   by itself after it.
 
 For any deploy:
-- The first deploy with the script that keeps the site up needs `--maintenance` ([server instructions](../infra/vps/README.md)):
-  a stop for the backup, the migrations and the start.
+- The site stays up: `vps deploy IMAGE SHA`, no flag. When `--maintenance` is needed the command says so; on 25 December
+  that stop took 2 minutes. A rollback to `22974394` needs it too.
 - A changed place list takes about 17 minutes to import on the server (6 in a cloud session), with the site up.
 - The monitor runs every minute: stop `wacla-monitor.timer` before a deploy with `--maintenance` and start it again
   afterwards, or an alert email goes out.
@@ -135,6 +118,8 @@ For any deploy:
 - The `timezone` package knows the years up to 2037.
 
 **Server**
+- The identity-check service pings Django every 30 seconds, more often than Django accepts (`too_many_pings` in the log).
+  The connection closes and is made again.
 - An event sent while a Go service reconnects to Redis reaches the phone at its next refresh, not live.
 - An email is retried for about 20 minutes, then waits for staff.
 - In the stress test, answers slow down at around 1,000 people tapping in the same minute; nothing fails. The next step
