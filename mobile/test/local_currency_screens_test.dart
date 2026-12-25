@@ -1460,7 +1460,7 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
-          expect(find.text(_fmt(_aed(135), locale)), findsOneWidget);
+          expect(find.textContaining(_fmt(_aed(135), locale)), findsOneWidget);
           expect(find.text(_fmt(_aed(115), locale)), findsOneWidget);
           expect(tester.takeException(), isNull);
 
@@ -1572,7 +1572,7 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
-          expect(find.text(_fmt(_aed(135), locale)), findsOneWidget);
+          expect(find.textContaining(_fmt(_aed(135), locale)), findsOneWidget);
           expect(find.text(_fmt(_aed(80), locale)), findsOneWidget);
           expect(tester.takeException(), isNull);
         },
@@ -2023,13 +2023,13 @@ void main() {
           container: _localContainer(dealBackend(withCardCharge: true)),
         );
         await tester.pumpAndSettle();
-        expect(find.text(paidAed), findsOneWidget);
+        expect(find.textContaining(paidAed), findsOneWidget);
         expect(find.text(partialPaidAed), findsOneWidget);
         expect(find.text(partialTodayAed), findsNothing);
 
         await tester.tap(find.text(l.cancelConfirmAction));
         await tester.pumpAndSettle();
-        expect(find.text(paidAed), findsNWidgets(2));
+        expect(find.textContaining(paidAed), findsNWidgets(2));
         expect(find.text(partialPaidAed), findsNWidgets(2));
         expect(find.text(partialTodayAed), findsNothing);
         expect(tester.takeException(), isNull);
@@ -2070,7 +2070,7 @@ void main() {
           container: disputeContainer,
         );
         await tester.pumpAndSettle();
-        expect(find.text(paidAed), findsOneWidget);
+        expect(find.textContaining(paidAed), findsOneWidget);
         expect(find.text(partialPaidAed), findsOneWidget);
         expect(find.text(partialTodayAed), findsNothing);
         expect(
@@ -2087,9 +2087,9 @@ void main() {
           container: _localContainer(dealBackend(withCardCharge: false)),
         );
         await tester.pumpAndSettle();
-        expect(find.text(todayAed), findsOneWidget);
+        expect(find.textContaining(todayAed), findsOneWidget);
         expect(find.text(partialTodayAed), findsOneWidget);
-        expect(find.text(paidAed), findsNothing);
+        expect(find.textContaining(paidAed), findsNothing);
         expect(tester.takeException(), isNull);
 
         // Traveler's DealScreen is unchanged even if card_charge were sent.

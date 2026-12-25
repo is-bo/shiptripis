@@ -122,6 +122,20 @@
   "moneyTotal": "Total",
   "moneyDepositPaid": "Payments already applied",
   "moneyRemainingToPay": "Remaining to pay",
+  "paymentPayWhatIsLeftTitle": "Pay what is left",
+  "paymentLeftToPay": "Left to pay",
+  "paymentAlreadyPaidOfTotal": "{paid} of {total} is already paid",
+  "@paymentAlreadyPaidOfTotal": {
+    "description": "Caption under the remaining balance when part of the total was already paid.",
+    "placeholders": {
+      "paid": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
   "moneyRefundToYou": "Refund to you",
   "moneyBreakdownTitle": "How this adds up",
   "moneyDepositNotExtra": "This is credited towards your final payment. It isn't an extra charge.",
@@ -720,6 +734,128 @@
   "payoutEmptyTitle": "No payouts yet",
   "payoutEmptyBody": "Complete a delivery and your earnings appear here.",
   "disputeOpenTitle": "What went wrong?",
+  "disputeReasonNotDelivered": "It never arrived",
+  "disputeReasonDamaged": "It’s damaged",
+  "disputeReasonWrongItem": "It’s the wrong item",
+  "disputeReasonLate": "It came too late",
+  "disputeReasonNoShow": "{name} didn’t come",
+  "@disputeReasonNoShow": {
+    "description": "Dispute or problem reason when the other person did not come.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "disputeReasonPayment": "A money problem",
+  "disputeStopsMoneyTitle": "{name}’s money stops now",
+  "@disputeStopsMoneyTitle": {
+    "description": "Notice title on the sender's open-dispute form.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "disputeOpenNoticeSender": "Payment is paused while we check. Wassla can read your chat with {name} while the dispute is open. A refund isn’t guaranteed.",
+  "@disputeOpenNoticeSender": {
+    "description": "Notice body on the sender's open-dispute form.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "disputeCheckingTitle": "We’re checking",
+  "disputeWaitingProofTitle": "Send us more proof",
+  "disputeStageYouTold": "You tell us",
+  "disputeStageOtherTold": "{name} told us",
+  "@disputeStageOtherTold": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "disputeStageOpened": "Opened",
+  "disputeStageWeCheck": "We check",
+  "disputeStageWeDecide": "We decide",
+  "disputeStaysWithUs": "Your {amount} stays with us",
+  "@disputeStaysWithUs": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "disputeStaysWithUsBody": "Nobody is paid until we decide. A refund isn’t guaranteed.",
+  "disputeWhatYouSent": "What you sent",
+  "disputeWhatBothSent": "What you both sent",
+  "disputeAddFewWords": "Add a few words",
+  "disputeDetailsRowSubtitle": "Case {reference}, dates, history",
+  "@disputeDetailsRowSubtitle": {
+    "placeholders": {
+      "reference": {
+        "type": "String"
+      }
+    }
+  },
+  "disputeDetailsDecidedRowSubtitle": "Case {reference}, photos, history",
+  "@disputeDetailsDecidedRowSubtitle": {
+    "placeholders": {
+      "reference": {
+        "type": "String"
+      }
+    }
+  },
+  "disputeDecidedRefundSenderTitle": "You get it all back",
+  "disputeDecidedRefundTravelerTitle": "The sender gets a refund",
+  "disputeDecidedTravelerPaidSenderTitle": "We paid {name}",
+  "@disputeDecidedTravelerPaidSenderTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "disputeDecidedTravelerPaidTravelerTitle": "You get your full pay",
+  "disputeDecidedSplitSenderTitle": "You get part of it back",
+  "disputeDecidedSplitTravelerTitle": "You get part of your pay",
+  "disputeFromName": "{parcel}, from {name}",
+  "@disputeFromName": {
+    "placeholders": {
+      "parcel": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "disputeOfYouPaid": "of the {amount} you paid",
+  "@disputeOfYouPaid": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "disputeInsteadOf": "instead of {amount}",
+  "@disputeInsteadOf": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "disputeWhyLabel": "Why",
+  "disputeBackHowPaidTitle": "Back the way you paid",
+  "disputeDecisionNotReceiptShort": "This is our decision, not proof the money has arrived yet. Check your payment method.",
+  "disputeNoRefundSentTitle": "No refund is sent",
+  "disputeNoPayoutSentTitle": "No pay for this delivery",
+  "disputeSentLikeOtherPayTitle": "Sent like your other pay",
+  "disputeFollowInYourMoney": "Follow it in Your money",
+  "disputeSeeDelivery": "See the delivery",
   "disputeDescription": "What happened?",
   "disputeDescriptionHint": "What you expected, and what actually happened",
   "disputeSubmit": "Next: add photos",
@@ -755,9 +891,34 @@
   "disputeResolutionPartial": "Shared between both sides",
   "disputeWindowClosedTitle": "The dispute window has closed",
   "disputeWindowClosedBody": "Disputes can be opened for 48 hours after delivery.",
-  "cancelTitle": "Cancel this delivery",
-  "cancelConfirmAction": "Cancel delivery",
+  "cancelTitle": "Cancel this delivery?",
+  "cancelConfirmAction": "Cancel the delivery",
   "cancelKeepAction": "Keep it",
+  "cancelYouGetBack": "You get back",
+  "cancelNotRefundedTitle": "{amount} isn’t refunded",
+  "@cancelNotRefundedTitle": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "cancelLateReason": "Pickup is close. It covers {name}’s time and Wassla’s service.",
+  "@cancelLateReason": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cancelFreeUntil": "Free until {deadline}",
+  "@cancelFreeUntil": {
+    "placeholders": {
+      "deadline": {
+        "type": "String"
+      }
+    }
+  },
   "cancelFullRefund": "You'll be refunded in full.",
   "cancelWithCompensation": "Because it's close to pickup, part of your payment isn't refunded. It covers the traveler's time and Wassla's service.",
   "cancelNotAllowedTitle": "This can't be cancelled here",
@@ -766,6 +927,22 @@
   "cancelCancelledTitle": "Cancelled",
   "cancelRefundOnWay": "Your refund is on the way.",
   "ratingTitle": "How was your experience?",
+  "ratingHowWas": "How was {name}?",
+  "@ratingHowWas": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ratingBlindNoteNamed": "{name} sees it once you have both left one, or when the time is up.",
+  "@ratingBlindNoteNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "ratingSenderPrompt": "Rate the traveler",
   "ratingTravelerPrompt": "Rate the sender",
   "ratingScoreLabel": "{score} out of 5",
@@ -786,7 +963,7 @@
   "ratingTagPoorCommunication": "Poor communication",
   "ratingTagDamaged": "Damaged parcel",
   "ratingCommentLabel": "Anything else? (optional)",
-  "ratingSubmit": "Submit review",
+  "ratingSubmit": "Send my review",
   "ratingWaitingForOther": "Your rating is saved. You'll see theirs once they've rated you too.",
   "ratingHiddenUntilBoth": "Hidden until you both rate",
   "ratingWindowClosed": "The rating window has closed.",
@@ -2964,7 +3141,9 @@
   "problemNoteLabel": "Note (optional)",
   "problemNoteHint": "Both parties can read this note. Leave out private details.",
   "problemNextBody": "This records the problem for Wassla to review. It does not cancel the delivery or refund anyone by itself.",
-  "problemSendAction": "Send report",
+  "problemPhotoOnlyStaff": "Only our staff see it",
+  "problemDoesNotStopMoney": "A report doesn’t stop the money. Open a dispute for that.",
+  "problemSendAction": "Send the report",
   "problemReportedByYou": "Reported by you",
   "problemReportedByOther": "Reported by the other person",
   "problemStatusOpen": "Sent",
@@ -4058,7 +4237,6 @@
   "earningsExpected": "For parcels you carry now",
   "earningsExpectedNote": "Not earned yet",
   "ratingScreenTitle": "Review",
-  "ratingMaybeLater": "Maybe later",
   "ratingReviewSubmitted": "Review submitted",
   "ratingSubmittedBlindBody": "Thank you. It becomes visible when the other person has reviewed too or the review window closes.",
   "findTravelersAskSent": "Request sent · Waiting for {name} to answer by {deadline}",
@@ -4093,22 +4271,25 @@
   "tripPublishedTitle": "Your trip is published",
   "tripPublishedBody": "Senders on this route can now find you and ask you to carry their parcel.",
   "tripPublishedManage": "Manage my trip",
-  "deliveryHelpWhatHappened": "What happened?",
-  "deliveryHelpHandover": "Handover problem",
-  "deliveryHelpParcel": "Parcel problem",
-  "deliveryHelpTravel": "Travel problem",
-  "deliveryHelpPayment": "Payment or refund",
-  "deliveryHelpUnsafe": "Unsafe behaviour",
-  "deliveryHelpOther": "Something else",
-  "deliveryHelpReportPerson": "Report this person",
+  "deliveryHelpLost": "It’s lost",
+  "deliveryHelpLate": "It’s late",
+  "deliveryHelpDisputeSubtitle": "The money stops while we check",
+  "deliveryHelpCancelSubtitle": "See what you get back first",
+  "deliveryHelpReportPersonNamed": "Report {name}",
+  "@deliveryHelpReportPersonNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deliveryHelpReportPersonSubtitle": "For your safety",
   "deliveryHelpNothing": "There is nothing to report on this delivery right now.",
-  "deliveryHelpOtherProblem": "Describe another problem",
   "problemReportedTitle": "Problem reported",
   "problemReportedBody": "Your report has been received.",
   "problemStatusLabel": "Status",
   "problemConfirmationNote": "You can follow this report on the delivery.",
   "problemBackToDelivery": "Back to the delivery",
-  "disputeOpenWhy": "For a missing, damaged or wrong parcel, a late delivery, a missed meeting or a payment problem.",
   "disputeCaseReference": "Case reference",
   "disputeViewDelivery": "View delivery",
   "disputeWhatHappensNext": "What happens next",
@@ -5132,7 +5313,6 @@
       }
     }
   },
-  "disputeChooseAnother": "Choose something else",
   "disputePauses": "This pauses {name}’s payment while we check. A refund isn’t guaranteed.",
   "@disputePauses": {
     "placeholders": {
@@ -5153,7 +5333,6 @@
   "disputeShowTitle": "Show us what happened",
   "disputeShowBody": "Photos and a few words help us decide.",
   "disputeSent": "Sent",
-  "disputeDone": "I’m done",
   "scheduleDeclineConfirmAction": "Say no",
   "routeAddStop": "Add a stop",
   "journeyChooseCity": "Choose a city",

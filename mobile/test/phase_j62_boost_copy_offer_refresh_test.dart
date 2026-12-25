@@ -484,6 +484,8 @@ void main() {
       await tester.pumpAndSettle();
       final l = L.of(tester.element(find.byType(DealPaymentScreen)));
 
+      await tester.tap(find.text(l.requestDetails));
+      await tester.pumpAndSettle();
       expect(find.text(l.moneyTotal), findsOneWidget);
       expect(find.textContaining(_eur(4550)), findsWidgets);
       expect(find.text('Wassla boost share'), findsNothing);

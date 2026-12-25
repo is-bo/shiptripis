@@ -685,7 +685,11 @@ void main() {
         device: DeviceProfile.iphone,
       );
       await _settle(tester);
-      expect(find.text(_en.moneyRemainingToPay), findsWidgets);
+      expect(find.text(_en.paymentLeftToPay), findsOneWidget);
+      expect(
+        find.text(_en.paymentAlreadyPaidOfTotal('€12', '€35')),
+        findsOneWidget,
+      );
 
       order = _order(amount: 4200, credit: 1200, paid: 3000, lastPayment: 3000);
       await _emitPayment(tester, container);
@@ -700,6 +704,7 @@ void main() {
       expect(find.text('View delivery'), findsOneWidget);
       expect(find.text('View request'), findsNothing);
       expect(find.text(_en.moneyRemainingToPay), findsNothing);
+      expect(find.text(_en.paymentLeftToPay), findsNothing);
       expect(find.textContaining('€0'), findsNothing);
       expect(find.text('Jijel'), findsOneWidget);
     });
@@ -815,6 +820,7 @@ void main() {
       expect(find.byIcon(Icons.check_rounded), findsNothing);
       // The "what you owe" summary and the Pay button step aside.
       expect(find.text(_en.moneyRemainingToPay), findsNothing);
+      expect(find.text(_en.paymentLeftToPay), findsNothing);
       expect(find.text(_en.paymentPayAction('€35')), findsNothing);
       expect(find.text('Back to payment'), findsOneWidget);
       // Tear down the backup re-reads.
@@ -884,7 +890,7 @@ void main() {
       await _tap(tester, find.text('Try again'));
       await _settle(tester);
       expect(find.text(_en.paymentPayAction('€35')), findsOneWidget);
-      expect(find.text(_en.moneyRemainingToPay), findsWidgets);
+      expect(find.text(_en.moneyRemainingToPay), findsOneWidget);
     });
 
     testWidgets('a declined payment says nothing was charged, in words', (

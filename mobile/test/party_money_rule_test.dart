@@ -130,12 +130,10 @@ void main() {
         await tester.pumpAndSettle();
         final l = lookupL(_en);
 
-        expect(find.byType(MoneyBreakdown), findsOneWidget);
-        expect(find.text(l.moneyTotalPaid), findsOneWidget);
-        expect(find.text(l.moneyNotRefunded), findsOneWidget);
-        expect(find.text(l.moneyRefundToYou), findsOneWidget);
-        expect(find.text('€48'), findsOneWidget);
-        expect(find.text('€18'), findsOneWidget);
+        expect(find.byType(MoneyHero), findsOneWidget);
+        expect(find.text(l.cancelYouGetBack), findsOneWidget);
+        expect(find.text(l.disputeOfYouPaid('€48')), findsOneWidget);
+        expect(find.text(l.cancelNotRefundedTitle('€18')), findsOneWidget);
         expect(find.text('€30'), findsOneWidget);
         expect(find.text('€10'), findsNothing);
         expect(find.text('€8'), findsNothing);
@@ -172,9 +170,10 @@ void main() {
       await tester.pumpAndSettle();
       final l = lookupL(_en);
 
-      expect(find.text(l.moneyTotalPaid), findsOneWidget);
-      expect(find.text(l.moneyRefundToYou), findsOneWidget);
-      expect(find.text(l.moneyNotRefunded), findsNothing);
+      expect(find.text(l.cancelYouGetBack), findsOneWidget);
+      expect(find.text(l.disputeOfYouPaid('€48')), findsOneWidget);
+      expect(find.text(l.cancelFullRefund), findsOneWidget);
+      expect(find.textContaining('isn’t refunded'), findsNothing);
       _expectNoFeesOrSplit();
     });
 
@@ -566,9 +565,12 @@ void main() {
           container: containerFor(senderBackend),
         );
         await tester.pumpAndSettle();
-        expect(find.text(l.moneyTotal), findsOneWidget);
+        expect(find.text(l.paymentPayWhatIsLeftTitle), findsOneWidget);
+        expect(find.text(l.paymentLeftToPay), findsOneWidget);
+        await tester.tap(find.text(l.requestDetails));
+        await tester.pumpAndSettle();
         expect(find.text(l.moneyDepositPaid), findsOneWidget);
-        expect(find.text('€42.50'), findsWidgets);
+        expect(find.textContaining('€42.50'), findsWidgets);
         expect(find.text(l.moneyBoostBonus), findsNothing);
         expect(find.text('€34'), findsNothing);
         expect(find.text('€30'), findsNothing);
@@ -656,9 +658,8 @@ void main() {
           container: containerFor(senderBackend),
         );
         await tester.pumpAndSettle();
-        expect(find.text(l.moneyTotalPaid), findsOneWidget);
+        expect(find.text(l.disputeOfYouPaid('€35')), findsOneWidget);
         expect(find.text(l.moneyRefundToYou), findsOneWidget);
-        expect(find.text('€35'), findsOneWidget);
         expect(find.text('€20'), findsOneWidget);
         expect(find.text(l.moneyYouReceive), findsNothing);
         expect(find.text('€15'), findsNothing);

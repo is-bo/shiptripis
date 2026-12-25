@@ -419,6 +419,11 @@ void main() {
           device: _phone,
         );
         await tester.pumpAndSettle();
+        final l = L.of(tester.element(find.byType(DisputeDetailScreen)));
+        await tester.ensureVisible(find.text(l.requestDetails));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l.requestDetails));
+        await tester.pumpAndSettle();
         expect(_numberText, withNumber ? findsOneWidget : findsNothing);
         await _drain(tester);
       });

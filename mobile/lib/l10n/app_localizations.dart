@@ -741,6 +741,24 @@ abstract class L {
   /// **'Remaining to pay'**
   String get moneyRemainingToPay;
 
+  /// No description provided for @paymentPayWhatIsLeftTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay what is left'**
+  String get paymentPayWhatIsLeftTitle;
+
+  /// No description provided for @paymentLeftToPay.
+  ///
+  /// In en, this message translates to:
+  /// **'Left to pay'**
+  String get paymentLeftToPay;
+
+  /// Caption under the remaining balance when part of the total was already paid.
+  ///
+  /// In en, this message translates to:
+  /// **'{paid} of {total} is already paid'**
+  String paymentAlreadyPaidOfTotal(String paid, String total);
+
   /// No description provided for @moneyRefundToYou.
   ///
   /// In en, this message translates to:
@@ -2937,6 +2955,240 @@ abstract class L {
   /// **'What went wrong?'**
   String get disputeOpenTitle;
 
+  /// No description provided for @disputeReasonNotDelivered.
+  ///
+  /// In en, this message translates to:
+  /// **'It never arrived'**
+  String get disputeReasonNotDelivered;
+
+  /// No description provided for @disputeReasonDamaged.
+  ///
+  /// In en, this message translates to:
+  /// **'It’s damaged'**
+  String get disputeReasonDamaged;
+
+  /// No description provided for @disputeReasonWrongItem.
+  ///
+  /// In en, this message translates to:
+  /// **'It’s the wrong item'**
+  String get disputeReasonWrongItem;
+
+  /// No description provided for @disputeReasonLate.
+  ///
+  /// In en, this message translates to:
+  /// **'It came too late'**
+  String get disputeReasonLate;
+
+  /// Dispute or problem reason when the other person did not come.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} didn’t come'**
+  String disputeReasonNoShow(String name);
+
+  /// No description provided for @disputeReasonPayment.
+  ///
+  /// In en, this message translates to:
+  /// **'A money problem'**
+  String get disputeReasonPayment;
+
+  /// Notice title on the sender's open-dispute form.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}’s money stops now'**
+  String disputeStopsMoneyTitle(String name);
+
+  /// Notice body on the sender's open-dispute form.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment is paused while we check. Wassla can read your chat with {name} while the dispute is open. A refund isn’t guaranteed.'**
+  String disputeOpenNoticeSender(String name);
+
+  /// No description provided for @disputeCheckingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'We’re checking'**
+  String get disputeCheckingTitle;
+
+  /// No description provided for @disputeWaitingProofTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Send us more proof'**
+  String get disputeWaitingProofTitle;
+
+  /// No description provided for @disputeStageYouTold.
+  ///
+  /// In en, this message translates to:
+  /// **'You tell us'**
+  String get disputeStageYouTold;
+
+  /// No description provided for @disputeStageOtherTold.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} told us'**
+  String disputeStageOtherTold(String name);
+
+  /// No description provided for @disputeStageOpened.
+  ///
+  /// In en, this message translates to:
+  /// **'Opened'**
+  String get disputeStageOpened;
+
+  /// No description provided for @disputeStageWeCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'We check'**
+  String get disputeStageWeCheck;
+
+  /// No description provided for @disputeStageWeDecide.
+  ///
+  /// In en, this message translates to:
+  /// **'We decide'**
+  String get disputeStageWeDecide;
+
+  /// No description provided for @disputeStaysWithUs.
+  ///
+  /// In en, this message translates to:
+  /// **'Your {amount} stays with us'**
+  String disputeStaysWithUs(String amount);
+
+  /// No description provided for @disputeStaysWithUsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody is paid until we decide. A refund isn’t guaranteed.'**
+  String get disputeStaysWithUsBody;
+
+  /// No description provided for @disputeWhatYouSent.
+  ///
+  /// In en, this message translates to:
+  /// **'What you sent'**
+  String get disputeWhatYouSent;
+
+  /// No description provided for @disputeWhatBothSent.
+  ///
+  /// In en, this message translates to:
+  /// **'What you both sent'**
+  String get disputeWhatBothSent;
+
+  /// No description provided for @disputeAddFewWords.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a few words'**
+  String get disputeAddFewWords;
+
+  /// No description provided for @disputeDetailsRowSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Case {reference}, dates, history'**
+  String disputeDetailsRowSubtitle(String reference);
+
+  /// No description provided for @disputeDetailsDecidedRowSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Case {reference}, photos, history'**
+  String disputeDetailsDecidedRowSubtitle(String reference);
+
+  /// No description provided for @disputeDecidedRefundSenderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You get it all back'**
+  String get disputeDecidedRefundSenderTitle;
+
+  /// No description provided for @disputeDecidedRefundTravelerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The sender gets a refund'**
+  String get disputeDecidedRefundTravelerTitle;
+
+  /// No description provided for @disputeDecidedTravelerPaidSenderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'We paid {name}'**
+  String disputeDecidedTravelerPaidSenderTitle(String name);
+
+  /// No description provided for @disputeDecidedTravelerPaidTravelerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You get your full pay'**
+  String get disputeDecidedTravelerPaidTravelerTitle;
+
+  /// No description provided for @disputeDecidedSplitSenderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You get part of it back'**
+  String get disputeDecidedSplitSenderTitle;
+
+  /// No description provided for @disputeDecidedSplitTravelerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You get part of your pay'**
+  String get disputeDecidedSplitTravelerTitle;
+
+  /// No description provided for @disputeFromName.
+  ///
+  /// In en, this message translates to:
+  /// **'{parcel}, from {name}'**
+  String disputeFromName(String parcel, String name);
+
+  /// No description provided for @disputeOfYouPaid.
+  ///
+  /// In en, this message translates to:
+  /// **'of the {amount} you paid'**
+  String disputeOfYouPaid(String amount);
+
+  /// No description provided for @disputeInsteadOf.
+  ///
+  /// In en, this message translates to:
+  /// **'instead of {amount}'**
+  String disputeInsteadOf(String amount);
+
+  /// No description provided for @disputeWhyLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Why'**
+  String get disputeWhyLabel;
+
+  /// No description provided for @disputeBackHowPaidTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Back the way you paid'**
+  String get disputeBackHowPaidTitle;
+
+  /// No description provided for @disputeDecisionNotReceiptShort.
+  ///
+  /// In en, this message translates to:
+  /// **'This is our decision, not proof the money has arrived yet. Check your payment method.'**
+  String get disputeDecisionNotReceiptShort;
+
+  /// No description provided for @disputeNoRefundSentTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No refund is sent'**
+  String get disputeNoRefundSentTitle;
+
+  /// No description provided for @disputeNoPayoutSentTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No pay for this delivery'**
+  String get disputeNoPayoutSentTitle;
+
+  /// No description provided for @disputeSentLikeOtherPayTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent like your other pay'**
+  String get disputeSentLikeOtherPayTitle;
+
+  /// No description provided for @disputeFollowInYourMoney.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow it in Your money'**
+  String get disputeFollowInYourMoney;
+
+  /// No description provided for @disputeSeeDelivery.
+  ///
+  /// In en, this message translates to:
+  /// **'See the delivery'**
+  String get disputeSeeDelivery;
+
   /// No description provided for @disputeDescription.
   ///
   /// In en, this message translates to:
@@ -3066,13 +3318,13 @@ abstract class L {
   /// No description provided for @cancelTitle.
   ///
   /// In en, this message translates to:
-  /// **'Cancel this delivery'**
+  /// **'Cancel this delivery?'**
   String get cancelTitle;
 
   /// No description provided for @cancelConfirmAction.
   ///
   /// In en, this message translates to:
-  /// **'Cancel delivery'**
+  /// **'Cancel the delivery'**
   String get cancelConfirmAction;
 
   /// No description provided for @cancelKeepAction.
@@ -3080,6 +3332,30 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Keep it'**
   String get cancelKeepAction;
+
+  /// No description provided for @cancelYouGetBack.
+  ///
+  /// In en, this message translates to:
+  /// **'You get back'**
+  String get cancelYouGetBack;
+
+  /// No description provided for @cancelNotRefundedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} isn’t refunded'**
+  String cancelNotRefundedTitle(String amount);
+
+  /// No description provided for @cancelLateReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Pickup is close. It covers {name}’s time and Wassla’s service.'**
+  String cancelLateReason(String name);
+
+  /// No description provided for @cancelFreeUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Free until {deadline}'**
+  String cancelFreeUntil(String deadline);
 
   /// No description provided for @cancelFullRefund.
   ///
@@ -3128,6 +3404,18 @@ abstract class L {
   /// In en, this message translates to:
   /// **'How was your experience?'**
   String get ratingTitle;
+
+  /// No description provided for @ratingHowWas.
+  ///
+  /// In en, this message translates to:
+  /// **'How was {name}?'**
+  String ratingHowWas(String name);
+
+  /// No description provided for @ratingBlindNoteNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} sees it once you have both left one, or when the time is up.'**
+  String ratingBlindNoteNamed(String name);
 
   /// No description provided for @ratingSenderPrompt.
   ///
@@ -3210,7 +3498,7 @@ abstract class L {
   /// No description provided for @ratingSubmit.
   ///
   /// In en, this message translates to:
-  /// **'Submit review'**
+  /// **'Send my review'**
   String get ratingSubmit;
 
   /// No description provided for @ratingWaitingForOther.
@@ -9578,10 +9866,22 @@ abstract class L {
   /// **'This records the problem for Wassla to review. It does not cancel the delivery or refund anyone by itself.'**
   String get problemNextBody;
 
+  /// No description provided for @problemPhotoOnlyStaff.
+  ///
+  /// In en, this message translates to:
+  /// **'Only our staff see it'**
+  String get problemPhotoOnlyStaff;
+
+  /// No description provided for @problemDoesNotStopMoney.
+  ///
+  /// In en, this message translates to:
+  /// **'A report doesn’t stop the money. Open a dispute for that.'**
+  String get problemDoesNotStopMoney;
+
   /// No description provided for @problemSendAction.
   ///
   /// In en, this message translates to:
-  /// **'Send report'**
+  /// **'Send the report'**
   String get problemSendAction;
 
   /// No description provided for @problemReportedByYou.
@@ -12920,12 +13220,6 @@ abstract class L {
   /// **'Review'**
   String get ratingScreenTitle;
 
-  /// No description provided for @ratingMaybeLater.
-  ///
-  /// In en, this message translates to:
-  /// **'Maybe later'**
-  String get ratingMaybeLater;
-
   /// No description provided for @ratingReviewSubmitted.
   ///
   /// In en, this message translates to:
@@ -13028,65 +13322,47 @@ abstract class L {
   /// **'Manage my trip'**
   String get tripPublishedManage;
 
-  /// No description provided for @deliveryHelpWhatHappened.
+  /// No description provided for @deliveryHelpLost.
   ///
   /// In en, this message translates to:
-  /// **'What happened?'**
-  String get deliveryHelpWhatHappened;
+  /// **'It’s lost'**
+  String get deliveryHelpLost;
 
-  /// No description provided for @deliveryHelpHandover.
+  /// No description provided for @deliveryHelpLate.
   ///
   /// In en, this message translates to:
-  /// **'Handover problem'**
-  String get deliveryHelpHandover;
+  /// **'It’s late'**
+  String get deliveryHelpLate;
 
-  /// No description provided for @deliveryHelpParcel.
+  /// No description provided for @deliveryHelpDisputeSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Parcel problem'**
-  String get deliveryHelpParcel;
+  /// **'The money stops while we check'**
+  String get deliveryHelpDisputeSubtitle;
 
-  /// No description provided for @deliveryHelpTravel.
+  /// No description provided for @deliveryHelpCancelSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Travel problem'**
-  String get deliveryHelpTravel;
+  /// **'See what you get back first'**
+  String get deliveryHelpCancelSubtitle;
 
-  /// No description provided for @deliveryHelpPayment.
+  /// No description provided for @deliveryHelpReportPersonNamed.
   ///
   /// In en, this message translates to:
-  /// **'Payment or refund'**
-  String get deliveryHelpPayment;
+  /// **'Report {name}'**
+  String deliveryHelpReportPersonNamed(String name);
 
-  /// No description provided for @deliveryHelpUnsafe.
+  /// No description provided for @deliveryHelpReportPersonSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Unsafe behaviour'**
-  String get deliveryHelpUnsafe;
-
-  /// No description provided for @deliveryHelpOther.
-  ///
-  /// In en, this message translates to:
-  /// **'Something else'**
-  String get deliveryHelpOther;
-
-  /// No description provided for @deliveryHelpReportPerson.
-  ///
-  /// In en, this message translates to:
-  /// **'Report this person'**
-  String get deliveryHelpReportPerson;
+  /// **'For your safety'**
+  String get deliveryHelpReportPersonSubtitle;
 
   /// No description provided for @deliveryHelpNothing.
   ///
   /// In en, this message translates to:
   /// **'There is nothing to report on this delivery right now.'**
   String get deliveryHelpNothing;
-
-  /// No description provided for @deliveryHelpOtherProblem.
-  ///
-  /// In en, this message translates to:
-  /// **'Describe another problem'**
-  String get deliveryHelpOtherProblem;
 
   /// No description provided for @problemReportedTitle.
   ///
@@ -13117,12 +13393,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Back to the delivery'**
   String get problemBackToDelivery;
-
-  /// No description provided for @disputeOpenWhy.
-  ///
-  /// In en, this message translates to:
-  /// **'For a missing, damaged or wrong parcel, a late delivery, a missed meeting or a payment problem.'**
-  String get disputeOpenWhy;
 
   /// No description provided for @disputeCaseReference.
   ///
@@ -14810,12 +15080,6 @@ abstract class L {
   /// **'{parcel}, with {name}'**
   String disputeAbout(String parcel, String name);
 
-  /// No description provided for @disputeChooseAnother.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose something else'**
-  String get disputeChooseAnother;
-
   /// No description provided for @disputePauses.
   ///
   /// In en, this message translates to:
@@ -14851,12 +15115,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Sent'**
   String get disputeSent;
-
-  /// No description provided for @disputeDone.
-  ///
-  /// In en, this message translates to:
-  /// **'I’m done'**
-  String get disputeDone;
 
   /// No description provided for @scheduleDeclineConfirmAction.
   ///

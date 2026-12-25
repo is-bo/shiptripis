@@ -472,7 +472,7 @@ void main() {
       await tester.tap(find.widgetWithText(AppButton, l.collectNo));
       await tester.pumpAndSettle();
 
-      expect(find.text(l.deliveryHelpWhatHappened), findsOneWidget);
+      expect(find.text(l.dealHavingProblem), findsOneWidget);
       expect(find.text(l.differentParcelSheetTitle), findsNothing);
     });
   });

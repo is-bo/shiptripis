@@ -25,7 +25,6 @@ import 'package:shiptrip/features/journeys/journey_detail_screen.dart';
 import 'package:shiptrip/features/problems/problem_widgets.dart';
 import 'package:shiptrip/features/profile/delete_account_screen.dart';
 import 'package:shiptrip/features/profile/profile_screen.dart';
-import 'package:shiptrip/features/support/support_widgets.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'phase8fa_journey_screens_test.dart' show journeyFixture;
@@ -586,7 +585,7 @@ void main() {
           ..on('GET', '/api/deals/7', FakeResponse(200, _deal())),
       );
       var l = _l(tester);
-      expect(find.text(l.disputeChatReadNotice('Karim')), findsOneWidget);
+      expect(find.text(l.disputeOpenNoticeSender('Karim')), findsOneWidget);
 
       await pumpDiscovery(
         tester,
@@ -605,7 +604,7 @@ void main() {
         ),
       );
       l = _l(tester);
-      expect(find.text(l.disputeChatReadNotice('Karim')), findsNothing);
+      expect(find.text(l.disputeOpenNoticeSender('Karim')), findsNothing);
     });
   });
 
@@ -734,7 +733,7 @@ void main() {
           device: _large360,
         );
         final l = _l(tester);
-        expect(find.text(l.disputeChatReadNotice('Karim')), findsOneWidget);
+        expect(find.text(l.disputeOpenNoticeSender('Karim')), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
 
@@ -789,7 +788,11 @@ void main() {
         );
         final target = switch (name) {
           'help' => find.byType(DeliveryHelpLink),
-          'dispute' => find.byType(SupportEntryRow),
+          'dispute' => find.text(
+            L
+                .of(tester.element(find.byType(DisputeDetailScreen)))
+                .supportWriteTitle,
+          ),
           _ => null,
         };
         if (target != null) await tester.ensureVisible(target);

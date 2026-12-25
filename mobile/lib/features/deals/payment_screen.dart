@@ -47,6 +47,7 @@ import '../../domain/delivery_request.dart' show ItemCategory;
 import '../../domain/money_perspective.dart';
 import '../../domain/payment.dart';
 import '../../l10n/app_localizations.dart';
+import '../common/details_fold.dart';
 import '../common/next_step.dart' show Perspective, dealParcelName;
 import '../common/parcel_context.dart';
 import '../common/payment_money.dart';
@@ -54,6 +55,7 @@ import '../common/payment_result.dart';
 import '../common/status_copy.dart';
 import '../requests/checkout_section.dart';
 import '../requests/request_labels.dart';
+import 'deal_parts.dart' show otherPerson;
 
 typedef _DealPaymentKey = ({int dealId, bool isTraveler});
 typedef _AccountDealPaymentKey = ({int? accountId, _DealPaymentKey payment});
@@ -163,9 +165,26 @@ class _DealPaymentScreenState extends ConsumerState<DealPaymentScreen> {
       ref.invalidate(_dealPaymentProvider(key));
     }
 
+    final order = isTraveler ? payment.value?.order : currentOrder?.value;
+    final hasPaidOrCredit =
+        !isTraveler &&
+        order != null &&
+        order.status.isCollectable &&
+        ((order.paid?.isPositive ?? false) || order.hasCredit);
+
     return AppScaffold(
       topBar: AppTopBar(
-        title: isTraveler ? l.moneyYourEarnings : l.paymentTitle,
+        title: isTraveler
+            ? l.moneyYourEarnings
+            : hasPaidOrCredit
+            ? l.paymentPayWhatIsLeftTitle
+            : l.paymentTitle,
+        subtitle: hasPaidOrCredit
+            ? l.disputeAbout(
+                dealParcelName(l, deal),
+                otherPerson(l, deal, isSender: true),
+              )
+            : null,
         showBack: true,
       ),
       body: RefreshIndicator(
@@ -211,6 +230,7 @@ class _DealPaymentScreenState extends ConsumerState<DealPaymentScreen> {
               order: order,
               isTraveler: isTraveler,
               parcel: header,
+              partial: hasPaidOrCredit,
             );
             if (!isTraveler && reference != null) {
               return CheckoutSection(
@@ -385,23 +405,78 @@ class _Summary extends StatelessWidget {
     required this.order,
     required this.isTraveler,
     required this.parcel,
+    required this.partial,
   });
 
   final Widget parcel;
   final DealPaymentState state;
   final PaymentOrder? order;
   final bool isTraveler;
+  final bool partial;
 
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
 
-    // The traveller is told what they earn; the sender what they owe. Same
-    // deal, two true sentences.
+    // The traveller is told what they earn; the sender what they owe.
     final hero = isTraveler ? state.travelerTotal : order?.outstanding;
     final heroLabel = isTraveler
         ? l.moneyTotalYouReceive
+        : partial
+        ? l.paymentLeftToPay
         : l.moneyRemainingToPay;
+
+    final total = state.senderTotalWithBoost ?? order?.amount;
+    final paid = order?.paid;
+    final hasPaid = paid != null && paid.isPositive;
+    final credit = (order?.hasCredit ?? false) ? order!.depositCredit! : null;
+    final hasCredit = credit != null;
+
+    // Never add paid and credit on the phone: show a caption only when one
+    // server amount covers what was already paid.
+    final String? caption = !isTraveler && total != null && partial
+        ? (hasPaid && !hasCredit
+              ? l.paymentAlreadyPaidOfTotal(
+                  paid.textFor(context, MoneySide.pays),
+                  total.textFor(context, MoneySide.pays),
+                )
+              : !hasPaid && hasCredit
+              ? l.paymentAlreadyPaidOfTotal(
+                  credit.textFor(context, MoneySide.pays),
+                  total.textFor(context, MoneySide.pays),
+                )
+              : null)
+        : null;
+
+    final extraMoneyRows = <Widget>[
+      if (!isTraveler) ...[
+        if (caption == null && total != null)
+          DetailRow(
+            label: l.moneyTotal,
+            value: MoneyText(total, side: MoneySide.pays),
+          ),
+        if (caption == null && hasPaid)
+          DetailRow(
+            label: l.paymentSummaryAlreadyPaid,
+            value: MoneyText(paid, side: MoneySide.pays),
+          ),
+        if (hasCredit)
+          DetailRow(
+            label: l.moneyDepositPaid,
+            value: MoneyText(
+              credit,
+              side: MoneySide.pays,
+              color: context.colors.success,
+            ),
+          ),
+        if (hasCredit) ...[
+          const SizedBox(height: AppSpace.xs),
+          HintLine(text: l.moneyDepositNotExtra),
+        ],
+      ],
+    ];
+
+    final showFold = extraMoneyRows.isNotEmpty || (partial && !isTraveler);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -410,45 +485,14 @@ class _Summary extends StatelessWidget {
           if (isTraveler)
             MoneyHero(amount: hero, label: heroLabel, side: MoneySide.earns)
           else
-            PaymentAmountHero(amount: hero, label: heroLabel),
+            PaymentAmountHero(amount: hero, label: heroLabel, caption: caption),
           const SizedBox(height: AppSpace.md),
         ],
-        parcel,
-        if (!isTraveler) ...[
-          if (<MoneyLine>[
-                if (state.senderTotalWithBoost ?? order?.amount
-                    case final total?)
-                  MoneyLine(label: l.moneyTotal, amount: total),
-                if (order?.paid != null)
-                  MoneyLine(
-                    label: l.paymentSummaryAlreadyPaid,
-                    amount: order!.paid!,
-                  ),
-                if (order?.depositCredit != null &&
-                    order!.depositCredit!.isPositive)
-                  MoneyLine.credit(
-                    label: l.moneyDepositPaid,
-                    amount: order!.depositCredit!,
-                  ),
-                if (order?.outstanding != null)
-                  MoneyLine.total(
-                    label: l.moneyRemainingToPay,
-                    amount: order!.outstanding!,
-                  ),
-              ]
-              case final lines when lines.isNotEmpty)
-            MoneyBreakdown(
-              side: MoneySide.pays,
-              title: l.moneyBreakdownTitle,
-              // The deposit is credit, not another charge. `MoneyLine.credit`
-              // renders it as a subtraction in the success tone precisely so it
-              // cannot be misread as one.
-              explainer: (order?.hasCredit ?? false)
-                  ? l.moneyDepositNotExtra
-                  : null,
-              lines: lines,
-            ),
-        ],
+        if (!partial || isTraveler) parcel,
+        if (showFold)
+          DetailsFold(
+            children: [if (partial && !isTraveler) parcel, ...extraMoneyRows],
+          ),
       ],
     );
   }

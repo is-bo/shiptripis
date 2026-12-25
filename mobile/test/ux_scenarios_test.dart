@@ -1248,13 +1248,18 @@ Future<void> _runDisputeScenario(
   await tester.tap(dealIssue);
   await _settle(tester, 20);
   expect(find.byType(DisputeDetailScreen), findsOneWidget);
-  await _reveal(tester, find.text('DS-108'));
+  await _reveal(tester, find.text(l.requestDetails), delta: 120);
+  await tester.tap(find.text(l.requestDetails));
+  await _settle(tester, 15);
+  await _reveal(tester, find.text('DS-108').last);
   expect(find.text(l.disputeCaseReference), findsOneWidget);
-  expect(find.text('DS-108'), findsOneWidget);
+  expect(find.text('DS-108'), findsWidgets);
   expect(find.text(l.disputeWhatHappensNext), findsOneWidget);
   expect(find.text(l.disputeNextOpen), findsOneWidget);
   expect(tester.takeException(), isNull);
 
+  await tester.binding.handlePopRoute();
+  await _settle(tester, 15);
   await tester.binding.handlePopRoute();
   await _settle(tester, 15);
   await tester.binding.handlePopRoute();
@@ -2900,8 +2905,7 @@ void main() {
           device: _phone,
         );
         await tester.pumpAndSettle();
-        expect(find.byType(ParcelContextHeader), findsOneWidget);
-        expect(find.text('Winter clothes'), findsOneWidget);
+        expect(find.textContaining('Winter clothes'), findsOneWidget);
 
         final payButton = find.widgetWithText(
           AppButton,
@@ -2920,8 +2924,7 @@ void main() {
 
         await tester.tap(retry);
         await tester.pumpAndSettle();
-        expect(find.byType(ParcelContextHeader), findsOneWidget);
-        expect(find.text('Winter clothes'), findsOneWidget);
+        expect(find.textContaining('Winter clothes'), findsOneWidget);
         expect(
           find.widgetWithText(AppButton, l.paymentPayAction(_eur(2500, _en))),
           findsOneWidget,

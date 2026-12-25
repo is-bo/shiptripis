@@ -638,7 +638,7 @@ void main() {
           scrollable: find.byType(Scrollable).first,
         );
         await tester.pumpAndSettle();
-        expect(find.text(l.disputeAddNote), findsOneWidget);
+        expect(find.text(l.disputeAddFewWords), findsOneWidget);
         expect(find.text(l.disputeEvidenceKindVideo), findsOneWidget);
         expect(find.text(l.disputeEvidenceView), findsOneWidget);
         // The existing file has the only video icon, with no upload action.
@@ -668,7 +668,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     final l = L.of(tester.element(find.byType(DisputeDetailScreen)));
-    expect(find.text(l.disputeStatusOpen), findsOneWidget);
+    expect(find.text(l.disputeCheckingTitle), findsOneWidget);
 
     resolved = true;
     await _emit(
@@ -679,8 +679,7 @@ void main() {
       data: {'dispute_id': 9, 'deal_id': 7},
     );
 
-    expect(find.text(l.disputeStatusResolved), findsOneWidget);
-    expect(find.text(l.disputeResolutionRefunded), findsOneWidget);
+    expect(find.text(l.disputeDecidedRefundSenderTitle), findsOneWidget);
     expect(
       backend.to('GET', '/api/disputes/9').length,
       greaterThanOrEqualTo(2),
