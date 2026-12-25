@@ -9,8 +9,8 @@ Every server or build step below needs Ismail's explicit approval.
 ## After the release of 24 December 2026
 
 The live server runs release `22974394` (#285), with app 1.0.6 (build 7). For the next one, follow the
-[deployment runbook](DEPLOYMENT_RUNBOOK.md) and the [server instructions](../infra/vps/README.md). The next Android build
-number is 8 or higher.
+[deployment runbook](DEPLOYMENT_RUNBOOK.md) and the [server instructions](../infra/vps/README.md). Build 8 is
+taken by 1.0.7, so the Android build after it is 9 or higher.
 
 1. In Stripe Connect, allow Belgium, the Netherlands, Italy and Switzerland and check Portugal, the United Kingdom,
    the United States and Canada. Then add the four new ones to `STRIPE_CONNECT_ALLOWED_COUNTRIES` on the server, restart
@@ -26,19 +26,20 @@ number is 8 or higher.
 
 ## The next release
 
-`main` is ahead of the live server by #287, #288 and #290 to #297. Server first, then the app: the new app shows the
-notification texts the server writes. App 1.0.6 keeps working on the new server, except that a sender who has it cannot
+`main` is ahead of the live server by #287, #288, #290 to #297 and #300 to #305. Server first, then the app
+(1.0.7, build 8): it shows the notification texts the server writes. App 1.0.6 keeps working on the new server, except that a sender who has it cannot
 confirm a different parcel at pickup or buy a Boost, and that its price pages show €0.00 or nothing on the lines for
 Wassla's fee and the other side's amount, which the server no longer sends.
 
-1. **Server.** Seven migrations: `accounts.0013`, `deals.0014`, `finance.0050`, `handover.0002`, `parcels.0026`,
-   `problems.0003`, `trips.0020`. Each only adds, and the live release keeps working on them
-   (`check_rolling_migrations` accepts all seven from the live schema). No new setting.
+1. **Server.** Eight migrations: `accounts.0013`, `deals.0014`, `finance.0050`, `finance.0051`, `handover.0002`,
+   `parcels.0026`, `problems.0003`, `trips.0020`. Each only adds, and the live release keeps working on them
+   (`check_rolling_migrations` accepts all eight from the live schema). No new setting; if the server sets
+   `STRIPE_API_VERSION`, it must be 2025-03-31 or later (remove it to get the pinned default).
 2. **First use of the update without a stop.** Bring the `infra/vps` scripts and the image of the same commit, stop
    `wacla-monitor.timer`, run `vps deploy IMAGE SHA --maintenance`, check the site, start the timer again. This one time
    visitors see "Wassla is being updated" for a few minutes. Deploys after it need no flag and no stop. A rollback to
    `22974394` also needs `--maintenance`.
-3. **App**, build number 8 or higher, Android and iPhone from the same commit. The "Back to Wassla" button of the payment
+3. **App** 1.0.7 (build 8), Android; the iPhone build was never made. The "Back to Wassla" button of the payment
    page works only with this build.
 4. **On a real phone, with two accounts:**
    - Home: swipe between several trips and parcels; it stays smooth.
@@ -51,6 +52,7 @@ Wassla's fee and the other side's amount, which the server no longer sends.
      and "Refusal accepted" on the console with the money it moves.
    - Delivery: the recipient's email, the traveler's page before and after the code.
    - Payment: pay from the app and from a guest link, then "Back to Wassla".
+   - Post a paid parcel, then let a matching trip go live: the alert opens that parcel.
    - Notifications: the text on a locked phone and in the bell, in French and Arabic too.
    - Account deletion: an account with nothing open, one with a delivery under way, and one that signs in with Apple and
      one with Google. The confirmation email.
