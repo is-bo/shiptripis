@@ -40,7 +40,6 @@ from apps.finance.payout_accounts import (
     STATE_PAGE,
     ConnectUnavailable,
     CountryUnsupported,
-    PreferenceChanged,
     SetupInProgress,
     ensure_account,
     evaluate_readiness,
