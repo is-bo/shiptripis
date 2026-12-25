@@ -537,9 +537,21 @@ class _TimeRow extends StatelessWidget {
       children: [
         Icon(icon, size: AppIconSize.medium, color: c.success),
         const SizedBox(width: AppSpace.md),
-        Expanded(child: Text(label, style: text.bodyMedium)),
-        const SizedBox(width: AppSpace.sm),
-        Text(time, style: text.bodySmall?.copyWith(color: c.textSecondary)),
+        // From the next day on the time carries its date: it drops below the
+        // label when the two do not fit on one line.
+        Expanded(
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: AppSpace.sm,
+            children: [
+              Text(label, style: text.bodyMedium),
+              Text(
+                time,
+                style: text.bodySmall?.copyWith(color: c.textSecondary),
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
