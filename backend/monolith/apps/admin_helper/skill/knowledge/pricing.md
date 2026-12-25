@@ -125,10 +125,11 @@ Server-side, per parcel and route. At posting no journey exists yet, so the dist
 <!-- src: backend/monolith/apps/finance/money.py, finance/services.py, finance/policy.py, core/migrations/0008_seed_prelaunch_provider_settings.py, finance/payout_snapshots.py -->
 
 ## What does each person see, and where?
-- Sender, posting: the fixed price with "Traveler receives", "Wassla fee" and "Total sender cost"; the posting payment screen shows the whole amount to pay before publishing.
-- Sender, proposing to a traveler: the fixed traveler reward and the total with any boost; there is no amount to choose.
-- Traveler, on an offer: "You receive" / "Total you receive"; includes the sender's boost ("Includes the sender's boost of {amount}. The total is locked in when you accept").
-- Deal money: "You pay", "Wassla fee", "Posting payment already paid", "Remaining to pay" (for example after a partial refund), "Refund to you", "Traveler compensation".
+- Each side sees only its own amount. Nobody but staff sees Wassla's fee.
+- Sender, posting: one total, "You pay"; the posting payment screen shows the whole amount to pay before publishing.
+- Sender, proposing to a traveler: no amount; the price is already paid and there is nothing to choose.
+- Traveler, on an offer: "You receive" / "Total you receive"; includes any Boost bonus ("Includes a Boost bonus of {amount}. The total is locked in when you accept.").
+- Deal money, sender: "You pay", "Remaining to pay" (for example after a partial refund), and after a cancellation or decision "Total paid", "Not refunded", "Refund to you". Traveler: what they receive, or "You receive {amount} for coming." after a late cancellation.
 - Staff: the console deal and export pages show traveler total, platform total, and sender total with boost; the posting order shows as "Posting payment".
 <!-- src: backend/monolith/apps/deals/serializers.py, l10n/app_en.arb, admin_panel/exports.py -->
 
