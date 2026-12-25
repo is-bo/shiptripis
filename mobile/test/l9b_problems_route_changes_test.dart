@@ -18,6 +18,7 @@ import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/domain/notification.dart';
 import 'package:shiptrip/domain/problems.dart';
 import 'package:shiptrip/domain/schedule_change.dart';
+import 'package:shiptrip/features/deals/deal_parts.dart' show asSentence;
 import 'package:shiptrip/features/deals/deal_screen.dart';
 import 'package:shiptrip/features/deals/pickup_screen.dart';
 import 'package:shiptrip/features/deals/schedule_change_answer_screen.dart';
@@ -580,15 +581,10 @@ void main() {
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
       expect(find.text(l.differentParcelSheetTitle), findsNothing);
-      // It also sits in the one help sheet and opens the new refusal page.
+      // It also sits in the one help page and opens the new refusal page.
       await tester.tap(find.text(l.dealHavingProblem));
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.descendant(
-          of: find.byType(BottomSheet),
-          matching: find.text(l.problemKindPickupRefused),
-        ),
-      );
+      await tester.tap(find.text(l.problemKindPickupRefused));
       await tester.pumpAndSettle();
       expect(find.text(l.refuseParcelWhy), findsOneWidget);
       expect(find.text(l.problemClaimLabel), findsNothing);
@@ -654,7 +650,7 @@ void main() {
       await _openHavingProblem(tester, l);
       expect(find.text(l.problemKindParcelStolen), findsOneWidget);
       expect(find.text(l.problemKindParcelSeized), findsOneWidget);
-      await tester.tap(find.text(l.problemKindParcelLost));
+      await tester.tap(find.text(l.deliveryHelpLost));
       await tester.pumpAndSettle();
       expect(find.text(l.problemClaimHelp), findsOneWidget);
       final claim = find.byType(TextField).last;
@@ -730,16 +726,10 @@ void main() {
       // The confirmation shows the server's report status, not a second form.
       expect(find.text(l.problemReportedTitle), findsOneWidget);
       expect(find.text(l.problemReportedBody), findsOneWidget);
-      expect(
-        find.descendant(
-          of: find.byType(BottomSheet),
-          matching: find.text(l.problemStatusOpen),
-        ),
-        findsOneWidget,
-      );
+      expect(find.text(l.problemStatusOpen), findsOneWidget);
       await tester.tap(find.text(l.problemBackToDelivery));
       await tester.pumpAndSettle();
-      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.text(l.problemReportedTitle), findsNothing);
       expect(find.textContaining(l.problemClaimPending), findsOneWidget);
       expect(find.textContaining(l.problemInTransit), findsOneWidget);
       expect(find.text(l.problemPhotoAttached), findsWidgets);
@@ -766,7 +756,7 @@ void main() {
       await _pumpDeal(tester, backend, locale: const Locale('ar'));
       final l = _l(tester);
       await _openHavingProblem(tester, l);
-      await tester.tap(find.text(l.problemKindParcelLost));
+      await tester.tap(find.text(l.deliveryHelpLost));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).last, '7.10');
       await tester.tap(find.byTooltip(l.actionEdit));
@@ -785,7 +775,7 @@ void main() {
       expect(find.text(l.problemReportedTitle), findsOneWidget);
       await tester.tap(find.text(l.problemBackToDelivery));
       await tester.pumpAndSettle();
-      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.text(l.problemReportedTitle), findsNothing);
     });
 
     testWidgets('a traveler cannot see a private claim or add a photo to it', (
@@ -890,27 +880,13 @@ void main() {
       await _pumpDeal(tester, backend);
       final l = _l(tester);
       await _openHavingProblem(tester, l);
-      final sheet = find.byType(BottomSheet);
-      // Handover has its own group with the no-show kind; the general
-      // "Something else" option reports only the generic kind.
+      // No-show sits in the same flat list as the general "Something else"
+      // option.
       expect(
-        find.descendant(of: sheet, matching: find.text(l.deliveryHelpHandover)),
+        find.text(asSentence(l.disputeReasonNoShow(l.dealTheTraveler))),
         findsOneWidget,
       );
-      expect(
-        find.descendant(
-          of: sheet,
-          matching: find.text(l.problemKindTravelerNoShow),
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(
-          of: sheet,
-          matching: find.text(l.deliveryHelpOtherProblem),
-        ),
-        findsOneWidget,
-      );
+      expect(find.text(l.problemKindOther), findsOneWidget);
       expect(
         find.byKey(const ValueKey('help-kind-traveler_no_show')),
         findsOneWidget,
@@ -930,7 +906,7 @@ void main() {
       await _pumpDeal(tester, backend);
       final l = _l(tester);
       await _openHavingProblem(tester, l);
-      await tester.tap(find.text(l.deliveryHelpOtherProblem));
+      await tester.tap(find.text(l.problemKindOther));
       await tester.pumpAndSettle();
       await tester.tap(find.text(l.problemSendAction));
       await tester.pumpAndSettle();

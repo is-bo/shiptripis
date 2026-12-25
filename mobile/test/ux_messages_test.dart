@@ -637,9 +637,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text(l.chatGetHelp));
       await tester.pumpAndSettle();
-      // The same "Having a problem?" sheet as the delivery screens.
-      expect(find.text(l.deliveryHelpWhatHappened), findsOneWidget);
-      expect(find.text(l.problemKindParcelDamaged), findsOneWidget);
+      // The same "Something wrong?" page as the delivery screens.
+      expect(find.text(l.dealHavingProblem), findsOneWidget);
+      expect(find.text(l.disputeReasonDamaged), findsOneWidget);
     });
   });
 

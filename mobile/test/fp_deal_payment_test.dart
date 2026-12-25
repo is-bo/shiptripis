@@ -73,8 +73,11 @@ void main() {
         await tester.pumpAndSettle();
         final l = lookupL(locale);
 
+        expect(find.text(l.paymentPayWhatIsLeftTitle), findsOneWidget);
+        expect(find.text(l.paymentLeftToPay), findsOneWidget);
+        await tester.tap(find.text(l.requestDetails));
+        await tester.pumpAndSettle();
         expect(find.text(l.moneyDepositPaid), findsOneWidget);
-        expect(find.text(l.moneyRemainingToPay), findsWidgets);
         expect(find.text(l.moneyBoostBonus), findsNothing);
         expect(find.textContaining('Wassla fee'), findsNothing);
         expect(find.textContaining('Boost fee'), findsNothing);

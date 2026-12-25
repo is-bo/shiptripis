@@ -4,6 +4,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shiptrip/features/deals/deal_parts.dart' show asSentence;
 import 'package:shiptrip/features/disputes/dispute_detail_screen.dart';
 import 'package:shiptrip/features/disputes/dispute_open_screen.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
@@ -112,22 +113,32 @@ void main() {
     await _pumpOpen(tester, senderId: _viewerId, travelerId: 99);
     final l = L.of(tester.element(find.byType(DisputeOpenScreen)));
 
-    expect(find.text(l.disputePauses(l.dealTheTraveler)), findsOneWidget);
+    expect(
+      find.text(asSentence(l.disputeStopsMoneyTitle(l.dealTheTraveler))),
+      findsOneWidget,
+    );
+    expect(
+      find.text(l.disputeOpenNoticeSender(l.dealTheTraveler)),
+      findsOneWidget,
+    );
     expect(find.text(l.disputePausesYours), findsNothing);
 
     for (final label in [
-      l.disputeCategoryNotDelivered,
-      l.disputeCategoryDamaged,
-      l.disputeCategoryWrongItem,
-      l.disputeCategoryLate,
-      l.disputeCategoryNoShow,
-      l.disputeCategoryPayment,
+      l.disputeReasonNotDelivered,
+      l.disputeReasonDamaged,
+      l.disputeReasonWrongItem,
+      l.disputeReasonLate,
+      asSentence(l.disputeReasonNoShow(l.dealTheTraveler)),
+      l.disputeReasonPayment,
       l.disputeCategoryOther,
     ]) {
       expect(find.text(label), findsOneWidget);
     }
     expect(find.text(l.disputeCategoryNotAsDescribed), findsNothing);
-    expect(find.text(l.disputeCategorySenderNoShow), findsNothing);
+    expect(
+      find.text(asSentence(l.disputeReasonNoShow(l.dealTheSender))),
+      findsNothing,
+    );
   });
 
   testWidgets('traveler sees traveler wording and only traveler reasons', (
@@ -137,22 +148,25 @@ void main() {
     final l = L.of(tester.element(find.byType(DisputeOpenScreen)));
 
     expect(find.text(l.disputePausesYours), findsOneWidget);
-    expect(find.text(l.disputePauses(l.dealTheSender)), findsNothing);
+    expect(find.text(l.disputeChatReadNotice(l.dealTheSender)), findsOneWidget);
+    expect(
+      find.text(asSentence(l.disputeStopsMoneyTitle(l.dealTheSender))),
+      findsNothing,
+    );
 
     for (final label in [
-      l.disputeCategorySenderNoShow,
+      asSentence(l.disputeReasonNoShow(l.dealTheSender)),
       l.disputeCategoryNotAsDescribed,
-      l.disputeCategoryPayment,
+      l.disputeReasonPayment,
       l.disputeCategoryOther,
     ]) {
       expect(find.text(label), findsOneWidget);
     }
     for (final label in [
-      l.disputeCategoryNotDelivered,
-      l.disputeCategoryDamaged,
-      l.disputeCategoryWrongItem,
-      l.disputeCategoryLate,
-      l.disputeCategoryNoShow,
+      l.disputeReasonNotDelivered,
+      l.disputeReasonDamaged,
+      l.disputeReasonWrongItem,
+      l.disputeReasonLate,
     ]) {
       expect(find.text(label), findsNothing);
     }
@@ -176,19 +190,24 @@ void main() {
         find.text(
           traveler
               ? l.disputePayoutFrozenTravelerTitle
-              : l.disputePayoutFrozenTitle,
+              : l.disputeStaysWithUs('€35'),
         ),
         findsOneWidget,
       );
       expect(
         find.text(
           traveler
-              ? l.disputePayoutFrozenTitle
+              ? l.disputeStaysWithUs('€35')
               : l.disputePayoutFrozenTravelerTitle,
         ),
         findsNothing,
       );
-      expect(find.text(l.disputeFreezesPayoutBody), findsOneWidget);
+      expect(
+        find.text(
+          traveler ? l.disputeFreezesPayoutBody : l.disputeStaysWithUsBody,
+        ),
+        findsOneWidget,
+      );
     });
   }
 
@@ -203,21 +222,21 @@ void main() {
       >[
         (
           resolution: 'full_traveler_payout',
-          senderBody: (l) => l.disputeOutcomeTravelerPaidSender,
-          travelerBody: (l) => l.disputeOutcomeTravelerPaidTraveler,
-          title: (l) => l.disputeResolutionTravelerPaid,
+          senderBody: (l) => l.disputeNoRefundSentTitle,
+          travelerBody: (l) => l.disputeSentLikeOtherPayTitle,
+          title: (l) => l.disputeDecidedTravelerPaidTravelerTitle,
         ),
         (
           resolution: 'full_sender_refund',
-          senderBody: (l) => l.disputeOutcomeRefundedSender,
-          travelerBody: (l) => l.disputeOutcomeRefundedTraveler,
-          title: (l) => l.disputeResolutionRefunded,
+          senderBody: (l) => l.disputeBackHowPaidTitle,
+          travelerBody: (l) => l.disputeNoPayoutSentTitle,
+          title: (l) => l.disputeDecidedRefundSenderTitle,
         ),
         (
           resolution: 'partial_split',
-          senderBody: (l) => l.disputeOutcomeSplitSender,
-          travelerBody: (l) => l.disputeOutcomeSplitTraveler,
-          title: (l) => l.disputeResolutionPartial,
+          senderBody: (l) => l.disputeBackHowPaidTitle,
+          travelerBody: (l) => l.disputeSentLikeOtherPayTitle,
+          title: (l) => l.disputeDecidedSplitSenderTitle,
         ),
       ];
 
@@ -242,7 +261,22 @@ void main() {
         expect(find.text(l.disputePayoutFrozenTitle), findsNothing);
         expect(find.text(l.disputePayoutFrozenTravelerTitle), findsNothing);
         expect(find.text(l.disputeFreezesPayoutBody), findsNothing);
-        expect(find.text(outcome.title(l)), findsOneWidget);
+        expect(find.text(l.disputeStaysWithUsBody), findsNothing);
+        final expectedTitle = switch (outcome.resolution) {
+          'full_traveler_payout' =>
+            traveler
+                ? l.disputeDecidedTravelerPaidTravelerTitle
+                : l.disputeDecidedTravelerPaidSenderTitle(l.dealTheTraveler),
+          'full_sender_refund' =>
+            traveler
+                ? l.disputeDecidedRefundTravelerTitle
+                : l.disputeDecidedRefundSenderTitle,
+          _ =>
+            traveler
+                ? l.disputeDecidedSplitTravelerTitle
+                : l.disputeDecidedSplitSenderTitle,
+        };
+        expect(find.text(expectedTitle), findsOneWidget);
         expect(
           find.text(traveler ? outcome.travelerBody(l) : outcome.senderBody(l)),
           findsOneWidget,
@@ -254,7 +288,7 @@ void main() {
           expect(find.text(l.moneyRefundToYou), findsNothing);
           expect(find.text(l.disputeCategoryNotAsDescribed), findsOneWidget);
         } else {
-          expect(find.text(l.moneyTotalPaid), findsOneWidget);
+          expect(find.text(l.disputeOfYouPaid('€35')), findsOneWidget);
           expect(find.text(l.moneyRefundToYou), findsOneWidget);
           expect(find.text(l.moneyYouReceive), findsNothing);
         }

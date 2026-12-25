@@ -624,21 +624,18 @@ void main() {
       await _pump(tester, const PickupScreen(dealId: 7), backend);
       final l = lookupL(_en);
 
-      // One help sheet for every delivery screen: refusal and the parcel
+      // One help page for every delivery screen: refusal and the parcel
       // problems sit in it as the server allows them.
       await tester.tap(find.text(l.dealHavingProblem));
       await tester.pumpAndSettle();
-      final sheet = find.byType(BottomSheet);
-      Finder inSheet(String text) =>
-          find.descendant(of: sheet, matching: find.text(text));
-      expect(inSheet(l.problemKindPickupRefused), findsOneWidget);
-      expect(inSheet(l.problemKindParcelDamaged), findsOneWidget);
+      expect(find.text(l.problemKindPickupRefused), findsOneWidget);
+      expect(find.text(l.disputeReasonDamaged), findsOneWidget);
 
-      // Choosing a kind closes the help sheet and opens that kind's report.
-      await tester.tap(inSheet(l.problemKindParcelDamaged));
+      // Choosing a kind closes the help page and opens that kind's report.
+      await tester.tap(find.text(l.disputeReasonDamaged));
       await tester.pumpAndSettle();
-      expect(find.text(l.deliveryHelpWhatHappened), findsNothing);
-      expect(find.text(l.problemKindParcelDamaged), findsWidgets);
+      expect(find.text(l.dealHavingProblem), findsNothing);
+      expect(find.text(l.disputeReasonDamaged), findsOneWidget);
     });
 
     testWidgets('a parcel photo that cannot load says so and offers retry', (
@@ -880,11 +877,8 @@ void main() {
 
       await tester.tap(find.text(l.dealHavingProblem));
       await tester.pumpAndSettle();
-      final sheet = find.byType(BottomSheet);
-      Finder inSheet(String text) =>
-          find.descendant(of: sheet, matching: find.text(text));
-      expect(inSheet(l.problemKindRecipientUnavailable), findsOneWidget);
-      expect(inSheet(l.problemKindPickupRefused), findsNothing);
+      expect(find.text(l.problemKindRecipientUnavailable), findsOneWidget);
+      expect(find.text(l.problemKindPickupRefused), findsNothing);
     });
 
     testWidgets('confirming the recipient code shows the success state', (
