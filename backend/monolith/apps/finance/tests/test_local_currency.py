@@ -29,6 +29,7 @@ from apps.finance.local_currency import (
     COUNTRY_CURRENCY,
     LOCAL_CURRENCIES,
     RATE_MAX_AGE,
+    card_charge,
     charges_locally,
     country_of_zone,
     currency_at,
@@ -61,6 +62,7 @@ from apps.finance.services import (
 from apps.finance.tests.factories import (
     build_scenario,
     open_mock_checkout,
+    pay_boost,
     posting_order_for,
     visible_page_text,
 )
@@ -685,6 +687,58 @@ class RefundTests(_PostingCase):
         assert contexts
         for context in contexts.values():
             assert "charged_currency" not in context
+
+
+class PaidAmountTests(_PostingCase):
+    """Once a card has paid, the sender's amounts stop following today's rate."""
+
+    prefix = "loccur-paid"
+
+    def test_the_sender_reads_what_the_card_paid_and_the_traveler_does_not(self):
+        scenario = build_scenario(prefix="loccur-deal")
+        request = scenario.delivery_request
+        pay_boost(request.pk, scenario.sender.pk, 500)
+        payments = PaymentAttempt.objects.filter(order__delivery_request=request)
+        assert payments.count() == 2
+        euros = sum(payments.values_list("amount_eur_cents", flat=True))
+        as_sender, as_traveler = APIClient(), APIClient()
+        as_sender.force_authenticate(scenario.sender)
+        as_traveler.force_authenticate(scenario.traveler)
+
+        def pricing():
+            url = f"/api/parcels/{request.pk}/pricing"
+            return as_sender.get(url).data["payment"]["card_charge"]
+
+        assert pricing() is None
+        payments.update(charged_minor=10_000, charged_currency="AED")
+        expected = {
+            "amount_minor": 20_000,
+            "currency": "AED",
+            "amount_eur_cents": euros,
+        }
+        assert pricing() == expected
+
+        deal = scenario.accept()
+        url = f"/api/deals/{deal.pk}"
+        assert as_sender.get(url).data["card_charge"] == expected
+        assert "card_charge" not in as_traveler.get(url).data
+
+        # Two currencies, or euros beside dirhams, have no single figure.
+        for currency in ("USD", ""):
+            payments.filter(order__purpose=PaymentOrder.Purpose.BOOST).update(
+                charged_currency=currency
+            )
+            assert pricing() is None
+
+    def test_a_guests_payment_is_not_the_senders(self):
+        self.pay(self.guest_attempt(), charged_minor=13_641, charged_currency="AED")
+        assert (
+            card_charge(
+                delivery_request_id=self.order.delivery_request_id,
+                sender_id=self.scenario.sender.pk,
+            )
+            is None
+        )
 
 
 class EmailTests(SimpleTestCase):

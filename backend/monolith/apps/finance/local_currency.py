@@ -26,11 +26,12 @@ import logging
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.locations.time_zones import country_of_zone
 
-from .models import ExchangeRate, PaymentProvider, PaymentRefund
+from .models import ExchangeRate, PaymentAttempt, PaymentProvider, PaymentRefund
 from .money import CANONICAL_CURRENCY, FX_RATE_SCALE
 
 logger = logging.getLogger(__name__)
@@ -122,6 +123,37 @@ def charged_fields(charge) -> dict:
     return {
         "charged_minor": int(source.charged_minor),
         "charged_currency": source.charged_currency,
+    }
+
+
+def card_charge(*, delivery_request_id: int, sender_id: int) -> dict | None:
+    """What the sender's card was charged for this delivery, beside its euros.
+
+    What they paid, and any part that comes back, is shown at this rate and no
+    longer at today's: Stripe refunds at the rate of the payment. None unless
+    every payment was the sender's own and in one local currency.
+    """
+
+    payments = list(
+        PaymentAttempt.objects.filter(
+            Q(order__delivery_request_id=delivery_request_id)
+            | Q(order__deal__delivery_request_id=delivery_request_id),
+            order__owner_id=sender_id,
+            status=PaymentAttempt.Status.SUCCEEDED,
+            is_unapplied=False,
+        ).values_list(
+            "charged_currency", "guest_link_id", "charged_minor", "amount_eur_cents"
+        )
+    )
+    if len({(currency, guest) for currency, guest, _, _ in payments}) != 1:
+        return None
+    currency, guest, _, _ = payments[0]
+    if not currency or guest is not None:
+        return None
+    return {
+        "amount_minor": sum(row[2] for row in payments),
+        "currency": currency,
+        "amount_eur_cents": sum(row[3] for row in payments),
     }
 
 

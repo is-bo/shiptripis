@@ -33,6 +33,7 @@ _FEE_KEYS = frozenset(
 _SENDER_KEYS = frozenset(
     {
         "boost_sender_cost_eur_cents",
+        "card_charge",
         "collected_eur_cents",
         "collected_total_eur_cents",
         "not_refunded_eur_cents",
