@@ -34,7 +34,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/session/session.dart';
-import '../design/tokens.dart';
 import '../domain/canonical_place.dart';
 import '../domain/progress.dart';
 import '../domain/public_discovery.dart';
@@ -48,6 +47,7 @@ import '../features/auth/terms_screen.dart';
 import '../features/auth/verify_email_screen.dart';
 import '../features/chat/chat_list_screen.dart';
 import '../features/chat/chat_thread_screen.dart';
+import '../features/common/not_found_screen.dart';
 import '../features/support/support_chat_screen.dart';
 import '../features/update/app_update_screens.dart';
 import '../features/deals/cancel_screen.dart';
@@ -1237,29 +1237,4 @@ class LocationPickerArgs {
 
   final CanonicalPlace? current;
   final CanonicalPlace? airportsFor;
-}
-
-/// Shown when a deep link points somewhere that no longer exists.
-class RouteNotFoundScreen extends StatelessWidget {
-  const RouteNotFoundScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    body: Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpace.xxl),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.explore_off_rounded, size: 40),
-            const SizedBox(height: AppSpace.lg),
-            FilledButton(
-              onPressed: () => context.goHome(),
-              child: const Text('Wassla'),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
 }

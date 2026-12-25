@@ -156,15 +156,18 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
   }
 
   Future<void> _extendDeadline(DeliveryRequest request) async {
-    final updated = await showAppSheet<bool>(
-      context,
-      builder: (_) => RequestDatesSheet(
-        requestId: request.id,
-        initialReadyStart: request.readyWindowStart,
-        initialReadyEnd: request.readyWindowEnd,
-        initialDeadline: request.deadlineAt,
-        pickupZone: request.pickupPlace?.timeZone,
-        deliveryZone: request.deliveryPlace?.timeZone,
+    final updated = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => RequestDatesSheet(
+          requestId: request.id,
+          initialReadyStart: request.readyWindowStart,
+          initialReadyEnd: request.readyWindowEnd,
+          initialDeadline: request.deadlineAt,
+          pickupZone: request.pickupPlace?.timeZone,
+          deliveryZone: request.deliveryPlace?.timeZone,
+          pickupCity: request.pickupPlace?.name,
+          deliveryCity: request.deliveryPlace?.name,
+        ),
       ),
     );
     if (updated != true || !mounted) return;

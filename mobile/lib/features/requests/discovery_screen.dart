@@ -689,15 +689,18 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
     WidgetRef ref,
     DiscoveryRequestSummary? summary,
   ) async {
-    final updated = await showAppSheet<bool>(
-      context,
-      builder: (_) => RequestDatesSheet(
-        requestId: requestId,
-        initialReadyStart: summary?.readyWindowStart,
-        initialReadyEnd: summary?.readyWindowEnd,
-        initialDeadline: summary?.deadlineAt,
-        pickupZone: summary?.pickupPlace?.timeZone,
-        deliveryZone: summary?.deliveryPlace?.timeZone,
+    final updated = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => RequestDatesSheet(
+          requestId: requestId,
+          initialReadyStart: summary?.readyWindowStart,
+          initialReadyEnd: summary?.readyWindowEnd,
+          initialDeadline: summary?.deadlineAt,
+          pickupZone: summary?.pickupPlace?.timeZone,
+          deliveryZone: summary?.deliveryPlace?.timeZone,
+          pickupCity: summary?.pickupPlace?.name,
+          deliveryCity: summary?.deliveryPlace?.name,
+        ),
       ),
     );
     if (updated != true || !context.mounted) return;
