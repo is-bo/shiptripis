@@ -98,6 +98,38 @@ void main() {
     });
   });
 
+  group('what a card paid', () {
+    test('gives back the exact charge, whatever the amount', () {
+      for (final (cents, charged) in [
+        (3125, 13641),
+        (1, 5),
+        (3, 14),
+        (99999, 5233947),
+        (437, 377),
+      ]) {
+        final rate = LocalRate.paid({
+          'amount_minor': charged,
+          'currency': 'AED',
+          'amount_eur_cents': cents,
+        })!;
+        expect(
+          rate.estimate(Money.eurCents(cents), MoneySide.pays),
+          Money.minor(charged, 'AED', 2),
+        );
+      }
+    });
+
+    test('is nothing without a local charge', () {
+      for (final json in [
+        null,
+        {'amount_minor': 100, 'currency': 'XXX', 'amount_eur_cents': 100},
+        {'amount_minor': 100, 'currency': 'AED', 'amount_eur_cents': 0},
+      ]) {
+        expect(LocalRate.paid(json), isNull);
+      }
+    });
+  });
+
   group("the server's answer", () {
     test('drops a currency it cannot read and keeps the others', () {
       final prices = LocalPrices.fromJson(

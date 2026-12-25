@@ -73,6 +73,24 @@ class LocalRate {
     _ => null,
   };
 
+  /// The rate a card really paid, from the server's `card_charge`: the exact
+  /// charge for the whole amount, and the same rate for a part that comes back.
+  static LocalRate? paid(Object? json) => switch (json) {
+    {
+      'amount_minor': final int charged,
+      'currency': final String code,
+      'amount_eur_cents': final int cents,
+    }
+        when localCurrencyFlags.containsKey(code) && charged > 0 && cents > 0 =>
+      LocalRate(
+        currency: code,
+        payRateMicros: charged * 1000000 ~/ cents,
+        earnRateMicros: charged * 1000000 ~/ cents,
+        stepMinor: 1,
+      ),
+    _ => null,
+  };
+
   @override
   bool operator ==(Object other) =>
       other is LocalRate &&
@@ -182,6 +200,11 @@ class LocalPrices {
 /// Puts the reader's own rate above every screen; null shows euros alone.
 class LocalMoney extends InheritedWidget {
   const LocalMoney({required this.rate, required super.child, super.key});
+
+  /// Money a card already paid, at the [rate] it paid. Without one (euros, or
+  /// someone else's card), the reader's own rate stays.
+  static Widget paid({required LocalRate? rate, required Widget child}) =>
+      rate == null ? child : LocalMoney(rate: rate, child: child);
 
   final LocalRate? rate;
 
