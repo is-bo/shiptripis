@@ -33,10 +33,10 @@ Related files: money.md (payout protection, how payouts are released, refunds), 
 ## Who can report a problem, and when?
 - Only the sender or the traveler of that delivery. Anyone else gets "No such delivery." (404, `not_a_party`).
 - General reports run from funding through carriage. The server records the time and stage of each report.
-- Only the traveler can refuse a parcel on a funded delivery before pickup. A refusal needs a reason and goes to staff. It leaves the delivery and codes unchanged. The existing cancellation quote and no-show process remain separate.
+- Only the traveler can refuse a parcel on a funded delivery before pickup. A refusal needs a reason and goes to staff. By itself it leaves the delivery and codes unchanged; staff may then decide that the parcel was different (see below).
 - After pickup, either party may report loss, theft, seizure, delay, non-delivery or damage. An open dispute does not block incident reports. After delivery these reports remain available until the protection deadline, even after a dispute decision.
 - Only the sender may include a parcel value claim. Enter a positive euro amount for loss, theft, seizure, damage or non-delivery. The service stores integer cents. The other member does not see the amount or outcome. Review of the delivery fee still requires the existing dispute process.
-- Both people and staff can read the note. It is optional except for pickup refusal and can contain up to 1,000 characters.
+- Both people and staff can read the note. It is optional, except for a pickup refusal with the reason "Other", and can contain up to 1,000 characters.
 - Each person can have one live report per delivery and kind. A retry returns that report. A different refusal reason or claim amount on a retry is rejected.
 - The other person gets a live notification ("A problem was reported on a delivery").
 - A reporter can attach one private photo to a refusal, incident, damage or mismatch report. Staff access is audited.
@@ -80,6 +80,22 @@ Related files: money.md (payout protection, how payouts are released, refunds), 
 - A staff role without `manage_disputes` is refused: "Your staff role cannot handle problem reports."
 - A no-show report on the detail page carries a "Record a no-show" link (needs `record_no_show`) with the party pre-selected.
 <!-- src: backend/monolith/apps/admin_panel/console_problems.py, backend/monolith/apps/problems/services.py, backend/monolith/apps/admin_panel/permissions.py -->
+
+## The traveler refused the parcel at pickup. What do staff do, and what happens to the money?
+- The traveler picks a reason (`refusal_reason`: `another_item`, `too_big`, `forbidden`, `cannot_inspect`, `other`), may add a note (required for `other`; the sender reads both) and a photo that only staff see. The report goes straight to staff. The delivery stays open: the sender can bring the right parcel, and the same pickup code works.
+- On the report's console page, open the private photo and compare it with the photo of the posted parcel. If it was a different parcel, use the panel "Was it a different parcel?": it shows the amounts first, needs a reason and a tick, and the button is "The parcel was different". Capabilities: `manage_disputes`, `view_evidence` and `record_no_show` (trust, super admin; ops cannot open the photo, so they cannot decide on it). The helper never does it.
+- The money settles like a late sender cancellation, however early it is: 25% of the base reward to the traveler (capped at 15 euros), Wassla keeps its base fee, the rest goes back to the sender. The delivery is cancelled with the reason `refused_different_parcel`, space is released, codes stop working, both people get an email and a push, and the report closes with a link to the audit row (`deal.refusal_proven`).
+- It is not possible without a photo (`refusal_photo_missing`), once the parcel was collected or the delivery ended (`refusal_delivery_moved_on`), or after the traveler agreed to take the parcel after all (`refusal_taken_back`).
+- If the photo does not show a different parcel, close the report. Nothing moves.
+- If the traveler cancels before staff decide, the sender gets a full refund and the traveler is not paid.
+<!-- src: backend/monolith/apps/problems/services.py, backend/monolith/apps/deals/cancellation.py, backend/monolith/apps/admin_panel/console_problems.py -->
+
+## The traveler took a parcel that is not the one posted. How does that work?
+- At pickup the traveler can take a different parcel anyway: a new photo, what changed (packaging, number of items, weight, another item) and the agreement "I looked inside. I agree to carry this parcel as it is in my photo, and I'm responsible for it until it's delivered."
+- The sender must answer "Is this your parcel?". Until then the pickup code is neither shown nor accepted (`pickup_difference_waiting`). After yes, the pickup code works and the new photo is the one that counts. After no, the traveler can refuse the parcel or take the posted one.
+- Not possible (`pickup_difference_not_allowed`) for an item staff must approve first, an item not accepted at the destination, or a parcel more than 1 kg heavier than posted. The price never changes.
+- Staff see it on the delivery page and the dispute page ("A different parcel at pickup"), with every time. Opening the photo needs `view_evidence` and is audited.
+<!-- src: backend/monolith/apps/handover/differences.py, backend/monolith/apps/handover/services.py -->
 
 ## How does staff record a no-show, and what happens to the money?
 - Console page: the delivery's "Record a no-show" page (`marketplace/deals/<id>/no-show/`). Capability: `record_no_show` (ops, trust, super admin).

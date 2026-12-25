@@ -710,6 +710,7 @@ def _handover_block(deal: Deal) -> dict:
     """
 
     from apps.handover.models import DealHandoverCode, HandoverAttempt
+    from apps.handover.services import difference_row
 
     return {
         "codes": [
@@ -746,6 +747,18 @@ def _handover_block(deal: Deal) -> dict:
             for attempt in HandoverAttempt.objects.filter(
                 deal_id=deal.pk
             ).order_by("pk")
+        ],
+        # Every different parcel the traveler offered to take, withdrawn ones
+        # included. The digest proves which photo both people looked at.
+        "differences": [
+            {
+                **difference_row(row),
+                "created_at": _instant(row.created_at),
+                "closed_at": _instant(row.closed_at),
+                "agreement_version": row.agreement_version,
+                "photo_sha256": row.photo_sha256,
+            }
+            for row in deal.pickup_differences.order_by("pk")
         ],
     }
 

@@ -21,6 +21,7 @@ from apps.discovery.models import RouteAlert
 from apps.discovery.trip_fit import SENDER_QUIET_PERIOD
 from apps.notifications.models import Notification
 from apps.notifications.push import _PUSH_SPECS
+from apps.notifications.wording import _COPY
 from apps.parcels.models import DeliveryRequest, ParcelRequest
 
 from .support import DiscoveryWorld, activate_marketplace, client_for
@@ -148,10 +149,12 @@ class TripFitsRequestTests(SenderWorld, TestCase):
         self.assertEqual(self.told(), [])
 
     def test_the_channel_is_a_marketplace_push_in_three_languages(self):
-        category, android_channel, _, copy = _PUSH_SPECS[channels.DISCOVERY_TRIP_FITS_REQUEST]
+        category, android_channel = _PUSH_SPECS[channels.DISCOVERY_TRIP_FITS_REQUEST]
         self.assertEqual(category, "marketplace")
         self.assertEqual(android_channel, "deliveries")
-        self.assertEqual(set(copy), {"en", "fr", "ar"})
+        self.assertEqual(
+            set(_COPY[channels.DISCOVERY_TRIP_FITS_REQUEST]), {"en", "fr", "ar"}
+        )
 
 
 class TravelerAlertsSwitchTests(SenderWorld, TestCase):

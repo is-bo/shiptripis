@@ -37,6 +37,7 @@ import '../../l10n/app_localizations.dart';
 import '../common/listing_safety.dart';
 import '../common/next_step.dart' show Perspective, dealParcelName;
 import '../common/parcel_context.dart';
+import '../deals/parcel_refusal.dart';
 import '../support/support_widgets.dart';
 
 // ---------------------------------------------------------------------------
@@ -116,7 +117,8 @@ String? problemFailureMessage(L l, ApiException error) {
     'problem_report_not_allowed' => l.problemErrorNotAllowed,
     'problem_claim_invalid' => l.problemClaimInvalid,
     'problem_report_conflict' => l.problemDuplicate,
-    'reason_required' => l.problemRefuseReason,
+    'problem_refusal_reason_invalid' => l.refuseParcelPickReason,
+    'reason_required' => l.refuseParcelOtherNeedsNote,
     'problem_note_too_long' => l.problemErrorNoteTooLong,
     'not_a_party' => l.stateForbiddenBody,
     _ => null,
@@ -210,34 +212,6 @@ class NoShowBlock extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: children,
       ),
-    );
-  }
-}
-
-/// "No, it’s different", beside the question whether the parcel is the one
-/// that was described. It opens the refusal when the server takes one now, and
-/// the whole help otherwise.
-class RefuseParcelAction extends ConsumerWidget {
-  const RefuseParcelAction({required this.deal, super.key});
-
-  final Deal deal;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final problems = ref.watch(dealProblemsProvider(deal.id)).value;
-    return AppButton(
-      label: L.of(context).collectNo,
-      variant: AppButtonVariant.destructive,
-      onPressed: () =>
-          problems != null &&
-              problems.reportableKinds.contains(ProblemKind.pickupRefused)
-          ? showProblemSheet(
-              context,
-              problems: problems,
-              fixedKind: ProblemKind.pickupRefused,
-              deal: deal,
-            )
-          : showDeliveryHelp(context, deal),
     );
   }
 }
@@ -419,7 +393,21 @@ class _ReportCard extends StatelessWidget {
                 style: text.bodyMedium,
               ),
             ],
-            if (report.reportedByMe && report.hasPhoto) ...[
+            if (report.kind == ProblemKind.pickupRefused &&
+                report.status.isLive) ...[
+              const SizedBox(height: AppSpace.md),
+              AppButton(
+                label: l.refusedSeeWhatHappensNext,
+                icon: Icons.arrow_forward_rounded,
+                variant: AppButtonVariant.secondary,
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        ParcelRefusedScreen(dealId: problems.dealId),
+                  ),
+                ),
+              ),
+            ] else if (report.reportedByMe && report.hasPhoto) ...[
               const SizedBox(height: AppSpace.sm),
               Text(l.problemPhotoAttached, style: text.bodySmall),
             ] else if (report.reportedByMe &&
@@ -537,12 +525,20 @@ Future<void> showDeliveryHelp(BuildContext context, Deal deal) async {
   if (result == null || !context.mounted) return;
   switch (result) {
     case _HelpReport(:final problems, :final kind):
-      await showProblemSheet(
-        context,
-        problems: problems,
-        fixedKind: kind,
-        deal: deal,
-      );
+      if (kind == ProblemKind.pickupRefused) {
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => RefuseParcelScreen(dealId: deal.id),
+          ),
+        );
+      } else {
+        await showProblemSheet(
+          context,
+          problems: problems,
+          fixedKind: kind,
+          deal: deal,
+        );
+      }
     case _HelpDispute():
       context.openDisputeForm(deal.id);
     case _HelpCancel():
@@ -934,12 +930,6 @@ class _ProblemSheetState extends ConsumerState<_ProblemSheet> {
         return;
       }
     }
-    if (_saved == null &&
-        kind == ProblemKind.pickupRefused &&
-        _note.text.trim().isEmpty) {
-      setState(() => _error = l.problemRefuseReason);
-      return;
-    }
     setState(() {
       _busy = true;
       _error = null;
@@ -1032,7 +1022,6 @@ class _ProblemSheetState extends ConsumerState<_ProblemSheet> {
     final text = Theme.of(context).textTheme;
     final kind = _chosen;
     final noShow = kind?.isNoShow ?? false;
-    final refusal = kind == ProblemKind.pickupRefused;
     final attaching = _saved != null && !_done;
     final confirming = _done && _saved != null;
     final header = _contextHeader(context, l);
@@ -1101,8 +1090,6 @@ class _ProblemSheetState extends ConsumerState<_ProblemSheet> {
 
     final title = attaching
         ? l.problemPhotoReadyTitle
-        : refusal
-        ? l.problemRefuseAction
         : kind == null
         ? l.problemSheetTitle
         : problemKindLabel(l, kind);
@@ -1153,8 +1140,6 @@ class _ProblemSheetState extends ConsumerState<_ProblemSheet> {
                 ? l.problemSendPhoto
                 : noShow
                 ? l.noShowSendAction
-                : refusal
-                ? l.problemRefuseAction
                 : l.problemSendAction,
             isLoading: _busy,
             onPressed: canSend ? _send : null,
@@ -1203,18 +1188,10 @@ class _ProblemSheetState extends ConsumerState<_ProblemSheet> {
                 Text(l.problemPhotoReady, style: text.bodySmall),
             ],
           ] else if (kind != null) ...[
-            if (refusal) ...[
-              InfoNotice(
-                message: l.problemRefuseBody,
-                icon: Icons.info_outline_rounded,
-              ),
-              const SizedBox(height: AppSpace.md),
-            ],
             AppTextField(
-              label: refusal ? l.problemRefuseReason : l.problemNoteLabel,
+              label: l.problemNoteLabel,
               hint: l.problemNoteHint,
               controller: _note,
-              isRequired: refusal,
               minLines: _canClaim ? 2 : 3,
               maxLines: 5,
               maxLength: 1000,
@@ -1262,11 +1239,7 @@ class _ProblemSheetState extends ConsumerState<_ProblemSheet> {
               const SizedBox(height: AppSpace.md),
             ],
             InfoNotice(
-              message: noShow
-                  ? l.noShowNextBody
-                  : refusal
-                  ? l.problemRefuseNext
-                  : l.problemNextBody,
+              message: noShow ? l.noShowNextBody : l.problemNextBody,
               icon: Icons.info_outline_rounded,
             ),
           ],

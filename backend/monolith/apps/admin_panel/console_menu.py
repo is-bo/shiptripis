@@ -61,12 +61,13 @@ MENU: tuple[tuple[str, tuple[Line, ...]], ...] = (
         _line("Overview", "home", "overview", ("view_dashboard",)),
         _line(
             "People", "people", "users", ("view_users",),
-            "user-detail", "user-ban", "user-delete", "user-photo-remove", "user-profile-visibility",
-            "preservation-place", "preservation-lift",
+            "user-detail", "user-ban", "user-delete", "user-retained-name", "user-photo-remove",
+            "user-profile-visibility", "preservation-place", "preservation-lift",
         ),
     )),
     ("Operations", (
-        _line("Deliveries", "box", "deals", ("view_deals",), "deal-detail", "deal-no-show"),
+        _line("Deliveries", "box", "deals", ("view_deals",), "deal-detail", "deal-no-show",
+              "deal-pickup-photo"),
         _line("Trips", "trip", "journeys", ("view_journeys",), "journey-detail", "journey-pause"),
         _line(
             "Parcels", "photo", "requests", ("view_requests",),
@@ -145,9 +146,9 @@ MENU: tuple[tuple[str, tuple[Line, ...]], ...] = (
                  ("payout-account-retire",)),
         )),
         Line("Accounting", "book", (
-            Page("Do the books agree?", "finance-reconciliation", ("view_finance_summary",),
+            Page("Summary", "finance-reconciliation", ("view_finance_summary",),
                  **_FINANCE),
-            Page("Behind a figure", "finance-rows", ("view_finance_summary",), **_FINANCE),
+            Page("Line by line", "finance-rows", ("view_finance_summary",), **_FINANCE),
             Page("Ledger", "ledger", ("reconcile_finance",)),
             Page("Exports", "finance-exports", ("export_finance",)),
         )),

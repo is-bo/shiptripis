@@ -34,7 +34,7 @@ from __future__ import annotations
 from django.db import IntegrityError, transaction
 from rest_framework import status
 
-from . import terms
+from . import deletion, terms
 from .models import OAuthIdentity, User
 from .serializers import is_reserved_name
 from .sessions import write_password
@@ -191,6 +191,10 @@ def _refuse_if_switched_off(user: User) -> None:
 def _open_account(*, email: str, name: str, data: dict) -> User:
     """A new account for a verified provider email; nobody can use its password."""
 
+    if deletion.is_banned_email(email):
+        raise SocialSignInRefused(
+            status.HTTP_403_FORBIDDEN, ACCOUNT_DISABLED, "This account is disabled."
+        )
     user = User(
         username=email,
         email=email,

@@ -10,7 +10,7 @@ from apps.core.languages import (
 )
 from apps.kyc.models import KycSubmission
 
-from . import photos, terms
+from . import deletion, photos, terms
 from .models import User
 from .sessions import write_password
 from .wilayas import WILAYA_CODES
@@ -85,7 +85,10 @@ class SignUpSerializer(serializers.Serializer):
 
     def validate_email(self, value: str) -> str:
         normalized = value.lower().strip()
-        if User.objects.filter(email__iexact=normalized).exists():
+        if (
+            User.objects.filter(email__iexact=normalized).exists()
+            or deletion.is_banned_email(normalized)
+        ):
             raise serializers.ValidationError("An account with this email already exists.")
         return normalized
 
@@ -243,6 +246,7 @@ class MeSerializer(serializers.ModelSerializer):
             "kyc_rejection_reason",
             "photo",
             "terms_accepted",
+            "deletion_confirmed_at",
             "date_joined",
         )
         read_only_fields = fields
@@ -342,3 +346,4 @@ class AccountDeletionSerializer(serializers.Serializer):
     apple_authorization_code = serializers.CharField(
         required=False, allow_blank=True, max_length=1024
     )
+    finish_open = serializers.BooleanField(required=False, default=False)

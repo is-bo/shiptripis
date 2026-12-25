@@ -189,6 +189,13 @@ class LAr extends L {
   String get stateServerErrorBody => 'هذا ليس خطأك. أعد المحاولة بعد قليل.';
 
   @override
+  String get stateMaintenanceTitle => 'يجري تحديث Wassla';
+
+  @override
+  String get stateMaintenanceBody =>
+      'سيعود خلال دقائق قليلة. لم يُفقد أي شيء: أعد المحاولة بعد قليل.';
+
+  @override
   String get stateNotFoundTitle => 'غير موجود';
 
   @override
@@ -731,6 +738,10 @@ class LAr extends L {
       'لا شيء مرئي للمُرسِلين بعد. انشرها عند الموافقة على إثبات رحلتك الجوية.';
 
   @override
+  String get journeyDraftNextStepsAuto =>
+      'لا شيء مرئي للمُرسِلين بعد. ستُنشر رحلتك تلقائيًا بعد الموافقة على كل شيء.';
+
+  @override
   String get journeyPublishBlockedProof =>
       'تحتاج كل مرحلة بالطائرة أو الباخرة إلى تذكرة معتمدة قبل النشر.';
 
@@ -940,6 +951,10 @@ class LAr extends L {
   @override
   String get proofExplainerFlight =>
       'بطاقة الصعود أو تأكيد الحجز. نتحقق من المستند ثم يمكنك نشر رحلتك.';
+
+  @override
+  String get proofExplainerFlightAuto =>
+      'بطاقة الصعود أو تأكيد الحجز. ستُنشر رحلتك تلقائيًا بعد الموافقة على كل شيء.';
 
   @override
   String get proofDriveNotRequired => 'تقود في هذه المرحلة، فلا شيء لإرساله.';
@@ -1180,9 +1195,6 @@ class LAr extends L {
   @override
   String get offerTravelerMustConfirm =>
       'يجب أن يؤكد المسافر المجموع الجديد أولاً.';
-
-  @override
-  String get notificationOfferTotalChanged => 'خفّض المُرسِل قيمة التعزيز';
 
   @override
   String get offerAccept => 'قبول';
@@ -2519,12 +2531,6 @@ class LAr extends L {
   @override
   String get kycUnavailable =>
       'التحقق غير متاح مؤقتًا. يُرجى إعادة المحاولة قريبًا.';
-
-  @override
-  String get notificationChat => 'رسالة جديدة';
-
-  @override
-  String get notificationOther => 'تحديث من Wassla';
 
   @override
   String get chatBlockedPayAction => 'الذهاب إلى الدفع';
@@ -4615,12 +4621,6 @@ class LAr extends L {
   String get publicPreviewHidden => 'هذا ما سيراه الآخرون إن فعّلته.';
 
   @override
-  String get notificationRouteAlert => 'إعلان جديد يطابق تنبيه مسارك';
-
-  @override
-  String get notificationTravelerInterested => 'مسافر مهتم بنقل طردك';
-
-  @override
   String get journeyModeSea => 'باخرة';
 
   @override
@@ -4917,6 +4917,10 @@ class LAr extends L {
   @override
   String get proofExplainerSea =>
       'تذكرة العبّارة أو تأكيد الحجز. نتحقق من المستند ثم يمكنك نشر رحلتك.';
+
+  @override
+  String get proofExplainerSeaAuto =>
+      'تذكرة العبّارة أو تأكيد الحجز. ستُنشر رحلتك تلقائيًا بعد الموافقة على كل شيء.';
 
   @override
   String get proofChecklistTitle => 'هل كل شيء واضح؟';
@@ -5326,15 +5330,6 @@ class LAr extends L {
       'الأوقات بالتوقيت المحلي لكل مدينة. أدخل رمز المستلم عند التسليم لتأكيد التسليم.';
 
   @override
-  String get notificationProgressReported => 'أبلغ مسافرُك عن تقدّم الرحلة';
-
-  @override
-  String get notificationProgressEstimate => 'أبلغ مسافرُك عن الوقت المتوقع';
-
-  @override
-  String get notificationLegReminder => 'شارك تقدّم رحلتك';
-
-  @override
   String get problemsTitle => 'المشكلات المبلَّغ عنها';
 
   @override
@@ -5362,9 +5357,6 @@ class LAr extends L {
   String get problemKindParcelDamaged => 'الطرد تالف';
 
   @override
-  String get problemRefuseAction => 'رفض الطرد';
-
-  @override
   String get problemKindPickupRefused => 'رُفض الطرد عند الاستلام';
 
   @override
@@ -5381,17 +5373,6 @@ class LAr extends L {
 
   @override
   String get problemKindNotDelivered => 'لم يُسلَّم الطرد';
-
-  @override
-  String get problemRefuseReason => 'لماذا ترفض استلام الطرد؟';
-
-  @override
-  String get problemRefuseBody =>
-      'اترك الطرد مع المرسل ولا تُدخل رمز الاستلام. لا يلغي هذا البلاغ التوصيل ولا يغيّر المبالغ المستردّة أو الأرباح.';
-
-  @override
-  String get problemRefuseNext =>
-      'للإلغاء، راجع المبالغ أولًا في شاشة إلغاء التوصيل. إذا لم يحضر المرسل، استخدم خيار الإبلاغ عن غيابه.';
 
   @override
   String get problemClaimLabel => 'قيمة المطالبة عن الطرد (اختياري)';
@@ -5551,23 +5532,6 @@ class LAr extends L {
   @override
   String get noShowAgainstTravelerBody =>
       'إذا كان هناك سوء فهم، أخبره في المحادثة. سيراجع فريق Wassla الأمر. لم يُلغَ أو يُسترد أي شيء حتى الآن.';
-
-  @override
-  String get notificationProblemReported => 'تم الإبلاغ عن مشكلة';
-
-  @override
-  String get notificationScheduleChangeProposed =>
-      'مواعيد جديدة تحتاج إلى ردّك';
-
-  @override
-  String get notificationScheduleChangeAnswered =>
-      'ردّ أحد المُرسِلين على مواعيدك الجديدة';
-
-  @override
-  String get notificationScheduleChangeApplied => 'تم تطبيق المواعيد الجديدة';
-
-  @override
-  String get notificationScheduleChangeWithdrawn => 'تم سحب المواعيد الجديدة';
 
   @override
   String get scheduleDeparture => 'المغادرة';
@@ -5923,12 +5887,6 @@ class LAr extends L {
 
   @override
   String get offerExpiredActionTraveler => 'تصفّح الطرود';
-
-  @override
-  String get notificationOfferReminder => 'أحد المُرسِلين ينتظر ردّك';
-
-  @override
-  String get notificationFitsTrip => 'طرد يناسب رحلتك';
 
   @override
   String requestFitsTripHint(String route) {
@@ -6403,19 +6361,37 @@ class LAr extends L {
 
   @override
   String get deleteAccountKeptBody =>
-      'تبقى السجلات التي يحتاجها الآخرون ويفرضها القانون، دون بيانات التواصل الخاصة بك: التوصيلات السابقة والمدفوعات وتحويلات الأرباح وقرارات التحقق من الهوية والتقييمات والنزاعات ورسائل المحادثة.';
+      'تبقى السجلات التي يحتاجها الآخرون ويفرضها القانون، دون بيانات التواصل الخاصة بك: التوصيلات السابقة والمدفوعات وتحويلات الأرباح وقرارات التحقق من الهوية والتقييمات والنزاعات ورسائل المحادثة. إذا سبق أن دفعت أو تلقيت أموالًا، يبقى اسمك مقفلًا مع سجلات الدفع هذه لمدة عشر سنوات.';
 
   @override
-  String get deleteAccountBlockedTitle => 'أنهِ هذه أولًا';
+  String get deleteAccountBeingDeletedTitle => 'جارٍ حذف حسابك';
 
   @override
-  String get deleteAccountBlockedBody =>
-      'يمكن حذف حسابك عندما لا يبقى شيء مفتوح.';
+  String get deleteAccountHomeNoticeBody =>
+      'ملفك الشخصي مخفي ولا يمكنك بدء أي شيء جديد. يُحذف حسابك تلقائيًا بعد انتهاء كل ما هو مفتوح.';
 
   @override
-  String deleteAccountRequestSaved(String reference, String date) {
-    return 'طلب حذف حسابك محفوظ (المرجع $reference، $date). أنهِ أو ألغِ ما هو مذكور أدناه، ثم عُد إلى هنا لحذف حسابك. يمكن لفريقنا الاطلاع على طلبك.';
+  String get deleteAccountViewDetails => 'عرض الحالة';
+
+  @override
+  String get deleteAccountRestrictedBody =>
+      'جارٍ حذف حسابك، لذا لا يمكنك بدء أي شيء جديد.';
+
+  @override
+  String get deleteAccountFinishOpenTitle => 'ما سيحدث عند التأكيد';
+
+  @override
+  String get deleteAccountFinishOpenBody =>
+      'يختفي ملفك الشخصي ولا يمكن بدء أي شيء جديد. تُلغى الطرود التي لم يقبلها أحد، وتُسترد المدفوعة بالكامل. تُلغى الرحلات التي لا تتضمن توصيلًا. يجب إنهاء التوصيلات الجارية. بعد ذلك يُحذف حسابك تلقائيًا.';
+
+  @override
+  String deleteAccountConfirmedNotice(String reference, String date) {
+    return 'بدأ في $date.\nالمرجع: $reference';
   }
+
+  @override
+  String get deleteAccountFinishingSoon =>
+      'انتهى كل شيء. سيُحذف حسابك خلال ساعة.';
 
   @override
   String get deleteAccountCopyReference => 'نسخ المرجع';
@@ -6427,31 +6403,67 @@ class LAr extends L {
   String get deleteAccountBlockerDeliveries => 'توصيل لم ينتهِ بعد';
 
   @override
+  String get deleteAccountBlockerDeliveriesStep =>
+      'أنهِه أو ألغِه من طرودي أو رحلاتي.';
+
+  @override
   String get deleteAccountBlockerDisputes => 'نزاع لا يزال مفتوحًا';
+
+  @override
+  String get deleteAccountBlockerDisputesStep => 'بانتظار إغلاقه من فريقنا.';
+
+  @override
+  String get deleteAccountBlockerProblems => 'بلاغ يراجعه فريقنا';
+
+  @override
+  String get deleteAccountBlockerProblemsStep =>
+      'بانتظار انتهاء فريقنا من مراجعته.';
 
   @override
   String get deleteAccountBlockerPayouts => 'تحويل أرباح لم يصلك بعد';
 
   @override
+  String get deleteAccountBlockerPayoutsStep => 'بانتظار وصوله إلى حسابك.';
+
+  @override
   String get deleteAccountBlockerRefunds => 'استرداد لم يصلك بعد';
 
   @override
-  String get deleteAccountBlockerRequests =>
-      'طلب إرسال طرد لا يزال مفتوحًا. ألغِه من طرودي.';
+  String get deleteAccountBlockerRefundsStep => 'بانتظار إتمامه.';
 
   @override
-  String get deleteAccountBlockerJourneys =>
-      'رحلة منشورة أو جارية. ألغِها أو أنهِها من رحلاتي.';
+  String get deleteAccountBlockerPayments => 'دفعة قيد التسوية أو محل اعتراض';
+
+  @override
+  String get deleteAccountBlockerPaymentsStep =>
+      'بانتظار تسويتها من مزود الدفع.';
+
+  @override
+  String get deleteAccountBlockerRequests => 'طلب إرسال طرد لا يزال مفتوحًا';
+
+  @override
+  String get deleteAccountBlockerRequestsStep => 'ألغِه من طرودي.';
+
+  @override
+  String get deleteAccountBlockerJourneys => 'رحلة منشورة أو جارية';
+
+  @override
+  String get deleteAccountBlockerJourneysStep => 'ألغِها أو أنهِها من رحلاتي.';
 
   @override
   String get deleteAccountBlockerPreservation =>
-      'علينا الاحتفاظ ببياناتك حاليًا. تواصل مع الدعم للمساعدة.';
+      'علينا الاحتفاظ بسجلاتك حاليًا';
+
+  @override
+  String get deleteAccountBlockerPreservationStep =>
+      'تواصل مع الدعم إذا كانت لديك أسئلة.';
 
   @override
   String get deleteAccountBlockerOther => 'شيء لا يزال مفتوحًا في حسابك';
 
   @override
-  String get deleteAccountOpenDeliveries => 'فتح طرودي';
+  String get deleteAccountBlockerOtherStep =>
+      'تواصل مع الدعم إذا كنت بحاجة إلى مساعدة.';
 
   @override
   String get deleteAccountCheckAgain => 'التحقق من جديد';
@@ -6494,6 +6506,10 @@ class LAr extends L {
       'لا يمكن التراجع عن ذلك. سيُسجَّل خروجك من كل أجهزتك.';
 
   @override
+  String get deleteAccountConfirmOpenBody =>
+      'لا يمكن التراجع عن ذلك. يُقيَّد وصولك الآن، وسيُحذف حسابك بعد انتهاء كل ما هو مفتوح.';
+
+  @override
   String get deleteAccountConfirm => 'حذف';
 
   @override
@@ -6514,26 +6530,6 @@ class LAr extends L {
 
   @override
   String get deleteAccountDone => 'حُذف حسابك.';
-
-  @override
-  String get notificationFlightTicketApproved =>
-      'تمت الموافقة على تذكرة الطيران';
-
-  @override
-  String get notificationFlightTicketRejected => 'تذكرة الطيران تتطلب إجراءً';
-
-  @override
-  String get notificationFlightTicketResubmit => 'نحتاج إلى تذكرة طيران جديدة';
-
-  @override
-  String get notificationFerryTicketApproved =>
-      'تمت الموافقة على تذكرة العبّارة';
-
-  @override
-  String get notificationFerryTicketRejected => 'تذكرة العبّارة تتطلب إجراءً';
-
-  @override
-  String get notificationFerryTicketResubmit => 'نحتاج إلى تذكرة عبّارة جديدة';
 
   @override
   String get payoutHistoryLoadMore => 'عرض المزيد من التحويلات';
@@ -6835,10 +6831,6 @@ class LAr extends L {
 
   @override
   String get payResultPaymentNext => 'ابحث عن مسافر في طريقك واطلب منه حمله.';
-
-  @override
-  String get notificationParcelDeadlinePassed =>
-      'لا مسافر قبل مهلك. مدّدها أو احصل على استرداد كامل.';
 
   @override
   String get offerPaymentCurrencyTitle =>
@@ -7383,167 +7375,6 @@ class LAr extends L {
   String get notificationActionNeeded => 'إجراء مطلوب';
 
   @override
-  String get notificationOfferCreated => 'يطلب منك أحد المُرسِلين نقل طرد';
-
-  @override
-  String get notificationOfferChanged => 'تغيّر العرض';
-
-  @override
-  String get notificationOfferAccepted => 'تم قبول عرضك';
-
-  @override
-  String notificationOfferAcceptedNamed(String name) {
-    return 'وصلت موافقة $name على عرضك';
-  }
-
-  @override
-  String get notificationOfferDeclined => 'رُفض طلبك';
-
-  @override
-  String notificationOfferDeclinedNamed(String name) {
-    return 'طلبك مرفوض من $name';
-  }
-
-  @override
-  String get notificationOfferWithdrawn => 'تم سحب العرض';
-
-  @override
-  String get notificationOfferCancelled => 'تم إلغاء العرض';
-
-  @override
-  String get notificationOfferExpired => 'انتهت صلاحية العرض';
-
-  @override
-  String get notificationOfferBoostChanged => 'تغيّرت قيمة التعزيز';
-
-  @override
-  String notificationOfferReminderNamed(String name) {
-    return '$name في انتظار ردّك';
-  }
-
-  @override
-  String get notificationPaymentCaptured => 'تم تأكيد الدفع';
-
-  @override
-  String get notificationPaymentReceived => 'دفع المُرسِل ثمن التوصيل';
-
-  @override
-  String get notificationPaymentRefunded => 'تم إرسال الاسترداد';
-
-  @override
-  String get notificationPaymentFailed => 'تعذّر الدفع';
-
-  @override
-  String notificationChatFrom(String name) {
-    return 'رسالة جديدة من $name';
-  }
-
-  @override
-  String get notificationParcelCreated => 'طلبك منشور الآن';
-
-  @override
-  String get notificationParcelCancelled => 'تم إلغاء طلبك';
-
-  @override
-  String get notificationParcelCollected => 'تم استلام الطرد';
-
-  @override
-  String notificationParcelCollectedNamed(String name) {
-    return 'طردك الآن مع $name';
-  }
-
-  @override
-  String get notificationDeliveryComplete => 'اكتمل التوصيل';
-
-  @override
-  String get notificationDeliveryCodeReady => 'رمز التسليم جاهز';
-
-  @override
-  String get notificationDelivered => 'تم تسليم طردك';
-
-  @override
-  String get notificationDeliveryConfirmed => 'تم تأكيد التسليم';
-
-  @override
-  String get notificationDealUpdated => 'تم تحديث تفاصيل التوصيل';
-
-  @override
-  String get notificationDealCancelled => 'تم إلغاء التوصيل';
-
-  @override
-  String get notificationDisputeOpened => 'تم فتح نزاع';
-
-  @override
-  String notificationDisputeOpenedNamed(String name) {
-    return 'فتح $name نزاعًا';
-  }
-
-  @override
-  String get notificationDisputeResolved => 'تم حل النزاع';
-
-  @override
-  String get notificationPayoutReady => 'تحويل أرباحك جاهز';
-
-  @override
-  String get notificationPayoutSetupNeeded => 'يلزم إعداد تحويل الأرباح';
-
-  @override
-  String get notificationPayoutNeedsAttention =>
-      'تحويل أرباحك يحتاج إلى انتباهك';
-
-  @override
-  String get notificationPayoutProcessing => 'يجري معالجة تحويل أرباحك';
-
-  @override
-  String get notificationPayoutSent => 'تم إرسال تحويل الأرباح';
-
-  @override
-  String get notificationPayoutPaid => 'تم دفع تحويل الأرباح';
-
-  @override
-  String get notificationPayoutReturned => 'أُعيد تحويل الأرباح';
-
-  @override
-  String get notificationPayoutMethodReady => 'وسيلة تحويل الأرباح جاهزة';
-
-  @override
-  String get notificationPayoutMethodNeedsAttention =>
-      'وسيلة تحويل الأرباح تحتاج إلى انتباهك';
-
-  @override
-  String get notificationPayoutUpdated => 'تم تحديث تحويل الأرباح';
-
-  @override
-  String notificationProgressReportedNamed(String name) {
-    return 'أبلغ $name عن تقدّم الرحلة';
-  }
-
-  @override
-  String notificationProgressEstimateNamed(String name) {
-    return 'أبلغ $name عن وقت متوقع جديد';
-  }
-
-  @override
-  String notificationProblemReportedNamed(String name) {
-    return 'أبلغ $name عن مشكلة';
-  }
-
-  @override
-  String get notificationKycApproved => 'تم التحقق من هويتك';
-
-  @override
-  String get notificationKycRejected => 'التحقق من الهوية يحتاج إلى إجراء';
-
-  @override
-  String get notificationKycResubmit => 'يلزم رفع وثيقة هوية جديدة';
-
-  @override
-  String get notificationKycUpdated => 'تم تحديث التحقق من الهوية';
-
-  @override
-  String get notificationTicketUpdated => 'تم تحديث التذكرة';
-
-  @override
   String get profileNoReviewsYet => 'لا توجد تقييمات بعد';
 
   @override
@@ -7605,6 +7436,20 @@ class LAr extends L {
   @override
   String get tripPublishChecklistBody =>
       'تم حفظ رحلتك. أكمل هذه الخطوات ثم انشرها.';
+
+  @override
+  String get tripAutoPublishTitle => 'النشر التلقائي';
+
+  @override
+  String get tripAutoPublishOn =>
+      'تظهر رحلتك للمُرسِلين فور الموافقة على كل شيء، وسنُعلمك بذلك.';
+
+  @override
+  String get tripAutoPublishOff => 'تنشرها بنفسك بعد الموافقة على كل شيء.';
+
+  @override
+  String get tripAutoPublishChecklistBody =>
+      'تم حفظ رحلتك. ستُنشر تلقائيًا بعد الموافقة على هذه الخطوات.';
 
   @override
   String get tripPublishTripDetails => 'تفاصيل الرحلة';
@@ -8824,6 +8669,11 @@ class LAr extends L {
   }
 
   @override
+  String arrivedHow(String name) {
+    return 'كيف كانت تجربتك مع $name؟';
+  }
+
+  @override
   String arrivedWellDone(String name) {
     return 'أحسنت يا $name';
   }
@@ -8834,11 +8684,6 @@ class LAr extends L {
   @override
   String arrivedHasIt(String recipient) {
     return 'الطرد مع $recipient.';
-  }
-
-  @override
-  String arrivedHow(String name) {
-    return 'كيف كانت تجربتك مع $name؟';
   }
 
   @override
@@ -9842,9 +9687,6 @@ class LAr extends L {
   String get nameReserved => 'لا يمكن استخدام هذا الاسم. استخدم اسمك الخاص.';
 
   @override
-  String get notificationSupportMessage => 'أجابك دعم Wassla';
-
-  @override
   String findTravelersAsAsked(String route) {
     return '$route، كما طلبت.';
   }
@@ -9945,9 +9787,6 @@ class LAr extends L {
   @override
   String get findTravelersRefundHintNoDate =>
       'لا أحد بعد؟ أضف وقتًا أو استرد كامل مبلغك.';
-
-  @override
-  String get notificationTripFitsRequest => 'مسافر يمكنه نقل طردك';
 
   @override
   String get offerAgreeWhereWhen => 'اتفقا الآن على مكان وزمان اللقاء.';
@@ -10089,4 +9928,450 @@ class LAr extends L {
 
   @override
   String get homeTravelersFitMany => 'عدة مسافرين مناسبين';
+
+  @override
+  String get nextActionCheckNewPhoto => 'التحقق من الصورة الجديدة';
+
+  @override
+  String get situationNewPhoto => 'توجد صورة جديدة للطرد';
+
+  @override
+  String situationNewPhotoNamed(String name) {
+    return 'صورة جديدة من $name';
+  }
+
+  @override
+  String get differentParcelSheetTitle => 'الطرد مختلف. ماذا تريد أن تفعل؟';
+
+  @override
+  String get differentParcelTakeTitle => 'أخذه رغم ذلك';
+
+  @override
+  String differentParcelTakeSubtitle(String name) {
+    return 'صورة جديدة، ثم تأكيد من $name';
+  }
+
+  @override
+  String get differentParcelRefuseTitle => 'رفض الطرد';
+
+  @override
+  String differentParcelRefuseSubtitle(String name) {
+    return 'اترك الطرد لدى $name';
+  }
+
+  @override
+  String get differentParcelWarning =>
+      'لا تأخذ أبدًا شيئًا ممنوعًا، ولا طردًا لا يمكنك فتحه ومعاينة ما بداخله.';
+
+  @override
+  String get takeDifferentTitle => 'ماذا ستأخذ؟';
+
+  @override
+  String get takeDifferentTakePhoto => 'التقاط صورة';
+
+  @override
+  String get takeDifferentRetakePhoto => 'اضغط لإعادة التقاط الصورة';
+
+  @override
+  String takeDifferentYourPhotoAt(String time) {
+    return 'صورتك، $time';
+  }
+
+  @override
+  String get takeDifferentWhatsDifferent => 'ما المختلف؟';
+
+  @override
+  String get takeDifferentChipPackaging => 'التغليف';
+
+  @override
+  String get takeDifferentChipItems => 'عدد القطع';
+
+  @override
+  String get takeDifferentChipWeight => 'الوزن';
+
+  @override
+  String get takeDifferentChipAnotherItem => 'غرض آخر';
+
+  @override
+  String get takeDifferentItemsLabel => 'القطع';
+
+  @override
+  String get takeDifferentWeightLabel => 'الوزن';
+
+  @override
+  String get takeDifferentCategoryLabel => 'نوع الغرض';
+
+  @override
+  String get takeDifferentCategoryPlaceholder => 'اختر نوع الغرض';
+
+  @override
+  String get takeDifferentAgreeLead =>
+      'عاينت ما بداخل الطرد. أوافق على نقل هذا الطرد كما يظهر في صورتي، ';
+
+  @override
+  String get takeDifferentAgreeBold => 'وأنا مسؤول عنه حتى تسليمه';
+
+  @override
+  String get takeDifferentAgreeEnd => '.';
+
+  @override
+  String takeDifferentSubmit(String name) {
+    return 'طلب التأكيد من $name';
+  }
+
+  @override
+  String get takeDifferentMissingPhoto => 'التقط صورة للطرد أولًا.';
+
+  @override
+  String get takeDifferentMissingChange => 'اختر اختلافًا واحدًا على الأقل.';
+
+  @override
+  String get takeDifferentMissingItems => 'أدخل عدد القطع (من 1 إلى 999).';
+
+  @override
+  String get takeDifferentMissingWeight => 'أدخل وزن الطرد.';
+
+  @override
+  String get takeDifferentMissingCategory => 'اختر نوع الغرض.';
+
+  @override
+  String get takeDifferentMissingAgree => 'فعّل مربع الموافقة قبل الإرسال.';
+
+  @override
+  String get takeDifferentErrorInvalid => 'تحقّق مما أدخلته ثم حاول مجددًا.';
+
+  @override
+  String get takeDifferentErrorPhotoTooLarge =>
+      'حجم الصورة كبير جدًا. التقطها مجددًا وحاول مرة أخرى.';
+
+  @override
+  String get takeDifferentErrorPhotoUnavailable =>
+      'تعذّر حفظ الصورة الآن. حاول مجددًا بعد قليل.';
+
+  @override
+  String get cannotTakeTitle => 'لا يمكنك أخذ هذا الطرد';
+
+  @override
+  String cannotTakeNeedsApproval(String name) {
+    return 'هذا النوع من الأغراض يحتاج إلى موافقة Wassla قبل السفر. اتركه لدى $name.';
+  }
+
+  @override
+  String cannotTakeUnavailable(String name) {
+    return 'هذا النوع من الأغراض غير مسموح به في هذا التوصيل. اتركه لدى $name.';
+  }
+
+  @override
+  String cannotTakeTooHeavy(String max, String name) {
+    return 'وزن هذا الطرد يتجاوز الحد المسموح به ($max) لهذا التوصيل. اتركه لدى $name.';
+  }
+
+  @override
+  String cannotTakeTooHeavyGeneric(String name) {
+    return 'هذا الطرد أثقل من المسموح به لهذا التوصيل. اتركه لدى $name.';
+  }
+
+  @override
+  String get cannotTakeListTitle => 'لا يمكنك أخذ';
+
+  @override
+  String get cannotTakeRuleForbidden => 'الأغراض الممنوعة';
+
+  @override
+  String get cannotTakeRuleApproval =>
+      'الأغراض التي تتطلب موافقة Wassla مسبقًا';
+
+  @override
+  String get cannotTakeRuleWeight => 'أثقل بأكثر من 1 كغ من الوزن المعلن';
+
+  @override
+  String get cannotTakeRefuseAction => 'رفض الطرد';
+
+  @override
+  String waitingForPerson(String name) {
+    return 'بانتظار $name';
+  }
+
+  @override
+  String waitingForPersonBody(String name) {
+    return 'جاري التحقق من صورتك على هاتف $name. ستفتح صفحة الرمز تلقائيًا.';
+  }
+
+  @override
+  String waitingCodeLockedNote(String name) {
+    return 'لا يعمل رمز الاستلام قبل موافقة $name. لا تغادر مع الطرد بعد.';
+  }
+
+  @override
+  String get waitingRefuseInstead => 'رفض الطرد بدلًا من ذلك';
+
+  @override
+  String differenceDeclinedNotice(String name) {
+    return 'لم يتم التأكيد من $name: هذا ليس الطرد المطلوب. يمكنك رفضه أو التقاط صورة جديدة.';
+  }
+
+  @override
+  String get confirmDifferenceTitle => 'هل هذا طردك؟';
+
+  @override
+  String confirmDifferenceSubtitle(String name) {
+    return 'إشعار من $name: الطرد يختلف عن صورتك، مع الاستعداد لنقله.';
+  }
+
+  @override
+  String get confirmDifferenceYourPhoto => 'صورتك';
+
+  @override
+  String get confirmDifferencePackagingChanged => 'تغيّر';
+
+  @override
+  String get confirmDifferenceItemLabel => 'الغرض';
+
+  @override
+  String get confirmDifferencePriceLabel => 'السعر';
+
+  @override
+  String get confirmDifferencePriceNoChange => 'بدون تغيير';
+
+  @override
+  String differenceChangedA11y(String label, String before, String after) {
+    return '$label: كان $before، والآن $after';
+  }
+
+  @override
+  String confirmDifferenceCounts(String name) {
+    return 'من الآن فصاعدًا، صورة $name هي المعتمدة.';
+  }
+
+  @override
+  String get confirmDifferenceYes => 'نعم، عرض رمز الاستلام';
+
+  @override
+  String get confirmDifferenceNo => 'لا، هذا غير صحيح';
+
+  @override
+  String get confirmDifferenceWaitPhoto =>
+      'انتظر تحميل الصورة الجديدة قبل التأكيد.';
+
+  @override
+  String get confirmDifferenceClosedRefresh =>
+      'تغيّرت الحالة في الأثناء. إليك الوضع الحالي.';
+
+  @override
+  String confirmDifferenceDeclinedTitle(String name) {
+    return 'تم إبلاغ $name';
+  }
+
+  @override
+  String get confirmDifferenceDeclinedBody =>
+      'أحضِر الطرد الموجود في صورتك ليعمل رمز الاستلام، أو ألغِ التوصيل.';
+
+  @override
+  String get takenAsDifferentTitle => 'أُخذ كطرد مختلف';
+
+  @override
+  String get takenAsDifferentRowSubtitle => 'عرض الصورتين وما تغيّر';
+
+  @override
+  String get takenAsDifferentBefore => 'قبل';
+
+  @override
+  String takenAsDifferentAfter(String name, String time) {
+    return '$name، $time';
+  }
+
+  @override
+  String get takenAsDifferentYouShort => 'أنت';
+
+  @override
+  String takenAsDifferentTravelerAgreed(String name) {
+    return 'التقاط صورة جديدة وموافقة $name على نقل الطرد وتحمّل مسؤوليته';
+  }
+
+  @override
+  String get takenAsDifferentYouAgreed =>
+      'التقطت صورة جديدة ووافقت على نقل الطرد وتحمّل مسؤوليته';
+
+  @override
+  String takenAsDifferentSenderConfirmed(String name) {
+    return 'تأكيد $name لصحة الطرد';
+  }
+
+  @override
+  String get takenAsDifferentYouConfirmed => 'أكدت أن هذا طردك';
+
+  @override
+  String get takenAsDifferentPickupEntered => 'إدخال رمز الاستلام';
+
+  @override
+  String get takenAsDifferentStaffNote =>
+      'يطلع فريق Wassla على الصورتين وهذه الأوقات في حال حدوث نزاع.';
+
+  @override
+  String get photoNoLongerKept => 'لم تعد هذه الصورة محفوظة';
+
+  @override
+  String get refuseParcelTitle => 'رفض الطرد';
+
+  @override
+  String refuseParcelSubtitle(String name) {
+    return 'اتركه لدى $name. لا تُدخل رمز الاستلام.';
+  }
+
+  @override
+  String get refuseParcelWhy => 'لماذا؟';
+
+  @override
+  String get refusalReasonAnotherItem => 'غرض مختلف';
+
+  @override
+  String get refusalReasonTooBig => 'كبير جدًا أو ثقيل';
+
+  @override
+  String get refusalReasonForbidden => 'ممنوع';
+
+  @override
+  String get refusalReasonCannotInspect => 'لا يمكنني معاينة ما بداخله';
+
+  @override
+  String get refusalReasonOther => 'سبب آخر';
+
+  @override
+  String get refuseParcelPhotoLabel => 'صورة الطرد';
+
+  @override
+  String get refuseParcelPhotoCaption =>
+      'يطلع عليها فريق Wassla فقط، لإثبات أن الطرد كان مختلفًا.';
+
+  @override
+  String get refuseParcelNoPhotoNote =>
+      'لا يمكن لـ Wassla تعويضك عن الحضور إلا إذا أثبتت صورتك أن الطرد كان مختلفًا.';
+
+  @override
+  String get refuseParcelNoteOptional => 'إضافة ملاحظة (اختياري)';
+
+  @override
+  String get refuseParcelNoteRequired => 'إضافة ملاحظة';
+
+  @override
+  String refuseParcelNoteHint(String name) {
+    return 'يمكن لـ $name قراءتها أيضًا.';
+  }
+
+  @override
+  String get refuseParcelPickReason => 'اختر سببًا أولًا.';
+
+  @override
+  String get refuseParcelOtherNeedsNote => 'اكتب ملاحظة قصيرة توضح السبب.';
+
+  @override
+  String get refuseParcelContinueWithoutPhoto => 'المتابعة بدون صورة';
+
+  @override
+  String get refusedTravelerTitle => 'رفضت الطرد';
+
+  @override
+  String refusedTravelerSubtitle(String name) {
+    return 'تم إبلاغ $name وWassla. التوصيل ما زال مفتوحًا ولم يُسترد أي مبلغ.';
+  }
+
+  @override
+  String refusedTravelerBringsTitle(String name) {
+    return 'إحضار الطرد الصحيح من $name';
+  }
+
+  @override
+  String get refusedTravelerBringsBody =>
+      'افحصه مجددًا. نفس رمز الاستلام يعمل.';
+
+  @override
+  String get refusedTravelerWasslaTitle => 'تراجع Wassla صورتك';
+
+  @override
+  String refusedTravelerWasslaBody(String amount) {
+    return 'إذا ثبت أن الطرد مختلف، يُلغى التوصيل وتحصل على $amount مقابل الحضور.';
+  }
+
+  @override
+  String get refusedTravelerNoPhotoTitle => 'لم تُرسل صورة';
+
+  @override
+  String get refusedTravelerNoPhotoBody =>
+      'أضف صورة ليتمكن فريق Wassla من مراجعتها. بدون صورة لا يمكن تعويضك عن الحضور.';
+
+  @override
+  String get refusedAddPhotoAction => 'إضافة صورة';
+
+  @override
+  String get refusedTravelerCancelTitle => 'أو تلغي التوصيل';
+
+  @override
+  String refusedTravelerCancelFullRefund(String name) {
+    return 'استرداد كامل المبلغ لـ $name ولا تحصل على تعويض. من الأفضل انتظار مراجعة Wassla.';
+  }
+
+  @override
+  String get refusedTravelerCancelGeneric =>
+      'راجع تفاصيل الإلغاء قبل المتابعة.';
+
+  @override
+  String refusedSenderTitle(String name) {
+    return 'رفض $name الطرد';
+  }
+
+  @override
+  String refusedSenderSubtitleWithReason(String reason) {
+    String _temp0 = intl.Intl.selectLogic(reason, {
+      'another_item': 'غرض مختلف',
+      'too_big': 'كبير جدًا أو ثقيل',
+      'forbidden': 'غرض ممنوع',
+      'cannot_inspect': 'تعذّرت معاينة ما بداخله',
+      'other': 'انظر الملاحظة أدناه',
+    });
+    return 'السبب: $_temp0. يبقى الطرد لديك ولم يُسترد أي مبلغ بعد.';
+  }
+
+  @override
+  String get refusedSenderSubtitle => 'يبقى الطرد لديك ولم يُسترد أي مبلغ بعد.';
+
+  @override
+  String refusedSenderNoteFrom(String name) {
+    return 'ملاحظة من $name';
+  }
+
+  @override
+  String get refusedSenderBringTitle => 'أحضِر الطرد الموجود في صورتك';
+
+  @override
+  String refusedSenderBringBody(String name) {
+    return 'تتم إعادة الفحص لدى $name. رمز الاستلام ما زال يعمل.';
+  }
+
+  @override
+  String get refusedSenderCancelTitle => 'أو الإلغاء';
+
+  @override
+  String get refusedMoneyYouPaid => 'ما دفعته';
+
+  @override
+  String refusedMoneyToTraveler(String name) {
+    return 'لـ $name مقابل الحضور';
+  }
+
+  @override
+  String get refusedMoneyWasslaFee => 'رسوم Wassla';
+
+  @override
+  String get refusedMoneyBackToYou => 'يُعاد إليك';
+
+  @override
+  String refusedMessagePerson(String name) {
+    return 'مراسلة $name';
+  }
+
+  @override
+  String get refusedCancelDelivery => 'إلغاء التوصيل';
+
+  @override
+  String get refusedSeeWhatHappensNext => 'معرفة الخطوة التالية';
 }

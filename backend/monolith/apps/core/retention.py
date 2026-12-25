@@ -34,6 +34,7 @@ from apps.core.storage import storage_for, store_for_bucket
 from apps.deals.models import Deal
 from apps.disputes.models import Dispute, DisputeEvidence
 from apps.kyc.models import KycSubmission
+from apps.handover.models import PickupDifference
 from apps.problems.models import ShipmentProblem
 from apps.trips.models import JourneyLegProof
 
@@ -84,6 +85,9 @@ def _purge_batch(now, limit):
                 closed_at__lte=case_cutoff,
                 photo_deleted_at__isnull=True,
             ).exclude(photo_key=""),
+            PickupDifference.objects.filter(
+                created_at__lte=case_cutoff, photo_deleted_at__isnull=True
+            ),
         ])
     sources.extend(_due_parcel_files(model, now, held, case_cutoff) for model in _FILE_OWNER)
 
@@ -182,15 +186,23 @@ def _purge_parcel_file(model, pk, cutoff, now):
     return True
 
 
+#: Files that belong to a delivery's case, and how a deal reaches them.
+_CASE_LINK = {
+    DisputeEvidence: "disputes__evidence__pk",
+    ShipmentProblem: "problems__pk",
+    PickupDifference: "pickup_differences__pk",
+}
+
+
 @transaction.atomic
 def _purge_candidate(queryset, pk, cutoff, now):
     """Return None for a protected or missing row, otherwise the deletion result."""
     model = queryset.model
     if model in _FILE_OWNER:
         return _purge_parcel_file(model, pk, cutoff, now)
-    if model in (DisputeEvidence, ShipmentProblem):
-        link = Q(disputes__evidence__pk=pk) if model is DisputeEvidence else Q(problems__pk=pk)
-        deal = Deal.objects.select_for_update(no_key=True, of=("self",)).filter(link).first()
+    link = _CASE_LINK.get(model)
+    if link:
+        deal = Deal.objects.select_for_update(no_key=True, of=("self",)).filter(**{link: pk}).first()
         if not deal or not deal_due(deal, cutoff=cutoff, now=now):
             return None
     row = queryset.select_for_update(of=("self",)).filter(pk=pk).first()
@@ -220,8 +232,8 @@ def _purge_row(row, store, keys, now) -> bool:
 
     if not _delete_files(row, store, keys):
         return False
-    if isinstance(row, ShipmentProblem):
-        ShipmentProblem.objects.filter(pk=row.pk).update(photo_deleted_at=now)
+    if isinstance(row, (ShipmentProblem, PickupDifference)):
+        type(row).objects.filter(pk=row.pk).update(photo_deleted_at=now)
     else:
         type(row).objects.filter(pk=row.pk).update(media_deleted_at=now)
     return True
@@ -257,9 +269,19 @@ def _held_users():
     disputes = Deal.objects.filter(
         disputes__status__in=Dispute.ACTIVE_STATUSES
     ).order_by()
+    problems = Deal.objects.filter(
+        problems__status__in=(
+            ShipmentProblem.Status.ESCALATED,
+            ShipmentProblem.Status.ACKNOWLEDGED,
+        )
+    ).order_by()
     orders = RetentionHold.objects.filter(released_at__isnull=True)
     return orders.values("user_id").union(
-        disputes.values("sender_id"), disputes.values("traveler_id"), all=True
+        disputes.values("sender_id"),
+        disputes.values("traveler_id"),
+        problems.values("sender_id"),
+        problems.values("traveler_id"),
+        all=True,
     )
 
 
@@ -365,8 +387,46 @@ def purge_expired_access(*, now=None) -> None:
 
     The latest code of an account decides which one is valid, so the day keeps
     an older code from becoming the latest while it could still be alive.
+    Also scrubs finished account-deleted completion email addresses and clears
+    expired banned-email hashes in bounded updates.
     """
-    cutoff = (now or timezone.now()) - timedelta(days=1)
+    from apps.accounts.deletion import BANNED_EMAIL_BLOCK_DURATION, DELETED_EMAIL_DOMAIN
+    from apps.accounts.models import AccountDeletionRequest
+    from apps.notifications.models import OutboundMessage
+
+    now = now or timezone.now()
+    cutoff = now - timedelta(days=1)
     for model in (PasswordResetCode, EmailVerificationCode, EmailChallenge):
         model.objects.filter(expires_at__lt=cutoff).delete()
     Session.objects.filter(expire_date__lt=cutoff).delete()
+
+    scrub_ids = list(
+        OutboundMessage.objects.filter(
+            kind=OutboundMessage.Kind.SECURITY_EVENT,
+            context__event="account_deleted",
+        )
+        .filter(
+            Q(status__in=(OutboundMessage.Status.DISPATCHED, OutboundMessage.Status.CANCELLED))
+            | Q(status=OutboundMessage.Status.FAILED, updated_at__lt=now - timedelta(days=7))
+        )
+        .exclude(to_email__endswith=f"@{DELETED_EMAIL_DOMAIN}")
+        .order_by("pk")
+        .values_list("pk", flat=True)[:500]
+    )
+    if scrub_ids:
+        OutboundMessage.objects.filter(pk__in=scrub_ids).update(
+            to_email=f"deleted@{DELETED_EMAIL_DOMAIN}"
+        )
+
+    expired_ban_ids = list(
+        AccountDeletionRequest.objects.filter(
+            completed_at__lt=now - BANNED_EMAIL_BLOCK_DURATION
+        )
+        .exclude(banned_email_hash="")
+        .order_by("pk")
+        .values_list("pk", flat=True)[:500]
+    )
+    if expired_ban_ids:
+        AccountDeletionRequest.objects.filter(pk__in=expired_ban_ids).update(
+            banned_email_hash=""
+        )

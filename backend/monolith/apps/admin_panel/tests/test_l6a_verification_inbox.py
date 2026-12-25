@@ -811,13 +811,13 @@ class ResubmissionPushTests(TestCase):
         self.assertEqual(
             self.titles(KYC_STATUS_CHANGED, {"status": "rejected", "outcome": ASK}),
             {
-                "A new ID upload is needed",
-                "Un nouvel envoi est nécessaire",
-                "يلزم رفع وثيقة هوية جديدة",
+                "We need a new photo of your ID",
+                "Nous avons besoin d’une nouvelle photo de votre pièce d’identité",
+                "نحتاج إلى صورة جديدة لوثيقة هويتك",
             },
         )
         self.assertIn(
-            "Identity check needs attention",
+            "Your ID check was not accepted",
             self.titles(KYC_STATUS_CHANGED, {"status": "rejected", "outcome": "rejected"}),
         )
 
@@ -826,7 +826,7 @@ class ResubmissionPushTests(TestCase):
             self.titles(LEG_PROOF_STATUS_CHANGED, {"status": "rejected", "outcome": ASK, "mode": SEA}),
             {
                 "We need a new ferry ticket",
-                "Nous avons besoin d'un nouveau billet de ferry",
+                "Nous avons besoin d’un nouveau billet de ferry",
                 "نحتاج إلى تذكرة عبّارة جديدة",
             },
         )
@@ -835,7 +835,7 @@ class ResubmissionPushTests(TestCase):
             self.titles(LEG_PROOF_STATUS_CHANGED, {"status": "rejected", "outcome": ASK, "mode": FLIGHT}),
         )
         self.assertIn(
-            "Flight ticket needs attention",
+            "Your flight ticket was not accepted",
             self.titles(
                 LEG_PROOF_STATUS_CHANGED, {"status": "rejected", "outcome": "rejected", "mode": FLIGHT}
             ),

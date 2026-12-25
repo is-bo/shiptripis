@@ -793,7 +793,7 @@ def _create_sender_offer_locked(
         .get(pk=delivery_request_id)
     )
     journey_row = (
-        Journey.objects.select_for_update(no_key=True)
+        Journey.objects.select_for_update(no_key=True, of=("self",))
         .select_related("traveler")
         .get(pk=journey_id)
     )
@@ -869,6 +869,14 @@ def _create_sender_offer_locked(
 
     locked_legs = _lock_journey_legs(journey_row)
     journey_row._matching_legs = locked_legs
+    locked_users = {
+        user.pk: user
+        for user in User.objects.select_for_update(no_key=True)
+        .filter(pk__in={request_row.sender_id, journey_row.traveler_id})
+        .order_by("pk")
+    }
+    request_row.sender = locked_users[request_row.sender_id]
+    journey_row.traveler = locked_users[journey_row.traveler_id]
     sent_at = timezone.now()
     policy, evaluation = _validate_evaluation(
         delivery_request=request_row,
@@ -1344,7 +1352,7 @@ def _accept_offer_locked(
             if competing.pk in competing_id_set:
                 redis_bus.publish_after_commit(
                     channels.OFFER_UPDATED,
-                    match_resources(competing),
+                    {**match_resources(competing), "reason": "taken"},
                     targets=[competing.sender_id, competing.traveler_id],
                     actor_id=actor.pk,
                 )

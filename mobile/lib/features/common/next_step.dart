@@ -48,6 +48,7 @@ enum DeliveryStage {
 enum NextAction {
   pay,
   addRecipient,
+  checkNewPhoto,
   showPickupCode,
   confirmCollection,
   showDeliveryCode,
@@ -99,9 +100,7 @@ DealNextStep dealNextStep(Deal deal, int viewerId) {
       sending ? NextAction.pay : null,
     );
   }
-  if (status == DealStatus.funded &&
-      !(flags?.canRevealPickupCode ?? false) &&
-      !(flags?.canSubmitPickupCode ?? false)) {
+  if (status == DealStatus.funded && !(flags?.canActOnPickup ?? false)) {
     return step(
       DeliveryStage.awaitingConfirmation,
       sending ? NextAction.addRecipient : null,
@@ -110,10 +109,13 @@ DealNextStep dealNextStep(Deal deal, int viewerId) {
   if (deal.pickupConfirmedAt == null &&
       (status == DealStatus.funded || status == DealStatus.pickupReady)) {
     final action = sending
-        ? (flags?.canRevealPickupCode ?? false)
+        ? (flags?.canAnswerDifference ?? false)
+              ? NextAction.checkNewPhoto
+              : (flags?.canRevealPickupCode ?? false)
               ? NextAction.showPickupCode
               : null
-        : (flags?.canSubmitPickupCode ?? false)
+        : ((flags?.canSubmitPickupCode ?? false) ||
+              (flags?.canDeclareDifference ?? false))
         ? NextAction.confirmCollection
         : null;
     return step(DeliveryStage.toCollect, action);
@@ -146,6 +148,8 @@ DealAttentionFlags? _detailPermissions(Deal deal) {
     canSubmitPickupCode: handover?.canSubmitPickupCode ?? false,
     canRevealDeliveryCode: handover?.canRevealDeliveryCode ?? false,
     canSubmitDeliveryCode: handover?.canSubmitDeliveryCode ?? false,
+    canDeclareDifference: handover?.canDeclareDifference ?? false,
+    canAnswerDifference: handover?.canAnswerDifference ?? false,
     canRate: ratings?.canRate ?? false,
   );
 }
@@ -166,7 +170,11 @@ String dealSituation(L l, Deal deal, DealNextStep step) {
           ? l.situationWaitingRecipient
           : l.situationWaitingSenderRecipient,
     DeliveryStage.toCollect =>
-      sending
+      step.action == NextAction.checkNewPhoto
+          ? (name.isEmpty
+                ? l.situationNewPhoto
+                : personSentence(l.situationNewPhotoNamed(name)))
+          : sending
           ? (name.isEmpty
                 ? l.situationReadyForPickup
                 : l.situationMeetTraveler(name))
@@ -219,6 +227,7 @@ StatusCopy dealSituationCopy(L l, Deal deal, DealNextStep step) => StatusCopy(
 String nextActionLabel(L l, NextAction action) => switch (action) {
   NextAction.pay => l.nextActionPay,
   NextAction.addRecipient => l.nextActionAddRecipient,
+  NextAction.checkNewPhoto => l.nextActionCheckNewPhoto,
   NextAction.showPickupCode => l.nextActionShowPickupCode,
   NextAction.confirmCollection => l.nextActionConfirmCollection,
   NextAction.showDeliveryCode => l.nextActionShowDeliveryCode,
@@ -235,6 +244,7 @@ void openNextAction(BuildContext context, Deal deal, NextAction action) {
       context.openDealPayment(deal.id);
     case NextAction.addRecipient:
       context.openRecipient(deal.id);
+    case NextAction.checkNewPhoto:
     case NextAction.showPickupCode:
     case NextAction.confirmCollection:
       context.openPickup(deal.id);

@@ -47,6 +47,8 @@ HANDOVER_KEYS = (
     "can_submit_pickup_code",
     "can_reveal_delivery_code",
     "can_submit_delivery_code",
+    "can_declare_difference",
+    "can_answer_difference",
 )
 
 

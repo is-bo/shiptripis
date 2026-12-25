@@ -24,6 +24,7 @@
 </div></div>{% endfor %}{% else %}<p class="q in-card">Your role cannot view the participants’ evidence or statements.</p>{% endif %}
 {% if may_view_evidence or proof_lines %}<div class="foot">Every open is audited.</div>{% endif %}</div></section>
 {% if proof_lines %}<section><div class="sec-h"><h2>Product proof</h2></div><div class="card"><ul class="rows">{% for line in proof_lines %}<li>{% tile "file" %}<div class="t"><b dir="auto">{{ line.category }}{% if line.subcategory %} · {{ line.subcategory }}{% endif %}</b></div><div class="e"><form method="post" action="{% url 'admin_console:dispute-proof' dispute.pk line.index %}" target="_blank" rel="noopener">{% csrf_token %}<button type="submit" class="btn sec sm">Open proof</button></form></div></li>{% endfor %}</ul></div></section>{% endif %}
+{% if pickup_differences %}{% include "admin/console/_pickup_differences.html" %}{% endif %}
 <section><div class="sec-h"><h2>The delivery</h2></div><div class="card pad"><dl class="facts">
 <div><dt>Delivery state</dt><dd>{{ dispute.deal.get_status_display }}</dd></div>
 <div><dt>Pickup confirmed</dt><dd>{% if dispute.deal.pickup_confirmed_at %}{{ dispute.deal.pickup_confirmed_at|when }}{% else %}<span class="q">Not confirmed</span>{% endif %}</dd></div>

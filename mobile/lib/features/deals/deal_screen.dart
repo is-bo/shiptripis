@@ -351,12 +351,14 @@ class _DealScreenState extends ConsumerState<DealScreen> {
     final name = otherPerson(l, deal, isSender: isSender);
     final copy = dealStatusCopy(context, deal.status, viewerIsSender: isSender);
     final collecting = step.stage == DeliveryStage.toCollect;
+    // The pickup code stays locked until the sender answers this.
+    final newPhoto = isSender && (deal.handover?.canAnswerDifference ?? false);
     final deadline = deal.fundingDeadline;
     final dispute = deal.dispute;
 
     final (title, subtitle) = switch (step.stage) {
       DeliveryStage.toCollect => (
-        isSender
+        isSender && !newPhoto
             ? personSentence(l.readyGive(name))
             : dealSituation(l, deal, step),
         null,
@@ -411,8 +413,7 @@ class _DealScreenState extends ConsumerState<DealScreen> {
     final pickupOpen =
         step.stage == DeliveryStage.issue &&
         deal.pickupConfirmedAt == null &&
-        ((handover?.canRevealPickupCode ?? false) ||
-            (handover?.canSubmitPickupCode ?? false));
+        (handover?.canActOnPickup ?? false);
     final pickupStop = collecting
         ? deal.route?.handoverStops
               .where((stop) => stop.isPickup && stop.hasDetail)
@@ -432,7 +433,11 @@ class _DealScreenState extends ConsumerState<DealScreen> {
         onPressed: () => context.openChatThread(matchId!, dealId: deal.id),
       );
       Widget meetButton(bool primary) => AppButton(
-        label: isSender ? l.readyWithSender(name) : l.readyWithTraveler(name),
+        label: newPhoto
+            ? nextActionLabel(l, action!)
+            : isSender
+            ? l.readyWithSender(name)
+            : l.readyWithTraveler(name),
         variant: primary
             ? AppButtonVariant.primary
             : AppButtonVariant.secondary,
@@ -445,7 +450,7 @@ class _DealScreenState extends ConsumerState<DealScreen> {
         (true, true) => Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: hasTime
+          children: hasTime || newPhoto
               ? [
                   meetButton(true),
                   const SizedBox(height: AppSpace.sm),
@@ -526,7 +531,9 @@ class _DealScreenState extends ConsumerState<DealScreen> {
                   AppRow(
                     title: nextActionLabel(
                       l,
-                      isSender
+                      newPhoto
+                          ? NextAction.checkNewPhoto
+                          : isSender
                           ? NextAction.showPickupCode
                           : NextAction.confirmCollection,
                     ),

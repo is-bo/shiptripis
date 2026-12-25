@@ -385,7 +385,12 @@ def _fan_out(progress: JourneyLegProgress, *, leg: JourneyLeg, actor) -> None:
         )
         redis_bus.publish_after_commit(
             channels.DEAL_PROGRESS_REPORTED,
-            {**deal_resources(deal), "progress_kind": progress.kind},
+            {
+                **deal_resources(deal),
+                "progress_kind": progress.kind,
+                "leg_id": leg.pk,
+                "mode": leg.mode,
+            },
             targets=[deal.sender_id],
             actor_id=actor.pk,
             idempotency_key=f"progress:{progress.pk}:{deal.pk}",

@@ -41,7 +41,10 @@ from apps.core.phase4_policy import InvalidPhase4Policy
 from apps.core.prepared import prepared_read
 from apps.discovery.profiles import current_kyc
 from apps.disputes.models import Dispute
-from apps.handover.services import live_handover_codes_prefetch
+from apps.handover.services import (
+    live_handover_codes_prefetch,
+    pickup_differences_prefetch,
+)
 from apps.problems.models import ShipmentProblem
 from apps.ratings.services import (
     review_window_open_q,
@@ -147,7 +150,7 @@ def _detail_deals(user_id: int):
     return (
         _party_deals(user_id)
         .select_related("recipient", "payout")
-        .prefetch_related("events")
+        .prefetch_related("events", pickup_differences_prefetch())
     )
 
 
@@ -185,6 +188,7 @@ def _listed_deals(*, user_id, at, scope, statuses, activity):
     queryset = with_viewer_rated_flags(
         _party_deals(user_id).prefetch_related(
             live_handover_codes_prefetch(),
+            pickup_differences_prefetch(),
             "delivery_request__media",
         )
     ).annotate(

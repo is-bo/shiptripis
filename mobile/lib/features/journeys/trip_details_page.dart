@@ -287,7 +287,11 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage>
       if (carried != null)
         _Figures(parcels: carried.parcels)
       else
-        HintLine(text: l.journeyDraftNextSteps),
+        HintLine(
+          text: journey.autoPublish
+              ? l.journeyDraftNextStepsAuto
+              : l.journeyDraftNextSteps,
+        ),
       if (live)
         JourneyProgressSection(
           journeyId: journeyId,

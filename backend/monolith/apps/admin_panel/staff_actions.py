@@ -19,6 +19,7 @@ that forgot its own gate still cannot act.
 
 from __future__ import annotations
 
+import logging
 from uuid import UUID
 
 from django.contrib.auth import get_user_model
@@ -27,7 +28,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from apps.accounts.deletion import delete_for_member
+from apps.accounts.deletion import advance_leaving, blockers_for, confirm_leaving
 from apps.accounts.sessions import end_all_sessions
 from apps.core.models import RetentionHold
 from apps.deals.models import Deal
@@ -41,6 +42,7 @@ from .permissions import has_all_admin_permissions, has_admin_permission, refuse
 from .services import record_admin_action
 
 User = get_user_model()
+logger = logging.getLogger(__name__)
 
 REASON_MAX_LENGTH = 500
 
@@ -428,16 +430,14 @@ def deletion_refusal(actor, person) -> StaffActionError | None:
 
     if person.deleted_at is not None:
         return StaffActionError("account_deleted", "This account is already deleted.")
+    if person.deletion_confirmed_at is not None:
+        return StaffActionError(
+            "account_already_leaving", "This account is already being deleted."
+        )
     if person.is_staff:
         return StaffActionError(
             "account_delete_staff",
             "This is a staff account. Remove their access on Staff & access first.",
-        )
-    if person.is_banned:
-        return StaffActionError(
-            "account_delete_banned",
-            "This account is banned, and deleting it would lift the ban. Restore it first if it "
-            "should be deleted.",
         )
     if shares_case(actor.pk, person.pk):
         return StaffActionError(
@@ -447,40 +447,49 @@ def deletion_refusal(actor, person) -> StaffActionError | None:
     return None
 
 
-@transaction.atomic
 def delete_account(
-    *, actor, user_id: int, email: str, reason: str, record_only: bool = False
+    *, actor, user_id: int, email: str, reason: str
 ) -> tuple[str, ...] | None:
-    """Delete a member's account on their written request (audited, final).
+    """Confirm deletion for a member who asked by email (audited, final), then advance.
 
     ``email`` is the address the request came from and must be the account's
     own: it is checked and never stored. Answers ``None`` once the account is
-    deleted; otherwise the request is kept open and the answer is what still
-    blocks it, which is empty when ``record_only`` asked for nothing more.
+    erased; otherwise the account is limited at once and the answer is what
+    still stands in the way.
     """
 
     _require(actor, BAN_PERMISSION)
     reason = _reason(reason)
-    person = User.objects.select_for_update(no_key=True).get(pk=user_id)
-    refusal = deletion_refusal(actor, person)
-    if refusal is not None:
-        raise refusal
-    if email.strip().casefold() != person.email.casefold():
-        raise StaffActionError(
-            "account_delete_email",
-            "That is not the address of this account. Check that you opened the right person.",
+    with transaction.atomic():
+        person = User.objects.select_for_update(no_key=True).get(pk=user_id)
+        refusal = deletion_refusal(actor, person)
+        if refusal is not None:
+            raise refusal
+        if email.strip().casefold() != person.email.casefold():
+            raise StaffActionError(
+                "account_delete_email",
+                "That is not the address of this account. Check that you opened the right person.",
+            )
+        blockers = blockers_for(person)
+        req = confirm_leaving(person, blockers=blockers)
+        record_admin_action(
+            actor=actor,
+            action="account.deletion_requested",
+            target=person,
+            reference=req.reference,
+            before={"deletion_confirmed_at": None},
+            after={
+                "deletion_confirmed_at": person.deletion_confirmed_at.isoformat(),
+                "blockers": list(blockers),
+            },
+            reason=reason,
         )
-    kept = delete_for_member(person, record_only=record_only)
-    record_admin_action(
-        actor=actor,
-        action="account.deleted" if kept is None else "account.deletion_requested",
-        target=person,
-        reference="" if kept is None else kept.fields["request_reference"],
-        before={"deleted": False},
-        after={"deleted": kept is None, "blockers": [] if kept is None else kept.fields["blockers"]},
-        reason=reason,
-    )
-    return None if kept is None else tuple(kept.fields["blockers"])
+    try:
+        if advance_leaving(user_id):
+            return None
+    except Exception:  # noqa: BLE001 - confirm committed; hourly sweep retries
+        logger.exception("accounts.staff_deletion_advance_failed user=%s", user_id)
+    return blockers_for(User.objects.get(pk=user_id))
 
 
 def shares_case(actor_id, user_id):

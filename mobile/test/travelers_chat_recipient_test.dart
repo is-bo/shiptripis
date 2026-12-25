@@ -728,6 +728,7 @@ void main() {
               {
                 'id': 11,
                 'channel': 'discovery.trip_fits_request',
+                'title': 'A new trip fits your parcel',
                 'payload': {'request_id': 5, 'journey_id': 9},
                 'created_at': '2026-12-24T12:00:00Z',
               },
@@ -746,10 +747,7 @@ void main() {
         device: _phone,
       );
       await tester.pumpAndSettle();
-      expect(
-        find.text(lookupL(const Locale('en')).notificationTripFitsRequest),
-        findsOneWidget,
-      );
+      expect(find.text('A new trip fits your parcel'), findsOneWidget);
     });
   });
 

@@ -140,7 +140,7 @@ def public_photo(user) -> dict | None:
     deactivated account, is None.
     """
 
-    if user is None or not user.is_active or user.is_banned:
+    if user is None or not user.is_active or user.is_banned or user.deletion_confirmed_at is not None:
         return None
     photo = _photo_of(user)
     if photo is None or photo.state != ProfilePhoto.State.ACTIVE:
@@ -205,7 +205,12 @@ def _hold_member(user_id: int):
 
 
 def _may_upload(member) -> bool:
-    return member is not None and member.is_active and not member.is_banned
+    return (
+        member is not None
+        and member.is_active
+        and not member.is_banned
+        and member.deletion_confirmed_at is None
+    )
 
 
 def prepare_upload(upload) -> bytes:

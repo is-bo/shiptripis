@@ -152,6 +152,8 @@ Use `/ponytail-review` as a first pass before the gate review; it does not repla
 - Exact locations stay hidden until the deal is funded.
 - The traveler can never retrieve the delivery code, and it stays locked for 30 minutes after pickup.
   Final delivery is the traveler entering the recipient's code.
+- A different parcel at pickup is refused, or taken with a new photo the sender must confirm before the pickup
+  code works (addendum, section 31).
 - Payout waits 48 hours after delivery, and a dispute freezes it.
 - Progress reports, problem reports and schedule changes sit beside the deal: they never write
   `Deal.status`.
@@ -173,6 +175,8 @@ Use `/ponytail-review` as a first pass before the gate review; it does not repla
 - Financially important operations are idempotent, transactional and auditable.
 - Django owns migrations. After a migration run `task check-drift` in `backend/` and commit the
   regenerated contract in the same pull request.
+- The previous release keeps serving on the new schema during a deploy. Add first; drop or rename only
+  in a later release. `check_rolling_migrations` refuses the rest (`infra/vps/README.md`).
 - A new switch is read from the marketplace policy on the server at the moment of the action
   (`apps/core/marketplace_policy.py`); switched off, the capability answers a stable code.
 - Every public payload is built from an explicit allowlist and has a privacy test.

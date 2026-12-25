@@ -509,21 +509,40 @@ void main() {
     ) async {
       final backend =
           _dealBackend(
-            traveler: true,
-            problems: {
-              ..._problems(kinds: ['pickup_refused']),
-              'photo_kinds': ['pickup_refused'],
-            },
-          )..on(
-            'GET',
-            '/api/deals/7',
-            FakeResponse(200, {
-              ...dealFixture(),
-              'handover': {'can_submit_pickup_code': true},
-            }),
-          );
+              traveler: true,
+              problems: {
+                ..._problems(kinds: ['pickup_refused']),
+                'photo_kinds': ['pickup_refused'],
+              },
+            )
+            ..on(
+              'GET',
+              '/api/deals/7',
+              FakeResponse(200, {
+                ...dealFixture(),
+                'handover': {'can_submit_pickup_code': true},
+              }),
+            )
+            ..on(
+              'GET',
+              '/api/deals/7/cancellation',
+              const FakeResponse(200, {
+                'deal_id': 7,
+                'actor_role': 'traveler',
+                'allowed': true,
+                'refusal_code': '',
+                'collected_eur_cents': 4800,
+                'sender_refund_eur_cents': 4800,
+                'traveler_compensation_eur_cents': 0,
+                'platform_fee_eur_cents': 0,
+                'is_late': false,
+              }),
+            );
       backend.handle('POST', reportPath, (_) {
-        final report = _problem(18, 'pickup_refused', note: 'Wrong parcel');
+        final report = {
+          ..._problem(18, 'pickup_refused', note: 'Wrong parcel'),
+          'refusal_reason': 'other',
+        };
         backend.on(
           'GET',
           reportPath,
@@ -552,14 +571,16 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.widgetWithText(AppButton, l.collectYes), findsOneWidget);
-      // Saying the parcel is not the same opens the refusal at once.
+      // Saying the parcel is not the same opens the choice sheet, which offers
+      // refusal when pickup_refused is reportable.
       await tester.tap(find.widgetWithText(AppButton, l.collectNo));
       await tester.pumpAndSettle();
-      expect(find.text(l.problemRefuseBody), findsOneWidget);
+      expect(find.text(l.differentParcelSheetTitle), findsOneWidget);
+      expect(find.text(l.differentParcelRefuseTitle), findsOneWidget);
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
-      expect(find.text(l.problemRefuseBody), findsNothing);
-      // It also sits in the one help sheet.
+      expect(find.text(l.differentParcelSheetTitle), findsNothing);
+      // It also sits in the one help sheet and opens the new refusal page.
       await tester.tap(find.text(l.dealHavingProblem));
       await tester.pumpAndSettle();
       await tester.tap(
@@ -569,31 +590,25 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text(l.problemRefuseBody), findsOneWidget);
-      expect(find.text(l.disputeAddPhoto), findsOneWidget);
+      expect(find.text(l.refuseParcelWhy), findsOneWidget);
       expect(find.text(l.problemClaimLabel), findsNothing);
-      final send = find.descendant(
-        of: find.byType(BottomSheet),
-        matching: find.widgetWithText(AppButton, l.problemRefuseAction),
-      );
+      // Choosing Other requires a note before the button enables.
+      await tester.tap(find.widgetWithText(ChoiceChip, l.refusalReasonOther));
+      await tester.pumpAndSettle();
+      final send = find.widgetWithText(AppButton, l.refuseParcelTitle);
       await tester.tap(send);
       await tester.pumpAndSettle();
       expect(backend.to('POST', reportPath), isEmpty);
-      await tester.enterText(
-        find.descendant(
-          of: find.byType(BottomSheet),
-          matching: find.byType(TextField),
-        ),
-        ' Wrong parcel ',
-      );
+      await tester.enterText(find.byType(TextField), ' Wrong parcel ');
+      await tester.pumpAndSettle();
       await tester.tap(send);
       await tester.pumpAndSettle();
       expect(backend.requests.where((r) => r.method == 'POST').single.body, {
         'kind': 'pickup_refused',
         'note': 'Wrong parcel',
+        'refusal_reason': 'other',
       });
-      expect(find.widgetWithText(AppButton, l.collectYes), findsOneWidget);
-      expect(find.text(l.problemRefuseAction), findsNothing);
+      expect(find.text(l.refusedTravelerTitle), findsOneWidget);
     });
 
     testWidgets('only a sender can claim, and the photo retries separately', (
@@ -797,7 +812,7 @@ void main() {
       final l = _l(tester);
       expect(find.textContaining(l.problemClaimDeclined), findsNothing);
       expect(find.text(l.disputeAddPhoto), findsNothing);
-      expect(find.text(l.problemRefuseAction), findsNothing);
+      expect(find.text(l.refuseParcelTitle), findsNothing);
       await _openHavingProblem(tester, l);
       await tester.tap(find.text(l.problemKindParcelStolen));
       await tester.pumpAndSettle();

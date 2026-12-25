@@ -403,6 +403,18 @@ msgstr "تتطلب تذكرة العبّارة الخاصة بك اتخاذ إج
 msgid "The verified sea leg can be used for matching."
 msgstr "يمكن استخدام المرحلة البحرية المعتمدة في المطابقة."
 
+msgid "Your trip is now live. Senders on this route can ask you to carry their parcel."
+msgstr "رحلتك منشورة الآن. يمكن للمُرسِلين على هذا المسار أن يطلبوا منك نقل طرودهم."
+
+msgid "Everything is approved. Open the Wassla app to publish your trip."
+msgstr "تمت الموافقة على كل شيء. افتح تطبيق Wassla لنشر رحلتك."
+
+msgid "Your trip was not posted, because its departure time has passed."
+msgstr "لم تُنشر رحلتك لأن موعد المغادرة قد فات."
+
+msgid "Your trip is not live yet. Open the Wassla app to see what is missing."
+msgstr "لم تُنشر رحلتك بعد. افتح تطبيق Wassla لمعرفة ما ينقص."
+
 msgid "Please review the reason and submit updated proof."
 msgstr "راجع السبب وأرسل إثباتًا محدّثًا."
 
@@ -522,6 +534,9 @@ msgstr "ألغى المسافر التوصيل"
 
 msgid "cancelled after the traveler changed the times"
 msgstr "أُلغيت بعد أن غيّر المسافر المواعيد"
+
+msgid "the parcel at pickup was not the one posted"
+msgstr "الطرد عند الاستلام لم يكن الطرد المنشور"
 
 msgid "cancelled by an administrator"
 msgstr "ألغى أحد المسؤولين التوصيل"
@@ -742,3 +757,15 @@ msgstr "خذ طردك"
 
 msgid "You get it as soon as the code works."
 msgstr "تستلمه فور قبول الرمز."
+
+msgid "Your Wassla account is deleted"
+msgstr "تم حذف حسابك في Wassla"
+
+msgid "Your Wassla account is deleted."
+msgstr "تم حذف حسابك في Wassla."
+
+msgid "Your Wassla account is deleted. If you did not ask for this, contact support."
+msgstr "تم حذف حسابك في Wassla. إذا لم تطلب ذلك، فاتصل بالدعم."
+
+msgid "Reference"
+msgstr "المرجع"

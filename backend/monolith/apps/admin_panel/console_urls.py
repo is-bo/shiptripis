@@ -12,7 +12,12 @@ from apps.admin_helper import console as helper_console
 
 from . import console_two_step as two_step
 from . import console_views as views
-from .console_account import account_ban, account_delete, preservation_order
+from .console_account import (
+    account_ban,
+    account_delete,
+    preservation_order,
+    retained_name_reveal,
+)
 from .console_catalogue import catalogue, catalogue_edit, catalogue_new
 from .console_discovery import profile_visibility
 from .console_exports import finance_exports
@@ -23,6 +28,7 @@ from .console_notes import NOTE_ROUTE_CAPABILITIES, note_add
 from .console_people import person_profile
 from .console_search import search
 from .console_photos import photo_remove
+from .console_delivery import pickup_photo
 from .console_problems import deal_no_show, problem_detail, problems
 from .console_chat_reports import chat_report_detail, chat_report_photo, chat_reports
 from .console_dispute_chat import dispute_chat, dispute_chat_photo
@@ -152,6 +158,12 @@ urlpatterns = [
         "users/<int:pk>/delete/",
         capability_required("manage_users")(account_delete),
         name="user-delete",
+    ),
+    # Audited Finance reveal of a deleted account's name kept for accounting.
+    path(
+        "users/<int:pk>/retained-name/",
+        capability_required("view_payout_sensitive")(retained_name_reveal),
+        name="user-retained-name",
     ),
     # L16. An internal note on a delivery, a dispute or a person; the view
     # checks the capability of the page the note is for.
@@ -289,6 +301,12 @@ urlpatterns = [
         "marketplace/deals/<int:pk>/no-show/",
         capability_required("record_no_show")(deal_no_show),
         name="deal-no-show",
+    ),
+    # The traveler's photo of a different parcel. POST only, every open audited.
+    path(
+        "marketplace/deals/<int:pk>/pickup-photo/<int:difference_id>/",
+        capability_required("view_evidence")(pickup_photo),
+        name="deal-pickup-photo",
     ),
     path("support/", support_inbox, name="support"),
     path("support/<int:person_id>/", support_chat, name="support-chat"),

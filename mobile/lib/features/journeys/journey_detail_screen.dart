@@ -42,7 +42,7 @@ import '../common/delivery_card.dart';
 import '../common/next_step.dart';
 import '../common/status_copy.dart';
 import '../home/setup_prompt.dart';
-import 'journey_create_screen.dart' show TripRequirements;
+import 'journey_create_screen.dart' show AutoPublishChoice, TripRequirements;
 import 'journey_labels.dart';
 import 'journey_route_steps.dart' show QuietHeading;
 import 'progress_actions.dart';
@@ -244,7 +244,12 @@ class _JourneyDetailScreenState extends ConsumerState<JourneyDetailScreen>
       progress: progress?.value,
       now: progress?.value?.serverTime ?? ref.read(clockProvider)(),
     );
-    final headline = _headline(context, l, moment);
+    final headline = _headline(
+      context,
+      l,
+      moment,
+      kycVerified: account.isKycVerified,
+    );
 
     return AppScaffold(
       topBar: AppTopBar(
@@ -284,12 +289,17 @@ class _JourneyDetailScreenState extends ConsumerState<JourneyDetailScreen>
     child: child,
   );
 
+  /// Checks still to come, after which the server posts the trip itself.
+  static bool _goesLiveByItself(Journey journey, {required bool kycVerified}) =>
+      journey.autoPublish && journey.awaitsChecks(kycVerified: kycVerified);
+
   /// The one thing the page says, and the line under it.
   ({String title, String? body}) _headline(
     BuildContext context,
     L l,
-    TripMoment moment,
-  ) {
+    TripMoment moment, {
+    required bool kycVerified,
+  }) {
     final journey = moment.journey;
     final open = moment.parcels
         .where((p) => p.step.stage != DeliveryStage.delivered)
@@ -299,7 +309,9 @@ class _JourneyDetailScreenState extends ConsumerState<JourneyDetailScreen>
       case TripStage.draft:
         return (
           title: l.tripPublishChecklistTitle,
-          body: l.tripPublishChecklistBody,
+          body: _goesLiveByItself(journey, kycVerified: kycVerified)
+              ? l.tripAutoPublishChecklistBody
+              : l.tripPublishChecklistBody,
         );
       case TripStage.finished:
         return (
@@ -439,6 +451,10 @@ class _JourneyDetailScreenState extends ConsumerState<JourneyDetailScreen>
           onOpenKyc: () => context.openKyc(),
           onOpenLegProof: (leg) => context.openLegProof(journeyId, leg.id),
         ),
+        if (journey.awaitsChecks(kycVerified: kycVerified)) ...[
+          gap,
+          AutoPublishChoice(journey: journey),
+        ],
       ],
       if (carried.error != null) ...[
         gap,
@@ -595,14 +611,15 @@ class _JourneyDetailScreenState extends ConsumerState<JourneyDetailScreen>
   Widget? _footer(L l, TripMoment moment, {required bool kycVerified}) {
     final journey = moment.journey;
     if (moment.stage == TripStage.draft) {
+      if (_goesLiveByItself(journey, kycVerified: kycVerified)) return null;
       // Disabled rather than hidden: the traveller should see that publishing
       // is the goal, and the steps above say what stands in the way.
       return AppButton(
         label: l.journeyPublish,
         isLoading: busy,
-        onPressed: journey.legsNeedingProof.isEmpty && kycVerified
-            ? publish
-            : null,
+        onPressed: journey.awaitsChecks(kycVerified: kycVerified)
+            ? null
+            : publish,
       );
     }
     if (!journey.status.isLive) return null;

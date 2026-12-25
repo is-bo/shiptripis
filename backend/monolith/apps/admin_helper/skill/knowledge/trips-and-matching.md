@@ -32,6 +32,7 @@ Journey statuses (field `status`):
    - The first/last leg match the journey start/end (`journey_endpoints_mismatch`).
    - Only `draft`, `pending_verification` or already `active` journeys can be published (`journey_status_not_publishable`). Only the owner can publish (`journey_not_owned`).
 4. On publish: status becomes `active`, route alerts are queued, and "did you depart/arrive" reminders are queued for each leg.
+5. The traveler rarely has to press Publish: a journey saved with "Go live automatically" on (`auto_publish`, on for every new journey from the app) is published by the server when staff approve its last check, under exactly the rules of step 3. If one fails, the journey stays a draft and the traveler is told what is missing. A journey a staff member paused, one that has departed, or one whose traveler must accept new Terms is never posted this way.
 - KYC and ticket approval are checked again at every new offer and acceptance. If KYC expires or a ticket is later rejected the journey stops being offerable/listed.
 <!-- src: backend/monolith/apps/trips/services.py -->
 

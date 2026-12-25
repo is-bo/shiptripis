@@ -75,7 +75,7 @@ New deal funding waits for payout profiles and the traveler's explicit currency 
 
 ## Who can request a refund and for what reasons?
 - Only staff with capability `issue_refunds` (Finance and Super Admin) can request a refund by hand: Finance > Payments, open a succeeded payment, "Request refund". Form: "Refund amount (€)" (min 0.01), "Reason", plus the tick-box "I understand the provider may receive this refund request immediately." Only Administrative refund (`admin`) is offered for a standalone request. Each request has its own identifier. Staff can only refund uncommitted money here. For money already backing a delivery, use cancellation or dispute resolution. Users cannot request refunds themselves; refunds also start automatically from the platform.
-- Reasons: Request expired unmatched (`deposit_expiry`), Sender cancelled before acceptance (`sender_cancelled`), Payment could not be applied (`unapplied_payment`), Unused part of a posting payment returned (`deposit_unused`; the automatic refund of the part of a posting payment its deal did not need), Deal cancelled before funding (`deal_cancelled`), Administrative refund (`admin`), Deal cancelled after funding (`deal_cancelled_funded`), Dispute resolution (`dispute_resolution`), Verified no-show (`no_show`).
+- Reasons: Request expired unmatched (`deposit_expiry`), Sender cancelled before acceptance (`sender_cancelled`), Payment could not be applied (`unapplied_payment`), Unused part of a posting payment returned (`deposit_unused`; the automatic refund of the part of a posting payment its deal did not need), Deal cancelled before funding (`deal_cancelled`), Administrative refund (`admin`), Deal cancelled after funding (`deal_cancelled_funded`), Dispute resolution (`dispute_resolution`), Verified no-show (`no_show`), Refused parcel was different (`parcel_refused`).
 - Only a `succeeded` payment that an order took can be refunded ("Only a succeeded attempt can be refunded.").
 - Partial refunds are allowed. Total refunds on one payment can never exceed what it captured: "A refund cannot exceed the captured amount." Money already reserved for a traveler payout cannot also be refunded: "This capture is reserved for a Traveler payout and cannot also fund a refund of this size."
 - Asking twice for the same payment and reason returns the existing refund (no double refund).
@@ -193,7 +193,7 @@ All are in the console's Finance menu (path under the console).
 | Payouts, By hand tab (finance/manual-dzd) | Manual DZD and EUR payouts waiting for a person | view_finance_summary + flag |
 | Payout methods, Paid by hand tab (finance/payout-reviews) | DZD payout profile queue | review_payout_profiles (always shown) |
 | Payouts, Stopped tab (finance/exceptions) | Refund and dispute exceptions | view_finance_summary + flag |
-| Accounting, Do the books agree? tab (finance/reconciliation) | Integrity checks | view_finance_summary + flag |
+| Accounting, Summary tab (finance/reconciliation) | Integrity checks | view_finance_summary + flag |
 | Accounting, Exports tab (finance/exports) | CSV: transactions, commissions, payouts | export_finance (always shown) |
 | Payments (finance/payments) | Every payment attempt; reconcile, resolve, refund | view_payment_attempts or view_payment_orders |
 | Refunds (finance/refunds) | Refund list | issue_refunds or settle_manual_refunds |

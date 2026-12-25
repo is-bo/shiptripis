@@ -19,7 +19,10 @@ PARCEL_DEADLINE_PASSED = "parcel.deadline_passed"
 MATCH_IN_TRANSIT = "match.in_transit"
 MATCH_COMPLETED = "match.completed"
 OFFER_CREATED = "offer.created"
-OFFER_UPDATED = "offer.updated"  # accepted / declined / withdrawn
+#: A request to a traveler changed or ended. `status` says a person or the
+#: deadline ended it; `reason` says what else did (`taken`, `parcel_cancelled`,
+#: `parcel_changed`, `trip_cancelled`).
+OFFER_UPDATED = "offer.updated"
 OFFER_ACCEPTED = "offer.accepted"
 #: J6.2. The sender changed their Boost under a pending offer, so the offer's
 #: provisional totals moved. A neutral refresh hint carrying identifiers only --
@@ -57,18 +60,24 @@ DEAL_CANCELLED = "deal.cancelled"
 DEAL_UPDATED = "deal.updated"
 #: L5A. The traveler reported progress on a leg carrying the sender's parcel
 #: ("departed", "arrived", "at the port"). A statement by the traveler: it
-#: moves no deal status. Carries deal ids and the report kind, nothing else.
+#: moves no deal status. Carries deal ids, the report kind, and the leg and its
+#: mode, nothing else.
 DEAL_PROGRESS_REPORTED = "deal.progress_reported"
 #: L9A. A party reported a problem with the parcel; sent to the other party.
 #: Carries deal ids, the problem id and kind and the tracking number. A report
 #: moves no deal status.
 DEAL_PROBLEM_REPORTED = "deal.problem_reported"
+#: The traveler takes a parcel that is not the one posted and waits for the
+#: sender's yes at pickup. Carries deal ids and the tracking number, never what
+#: changed or the photo.
+HANDOVER_PICKUP_DIFFERENCE = "handover.pickup_difference"
 DISPUTE_OPENED = "dispute.opened"
 DISPUTE_RESOLVED = "dispute.resolved"
 PAYOUT_STATUS_CHANGED = "payout.status_changed"
 
 # discovery (L2A). Marketplace-class pushes: both honour `marketplace_enabled`
-# and carry identifiers only, so a lock screen never shows a route or a name.
+# and carry identifiers only: `notifications.wording` reads the names and the
+# cities when it writes the text, for the person who may see them.
 #: A route alert's watched route has a new trip or request. Carries
 #: `alert_id` and one of `journey_id` / `request_id`.
 DISCOVERY_ROUTE_ALERT = "discovery.route_alert"
@@ -91,7 +100,7 @@ JOURNEY_LEG_REMINDER = "journey.leg_reminder"
 
 # journey schedule changes (L9A). Each carries the journey and change ids;
 # those sent to a sender also carry their deal ids and tracking number. Never a
-# time, a place or the traveler's reason, so nothing reaches a lock screen.
+# time, a place or the traveler's reason.
 #: New times need this sender's answer (accept or decline).
 JOURNEY_SCHEDULE_CHANGE_PROPOSED = "journey.schedule_change_proposed"
 #: A sender accepted or declined; sent to the traveler.

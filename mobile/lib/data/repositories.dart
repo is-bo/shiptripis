@@ -269,6 +269,9 @@ class JourneyRepository {
         'category_exceptions': categoryExceptions,
         'accepts_fragile': acceptsFragile,
         'max_parcel_size': maxParcelSize.wire,
+        // The screen after this one shows the choice, before any ticket is
+        // sent, with the switch that turns it off.
+        'auto_publish': true,
       },
     ),
   );
@@ -465,6 +468,16 @@ class JourneyRepository {
   /// Idempotent: publishing an already-active journey returns it unchanged.
   Future<Journey> publish(int id) async =>
       Journey.fromJson(await _api.postObject('/api/journeys/$id/publish'));
+
+  /// Whether the trip goes live by itself. Turning it on posts a trip whose
+  /// last check is already approved, so the returned journey may be live.
+  Future<Journey> setAutoPublish(int id, {required bool enabled}) async =>
+      Journey.fromJson(
+        await _api.postObject(
+          '/api/journeys/$id/auto-publish',
+          body: {'enabled': enabled},
+        ),
+      );
 
   /// Returns the journey plus how many pending reservations were released.
   Future<({Journey journey, int releasedAllocations, bool changed})> cancel(
@@ -1325,6 +1338,107 @@ class HandoverRepository {
       body: {'code': code},
     ),
   );
+
+  /// **Traveller only.** Declares a different parcel at pickup with a new photo
+  /// and only the fields that changed.
+  Future<PickupDifference> declareDifference({
+    required int dealId,
+    required String photoPath,
+    String? photoFileName,
+    bool packaging = false,
+    int? items,
+    double? weightKg,
+    String? category,
+    String? subcategory,
+    CancelToken? cancelToken,
+  }) async {
+    final contentType =
+        sniffImageType(await readHead(photoPath)) ?? 'image/jpeg';
+    final name = (photoFileName != null && photoFileName.isNotEmpty)
+        ? photoFileName
+        : 'photo.${extensionFor(contentType)}';
+    final form = FormData.fromMap({
+      'photo': await MultipartFile.fromFile(
+        photoPath,
+        filename: name,
+        contentType: DioMediaType.parse(contentType),
+      ),
+      if (packaging) 'packaging': 'true',
+      if (items != null) 'items': '$items',
+      if (weightKg != null) 'weight_kg': weightKg.toStringAsFixed(2),
+      if (category != null && category.isNotEmpty) 'category': category,
+      if (subcategory != null && subcategory.isNotEmpty)
+        'subcategory': subcategory,
+      'agreed': 'true',
+    });
+    final body = await _api.upload(
+      '/api/deals/$dealId/handover/difference',
+      form: form,
+      cancelToken: cancelToken,
+    );
+    final diff = PickupDifference.maybe(body['difference']);
+    if (diff == null) {
+      throw ApiException(
+        kind: ApiFailureKind.malformed,
+        code: ApiErrorCode.unknown,
+        serverDetail: 'The pickup difference was not returned.',
+      );
+    }
+    return diff;
+  }
+
+  /// **Sender only.** Confirms or declines the parcel in the traveler's photo.
+  Future<PickupDifference> answerDifference({
+    required int dealId,
+    required int differenceId,
+    required bool confirm,
+  }) async {
+    final body = await _api.postObject(
+      '/api/deals/$dealId/handover/difference/$differenceId/answer',
+      body: {'confirm': confirm},
+    );
+    final diff = PickupDifference.maybe(body['difference']);
+    if (diff == null) {
+      throw ApiException(
+        kind: ApiFailureKind.malformed,
+        code: ApiErrorCode.unknown,
+        serverDetail: 'The pickup difference was not returned.',
+      );
+    }
+    return diff;
+  }
+
+  /// **Traveller only.** Withdraws a waiting different-parcel declaration.
+  Future<PickupDifference?> withdrawDifference({
+    required int dealId,
+    required int differenceId,
+  }) async {
+    final body = await _api.postObject(
+      '/api/deals/$dealId/handover/difference/$differenceId/withdraw',
+    );
+    return PickupDifference.maybe(body['difference']);
+  }
+
+  /// Short-lived signed URL for the difference photo. Never stored or logged.
+  Future<String> differencePhotoUrl({
+    required int dealId,
+    required int differenceId,
+    CancelToken? cancelToken,
+  }) async {
+    final body = await _api.getObject(
+      '/api/deals/$dealId/handover/difference/$differenceId/photo',
+      cancelToken: cancelToken,
+    );
+    final url = body['url'];
+    if (url is! String || url.isEmpty) {
+      throw ApiException(
+        kind: ApiFailureKind.malformed,
+        code: ApiErrorCode.unknown,
+        serverDetail: 'The difference photo URL was missing.',
+      );
+    }
+    return url;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -1766,6 +1880,7 @@ class ProblemRepository {
     required ProblemKind kind,
     String note = '',
     int? claimEurCents,
+    RefusalReason? refusalReason,
   }) async {
     final body = await _api.postObject(
       '/api/deals/$dealId/problems',
@@ -1773,6 +1888,7 @@ class ProblemRepository {
         'kind': kind.wire,
         'note': note.trim(),
         'claim_eur_cents': ?claimEurCents,
+        if (refusalReason != null) 'refusal_reason': refusalReason.wire,
       },
     );
     final row = readObject(body['problem']);
@@ -1795,6 +1911,35 @@ class ProblemRepository {
         ),
       }),
     );
+    _checkPhotoReceipt(body, problemId);
+  }
+
+  /// Uploads a problem photo straight from disk so large camera files are not
+  /// buffered in Dart memory.
+  Future<void> addPhotoFile({
+    required int dealId,
+    required int problemId,
+    required String filePath,
+    String? fileName,
+  }) async {
+    final type = sniffImageType(await readHead(filePath)) ?? 'image/jpeg';
+    final name = (fileName != null && fileName.isNotEmpty)
+        ? fileName
+        : 'photo.${extensionFor(type)}';
+    final body = await _api.upload(
+      '/api/deals/$dealId/problems/$problemId/photo',
+      form: FormData.fromMap({
+        'photo': await MultipartFile.fromFile(
+          filePath,
+          filename: name,
+          contentType: DioMediaType.parse(type),
+        ),
+      }),
+    );
+    _checkPhotoReceipt(body, problemId);
+  }
+
+  static void _checkPhotoReceipt(Map<String, dynamic> body, int problemId) {
     final receipt = readObject(body['problem']);
     if (receipt?['id'] != problemId ||
         receipt?['reported_by_me'] != true ||

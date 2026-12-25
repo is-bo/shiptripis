@@ -648,6 +648,10 @@ def _attach_route_snapshots(legs: list[dict]) -> None:
 class JourneyCreateSerializer(JourneyRouteWriteSerializer):
     """Creates a fresh draft journey and its whole ordered leg chain."""
 
+    # Not part of the route, so an edit never touches it. An app that does not
+    # show the choice does not send it, and its trips wait for their traveler.
+    auto_publish = serializers.BooleanField(required=False, default=False)
+
     def create(self, validated_data: dict) -> Journey:
         legs = validated_data.pop("legs")
         stops = validated_data.pop("stops")
@@ -921,6 +925,7 @@ class JourneySerializer(serializers.ModelSerializer):
     routes = serializers.SerializerMethodField()
     max_parcel_size = serializers.SerializerMethodField()
     pause = serializers.SerializerMethodField()
+    auto_publish = serializers.SerializerMethodField()
 
     class Meta:
         model = Journey
@@ -944,6 +949,7 @@ class JourneySerializer(serializers.ModelSerializer):
             "category_exceptions",
             "accepts_fragile",
             "pause",
+            "auto_publish",
             "editable",
             "edit_blocked_code",
             "created_at",
@@ -1000,6 +1006,11 @@ class JourneySerializer(serializers.ModelSerializer):
             "paused_at": obj.paused_at.isoformat() if obj.paused_at else None,
             "paused_by_staff": obj.paused_by_staff,
         }
+
+    def get_auto_publish(self, obj: Journey) -> bool | None:
+        """The owner's choice; nobody else's business."""
+
+        return obj.auto_publish if self._is_owner(obj) else None
 
     def get_editability(self):
         """The view's precomputed answer, or nothing for a non-owner.
@@ -1113,6 +1124,12 @@ class JourneyListSerializer(JourneySerializer):
             if row.retracted_at is None
         }
         return last_confirmed_progress(legs, live)
+
+
+class JourneyAutoPublishSerializer(serializers.Serializer):
+    """`POST /api/journeys/<id>/auto-publish`."""
+
+    enabled = serializers.BooleanField()
 
 
 class JourneyProgressReportSerializer(serializers.Serializer):

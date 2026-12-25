@@ -635,7 +635,9 @@ class HomeParcelTrip extends ConsumerWidget {
                   ],
                 ),
         );
-      } else if (step.isSending && step.stage == DeliveryStage.toCollect) {
+      } else if (step.isSending &&
+          step.stage == DeliveryStage.toCollect &&
+          step.action != NextAction.checkNewPhoto) {
         strip = _CardStrip(
           icon: Icons.handshake_outlined,
           color: c.success,

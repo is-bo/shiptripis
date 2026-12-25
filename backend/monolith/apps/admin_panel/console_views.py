@@ -749,6 +749,7 @@ def staff_alerts(request):
 def users(request):
     """The People list, and who has asked to delete their account."""
 
+    from apps.accounts.deletion import DELETION_FOLLOWUP_AFTER, DELETION_FOLLOWUP_NOTICE
     from apps.accounts.models import AccountDeletionRequest
     from apps.deals.activity import ACTIVE, activity_q
 
@@ -795,11 +796,16 @@ def users(request):
     if account not in states:
         account = ""
     leaving_tab = account == "deletion"
-    queryset = searched.annotate(leaving=Exists(open_deletion)).order_by("-date_joined")
+    queryset = searched.annotate(leaving=Exists(open_deletion))
     if account:
         queryset = queryset.filter(states[account])
-    if not leaving_tab:
+    if leaving_tab:
+        # Oldest open request first so requests waiting more than 25 days appear at the top.
         queryset = queryset.annotate(
+            deletion_created_at=Subquery(open_deletion.values("created_at")[:1])
+        ).order_by("deletion_created_at", "pk")
+    else:
+        queryset = queryset.order_by("-date_joined").annotate(
             request_count=related_count(ParcelRequest, "sender_id"),
             journey_count=related_count(Journey, "traveler_id"),
             sent_deal_count=related_count(Deal, "sender_id"),
@@ -828,6 +834,7 @@ def users(request):
         directory["up"] = request.GET["page"]
 
     kyc_labels = dict(KycSubmission.Status.choices)
+    now = timezone.now()
     rows = []
     for user in page_obj.object_list:
         href = reverse("admin_console:user-detail", args=(user.pk,)) + "?" + urlencode(directory)
@@ -838,12 +845,29 @@ def users(request):
             "banned" if user.is_banned else ("active" if user.is_active else "disabled")
         )
         record = leaving.get(user.pk)
+        confirmed = user.deletion_confirmed_at is not None and user.deleted_at is None
         # The deletion tab already names the request in its own column.
-        state = status_cell(
-            account_value,
-            secondary=f"#{user.pk}, asked to leave ({record.reference})"
-            if record and not leaving_tab else f"#{user.pk}",
-        )
+        if confirmed and account_value == "active":
+            state = status_cell(
+                "pending",
+                "Being deleted",
+                f"#{user.pk}, since {when(user.deletion_confirmed_at)}"
+                if leaving_tab
+                else f"#{user.pk}, being deleted ({record.reference})" if record else f"#{user.pk}",
+            )
+        else:
+            state = status_cell(
+                account_value,
+                secondary=(
+                    f"#{user.pk}, being deleted since {when(user.deletion_confirmed_at)}"
+                    if confirmed and leaving_tab
+                    else f"#{user.pk}, being deleted ({record.reference})"
+                    if confirmed and record and not leaving_tab
+                    else f"#{user.pk}, asked to leave ({record.reference})"
+                    if record and not leaving_tab
+                    else f"#{user.pk}"
+                ),
+            )
         if leaving_tab:
             blockers = [blocker_words(code) for code in record.blockers]
             count = len(blockers)
@@ -853,12 +877,23 @@ def users(request):
                 (", ".join(blockers).capitalize() + ". " if blockers else "")
                 + f"As checked {when(record.updated_at)}",
             )
-            rows.append({"cells": (
-                person,
-                state,
-                {**text_cell(when(record.created_at), record.reference), "css": "k"},
-                blocks,
-            )})
+            asked_at = user.deletion_confirmed_at if confirmed else record.created_at
+            overdue = (now - record.created_at) > DELETION_FOLLOWUP_AFTER
+            asked = (
+                {
+                    **status_cell(
+                        "pending",
+                        f"{age_label(record.created_at)}, late",
+                        f"{record.reference} · {DELETION_FOLLOWUP_NOTICE}",
+                    ),
+                    "tone": "needs",
+                    "icon": "clock",
+                    "css": "k",
+                }
+                if overdue
+                else {**text_cell(when(asked_at), record.reference), "css": "k"}
+            )
+            rows.append({"cells": (person, state, asked, blocks)})
             continue
         latest_status = user.latest_kyc_status
         identity = status_cell(
@@ -2364,6 +2399,7 @@ def deal_detail(request, pk: int):
         context.update(
             preservation=preservation_panel(request.user, deal=deal),
             handover=handover_actions(deal),
+            **console_delivery.pickup_differences(request, deal),
             schedule_changes=_deal_schedule_changes(deal),
             notes=notes_panel(request, AdminNote.TargetType.DEAL, deal.pk),
         )
@@ -2578,6 +2614,7 @@ def _dispute_context(
         ),
         "history": console_dispute_page.history(dispute, audits),
         "linked": case_records(request, deal, "disputes"),
+        **console_delivery.pickup_differences(request, deal),
         "sender_name": display_name(deal.sender),
         "traveler_name": display_name(deal.traveler),
         "dispute": dispute,

@@ -3,9 +3,8 @@
 /// **Navigation is decided from structured data, never from prose.** Every row
 /// carries a dotted `channel` such as `offer.created` and a `payload` map of
 /// ids. [AppNotification.destination] resolves those two into a target the
-/// router understands. The human-readable text is a rendering concern and is
-/// produced from the channel and the payload, not scraped from a server
-/// sentence — which is also what makes the inbox translatable.
+/// router understands. The human-readable text (`title`, `about`, `next_step`)
+/// is written by the server in the reader's language.
 ///
 /// Push and WebSocket delivery mirror this same row; neither is a second
 /// notification database.
@@ -13,7 +12,6 @@ library;
 
 import 'json.dart';
 import 'progress.dart';
-import 'transport_mode.dart';
 
 /// The channels that actually produce inbox rows today.
 enum NotificationChannel {
@@ -34,6 +32,7 @@ enum NotificationChannel {
   supportMessage,
   deliveryCodeAvailable,
   deliveryConfirmed,
+  pickupDifference,
   kycStatusChanged,
   legProofStatusChanged,
   dealUpdated,
@@ -72,6 +71,7 @@ enum NotificationChannel {
     'support.message.new' => supportMessage,
     'handover.delivery_code_available' => deliveryCodeAvailable,
     'handover.delivery_confirmed' => deliveryConfirmed,
+    'handover.pickup_difference' => pickupDifference,
     'kyc.status_changed' => kycStatusChanged,
     'leg_proof.status_changed' => legProofStatusChanged,
     'deal.updated' => dealUpdated,
@@ -94,13 +94,6 @@ enum NotificationChannel {
   };
 }
 
-/// The transport a reviewed ticket belongs to. A drive leg has no ticket.
-enum TicketMode { flight, ferry }
-
-/// What staff decided about a ticket. "Ask for a new upload" stores the
-/// rejected status, so it is told apart by the payload's `outcome`.
-enum TicketDecision { approved, rejected, resubmissionRequested }
-
 /// Where tapping a notification should take the user.
 sealed class NotificationDestination {
   const NotificationDestination();
@@ -119,6 +112,12 @@ class OpenDeal extends NotificationDestination {
 /// A sender is asked about new times: opens the screen that answers.
 class OpenScheduleChange extends NotificationDestination {
   const OpenScheduleChange(this.dealId);
+  final int dealId;
+}
+
+/// The traveler took a new photo at pickup: opens the deal's pickup page.
+class OpenPickup extends NotificationDestination {
+  const OpenPickup(this.dealId);
   final int dealId;
 }
 
@@ -209,7 +208,10 @@ class AppNotification {
     required this.id,
     required this.channelRaw,
     required this.channel,
+    required this.title,
     required this.payload,
+    this.about = '',
+    this.nextStep = '',
     this.eventId,
     this.readAt,
     this.createdAt,
@@ -221,6 +223,9 @@ class AppNotification {
       id: readInt(json['id']) ?? 0,
       channelRaw: channelRaw,
       channel: NotificationChannel.parse(channelRaw),
+      title: readText(json['title']),
+      about: readText(json['about']),
+      nextStep: readText(json['next_step']),
       eventId: readString(json['event_id']),
       payload: readObject(json['payload']) ?? const {},
       readAt: readDate(json['read_at']),
@@ -236,6 +241,11 @@ class AppNotification {
 
   final NotificationChannel channel;
 
+  /// Server-written text in the reader's language.
+  final String title;
+  final String about;
+  final String nextStep;
+
   /// Correlation id, matching the published event.
   final String? eventId;
 
@@ -250,7 +260,6 @@ class AppNotification {
   int? get matchId => readInt(payload['match_id']);
   int? get dealId => readInt(payload['deal_id']);
   int? get parcelId => readInt(payload['parcel_id']);
-  int? get offerId => readInt(payload['offer_id']);
   int? get journeyId =>
       readInt(payload['journey_id']) ?? readInt(payload['trip_id']);
   int? get disputeId => readInt(payload['dispute_id']);
@@ -259,60 +268,12 @@ class AppNotification {
   ProgressKind? get progressKind =>
       ProgressKind.parse(payload['progress_kind']);
 
-  /// The transport a leg reminder is about, from the mode the server added to
-  /// the payload. Null when it is absent or unrecognised, so the row keeps its
-  /// generic wording rather than guessing.
-  TransportMode? get progressMode => switch (channel) {
-    NotificationChannel.journeyLegReminder => switch (TransportMode.parse(
-      payload['mode'],
-    )) {
-      TransportMode.unknown => null,
-      final mode => mode,
-    },
-    _ => null,
-  };
-
-  /// A `deal.progress_reported` row about a new expected time.
-  bool get isTravelerEstimate =>
-      channel == NotificationChannel.dealProgressReported &&
-      readString(payload['progress_kind']) == 'estimate';
-
   /// The discovery payloads name a request as `request_id`; the older parcel
   /// channels call the same thing `parcel_id`.
   int? get requestId => readInt(payload['request_id']);
 
-  /// Why the event happened, when the server sent one (`approval_rejected` on
-  /// a cancelled parcel).
-  String? get reason => readString(payload['reason']);
   String? get payoutReference => readString(payload['payout_reference']);
   String? get event => readString(payload['event']);
-
-  /// The ticket a `leg_proof.status_changed` row is about; null for any other
-  /// channel or a mode the app does not name.
-  TicketMode? get ticketMode => switch (channel) {
-    NotificationChannel.legProofStatusChanged => switch (readString(
-      payload['mode'],
-    )?.toUpperCase()) {
-      'FLIGHT' => TicketMode.flight,
-      'SEA' => TicketMode.ferry,
-      _ => null,
-    },
-    _ => null,
-  };
-
-  /// The decision, from `outcome` when the server sent it and from the stored
-  /// `status` otherwise. An unknown value is null, never a guess.
-  TicketDecision? get ticketDecision => switch (channel) {
-    NotificationChannel.legProofStatusChanged =>
-      switch ((readString(payload['outcome']) ?? readString(payload['status']))
-          ?.toLowerCase()) {
-        'approved' => TicketDecision.approved,
-        'rejected' => TicketDecision.rejected,
-        'resubmission_requested' => TicketDecision.resubmissionRequested,
-        _ => null,
-      },
-    _ => null,
-  };
 
   /// Resolved from the channel and the payload ids only.
   ///
@@ -370,6 +331,15 @@ class AppNotification {
       final int id => OpenJourney(id),
       _ => null,
     },
+    NotificationChannel.pickupDifference => switch (dealId) {
+      final int id => OpenPickup(id),
+      _ => null,
+    },
+    // An approval that touched a trip names it.
+    NotificationChannel.kycStatusChanged => switch (journeyId) {
+      final int id => OpenJourney(id),
+      _ => const OpenKyc(),
+    },
     NotificationChannel.deliveryCodeAvailable ||
     NotificationChannel.deliveryConfirmed ||
     NotificationChannel.dealUpdated ||
@@ -385,7 +355,6 @@ class AppNotification {
       (_, final int id) => OpenDeal(id),
       _ => null,
     },
-    NotificationChannel.kycStatusChanged => const OpenKyc(),
     NotificationChannel.discoveryRouteAlert => OpenRouteAlert(
       alertId: alertId,
       journeyId: journeyId,

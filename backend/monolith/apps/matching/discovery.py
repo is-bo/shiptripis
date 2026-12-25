@@ -603,6 +603,7 @@ def _journey_candidates(
             current_id_check("traveler_id", at=at),
             traveler__is_active=True,
             traveler__is_banned=False,
+            traveler__deletion_confirmed_at__isnull=True,
         )
         .exclude(traveler_id=sender_id)
         .filter(not_blocked_with(sender_id, "traveler_id"))
@@ -802,6 +803,7 @@ def _request_candidates(
             status=ParcelRequest.Status.OPEN,
             sender__is_active=True,
             sender__is_banned=False,
+            sender__deletion_confirmed_at__isnull=True,
             deadline_at__isnull=False,
             # Dimensions are optional (Phase 8F-B). Filtering on them here
             # would have made every unmeasured request invisible to every

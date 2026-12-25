@@ -62,15 +62,19 @@ def v1_guards() -> None:
         raise RuntimeError("VPS uses split POSTGRES vars and one generated Redis URL")
 
 
-def health() -> None:
+def health(jobs: bool = True) -> None:
     # Probes need neither secret injection nor Django imports.
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    for port, path in ((8080, "readyz"), (8081, "readyz"), (8082, "readyz"),
-                       (8083, "healthz"), (8085, "healthz")):
+    probes = [(8080, "readyz"), (8081, "readyz"), (8082, "readyz"), (8083, "healthz")]
+    if jobs:
+        probes.append((8085, "healthz"))
+    for port, path in probes:
         request = urllib.request.Request(f"http://127.0.0.1:{port}/{path}")
         with opener.open(request, timeout=2) as response:
             if response.status != 200:
                 raise RuntimeError("application probe failed")
+    if not jobs:
+        return
     # Sits next to this file in the image, so it costs no Django import.
     import launcher
 
@@ -87,6 +91,9 @@ def maintenance(command: list[str]) -> None:
     import django
     django.setup()
     from django.db import connection
+    # A migration that waits longer than this for a table gives up instead of
+    # making every request to that table queue behind it.
+    environment = {**os.environ, "POSTGRES_LOCK_TIMEOUT_MS": "5000"} if command[:1] == ["migrate"] else None
     # Session lock serializes operators across different containers/hosts.
     # Not a transaction lock: migrations may contain their own atomic blocks.
     with connection.cursor() as cursor:
@@ -96,22 +103,24 @@ def maintenance(command: list[str]) -> None:
         try:
             allowed = {
                 "migrate", "import_geography", "seed_sea_crossings", "check", "showmigrations",
-                "inspect_redis_streams",
+                "check_rolling_migrations", "inspect_redis_streams",
                 "flushexpiredtokens", "prune_scheduled_jobs", "prune_push_devices",
                 "sweep_published_events",
                 "audit_email_backlog", "review_email_backlog",
             }
             if not command or command[0] not in allowed:
                 raise RuntimeError("unsupported maintenance command")
-            subprocess.run([sys.executable, "manage.py", *command], check=True)
+            subprocess.run([sys.executable, "manage.py", *command], check=True, env=environment)
         finally:
             cursor.execute("SELECT pg_advisory_unlock(877431104)")
 
 
 def main() -> int:
     command = sys.argv[1:]
-    if command == ["health"]:
-        health()
+    # The stand-in of a rolling deploy (`app-next` in compose.yml).
+    jobs = command[1:] != ["--without-jobs"]
+    if command[:1] == ["health"]:
+        health(jobs)
         return 0
     load_secrets()
     v1_guards()
@@ -121,7 +130,7 @@ def main() -> int:
     if command and command[0] == "maintenance":
         maintenance(command[1:])
         return 0
-    if command != ["serve"]:
+    if command not in (["serve"], ["serve", "--without-jobs"]):
         raise RuntimeError("expected serve, health or maintenance")
     # Raw Compose startup must also refuse a partial schema before any worker
     # runs. This checks only; initialization remains an explicit locked action.
@@ -130,7 +139,7 @@ def main() -> int:
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, launcher.request_stop)
     try:
-        return launcher.run()
+        return launcher.run(jobs)
     finally:
         launcher.terminate_children()
 

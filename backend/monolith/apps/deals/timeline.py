@@ -77,6 +77,8 @@ PARTY_VISIBLE_PAYLOAD_KEYS = frozenset(
         "reporter_role",
         "schedule_change_id",
         "consent_state",
+        # A different parcel at pickup: the row the app opens.
+        "difference_id",
         "material",
         "material_reasons",
         "arrival_before",

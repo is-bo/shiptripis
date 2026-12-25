@@ -1,17 +1,19 @@
-/// "How Wassla works": three short pages a guest opens from Home or Profile.
+/// "How Wassla works": three short pages opened from Home, or a guest's Profile.
 /// Send, earn, protected.
 ///
 /// It can be left from the first frame, and leaving is not a lesser path:
-/// nothing downstream assumes the person read it. Its last button is the
-/// account moment. The examples on the pages are examples: they show no real
-/// person, price or code.
+/// nothing downstream assumes the person read it. Its last button is a
+/// guest's account moment; for a member it just closes. The examples on the
+/// pages are examples: they show no real person, price or code.
 library;
 
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/money/money.dart';
+import '../../core/session/session.dart';
 import '../../design/components/codes.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/route.dart';
@@ -25,14 +27,14 @@ import '../../design/tokens.dart';
 import '../../l10n/app_localizations.dart';
 import '../auth/account_gate.dart';
 
-class BenefitsScreen extends StatefulWidget {
+class BenefitsScreen extends ConsumerStatefulWidget {
   const BenefitsScreen({super.key});
 
   @override
-  State<BenefitsScreen> createState() => _BenefitsScreenState();
+  ConsumerState<BenefitsScreen> createState() => _BenefitsScreenState();
 }
 
-class _BenefitsScreenState extends State<BenefitsScreen> {
+class _BenefitsScreenState extends ConsumerState<BenefitsScreen> {
   final _controller = PageController();
   int _index = 0;
 
@@ -44,8 +46,9 @@ class _BenefitsScreenState extends State<BenefitsScreen> {
     super.dispose();
   }
 
-  /// The account moment. Once they have an account, the story has done its
-  /// job and closes; closing the account screen leaves them on this page.
+  /// A guest's account moment. Once they have an account, or already had one,
+  /// the story has done its job and closes; closing the account screen leaves
+  /// them on this page.
   Future<void> _finish() async {
     final navigator = Navigator.of(context);
     if (await ensureAccount(context, AccountReason.generic)) navigator.pop();
@@ -65,6 +68,7 @@ class _BenefitsScreenState extends State<BenefitsScreen> {
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
+    final signedIn = !ref.watch(isGuestProvider);
 
     return AppScaffold(
       fullBleed: true,
@@ -98,6 +102,7 @@ class _BenefitsScreenState extends State<BenefitsScreen> {
                 example: example,
                 index: i,
                 count: _count,
+                signedIn: signedIn,
                 onAdvance: _advance,
               ),
           ],
@@ -114,6 +119,7 @@ class _StoryPage extends StatelessWidget {
     required this.example,
     required this.index,
     required this.count,
+    required this.signedIn,
     required this.onAdvance,
     super.key,
   });
@@ -123,6 +129,7 @@ class _StoryPage extends StatelessWidget {
   final Widget example;
   final int index;
   final int count;
+  final bool signedIn;
   final VoidCallback onAdvance;
 
   @override
@@ -159,9 +166,11 @@ class _StoryPage extends StatelessWidget {
               heightFactor: 1,
               child: AppButton(
                 key: const ValueKey('story-next'),
-                label: index == count - 1
-                    ? l.onboardingGetStarted
-                    : l.actionNext,
+                label: index < count - 1
+                    ? l.actionNext
+                    : signedIn
+                    ? l.actionDone
+                    : l.onboardingGetStarted,
                 variant: AppButtonVariant.hero,
                 expand: false,
                 onPressed: onAdvance,
@@ -184,12 +193,17 @@ class _StoryPage extends StatelessWidget {
               children: [
                 const ShipTripMark(size: 26),
                 const Spacer(),
-                AppButton(
-                  label: l.actionSkip,
-                  variant: AppButtonVariant.tertiary,
-                  expand: false,
-                  onPressed: () => Navigator.of(context).maybePop(),
-                ),
+                if (signedIn)
+                  PageCloseButton(
+                    onPressed: () => Navigator.of(context).maybePop(),
+                  )
+                else
+                  AppButton(
+                    label: l.actionSkip,
+                    variant: AppButtonVariant.tertiary,
+                    expand: false,
+                    onPressed: () => Navigator.of(context).maybePop(),
+                  ),
               ],
             ),
             const SizedBox(height: AppSpace.lg),

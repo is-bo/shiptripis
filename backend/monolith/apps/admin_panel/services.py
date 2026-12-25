@@ -491,11 +491,22 @@ def review_kyc_submission(*, actor, submission_id: int, decision: str, reason: s
 
     from apps.accounts.models import User
     from apps.kyc.models import KycSubmission
+    from apps.trips.services import (
+        TRIP_DEPARTED,
+        TRIP_LIVE,
+        lock_unpublished_journeys,
+        settle_after_approval,
+    )
 
     if not has_admin_permission(actor, "review_kyc"):
         raise PermissionDenied("KYC review permission is required.")
     status, clean_reason = _review_decision(decision, reason)
 
+    # Publishing and accepting lock a journey before anything of its traveler.
+    owner_id = KycSubmission.objects.values_list("user_id", flat=True).get(pk=submission_id)
+    waiting = (
+        lock_unpublished_journeys(owner_id) if status == KycSubmission.Status.APPROVED else []
+    )
     submission = KycSubmission.objects.select_for_update(no_key=True).get(pk=submission_id)
     refuse_own_subject(actor.pk, submission.user_id)
     if submission.status != KycSubmission.Status.PENDING:
@@ -523,6 +534,12 @@ def review_kyc_submission(*, actor, submission_id: int, decision: str, reason: s
         Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now())
     ).exists()
     User.objects.filter(pk=submission.user_id).update(is_kyc_verified=verified)
+    # A trip left to its traveler, already gone, or of a leaving member has no news here.
+    trips = {
+        journey.pk: settle_after_approval(journey) for journey in waiting if journey.auto_publish
+    }
+    trips = {pk: became for pk, became in trips.items() if became not in ("", TRIP_DEPARTED)}
+    live = [pk for pk, became in trips.items() if became == TRIP_LIVE]
     record_admin_action(
         actor=actor,
         action=f"kyc.{status}",
@@ -530,7 +547,7 @@ def review_kyc_submission(*, actor, submission_id: int, decision: str, reason: s
         before=before,
         after={"status": submission.status, "rejection_reason": submission.rejection_reason},
         reason=clean_reason,
-        metadata={"outcome": decision},
+        metadata={"outcome": decision, **({"published_journeys": live} if live else {})},
     )
     from apps.notifications.models import OutboundMessage
     from apps.notifications.outbox import enqueue_message
@@ -544,17 +561,27 @@ def review_kyc_submission(*, actor, submission_id: int, decision: str, reason: s
             "status": _notified_status(status),
             "outcome": decision,
             "reason": submission.rejection_reason,
+            **({"trip": TRIP_LIVE} if live else {}),
         },
     )
     from apps.core.channels import KYC_STATUS_CHANGED
     from apps.core.redis_bus import publish_after_commit
 
-    publish_after_commit(
-        KYC_STATUS_CHANGED,
-        {"submission_id": submission.pk, "status": submission.status, "outcome": decision},
-        targets=[submission.user_id],
-        actor_id=actor.pk,
-    )
+    # One notice per trip the approval touched, each naming its trip.
+    for about_trip in (
+        [{"journey_id": pk, "trip": became} for pk, became in trips.items()] or [{}]
+    ):
+        publish_after_commit(
+            KYC_STATUS_CHANGED,
+            {
+                "submission_id": submission.pk,
+                "status": submission.status,
+                "outcome": decision,
+                **about_trip,
+            },
+            targets=[submission.user_id],
+            actor_id=actor.pk,
+        )
     return submission
 
 
@@ -566,14 +593,18 @@ def review_flight_proof(*, actor, proof_id: int, expected_leg_revision, decision
     are kept: the permission code is stored in role rows (plan 2.9).
     """
 
-    from apps.trips.models import JourneyLeg, JourneyLegProof
+    from apps.trips.models import Journey, JourneyLeg, JourneyLegProof
+    from apps.trips.services import settle_after_approval
 
     if not has_admin_permission(actor, "review_flight_proofs"):
         raise PermissionDenied("Ticket review permission is required.")
     status, clean_reason = _review_decision(decision, reason)
 
-    # Route edits also lock the leg before invalidating its ticket proofs.
-    leg_id = JourneyLegProof.objects.values_list("leg_id", flat=True).get(pk=proof_id)
+    # The order route edits and publishing lock in: journey, leg, ticket.
+    leg_id, journey_id = JourneyLegProof.objects.values_list(
+        "leg_id", "leg__journey_id"
+    ).get(pk=proof_id)
+    journey = Journey.objects.select_for_update(no_key=True).get(pk=journey_id)
     leg = JourneyLeg.objects.select_for_update(no_key=True).filter(pk=leg_id).first()
     if leg is None or leg.updated_at != expected_leg_revision:
         raise TicketLegChanged("The trip changed. Reload the ticket and check the new details.")
@@ -598,6 +629,7 @@ def review_flight_proof(*, actor, proof_id: int, expected_leg_revision, decision
             "updated_at",
         )
     )
+    trip = settle_after_approval(journey) if status == JourneyLegProof.Status.APPROVED else ""
     record_admin_action(
         actor=actor,
         action=f"flight_proof.{status}",
@@ -605,7 +637,7 @@ def review_flight_proof(*, actor, proof_id: int, expected_leg_revision, decision
         before=before,
         after={"status": proof.status, "rejection_reason": proof.rejection_reason},
         reason=clean_reason,
-        metadata={"outcome": decision},
+        metadata={"outcome": decision, **({"trip": trip} if trip else {})},
     )
     from apps.notifications.models import OutboundMessage
     from apps.notifications.outbox import enqueue_message
@@ -622,6 +654,7 @@ def review_flight_proof(*, actor, proof_id: int, expected_leg_revision, decision
             "reason": proof.rejection_reason,
             "journey_reference": f"J-{proof.leg.journey_id}",
             "mode": proof.leg.mode,
+            **({"trip": trip} if trip else {}),
         },
     )
     from apps.core.channels import LEG_PROOF_STATUS_CHANGED
@@ -635,6 +668,7 @@ def review_flight_proof(*, actor, proof_id: int, expected_leg_revision, decision
             "mode": proof.leg.mode,
             "status": proof.status,
             "outcome": decision,
+            **({"trip": trip} if trip else {}),
         },
         targets=[traveler.pk],
         actor_id=actor.pk,

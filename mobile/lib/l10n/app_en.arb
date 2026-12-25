@@ -72,6 +72,8 @@
   "stateTimeoutBody": "The server didn’t answer in time. Nothing was lost — try again.",
   "stateServerErrorTitle": "Something went wrong on our side",
   "stateServerErrorBody": "This isn't your fault. Try again in a moment.",
+  "stateMaintenanceTitle": "Wassla is being updated",
+  "stateMaintenanceBody": "It will be back in a few minutes. Nothing was lost: try again shortly.",
   "stateNotFoundTitle": "Not found",
   "stateNotFoundBody": "This may have been removed, or it was never yours to see.",
   "stateForbiddenTitle": "You can't do that here",
@@ -258,6 +260,7 @@
   "journeyNotesHint": "No liquids, small parcels only, meeting near the terminal…",
   "journeySaveDraft": "Yes, save it",
   "journeyDraftNextSteps": "Nothing is visible to senders yet. Publish it when your flight proof is approved.",
+  "journeyDraftNextStepsAuto": "Nothing is visible to senders yet. Your trip goes live by itself once every check is approved.",
   "journeyPublishBlockedProof": "Every flight and ferry leg needs an approved ticket before this can go live.",
   "journeyPublished": "Your journey is live. Senders heading your way can see it.",
   "journeyErrorNotPublishable": "This journey can't be published from where it is now.",
@@ -346,6 +349,7 @@
   "proofRetry": "Try again",
   "proofTitle": "Show us your ticket",
   "proofExplainerFlight": "Boarding pass or booking. We check it, then you can publish your trip.",
+  "proofExplainerFlightAuto": "Boarding pass or booking. Once every check is approved, your trip goes live by itself.",
   "proofDriveNotRequired": "You drive this part, so there is nothing to send.",
   "proofUpload": "Send my ticket",
   "proofStatusMissing": "Not uploaded",
@@ -495,7 +499,6 @@
     }
   },
   "offerTravelerMustConfirm": "The traveler must confirm the new total first.",
-  "notificationOfferTotalChanged": "The sender lowered the Boost",
   "offerAccept": "Accept",
   "offerDecline": "Decline",
   "offerWithdraw": "Withdraw request",
@@ -1246,8 +1249,6 @@
   "kycSubmitted": "Documents received. We'll review them shortly.",
   "kycSelfieHelp": "A clear photo of your face, taken now. We compare it with your document.",
   "kycUnavailable": "Verification is temporarily unavailable. Please try again shortly.",
-  "notificationChat": "New message",
-  "notificationOther": "Update from Wassla",
   "chatBlockedPayAction": "Go to payment",
   "paymentProviderNewCheckoutsDisabled": "Not taking new payments right now",
   "paymentProviderPickAnother": "Try a different payment method.",
@@ -2408,8 +2409,6 @@
   "publicRouteDuplicate": "That route is already on your profile.",
   "publicPreviewVisible": "This is what others see right now.",
   "publicPreviewHidden": "This is what others would see if you turn it on.",
-  "notificationRouteAlert": "A new listing matches your route alert",
-  "notificationTravelerInterested": "A traveler is interested in carrying your parcel",
   "journeyModeSea": "Ferry",
   "routeSeaMode": "Ferry",
   "routeSeaSwitchedOff": "Ferry legs are switched off for now.",
@@ -2583,6 +2582,7 @@
     }
   },
   "proofExplainerSea": "Ferry ticket or booking. We check it, then you can publish your trip.",
+  "proofExplainerSeaAuto": "Ferry ticket or booking. Once every check is approved, your trip goes live by itself.",
   "proofChecklistTitle": "Can you read it all?",
   "proofChecklistFlight": "Your name, the flight, the date and both airports.",
   "proofChecklistSea": "Your name, the ferry, the date and both ports.",
@@ -2902,9 +2902,6 @@
   "trackingSubtitle": "Reported by your traveler, not GPS. Times on each city's clock. Only the recipient's code marks it delivered.",
   "trackingTitleTraveler": "The parcel you're carrying",
   "trackingSubtitleTraveler": "Times on each city's clock. Enter the recipient's code at delivery to mark it delivered.",
-  "notificationProgressReported": "Progress reported by your traveler",
-  "notificationProgressEstimate": "Expected time reported by your traveler",
-  "notificationLegReminder": "Share your trip progress",
   "problemsTitle": "Problems reported",
   "problemReportAction": "Report a problem",
   "problemSheetTitle": "Report a problem",
@@ -2914,16 +2911,12 @@
   "problemKindRecipientUnavailable": "The recipient is not available",
   "problemKindParcelMismatch": "The parcel is not what was described",
   "problemKindParcelDamaged": "The parcel is damaged",
-  "problemRefuseAction": "Refuse parcel",
   "problemKindPickupRefused": "Parcel refused at pickup",
   "problemKindParcelLost": "The parcel is lost",
   "problemKindParcelStolen": "The parcel was stolen",
   "problemKindParcelSeized": "The parcel was seized",
   "problemKindParcelDelayed": "The parcel is late",
   "problemKindNotDelivered": "The parcel was not delivered",
-  "problemRefuseReason": "Why are you refusing the parcel?",
-  "problemRefuseBody": "Leave the parcel with the sender. Do not enter the pickup code. This report does not cancel the delivery or change refunds or payouts.",
-  "problemRefuseNext": "To cancel, check the amounts in the delivery’s cancellation screen first. If the sender did not come, use the no-show option instead.",
   "problemClaimLabel": "Parcel value claim (optional)",
   "problemClaimHelp": "Only you and Wassla staff can see this claim. It does not guarantee compensation.",
   "problemClaimInvalid": "Enter a positive amount in euros with up to two decimal places.",
@@ -2972,11 +2965,6 @@
   "noShowAgainstSenderBody": "If there is a mix-up, tell them in chat. Wassla staff will look at it. Nothing is cancelled or refunded yet.",
   "noShowAgainstTravelerTitle": "The sender says you did not come",
   "noShowAgainstTravelerBody": "If there is a mix-up, tell them in chat. Wassla staff will look at it. Nothing is cancelled or refunded yet.",
-  "notificationProblemReported": "A problem was reported",
-  "notificationScheduleChangeProposed": "New trip times need your answer",
-  "notificationScheduleChangeAnswered": "A sender answered your new times",
-  "notificationScheduleChangeApplied": "New trip times applied",
-  "notificationScheduleChangeWithdrawn": "New times were withdrawn",
   "scheduleDeparture": "Departure",
   "scheduleArrival": "Arrival",
   "schedulePickup": "Pickup",
@@ -3131,8 +3119,6 @@
   "offerExpiredBodyTraveler": "No answer came in time. Nothing was reserved or charged. Other parcels may fit your trip.",
   "offerExpiredActionSender": "Find another traveler",
   "offerExpiredActionTraveler": "Browse parcels",
-  "notificationOfferReminder": "A sender is waiting for your answer",
-  "notificationFitsTrip": "A parcel fits your trip",
   "requestFitsTripHint": "Suggested for your trip {route}",
   "@requestFitsTripHint": {
     "placeholders": {
@@ -3321,11 +3307,15 @@
   "deleteAccountTitle": "Delete your account",
   "deleteAccountIntro": "Deleting your account is permanent. You can’t sign in to it again, and we erase your name, email, phone number, sign-in methods, notifications, alerts and public profile.",
   "deleteAccountKeptTitle": "What we keep",
-  "deleteAccountKeptBody": "The records other people and the law rely on stay, without your contact details: past deliveries, payments, payouts, ID check decisions, reviews, disputes and chat messages.",
-  "deleteAccountBlockedTitle": "Finish these first",
-  "deleteAccountBlockedBody": "Your account can be deleted once nothing is still open.",
-  "deleteAccountRequestSaved": "Your deletion request is saved (reference {reference}, {date}). Finish or cancel what is listed below, then come back here to delete your account. Our team can see your request.",
-  "@deleteAccountRequestSaved": {
+  "deleteAccountKeptBody": "The records other people and the law rely on stay, without your contact details: past deliveries, payments, payouts, ID check decisions, reviews, disputes and chat messages. If you ever paid or were paid, your name stays locked with those payment records for ten years.",
+  "deleteAccountBeingDeletedTitle": "Your account is being deleted",
+  "deleteAccountHomeNoticeBody": "Your profile is hidden and you can’t start anything new. Your account deletes itself once everything open finishes.",
+  "deleteAccountViewDetails": "See status",
+  "deleteAccountRestrictedBody": "Your account is being deleted, so you can’t start anything new.",
+  "deleteAccountFinishOpenTitle": "What happens when you confirm",
+  "deleteAccountFinishOpenBody": "Your profile disappears and nothing new can be started. Parcels nobody has accepted are cancelled, and paid ones are refunded in full. Trips without a delivery are cancelled. Deliveries under way must be finished. Then your account deletes itself.",
+  "deleteAccountConfirmedNotice": "Started on {date}.\nReference: {reference}",
+  "@deleteAccountConfirmedNotice": {
     "placeholders": {
       "reference": {
         "type": "String"
@@ -3335,17 +3325,29 @@
       }
     }
   },
+  "deleteAccountFinishingSoon": "Everything is finished. Your account will be deleted within an hour.",
   "deleteAccountCopyReference": "Copy reference",
   "deleteAccountReferenceCopied": "Reference copied",
   "deleteAccountBlockerDeliveries": "A delivery that hasn’t finished",
+  "deleteAccountBlockerDeliveriesStep": "Finish or cancel it from My parcels or My trips.",
   "deleteAccountBlockerDisputes": "A dispute that is still open",
+  "deleteAccountBlockerDisputesStep": "Waiting for our team to close it.",
+  "deleteAccountBlockerProblems": "A report our team is reviewing",
+  "deleteAccountBlockerProblemsStep": "Waiting for our team to finish reviewing it.",
   "deleteAccountBlockerPayouts": "A payout that hasn’t reached you yet",
+  "deleteAccountBlockerPayoutsStep": "Waiting for it to reach your account.",
   "deleteAccountBlockerRefunds": "A refund that hasn’t reached you yet",
-  "deleteAccountBlockerRequests": "A parcel request that is still open. Cancel it from My parcels.",
-  "deleteAccountBlockerJourneys": "A trip that is published or under way. Cancel or finish it from My trips.",
-  "deleteAccountBlockerPreservation": "We must keep your records for now. Contact support for help.",
+  "deleteAccountBlockerRefundsStep": "Waiting for it to go through.",
+  "deleteAccountBlockerPayments": "A payment still being processed or disputed",
+  "deleteAccountBlockerPaymentsStep": "Waiting for the payment provider to settle it.",
+  "deleteAccountBlockerRequests": "A parcel request that is still open",
+  "deleteAccountBlockerRequestsStep": "Cancel it from My parcels.",
+  "deleteAccountBlockerJourneys": "A trip that is published or under way",
+  "deleteAccountBlockerJourneysStep": "Cancel or finish it from My trips.",
+  "deleteAccountBlockerPreservation": "We must keep your records for now",
+  "deleteAccountBlockerPreservationStep": "Contact support if you have questions.",
   "deleteAccountBlockerOther": "Something still open on your account",
-  "deleteAccountOpenDeliveries": "Open My parcels",
+  "deleteAccountBlockerOtherStep": "Contact support if you need help.",
   "deleteAccountCheckAgain": "Check again",
   "deleteAccountGoogleNote": "To confirm deletion, sign in again with the Google account you use for Wassla.",
   "deleteAccountAppleNote": "You use Sign in with Apple. Apple asks you to confirm, then Wassla stops using your Apple ID.",
@@ -3358,18 +3360,13 @@
   "deleteAccountAction": "Delete my account",
   "deleteAccountConfirmTitle": "Delete your account?",
   "deleteAccountConfirmBody": "This can’t be undone. You will be signed out on every device.",
+  "deleteAccountConfirmOpenBody": "This can’t be undone. Your access is limited now, and your account will be deleted when everything open finishes.",
   "deleteAccountConfirm": "Delete",
   "deleteAccountChanged": "Something changed on your account. Check the list again.",
   "deleteAccountAppleRefused": "Apple didn’t confirm. Nothing was deleted. Try again.",
   "deleteAccountAppleUnavailable": "We couldn’t reach Apple. Nothing was deleted. Try again in a few minutes.",
   "deleteAccountStaff": "A staff account is closed by a Super Admin, not from the app.",
   "deleteAccountDone": "Your account is deleted.",
-  "notificationFlightTicketApproved": "Flight ticket approved",
-  "notificationFlightTicketRejected": "Flight ticket needs attention",
-  "notificationFlightTicketResubmit": "We need a new flight ticket",
-  "notificationFerryTicketApproved": "Ferry ticket approved",
-  "notificationFerryTicketRejected": "Ferry ticket needs attention",
-  "notificationFerryTicketResubmit": "We need a new ferry ticket",
   "payoutHistoryLoadMore": "Load more payouts",
   "payoutSetupUnavailable": "Payout setup is currently unavailable.",
   "payoutSetupTravelerRequired": "Payout setup is available to travelers. Enable the traveler role in your profile to continue.",
@@ -3639,7 +3636,6 @@
   },
   "payResultPaymentCoversTotal": "You’ve paid the full delivery price. You can pay separately for an optional Boost.",
   "payResultPaymentNext": "Find a traveler going your way and ask them to carry it.",
-  "notificationParcelDeadlinePassed": "No traveler by your deadline. Extend it or get a full refund.",
   "offerPaymentCurrencyTitle": "You can't be paid in this currency yet",
   "offerPaymentCurrencyTraveler": "This parcel was paid in a currency you can't be paid in yet. You can carry it once you can be paid in that currency: add it in your payout methods.",
   "offerPaymentCurrencySender": "This traveler can't be paid in the currency you paid in. Choose another traveler.",
@@ -3954,116 +3950,6 @@
   "chatNoPublicProfile": "This person has not shared a public profile.",
   "chatReportUnavailable": "There is no message from this person to report yet.",
   "notificationActionNeeded": "Action needed",
-  "notificationOfferCreated": "A sender asks you to carry a parcel",
-  "notificationOfferChanged": "The offer changed",
-  "notificationOfferAccepted": "Your offer was accepted",
-  "notificationOfferAcceptedNamed": "{name} accepted your offer",
-  "@notificationOfferAcceptedNamed": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "notificationOfferDeclined": "Your request was declined",
-  "notificationOfferDeclinedNamed": "{name} declined your request",
-  "@notificationOfferDeclinedNamed": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "notificationOfferWithdrawn": "The offer was withdrawn",
-  "notificationOfferCancelled": "The offer was cancelled",
-  "notificationOfferExpired": "Proposal expired",
-  "notificationOfferBoostChanged": "The Boost changed",
-  "notificationOfferReminderNamed": "{name} is waiting for your answer",
-  "@notificationOfferReminderNamed": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "notificationPaymentCaptured": "Payment confirmed",
-  "notificationPaymentReceived": "The sender paid for the delivery",
-  "notificationPaymentRefunded": "Refund sent",
-  "notificationPaymentFailed": "Payment failed",
-  "notificationChatFrom": "New message from {name}",
-  "@notificationChatFrom": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "notificationParcelCreated": "Your request is live",
-  "notificationParcelCancelled": "Your request was cancelled",
-  "notificationParcelCollected": "Parcel collected",
-  "notificationParcelCollectedNamed": "{name} collected your parcel",
-  "@notificationParcelCollectedNamed": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "notificationDeliveryComplete": "Delivery complete",
-  "notificationDeliveryCodeReady": "Delivery code ready",
-  "notificationDelivered": "Your parcel was delivered",
-  "notificationDeliveryConfirmed": "Delivery confirmed",
-  "notificationDealUpdated": "Delivery details updated",
-  "notificationDealCancelled": "Delivery cancelled",
-  "notificationDisputeOpened": "A dispute was opened",
-  "notificationDisputeOpenedNamed": "{name} opened a dispute",
-  "@notificationDisputeOpenedNamed": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "notificationDisputeResolved": "Dispute resolved",
-  "notificationPayoutReady": "Your payout is ready",
-  "notificationPayoutSetupNeeded": "Payout setup needed",
-  "notificationPayoutNeedsAttention": "Your payout needs attention",
-  "notificationPayoutProcessing": "Payout is being processed",
-  "notificationPayoutSent": "Payout sent",
-  "notificationPayoutPaid": "Payout paid",
-  "notificationPayoutReturned": "Payout returned",
-  "notificationPayoutMethodReady": "Payout method ready",
-  "notificationPayoutMethodNeedsAttention": "Payout method needs attention",
-  "notificationPayoutUpdated": "Payout updated",
-  "notificationProgressReportedNamed": "{name} reported progress",
-  "@notificationProgressReportedNamed": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "notificationProgressEstimateNamed": "{name} reported a new expected time",
-  "@notificationProgressEstimateNamed": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "notificationProblemReportedNamed": "{name} reported a problem",
-  "@notificationProblemReportedNamed": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "notificationKycApproved": "Identity verified",
-  "notificationKycRejected": "Identity check needs attention",
-  "notificationKycResubmit": "A new ID upload is needed",
-  "notificationKycUpdated": "Identity check updated",
-  "notificationTicketUpdated": "Ticket updated",
   "profileNoReviewsYet": "No reviews yet",
   "profileRatingsAndReviews": "My reviews",
   "profileEarnings": "My earnings",
@@ -4109,6 +3995,10 @@
   },
   "tripPublishChecklistTitle": "Finish your trip",
   "tripPublishChecklistBody": "Your trip is saved. Complete these steps, then publish it.",
+  "tripAutoPublishTitle": "Go live automatically",
+  "tripAutoPublishOn": "As soon as every check is approved, senders can see your trip. We'll tell you.",
+  "tripAutoPublishOff": "You publish it yourself once every check is approved.",
+  "tripAutoPublishChecklistBody": "Your trip is saved. Once these steps are approved, it goes live by itself.",
   "tripPublishTripDetails": "Trip details",
   "tripPublishDone": "Done",
   "tripPublishIdentityCheck": "Identity check",
@@ -5106,6 +4996,14 @@
       }
     }
   },
+  "arrivedHow": "How was {name}?",
+  "@arrivedHow": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "arrivedWellDone": "Well done, {name}",
   "@arrivedWellDone": {
     "placeholders": {
@@ -5119,14 +5017,6 @@
   "@arrivedHasIt": {
     "placeholders": {
       "recipient": {
-        "type": "String"
-      }
-    }
-  },
-  "arrivedHow": "How was {name}?",
-  "@arrivedHow": {
-    "placeholders": {
-      "name": {
         "type": "String"
       }
     }
@@ -5881,7 +5771,6 @@
     }
   },
   "nameReserved": "This name can't be used. Please use your own name.",
-  "notificationSupportMessage": "Wassla Support answered you",
   "findTravelersAsAsked": "{route}, as you asked.",
   "@findTravelersAsAsked": {
     "placeholders": {
@@ -6013,7 +5902,6 @@
     }
   },
   "findTravelersRefundHintNoDate": "No one yet? Add time, or get all your money back.",
-  "notificationTripFitsRequest": "A traveler can take your parcel",
   "offerAgreeWhereWhen": "Now agree where and when to meet.",
   "chatWith": "Chat with {name}",
   "@chatWith": {
@@ -6179,5 +6067,361 @@
       }
     }
   },
-  "homeTravelersFitMany": "Several travelers fit"
+  "homeTravelersFitMany": "Several travelers fit",
+  "nextActionCheckNewPhoto": "Check the new photo",
+  "situationNewPhoto": "A new photo was taken",
+  "situationNewPhotoNamed": "{name} took a new photo",
+  "@situationNewPhotoNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "differentParcelSheetTitle": "It’s different. What do you want to do?",
+  "differentParcelTakeTitle": "Take it anyway",
+  "differentParcelTakeSubtitle": "New photo, then {name} confirms",
+  "@differentParcelTakeSubtitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "differentParcelRefuseTitle": "Refuse it",
+  "differentParcelRefuseSubtitle": "Leave the parcel with {name}",
+  "@differentParcelRefuseSubtitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "differentParcelWarning": "Never take something forbidden, or a parcel you can’t open and look inside.",
+  "takeDifferentTitle": "What are you taking?",
+  "takeDifferentTakePhoto": "Take a photo",
+  "takeDifferentRetakePhoto": "Tap to retake photo",
+  "takeDifferentYourPhotoAt": "Your photo, {time}",
+  "@takeDifferentYourPhotoAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "takeDifferentWhatsDifferent": "What’s different?",
+  "takeDifferentChipPackaging": "Packaging",
+  "takeDifferentChipItems": "Number of items",
+  "takeDifferentChipWeight": "Weight",
+  "takeDifferentChipAnotherItem": "Another item",
+  "takeDifferentItemsLabel": "Items",
+  "takeDifferentWeightLabel": "Weight",
+  "takeDifferentCategoryLabel": "Kind of item",
+  "takeDifferentCategoryPlaceholder": "Choose what kind of item it is",
+  "takeDifferentAgreeLead": "I looked inside. I agree to carry this parcel as it is in my photo, and ",
+  "takeDifferentAgreeBold": "I’m responsible for it until it’s delivered",
+  "takeDifferentAgreeEnd": ".",
+  "takeDifferentSubmit": "Ask {name} to confirm",
+  "@takeDifferentSubmit": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "takeDifferentMissingPhoto": "Take a photo of the parcel first.",
+  "takeDifferentMissingChange": "Select at least one thing that’s different.",
+  "takeDifferentMissingItems": "Enter the number of items (1 to 999).",
+  "takeDifferentMissingWeight": "Enter the parcel’s weight.",
+  "takeDifferentMissingCategory": "Choose what kind of item it is.",
+  "takeDifferentMissingAgree": "Tick the box to agree before sending.",
+  "takeDifferentErrorInvalid": "Check what you entered and try again.",
+  "takeDifferentErrorPhotoTooLarge": "That photo is too large. Take it again and try once more.",
+  "takeDifferentErrorPhotoUnavailable": "Photos could not be saved right now. Try again in a moment.",
+  "cannotTakeTitle": "You can’t take this one",
+  "cannotTakeNeedsApproval": "This kind of item needs a check by Wassla before it travels. Leave it with {name}.",
+  "@cannotTakeNeedsApproval": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cannotTakeUnavailable": "This kind of item is not allowed on this delivery. Leave it with {name}.",
+  "@cannotTakeUnavailable": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cannotTakeTooHeavy": "This parcel is heavier than the {max} limit for this delivery. Leave it with {name}.",
+  "@cannotTakeTooHeavy": {
+    "placeholders": {
+      "max": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cannotTakeTooHeavyGeneric": "This parcel is too heavy for this delivery. Leave it with {name}.",
+  "@cannotTakeTooHeavyGeneric": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cannotTakeListTitle": "You can’t take",
+  "cannotTakeRuleForbidden": "Forbidden items",
+  "cannotTakeRuleApproval": "Items Wassla must approve first",
+  "cannotTakeRuleWeight": "More than 1 kg heavier than posted",
+  "cannotTakeRefuseAction": "Refuse the parcel",
+  "waitingForPerson": "Waiting for {name}",
+  "@waitingForPerson": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingForPersonBody": "{name} is checking your photo on their phone. The code page opens by itself.",
+  "@waitingForPersonBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingCodeLockedNote": "The pickup code doesn’t work until {name} says yes. Don’t leave with the parcel yet.",
+  "@waitingCodeLockedNote": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingRefuseInstead": "Refuse it instead",
+  "differenceDeclinedNotice": "{name} said this is not their parcel. Refuse it, or take a new photo.",
+  "@differenceDeclinedNotice": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "confirmDifferenceTitle": "Is this your parcel?",
+  "confirmDifferenceSubtitle": "{name} says it’s not the one in your photo, but will take it.",
+  "@confirmDifferenceSubtitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "confirmDifferenceYourPhoto": "Your photo",
+  "confirmDifferencePackagingChanged": "Changed",
+  "confirmDifferenceItemLabel": "Item",
+  "confirmDifferencePriceLabel": "Price",
+  "confirmDifferencePriceNoChange": "No change",
+  "differenceChangedA11y": "{label}: was {before}, now {after}",
+  "@differenceChangedA11y": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "before": {
+        "type": "String"
+      },
+      "after": {
+        "type": "String"
+      }
+    }
+  },
+  "confirmDifferenceCounts": "From now on, {name}’s photo is the one that counts.",
+  "@confirmDifferenceCounts": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "confirmDifferenceYes": "Yes, show the pickup code",
+  "confirmDifferenceNo": "No, that’s wrong",
+  "confirmDifferenceWaitPhoto": "Wait for the new photo to load before confirming.",
+  "confirmDifferenceClosedRefresh": "This changed meanwhile. Look at the latest state.",
+  "confirmDifferenceDeclinedTitle": "{name} has been told",
+  "@confirmDifferenceDeclinedTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "confirmDifferenceDeclinedBody": "Bring the parcel in your photo so the pickup code works, or cancel the delivery.",
+  "takenAsDifferentTitle": "Taken as different",
+  "takenAsDifferentRowSubtitle": "See both photos and what changed",
+  "takenAsDifferentBefore": "Before",
+  "takenAsDifferentAfter": "{name}, {time}",
+  "@takenAsDifferentAfter": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "takenAsDifferentYouShort": "You",
+  "takenAsDifferentTravelerAgreed": "{name} took a new photo and agreed to carry it and be responsible",
+  "@takenAsDifferentTravelerAgreed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "takenAsDifferentYouAgreed": "You took a new photo and agreed to carry it and be responsible",
+  "takenAsDifferentSenderConfirmed": "{name} confirmed it’s their parcel",
+  "@takenAsDifferentSenderConfirmed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "takenAsDifferentYouConfirmed": "You confirmed it’s your parcel",
+  "takenAsDifferentPickupEntered": "Pickup code entered",
+  "takenAsDifferentStaffNote": "Wassla staff see both photos and these times if there is a dispute.",
+  "photoNoLongerKept": "This photo is no longer kept",
+  "refuseParcelTitle": "Refuse the parcel",
+  "refuseParcelSubtitle": "Leave it with {name}. Don’t type the pickup code.",
+  "@refuseParcelSubtitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "refuseParcelWhy": "Why?",
+  "refusalReasonAnotherItem": "It’s another item",
+  "refusalReasonTooBig": "Too big or heavy",
+  "refusalReasonForbidden": "Forbidden",
+  "refusalReasonCannotInspect": "I can’t look inside",
+  "refusalReasonOther": "Other",
+  "refuseParcelPhotoLabel": "Photo of the parcel",
+  "refuseParcelPhotoCaption": "Only Wassla staff see it. It shows them that the parcel was different.",
+  "refuseParcelNoPhotoNote": "Wassla can only pay you for coming if your photo shows the parcel was different.",
+  "refuseParcelNoteOptional": "Add a note (optional)",
+  "refuseParcelNoteRequired": "Add a note",
+  "refuseParcelNoteHint": "{name} can read it too.",
+  "@refuseParcelNoteHint": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "refuseParcelPickReason": "Choose a reason first.",
+  "refuseParcelOtherNeedsNote": "Write a short note explaining why.",
+  "refuseParcelContinueWithoutPhoto": "Continue without photo",
+  "refusedTravelerTitle": "You refused the parcel",
+  "refusedTravelerSubtitle": "{name} and Wassla have been told. The delivery is still open and nobody has been refunded.",
+  "@refusedTravelerSubtitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "refusedTravelerBringsTitle": "{name} brings the right parcel",
+  "@refusedTravelerBringsTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "refusedTravelerBringsBody": "Check it again. The same pickup code works.",
+  "refusedTravelerWasslaTitle": "Wassla checks your photo",
+  "refusedTravelerWasslaBody": "If the parcel was different, the delivery is cancelled and you get {amount} for coming.",
+  "@refusedTravelerWasslaBody": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "refusedTravelerNoPhotoTitle": "No photo was sent",
+  "refusedTravelerNoPhotoBody": "Add a photo so Wassla can check it. Without one, you cannot be paid for coming.",
+  "refusedAddPhotoAction": "Add a photo",
+  "refusedTravelerCancelTitle": "Or you cancel",
+  "refusedTravelerCancelFullRefund": "{name} gets a full refund and you are not paid. It is better to wait for Wassla’s check.",
+  "@refusedTravelerCancelFullRefund": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "refusedTravelerCancelGeneric": "Check the cancellation details before cancelling.",
+  "refusedSenderTitle": "{name} refused the parcel",
+  "@refusedSenderTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "refusedSenderSubtitleWithReason": "Reason: {reason, select, another_item{it’s another item} too_big{it’s too big or heavy} forbidden{it’s forbidden} cannot_inspect{it wasn’t possible to look inside} other{see the note below}}. You keep the parcel, and nothing has been refunded yet.",
+  "@refusedSenderSubtitleWithReason": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "refusedSenderSubtitle": "You keep the parcel, and nothing has been refunded yet.",
+  "refusedSenderNoteFrom": "Note from {name}",
+  "@refusedSenderNoteFrom": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "refusedSenderBringTitle": "Bring the parcel in your photo",
+  "refusedSenderBringBody": "{name} checks it again. Your pickup code still works.",
+  "@refusedSenderBringBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "refusedSenderCancelTitle": "Or cancel",
+  "refusedMoneyYouPaid": "You paid",
+  "refusedMoneyToTraveler": "To {name}, for coming",
+  "@refusedMoneyToTraveler": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "refusedMoneyWasslaFee": "Wassla’s fee",
+  "refusedMoneyBackToYou": "Back to you",
+  "refusedMessagePerson": "Message {name}",
+  "@refusedMessagePerson": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "refusedCancelDelivery": "Cancel the delivery",
+  "refusedSeeWhatHappensNext": "See what happens next"
 }

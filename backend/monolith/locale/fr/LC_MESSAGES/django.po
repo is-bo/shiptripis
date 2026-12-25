@@ -403,6 +403,18 @@ msgstr "Votre billet de ferry nécessite votre attention"
 msgid "The verified sea leg can be used for matching."
 msgstr "Le segment maritime vérifié peut être utilisé pour la mise en relation."
 
+msgid "Your trip is now live. Senders on this route can ask you to carry their parcel."
+msgstr "Votre trajet est maintenant en ligne. Les expéditeurs sur ce trajet peuvent vous demander de transporter leur colis."
+
+msgid "Everything is approved. Open the Wassla app to publish your trip."
+msgstr "Tout est approuvé. Ouvrez l'application Wassla pour publier votre trajet."
+
+msgid "Your trip was not posted, because its departure time has passed."
+msgstr "Votre trajet n'a pas été publié, car l'heure de départ est passée."
+
+msgid "Your trip is not live yet. Open the Wassla app to see what is missing."
+msgstr "Votre trajet n'est pas encore en ligne. Ouvrez l'application Wassla pour voir ce qui manque."
+
 msgid "Please review the reason and submit updated proof."
 msgstr "Consultez le motif et envoyez un justificatif mis à jour."
 
@@ -522,6 +534,9 @@ msgstr "annulée par le voyageur"
 
 msgid "cancelled after the traveler changed the times"
 msgstr "annulée après le changement d'horaires du voyageur"
+
+msgid "the parcel at pickup was not the one posted"
+msgstr "le colis présenté à la collecte n'était pas celui publié"
 
 msgid "cancelled by an administrator"
 msgstr "annulée par un administrateur"
@@ -742,3 +757,15 @@ msgstr "Prenez votre colis"
 
 msgid "You get it as soon as the code works."
 msgstr "Il est à vous dès que le code est accepté."
+
+msgid "Your Wassla account is deleted"
+msgstr "Votre compte Wassla a été supprimé"
+
+msgid "Your Wassla account is deleted."
+msgstr "Votre compte Wassla a été supprimé."
+
+msgid "Your Wassla account is deleted. If you did not ask for this, contact support."
+msgstr "Votre compte Wassla a été supprimé. Si vous n'êtes pas à l'origine de cette demande, contactez l'assistance."
+
+msgid "Reference"
+msgstr "Référence"

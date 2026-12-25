@@ -27,7 +27,7 @@ from apps.notifications.outbox import cancel_message, enqueue_secret_message
 
 from . import deletion, photos, terms
 from .email_challenge import challenge_response, confirm_email_code
-from .permissions import TermsAcceptedToWrite
+from .permissions import AccountNotLeavingToWrite, TermsAcceptedToWrite
 from .authentication import MemberJWTAuthentication
 from .apple import AppleAuthError, AppleAuthUnavailable, verify_identity_token
 from .google import GoogleAuthError, GoogleAuthUnavailable, verify_id_token
@@ -518,7 +518,7 @@ class ResendVerifyEmailView(APIView):
 
 
 class MeView(APIView):
-    permission_classes = (IsAuthenticated,)
+    permission_classes = (IsAuthenticated, AccountNotLeavingToWrite)
 
     def get(self, request: Request) -> Response:
         return Response(MeSerializer(request.user).data)
@@ -545,7 +545,7 @@ class MePhotoView(APIView):
     always take their photo down.
     """
 
-    permission_classes = (IsAuthenticated, TermsAcceptedToWrite)
+    permission_classes = (IsAuthenticated, AccountNotLeavingToWrite, TermsAcceptedToWrite)
     parser_classes = (MultiPartParser,)
 
     def get_throttles(self):
@@ -634,7 +634,10 @@ class AccountDeletionView(APIView):
         serializer = AccountDeletionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
-            deletion.delete_account(request.user, **serializer.validated_data)
+            erased = deletion.delete_account(request.user, **serializer.validated_data)
         except deletion.AccountDeletionRefused as exc:
             return Response(exc.payload, status=exc.status)
-        return Response(status=status.HTTP_204_NO_CONTENT)
+        if erased:
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        request.user.refresh_from_db()
+        return Response(self.get(request).data, status=status.HTTP_202_ACCEPTED)

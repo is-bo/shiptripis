@@ -5,7 +5,9 @@ funding sources and bank allocations. No service that mutates money is imported.
 """
 
 from dataclasses import dataclass
+from functools import cached_property
 
+from django.db import connection
 from django.db.models import (
     BigIntegerField,
     Case,
@@ -39,6 +41,8 @@ from apps.finance.models import (
     StripeDisbursementAllocation,
 )
 
+from .definitions import LIABILITY_BUCKETS
+
 ACTIVE_DISPUTES = ("open", "awaiting_evidence", "under_review")
 ACTIVE_PROVIDER_DISPUTES = (
     "warning_needs_response",
@@ -48,6 +52,29 @@ ACTIVE_PROVIDER_DISPUTES = (
     "lost",
 )
 COMMITTED = ("dispatch_committed", "unknown", "accepted", "sent", "succeeded")
+
+#: The figures over money still owed: which of the unpaid payouts each one counts.
+OWED_FIGURES = {
+    "traveler_outstanding": {},
+    "externally_committed": {"exposed": True},
+    "user_disputed_payouts": {"has_user_dispute": True},
+    "held_payouts": {"has_hold": True},
+    "provider_disputed_payouts": {"has_provider_dispute": True},
+    **{f"liability_{bucket}": {"bucket": bucket} for bucket in LIABILITY_BUCKETS},
+}
+
+#: What tells one payout from another in any figure.
+PAYOUT_FACTS = (
+    "rail",
+    "bucket",
+    "funding_mix",
+    "operation_stage",
+    "status",
+    "exposed",
+    "has_hold",
+    "has_user_dispute",
+    "has_provider_dispute",
+)
 
 
 def mode_ledger(mode):
@@ -480,6 +507,95 @@ class Queries:
                 )
         return rows.order_by()
 
+    @property
+    def plain_payouts(self):
+        """The payouts of the scope for a read that needs none of their facts: with no
+        filter in force they are simply every payout of the mode."""
+        if self.has_cohort or self.scope.provider:
+            return self.payouts
+        return Payout.objects.filter(provider_mode=self.scope.mode)
+
+    @cached_property
+    def payout_facts(self):
+        """Every payout of the scope, counted and added up by the facts the figures ask for.
+
+        The payout projection is the costly read here, so it runs once. It is grouped
+        from outside: grouped by the ORM, each rule would be written into the SQL twice.
+        """
+        rows, params = self.payouts.values(
+            *PAYOUT_FACTS, "payable", "amount_eur_cents", "payout_amount_minor"
+        ).query.sql_with_params()
+        keys = ", ".join(PAYOUT_FACTS)
+        with connection.cursor() as cursor:
+            cursor.execute(
+                f"""
+                SELECT {keys}, owed,
+                       COUNT(*) AS payouts,
+                       SUM(payable) AS payable_total,
+                       SUM(amount_eur_cents) AS amount_total,
+                       SUM(expected) AS expected_total,
+                       COUNT(*) FILTER (WHERE payable <> expected) AS mismatches,
+                       SUM(payout_amount_minor) AS minor_total,
+                       COUNT(payout_amount_minor) AS minor_known
+                FROM (
+                    SELECT *, payable <> 0 AS owed,
+                           CASE WHEN status IN ('paid', 'cancelled') THEN 0
+                                ELSE amount_eur_cents END AS expected
+                    FROM ({rows}) AS payout
+                ) AS fact
+                GROUP BY {keys}, owed
+                """,
+                params,
+            )
+            names = [column.name for column in cursor.description]
+            return [dict(zip(names, row)) for row in cursor.fetchall()]
+
+    def metric(self, name):
+        """The rows behind one figure, or nothing for a figure there is not."""
+        if name in OWED_FIGURES:
+            rows = self.payouts.exclude(payable=0).filter(**OWED_FIGURES[name])
+            return MetricQuery(rows, "payable", kind="payout")
+        return self.figures.get(name)
+
+    def total(self, name):
+        """A figure's count and amount. One over money still owed comes from
+        ``payout_facts``, so sixteen of them cost one read."""
+        if name not in OWED_FIGURES:
+            return self.figures[name].aggregate()
+        wanted = {"owed": True, **OWED_FIGURES[name]}
+        rows = [
+            row
+            for row in self.payout_facts
+            if all(row[key] == value for key, value in wanted.items())
+        ]
+        return {
+            "count": sum(row["payouts"] for row in rows),
+            "amount_eur_cents": int(sum(row["payable_total"] for row in rows)),
+            "status": "available",
+        }
+
+    @cached_property
+    def ledger_facts(self):
+        """The ledger of the scope by account and by how each line got its mode."""
+        return list(
+            self.ledger()
+            .annotate(
+                derived=Case(
+                    When(
+                        mode_provenance="derived_from_authoritative_payment_attempt",
+                        then=True,
+                    ),
+                    default=False,
+                ),
+                attributed=Case(
+                    When(transaction__provider_mode=self.scope.mode, then=False),
+                    default=True,
+                ),
+            )
+            .values("account", "derived", "attributed")
+            .annotate(entries=Count("pk"), total=Sum("amount_eur_cents"))
+        )
+
     def captures(self, *, applied=True):
         rows = PaymentAttempt.objects.filter(
             provider_mode=self.scope.mode, status="succeeded"
@@ -566,7 +682,9 @@ class Queries:
             )
         )
 
-    def metrics(self):
+    @cached_property
+    def figures(self):
+        """Every figure but those over money still owed (``OWED_FIGURES``)."""
         scope = self.scope
         funding = mode_ledger(scope.mode).filter(
             transaction__kind="customer_payment",
@@ -577,7 +695,6 @@ class Queries:
         refunds = self.refunds()
         finalized = scope.period(refunds.filter(status="succeeded"), "succeeded_at")
         revenue = self.revenue()
-        payable = self.payouts.exclude(payable=0)
         ledger = self.ledger()
         bank_paid = (
             StripeDisbursementAllocation.objects.filter(
@@ -607,7 +724,7 @@ class Queries:
             source_attempt__provider_mode=scope.mode,
             payout__provider_mode=scope.mode,
             release__isnull=True,
-            payout_id__in=self.payouts.values("pk"),
+            payout_id__in=self.plain_payouts.values("pk"),
         )
         if scope.provider:
             allocations = allocations.filter(provider=scope.provider)
@@ -647,7 +764,6 @@ class Queries:
             "pending_earnings": MetricQuery(
                 revenue.filter(recognition_at__isnull=True), sign=-1
             ),
-            "traveler_outstanding": MetricQuery(payable, "payable", kind="payout"),
             "payouts_settled": MetricQuery(scope.period(paid_ledger, "settlement_at")),
             "payout_returns": MetricQuery(
                 scope.period(
@@ -662,9 +778,6 @@ class Queries:
             ),
             "connected_funds": MetricQuery(ledger.filter(account="connect_funds")),
             "bank_in_transit": MetricQuery(ledger.filter(account="payout_in_transit")),
-            "externally_committed": MetricQuery(
-                payable.filter(exposed=True), "payable", kind="payout"
-            ),
             "source_reserved": MetricQuery(allocations, kind="allocation"),
             "provider_disputes": MetricQuery(
                 disputes, "canonical_amount_eur_cents", kind="provider_dispute"
@@ -692,15 +805,6 @@ class Queries:
                 ),
                 kind="refund",
             ),
-            "user_disputed_payouts": MetricQuery(
-                payable.filter(has_user_dispute=True), "payable", kind="payout"
-            ),
-            "held_payouts": MetricQuery(
-                payable.filter(has_hold=True), "payable", kind="payout"
-            ),
-            "provider_disputed_payouts": MetricQuery(
-                payable.filter(has_provider_dispute=True), "payable", kind="payout"
-            ),
         }
         deposits = mode_ledger(scope.mode).filter(
             account="sender_deposit",
@@ -717,23 +821,17 @@ class Queries:
             )
         )
         metrics["deposits_held"] = MetricQuery(deposits, sign=-1)
-        from .definitions import LIABILITY_BUCKETS
-
-        for bucket in LIABILITY_BUCKETS:
-            metrics["liability_" + bucket] = MetricQuery(
-                payable.filter(bucket=bucket), "payable", kind="payout"
-            )
         return metrics
 
     def paid_records(self):
         """Independent settlement evidence; preserve paid allocation after return."""
         scope = self.scope
         bank = StripeDisbursementAllocation.objects.filter(
-            payout_id__in=self.payouts.values("pk"),
+            payout_id__in=self.plain_payouts.values("pk"),
             disbursement__provider_mode=scope.mode,
             disbursement__paid_at__isnull=False,
         )
-        manual = self.payouts.exclude(method="stripe_transfer").filter(
+        manual = self.plain_payouts.exclude(method="stripe_transfer").filter(
             paid_at__isnull=False
         )
         return (

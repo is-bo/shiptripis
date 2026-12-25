@@ -1,8 +1,3 @@
 {% load console %}{% comment %}Which money and which one reference. `heading` names the card.{% endcomment %}
 <section aria-labelledby="fin-find"><div class="sec-h"><h2 id="fin-find">{{ heading }}</h2></div>
-<div class="card pad"><form method="get" action="{{ scope.action }}" role="search" aria-label="Finance scope">
-<div class="field"><label for="fin-search">Exact reference</label><input class="in" id="fin-search" type="search" name="search" value="{{ scope.search }}" placeholder="WSL-7K3M9QXD" aria-describedby="fin-search-help"><p class="help" id="fin-search-help">A tracking number, TR-14 or a payout reference. Names are not searched here.</p></div>
-<div class="field"><label for="fin-mode">Environment</label><div class="pick"><select class="in" id="fin-mode" name="mode" aria-describedby="fin-mode-help">{% for value, label in scope.mode_choices %}<option value="{{ value }}"{% if scope.mode == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% icon "down" 18 %}</div><p class="help" id="fin-mode-help">{{ scope.mode_help }} TEST and LIVE are never added together.</p></div>
-<div class="gap"><button class="btn sec" type="submit">Show</button>{% if scope.search %} <a class="btn sec" href="{{ scope.reset_url }}">Reset</a>{% endif %}</div>
-{% for name, value in scope.hidden %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}<input type="hidden" name="period" value="{{ scope.period }}">{% if scope.custom %}<input type="hidden" name="start" value="{{ scope.start }}"><input type="hidden" name="end" value="{{ scope.end }}">{% endif %}
-</form></div></section>
+<div class="card pad">{% include "admin/console/_money_find_form.html" %}</div></section>

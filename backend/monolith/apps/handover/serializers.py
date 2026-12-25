@@ -16,6 +16,8 @@ lockout budget.
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 from rest_framework import serializers
 
 
@@ -45,6 +47,32 @@ class HandoverSubmitSerializer(serializers.Serializer):
     """
 
     code = serializers.CharField(max_length=64, trim_whitespace=True)
+
+
+class PickupDifferenceSerializer(serializers.Serializer):
+    """What the traveler says is different, beside the photo.
+
+    An omitted field means "the same as posted". ``agreed`` is the statement
+    stored as `PickupDifference.AGREEMENT_VERSION`; nothing is taken without it.
+    """
+
+    packaging = serializers.BooleanField(default=False)
+    items = serializers.IntegerField(min_value=1, max_value=999, default=None)
+    weight_kg = serializers.DecimalField(
+        max_digits=6, decimal_places=2, min_value=Decimal("0.01"), default=None
+    )
+    category = serializers.CharField(max_length=32, allow_blank=True, default="")
+    subcategory = serializers.CharField(max_length=32, allow_blank=True, default="")
+    agreed = serializers.BooleanField()
+
+    def validate_agreed(self, value: bool) -> bool:
+        if not value:
+            raise serializers.ValidationError("Agree to carry the parcel first.")
+        return value
+
+
+class DifferenceAnswerSerializer(serializers.Serializer):
+    confirm = serializers.BooleanField()
 
 
 class SubmissionResultSerializer(serializers.Serializer):

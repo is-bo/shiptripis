@@ -50,7 +50,12 @@ from .codes import (
     seal_code,
     unseal_code,
 )
-from .models import DealHandoverCode, HandoverAttempt, HandoverCodeAccess
+from .models import (
+    DealHandoverCode,
+    HandoverAttempt,
+    HandoverCodeAccess,
+    PickupDifference,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -443,6 +448,36 @@ def _assert_pickup_code_available(deal: Deal) -> None:
             code="deal_not_funded",
             deal_status=deal.status,
         )
+    if _awaits_sender(deal):
+        raise _difference_waiting()
+
+
+def assert_pickup_open(deal: Deal) -> None:
+    """The parcel is about to change hands: funded, recipient known, not picked up."""
+
+    if not _deal_accepts(deal, DealHandoverCode.Kind.PICKUP):
+        raise HandoverError(
+            "This delivery is not ready for pickup.",
+            code=_state_refusal_code(deal, DealHandoverCode.Kind.PICKUP),
+            deal_status=deal.status,
+        )
+
+
+def _awaits_sender(deal: Deal) -> bool:
+    """The traveler declared a different parcel and the sender has not answered."""
+
+    difference = shown_difference(deal)
+    return (
+        difference is not None
+        and difference.status == PickupDifference.Status.WAITING
+    )
+
+
+def _difference_waiting() -> HandoverError:
+    return HandoverError(
+        "The sender must confirm the parcel in the traveler's photo first.",
+        code="pickup_difference_waiting",
+    )
 
 
 def _assert_can_reveal(
@@ -743,6 +778,15 @@ def submit_code(
                 code=_state_refusal_code(deal, kind),
                 deal_status=deal.status,
             )
+        elif kind == DealHandoverCode.Kind.PICKUP and _awaits_sender(deal):
+            _record_attempt(
+                deal_id=deal_id,
+                kind=kind,
+                actor_id=actor_id,
+                result=HandoverAttempt.Result.WRONG_STATE,
+                code_id=None,
+            )
+            failure = _difference_waiting()
         else:
             failure, result = _verify_against_live_code(
                 aggregate=aggregate,
@@ -1144,6 +1188,8 @@ def handover_state(*, deal: Deal, viewer_id: int, at: datetime | None = None) ->
             "rotation": delivery.rotation if delivery else None,
         },
     }
+    difference = shown_difference(deal)
+    state["difference"] = difference_row(difference) if difference else None
     permissions = handover_permissions(
         deal=deal, viewer_id=viewer_id, pickup=pickup, delivery=delivery, at=at
     )
@@ -1154,6 +1200,8 @@ def handover_state(*, deal: Deal, viewer_id: int, at: datetime | None = None) ->
     state["traveler_can_view_delivery_code"] = False
     state["can_submit_pickup_code"] = permissions["can_submit_pickup_code"]
     state["can_submit_delivery_code"] = permissions["can_submit_delivery_code"]
+    state["can_declare_difference"] = permissions["can_declare_difference"]
+    state["can_answer_difference"] = permissions["can_answer_difference"]
     return state
 
 
@@ -1172,6 +1220,56 @@ def live_handover_codes_prefetch():
         ).order_by("pk"),
         to_attr=LIVE_CODES_PREFETCH_ATTR,
     )
+
+
+#: The same for the difference each Deal shows, or none.
+DIFFERENCES_PREFETCH_ATTR = "prefetched_pickup_differences"
+
+
+def _shown_differences():
+    return PickupDifference.objects.exclude(
+        status=PickupDifference.Status.WITHDRAWN
+    ).order_by("-pk")
+
+
+def pickup_differences_prefetch():
+    from django.db.models import Prefetch
+
+    return Prefetch(
+        "pickup_differences",
+        queryset=_shown_differences(),
+        to_attr=DIFFERENCES_PREFETCH_ATTR,
+    )
+
+
+def shown_difference(deal: Deal) -> PickupDifference | None:
+    """The newest difference that was not withdrawn: waiting, confirmed or declined."""
+
+    rows = getattr(deal, DIFFERENCES_PREFETCH_ATTR, None)
+    if rows is None:
+        rows = _shown_differences().filter(deal_id=deal.pk)[:1]
+    return next(iter(rows), None)
+
+
+def difference_row(row: PickupDifference) -> dict:
+    """What both parties read. The photo has its own route; its key never leaves."""
+
+    return {
+        "id": row.pk,
+        "status": row.status,
+        "packaging_changed": row.packaging_changed,
+        "items": row.items,
+        "posted_items": row.posted_items,
+        "weight_kg": None if row.weight_kg is None else str(row.weight_kg),
+        "posted_weight_kg": (
+            None if row.posted_weight_kg is None else str(row.posted_weight_kg)
+        ),
+        "category": row.category or None,
+        "category_labels": row.category_labels or None,
+        "has_photo": row.has_photo,
+        "created_at": row.created_at,
+        "closed_at": row.closed_at,
+    }
 
 
 def _live_codes(deal: Deal):
@@ -1216,7 +1314,7 @@ def handover_permissions(
     delivery,
     at: datetime | None = None,
 ) -> dict[str, bool]:
-    """The four handover actions one viewer may take now. Booleans only.
+    """The handover actions one viewer may take now. Booleans only.
 
     The single definition behind both `handover_state` (the Deal detail) and
     the Deal list's `attention` block, so the list can never offer an action
@@ -1226,9 +1324,12 @@ def handover_permissions(
     at = at or timezone.now()
     is_sender = viewer_id == deal.sender_id
     is_traveler = viewer_id == deal.traveler_id
+    pickup_open = _deal_accepts(deal, DealHandoverCode.Kind.PICKUP)
+    awaits_sender = pickup_open and _awaits_sender(deal)
     return {
         "can_reveal_pickup_code": bool(
             is_sender
+            and not awaits_sender
             and pickup is not None
             and pickup.status == DealHandoverCode.Status.ACTIVE
             and deal.pickup_confirmed_at is None
@@ -1242,9 +1343,11 @@ def handover_permissions(
             and deal.pickup_confirmed_at is not None
         ),
         "can_submit_pickup_code": bool(
-            is_traveler and _deal_accepts(deal, DealHandoverCode.Kind.PICKUP)
+            is_traveler and pickup_open and not awaits_sender
         ),
         "can_submit_delivery_code": bool(
             is_traveler and _deal_accepts(deal, DealHandoverCode.Kind.DELIVERY)
         ),
+        "can_declare_difference": bool(is_traveler and pickup_open),
+        "can_answer_difference": bool(is_sender and awaits_sender),
     }

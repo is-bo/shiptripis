@@ -22,6 +22,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../app/app_state.dart';
 import '../../app/discovery_state.dart';
@@ -32,6 +33,7 @@ import '../../design/components/feedback.dart';
 import '../../design/components/navigation.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/route.dart';
+import '../../design/components/status.dart';
 import '../../design/icons.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
@@ -113,11 +115,29 @@ class HomeScreen extends ConsumerWidget {
               top: AppSpace.lg,
               bottom: AppScrollPadding.bottomOf(context),
             ),
-            child: const Column(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _HomeCardsSection(),
-                Padding(
+                if (account.deletionConfirmedAt != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpace.gutter,
+                      0,
+                      AppSpace.gutter,
+                      AppSpace.lg,
+                    ),
+                    child: InfoNotice(
+                      title: l.deleteAccountBeingDeletedTitle,
+                      message: l.deleteAccountHomeNoticeBody,
+                      tone: StatusTone.action,
+                      icon: Icons.pending_actions_rounded,
+                      actionLabel: l.deleteAccountViewDetails,
+                      onAction: () =>
+                          context.pushNamed(Routes.profileDeleteAccount),
+                    ),
+                  ),
+                const _HomeCardsSection(),
+                const Padding(
                   padding: EdgeInsets.symmetric(horizontal: AppSpace.gutter),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
