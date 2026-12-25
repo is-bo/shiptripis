@@ -31,11 +31,9 @@ import '../../design/components/route.dart';
 import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
-import '../../domain/canonical_place.dart';
 import '../../domain/deal.dart';
 import '../../domain/delivery_request.dart' show ItemCategory;
 import '../../domain/journey.dart';
-import '../../domain/location.dart';
 import '../../domain/offer.dart';
 import '../../domain/progress.dart';
 import '../../l10n/app_localizations.dart';
@@ -858,17 +856,10 @@ List<String> _stopCities(Journey journey) {
   }
 
   for (final leg in journey.legs) {
-    add(_stopCity(leg.originPlace, leg.origin));
-    add(_stopCity(leg.destinationPlace, leg.destination));
+    add(stopCity(leg.originPlace, leg.origin));
+    add(stopCity(leg.destinationPlace, leg.destination));
   }
   return cities;
-}
-
-String _stopCity(CanonicalPlace? place, AppLocation? location) {
-  final locality = place?.matchingLocalityName?.trim() ?? '';
-  if (locality.isNotEmpty) return locality;
-  if (place != null) return place.name.trim();
-  return location?.coarseLabel.trim() ?? '';
 }
 
 bool _dealAtStop(Deal deal, String stop) {

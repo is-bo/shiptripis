@@ -846,16 +846,20 @@ class CarryRefusalLine extends ConsumerWidget {
   const CarryRefusalLine({
     required this.refusedKeys,
     required this.exceptions,
+    this.style,
     super.key,
   });
 
   final Iterable<String> refusedKeys;
   final Map<String, bool> exceptions;
 
+  /// The quiet body text when not given.
+  final TextStyle? style;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = L.of(context);
-    final style = Theme.of(context).textTheme.bodyMedium;
+    final style = this.style ?? Theme.of(context).textTheme.bodyMedium;
     final everything = Text(l.journeyCarryAll, style: style);
     // Needs no names, so it never waits for the catalogue.
     if (refusedKeys.isEmpty && !exceptions.containsValue(false)) {

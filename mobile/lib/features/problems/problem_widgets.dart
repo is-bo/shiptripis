@@ -25,18 +25,19 @@ import '../../core/session/session.dart';
 import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/forms.dart';
+import '../../design/components/navigation.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/sheets.dart';
 import '../../design/components/status.dart';
+import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/deal.dart';
-import '../../domain/delivery_request.dart' show ItemCategory;
 import '../../domain/problems.dart';
 import '../../domain/public_discovery.dart' show ListingTarget;
 import '../../l10n/app_localizations.dart';
 import '../common/listing_safety.dart';
-import '../common/next_step.dart' show Perspective, dealParcelName;
-import '../common/parcel_context.dart';
+import '../common/next_step.dart' show dealParcelName;
+import '../deals/deal_parts.dart' show asSentence, otherPerson;
 import '../deals/parcel_refusal.dart';
 import '../support/support_widgets.dart';
 
@@ -130,14 +131,15 @@ const _handoverKinds = {
   ProblemKind.parcelMismatch,
 };
 
-const _parcelKinds = {
+/// In the order the help page lists them.
+const _parcelKinds = [
+  ProblemKind.parcelDelayed,
   ProblemKind.parcelDamaged,
   ProblemKind.parcelLost,
   ProblemKind.parcelStolen,
   ProblemKind.parcelSeized,
-  ProblemKind.parcelDelayed,
   ProblemKind.notDelivered,
-};
+];
 
 const _travelKinds = {ProblemKind.tripDisrupted, ProblemKind.customsDelay};
 
@@ -514,13 +516,27 @@ class _HelpSupport extends _HelpResult {
   const _HelpSupport();
 }
 
-/// The delivery's contextual problem entry. Keeps the parcel at the top, asks
-/// what happened in groups mapped onto the existing server kinds and flows,
-/// and shows only what the server allows this viewer at this stage.
+/// Short words for the help and report pages; falls back to [problemKindLabel].
+String _shortProblemLabel(L l, ProblemKind kind, String otherName) =>
+    switch (kind) {
+      ProblemKind.travelerNoShow || ProblemKind.senderUnavailable => asSentence(
+        l.disputeReasonNoShow(otherName),
+      ),
+      ProblemKind.parcelDelayed => l.deliveryHelpLate,
+      ProblemKind.parcelDamaged => l.disputeReasonDamaged,
+      ProblemKind.parcelLost => l.deliveryHelpLost,
+      ProblemKind.other => l.problemKindOther,
+      _ => problemKindLabel(l, kind),
+    };
+
+/// The delivery's contextual problem page. Asks what happened mapped onto the
+/// existing server kinds and flows, and shows only what the server allows this
+/// viewer at this stage.
 Future<void> showDeliveryHelp(BuildContext context, Deal deal) async {
-  final result = await showAppSheet<_HelpResult>(
-    context,
-    builder: (_) => _DeliveryHelpSheet(deal: deal),
+  final result = await Navigator.of(context).push<_HelpResult>(
+    MaterialPageRoute<_HelpResult>(
+      builder: (_) => _DeliveryHelpPage(deal: deal),
+    ),
   );
   if (result == null || !context.mounted) return;
   switch (result) {
@@ -559,69 +575,31 @@ Future<void> showDeliveryHelp(BuildContext context, Deal deal) async {
   }
 }
 
-class _DeliveryHelpSheet extends ConsumerStatefulWidget {
-  const _DeliveryHelpSheet({required this.deal});
+class _DeliveryHelpPage extends ConsumerWidget {
+  const _DeliveryHelpPage({required this.deal});
 
   final Deal deal;
 
   @override
-  ConsumerState<_DeliveryHelpSheet> createState() => _DeliveryHelpSheetState();
-}
-
-class _DeliveryHelpSheetState extends ConsumerState<_DeliveryHelpSheet> {
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l = L.of(context);
     final c = context.colors;
-    final text = Theme.of(context).textTheme;
-    final deal = widget.deal;
     final accountId = ref.watch(accountProvider.select((a) => a?.id));
     final sending = accountId == null || deal.isSender(accountId);
+    final other = otherPerson(l, deal, isSender: sending);
     final problemsAsync = ref.watch(dealProblemsProvider(deal.id));
     final problems = problemsAsync.value;
 
-    Widget? group(String title, List<Widget> rows) {
-      if (rows.isEmpty) return null;
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(bottom: AppSpace.xs),
-            child: Text(
-              title,
-              style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-            ),
-          ),
-          ...rows,
-          const SizedBox(height: AppSpace.md),
-        ],
-      );
-    }
-
-    Widget reportRow(ProblemKind kind) => _HelpOptionRow(
+    Widget reportRow(ProblemKind kind) => AppRow(
       key: ValueKey('help-kind-${kind.wire}'),
       icon: _kindIcon(kind),
-      label: kind == ProblemKind.other
-          ? l.deliveryHelpOtherProblem
-          : problemKindLabel(l, kind),
+      title: _shortProblemLabel(l, kind, other),
       onTap: problems == null
           ? null
           : () => Navigator.of(context).pop(_HelpReport(problems, kind)),
     );
 
-    Widget actionRow({
-      required Key key,
-      required IconData icon,
-      required String label,
-      required _HelpResult result,
-    }) => _HelpOptionRow(
-      key: key,
-      icon: icon,
-      label: label,
-      onTap: () => Navigator.of(context).pop(result),
-    );
-
-    final handoverRows = <Widget>[
+    final reportRows = <Widget>[
       if (problems != null && problems.canReportNoShow)
         reportRow(problems.noShowKind),
       if (problems != null &&
@@ -630,154 +608,102 @@ class _DeliveryHelpSheetState extends ConsumerState<_DeliveryHelpSheet> {
       if (problems != null)
         for (final kind in problems.generalKinds)
           if (_handoverKinds.contains(kind)) reportRow(kind),
-    ];
-    final parcelRows = <Widget>[
       if (problems != null)
-        for (final kind in problems.generalKinds)
-          if (_parcelKinds.contains(kind)) reportRow(kind),
-    ];
-    final travelRows = <Widget>[
+        for (final kind in _parcelKinds)
+          if (problems.generalKinds.contains(kind)) reportRow(kind),
       if (problems != null)
         for (final kind in problems.generalKinds)
           if (_travelKinds.contains(kind)) reportRow(kind),
-    ];
-    final paymentRows = <Widget>[
-      if (deal.availableActions.contains('open_dispute'))
-        actionRow(
-          key: const ValueKey('help-dispute'),
-          icon: Icons.gavel_rounded,
-          label: l.dealActionDispute,
-          result: const _HelpDispute(),
-        ),
-      if (deal.cancellation?.allowed ?? false)
-        actionRow(
-          key: const ValueKey('help-cancel'),
-          icon: Icons.cancel_outlined,
-          label: l.dealActionCancel,
-          result: const _HelpCancel(),
-        ),
-    ];
-    final profileId = deal.counterparty?.publicProfileId;
-    final unsafeRows = <Widget>[
-      if (profileId != null && profileId.isNotEmpty)
-        actionRow(
-          key: const ValueKey('help-report-person'),
-          icon: Icons.flag_outlined,
-          label: l.deliveryHelpReportPerson,
-          result: _HelpReportPerson(
-            ListingTarget.profile(profileId),
-            deal.counterparty?.name ?? '',
-          ),
-        ),
-    ];
-    final otherRows = <Widget>[
       if (problems != null && problems.generalKinds.contains(ProblemKind.other))
         reportRow(ProblemKind.other),
     ];
 
-    final groups = [
-      group(l.deliveryHelpHandover, handoverRows),
-      group(l.deliveryHelpParcel, parcelRows),
-      group(l.deliveryHelpTravel, travelRows),
-      group(l.deliveryHelpPayment, paymentRows),
-      group(l.deliveryHelpUnsafe, unsafeRows),
-      group(l.deliveryHelpOther, otherRows),
-    ].whereType<Widget>().toList(growable: false);
+    final moneyRows = <Widget>[
+      if (deal.availableActions.contains('open_dispute'))
+        AppRow(
+          key: const ValueKey('help-dispute'),
+          icon: Icons.gavel_rounded,
+          title: l.dealActionDispute,
+          subtitle: l.deliveryHelpDisputeSubtitle,
+          onTap: () => Navigator.of(context).pop(const _HelpDispute()),
+        ),
+      if (deal.cancellation?.allowed ?? false)
+        AppRow(
+          key: const ValueKey('help-cancel'),
+          icon: Icons.cancel_outlined,
+          title: l.refusedCancelDelivery,
+          subtitle: sending ? l.deliveryHelpCancelSubtitle : null,
+          onTap: () => Navigator.of(context).pop(const _HelpCancel()),
+        ),
+    ];
 
-    return AppSheet(
-      title: l.dealHavingProblem,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ParcelContextHeader(
-            perspective: sending ? Perspective.sending : Perspective.carrying,
-            title: dealParcelName(l, deal),
-            category: deal.parcel?.category ?? ItemCategory.unknown,
-            fromLabel: deal.pickupCity,
-            toLabel: deal.deliveryCity,
-            weightKg: deal.parcel?.weightKg,
-            counterpartyName: deal.counterparty?.name,
-            trackingNumber: deal.trackingNumber,
-            compact: true,
+    final profileId = deal.counterparty?.publicProfileId;
+    final contactRows = <Widget>[
+      AppRow(
+        key: const ValueKey('help-support'),
+        leading: const SupportAvatar(size: 40),
+        title: l.supportWriteTitle,
+        subtitle: l.supportDeliveryAttached,
+        onTap: () => Navigator.of(context).pop(const _HelpSupport()),
+      ),
+      if (profileId != null && profileId.isNotEmpty)
+        AppRow(
+          key: const ValueKey('help-report-person'),
+          icon: Icons.flag_outlined,
+          title: l.deliveryHelpReportPersonNamed(other),
+          subtitle: l.deliveryHelpReportPersonSubtitle,
+          onTap: () => Navigator.of(context).pop(
+            _HelpReportPerson(
+              ListingTarget.profile(profileId),
+              deal.counterparty?.name ?? '',
+            ),
           ),
-          const SizedBox(height: AppSpace.lg),
-          Text(
-            l.deliveryHelpWhatHappened,
-            style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: AppSpace.md),
-          if (problemsAsync.hasError && problems == null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpace.md),
-              child: InfoNotice(
+        ),
+    ];
+
+    final hasNoOptions =
+        reportRows.isEmpty &&
+        moneyRows.isEmpty &&
+        (profileId == null || profileId.isEmpty);
+
+    return AppScaffold(
+      topBar: AppTopBar(
+        title: l.dealHavingProblem,
+        subtitle: l.disputeAbout(dealParcelName(l, deal), other),
+        showBack: true,
+      ),
+      body: SingleChildScrollView(
+        padding: AppScrollPadding.page(context, top: AppSpace.xs),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (problemsAsync.hasError && problems == null) ...[
+              InfoNotice(
                 message: l.problemErrorNotAllowed,
                 tone: StatusTone.waiting,
                 icon: Icons.sync_problem_rounded,
               ),
-            ),
-          if (groups.isEmpty)
-            Text(
-              l.deliveryHelpNothing,
-              style: text.bodyMedium?.copyWith(color: c.textSecondary),
-            )
-          else
-            ...groups,
-          const SizedBox(height: AppSpace.md),
-          SupportEntryRow(
-            key: const ValueKey('help-support'),
-            subtitle: l.supportDeliveryAttached,
-            onTap: () => Navigator.of(context).pop(const _HelpSupport()),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _HelpOptionRow extends StatelessWidget {
-  const _HelpOptionRow({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    super.key,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Semantics(
-      button: true,
-      enabled: onTap != null,
-      label: label,
-      onTap: onTap,
-      child: ExcludeSemantics(
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 52),
-            child: Row(
-              children: [
-                Icon(icon, color: c.textTertiary),
-                const SizedBox(width: AppSpace.md),
-                Expanded(
-                  child: Text(
-                    label,
-                    style: Theme.of(context).textTheme.bodyLarge,
-                  ),
-                ),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  size: AppIconSize.small,
-                  color: c.textTertiary,
-                ),
-              ],
-            ),
-          ),
+              const SizedBox(height: AppSpace.md),
+            ],
+            if (hasNoOptions) ...[
+              Text(
+                l.deliveryHelpNothing,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(color: c.textSecondary),
+              ),
+              const SizedBox(height: AppSpace.md),
+            ],
+            if (reportRows.isNotEmpty) ...[
+              AppRowCard(children: reportRows),
+              const SizedBox(height: AppSpace.md),
+            ],
+            if (moneyRows.isNotEmpty) ...[
+              AppRowCard(children: moneyRows),
+              const SizedBox(height: AppSpace.md),
+            ],
+            AppRowCard(children: contactRows),
+          ],
         ),
       ),
     );
@@ -794,18 +720,19 @@ Future<void> showProblemSheet(
   ProblemKind? fixedKind,
   ShipmentProblem? existing,
   Deal? deal,
-}) => showAppSheet<void>(
-  context,
-  builder: (_) => _ProblemSheet(
-    problems: problems,
-    fixedKind: fixedKind,
-    existing: existing,
-    deal: deal,
+}) => Navigator.of(context).push<void>(
+  MaterialPageRoute<void>(
+    builder: (_) => _ProblemPage(
+      problems: problems,
+      fixedKind: fixedKind,
+      existing: existing,
+      deal: deal,
+    ),
   ),
 );
 
-class _ProblemSheet extends ConsumerStatefulWidget {
-  const _ProblemSheet({
+class _ProblemPage extends ConsumerStatefulWidget {
+  const _ProblemPage({
     required this.problems,
     this.fixedKind,
     this.existing,
@@ -818,10 +745,10 @@ class _ProblemSheet extends ConsumerStatefulWidget {
   final Deal? deal;
 
   @override
-  ConsumerState<_ProblemSheet> createState() => _ProblemSheetState();
+  ConsumerState<_ProblemPage> createState() => _ProblemPageState();
 }
 
-class _ProblemSheetState extends ConsumerState<_ProblemSheet> {
+class _ProblemPageState extends ConsumerState<_ProblemPage> {
   final _note = TextEditingController();
   final _claim = TextEditingController();
   late final AccountSession? _session;
@@ -998,62 +925,72 @@ class _ProblemSheetState extends ConsumerState<_ProblemSheet> {
     }
   }
 
-  Widget? _contextHeader(BuildContext context, L l) {
-    final deal = widget.deal;
-    if (deal == null) return null;
-    final accountId = ref.watch(accountProvider.select((a) => a?.id));
-    final sending = accountId == null || deal.isSender(accountId);
-    return ParcelContextHeader(
-      perspective: sending ? Perspective.sending : Perspective.carrying,
-      title: dealParcelName(l, deal),
-      category: deal.parcel?.category ?? ItemCategory.unknown,
-      fromLabel: deal.pickupCity,
-      toLabel: deal.deliveryCity,
-      weightKg: deal.parcel?.weightKg,
-      counterpartyName: deal.counterparty?.name,
-      trackingNumber: deal.trackingNumber,
-      compact: true,
-    );
-  }
+  Widget _photoRow(L l) => AppRowCard(
+    children: [
+      AppRow(
+        icon: _photo == null
+            ? Icons.add_a_photo_outlined
+            : Icons.delete_outline_rounded,
+        title: _photo == null ? l.disputeAddPhoto : l.requestItemPhotoRemove,
+        subtitle: _photo == null
+            ? l.problemPhotoOnlyStaff
+            : l.problemPhotoReady,
+        onTap: _busy
+            ? null
+            : _photo == null
+            ? _pick
+            : () => setState(() {
+                _photo = null;
+                _error = null;
+              }),
+      ),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
+    // Keep the provider listened on the active route so invalidating it after
+    // a refusal re-fetches right away rather than waiting for pop.
+    ref.watch(dealProblemsProvider(widget.problems.dealId));
     final l = L.of(context);
     final text = Theme.of(context).textTheme;
     final kind = _chosen;
     final noShow = kind?.isNoShow ?? false;
     final attaching = _saved != null && !_done;
     final confirming = _done && _saved != null;
-    final header = _contextHeader(context, l);
+    final deal = widget.deal;
+    final accountId = ref.watch(accountProvider.select((a) => a?.id));
+    final sending =
+        deal == null || accountId == null || deal.isSender(accountId);
+    final other = deal == null
+        ? (sending ? l.dealTheTraveler : l.dealTheSender)
+        : otherPerson(l, deal, isSender: sending);
+    final dealLine = deal == null
+        ? null
+        : l.disputeAbout(dealParcelName(l, deal), other);
 
     if (confirming) {
       final report = _saved!;
       final status = _statusCopy(l, report.status);
-      return AppSheet(
-        title: l.problemReportedTitle,
-        subtitle: problemKindLabel(l, report.kind),
+      return AppScaffold(
+        topBar: AppTopBar(
+          title: l.problemReportedTitle,
+          subtitle: problemKindLabel(l, report.kind),
+          showBack: true,
+        ),
         footer: AppButton(
           label: l.problemBackToDelivery,
           onPressed: () => Navigator.of(context).pop(),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        body: ListView(
+          padding: AppScrollPadding.pageWithFooter(context, top: AppSpace.xs),
           children: [
-            if (header != null) ...[
-              header,
-              const SizedBox(height: AppSpace.lg),
-            ],
             AppCard(
               accent: status.tone,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    l.problemReportedBody,
-                    style: text.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
+                  Text(l.problemReportedBody, style: text.titleMedium),
                   const SizedBox(height: AppSpace.md),
                   Row(
                     children: [
@@ -1092,198 +1029,143 @@ class _ProblemSheetState extends ConsumerState<_ProblemSheet> {
         ? l.problemPhotoReadyTitle
         : kind == null
         ? l.problemSheetTitle
-        : problemKindLabel(l, kind);
+        : _shortProblemLabel(l, kind, other);
+    final subtitle = attaching
+        ? problemKindLabel(l, kind!)
+        : dealLine ??
+              (noShow
+                  ? l.noShowSheetIntro
+                  : kind == null
+                  ? l.problemSheetIntro
+                  : null);
     final canSend = attaching ? _photo != null : kind != null;
     final canEditKind = !attaching && widget.existing == null && kind != null;
+    final canDispute = deal?.availableActions.contains('open_dispute') ?? false;
 
-    return AppSheet(
-      title: title,
-      actions: [
-        if (canEditKind)
-          AppIconButton(
-            label: l.actionEdit,
-            icon: Icons.edit_outlined,
-            onPressed: _busy
-                ? null
-                : () => setState(() {
-                    _useFixedKind = false;
-                    _kind = null;
-                    _claim.clear();
-                    _photo = null;
-                    _error = null;
-                  }),
-          ),
-      ],
-      subtitle: attaching
-          ? problemKindLabel(l, kind!)
-          : noShow
-          ? l.noShowSheetIntro
-          : kind == null
-          ? l.problemSheetIntro
-          : null,
-      footer: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (_error != null) ...[
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                _error!,
-                style: text.bodyMedium?.copyWith(color: context.colors.danger),
-              ),
-            ),
-            const SizedBox(height: AppSpace.md),
-          ],
-          AppButton(
-            label: attaching
-                ? l.problemSendPhoto
-                : noShow
-                ? l.noShowSendAction
-                : l.problemSendAction,
-            isLoading: _busy,
-            onPressed: canSend ? _send : null,
-          ),
-          if (attaching) ...[
-            const SizedBox(height: AppSpace.xs),
-            AppButton(
-              label: l.problemBackToDelivery,
-              variant: AppButtonVariant.secondary,
-              onPressed: _busy ? null : () => Navigator.of(context).pop(),
-            ),
-          ],
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (header != null) ...[header, const SizedBox(height: AppSpace.lg)],
-          if (kind == null)
-            for (final option in widget.problems.generalKinds)
-              _KindRow(
-                kind: option,
-                onTap: () => setState(() => _kind = option),
-              ),
-          if (attaching) ...[
-            if (widget.problems.photoKinds.contains(kind)) ...[
-              Text(l.problemPhotoIntro, style: text.bodySmall),
-              AppButton(
-                label: _photo == null
-                    ? l.disputeAddPhoto
-                    : l.requestItemPhotoRemove,
-                icon: _photo == null
-                    ? Icons.add_a_photo_outlined
-                    : Icons.delete_outline,
-                variant: AppButtonVariant.tertiary,
+    return DismissKeyboardOnTap(
+      child: AppScaffold(
+        topBar: AppTopBar(
+          title: title,
+          subtitle: subtitle,
+          showBack: true,
+          actions: [
+            if (canEditKind)
+              AppIconButton(
+                label: l.actionEdit,
+                icon: Icons.edit_outlined,
                 onPressed: _busy
                     ? null
-                    : _photo == null
-                    ? _pick
                     : () => setState(() {
+                        _useFixedKind = false;
+                        _kind = null;
+                        _claim.clear();
                         _photo = null;
                         _error = null;
                       }),
               ),
-              if (_photo != null)
-                Text(l.problemPhotoReady, style: text.bodySmall),
-            ],
-          ] else if (kind != null) ...[
-            AppTextField(
-              label: l.problemNoteLabel,
-              hint: l.problemNoteHint,
-              controller: _note,
-              minLines: _canClaim ? 2 : 3,
-              maxLines: 5,
-              maxLength: 1000,
-              enabled: !_busy,
-              textInputAction: TextInputAction.newline,
-              keyboardType: TextInputType.multiline,
-              textCapitalization: TextCapitalization.sentences,
-            ),
-            if (_canClaim) ...[
-              const SizedBox(height: AppSpace.md),
-              AppTextField(
-                label: l.problemClaimLabel,
-                helper: l.problemClaimHelp,
-                controller: _claim,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                textInputAction: TextInputAction.done,
-                unit: '€',
-                enabled: !_busy,
-              ),
-            ],
-            const SizedBox(height: AppSpace.md),
-            if (widget.problems.photoKinds.contains(kind)) ...[
-              Text(l.problemPhotoIntro, style: text.bodySmall),
-              AppButton(
-                label: _photo == null
-                    ? l.disputeAddPhoto
-                    : l.requestItemPhotoRemove,
-                icon: _photo == null
-                    ? Icons.add_a_photo_outlined
-                    : Icons.delete_outline,
-                variant: AppButtonVariant.tertiary,
-                onPressed: _busy
-                    ? null
-                    : _photo == null
-                    ? _pick
-                    : () => setState(() {
-                        _photo = null;
-                        _error = null;
-                      }),
-              ),
-              if (_photo != null)
-                Text(l.problemPhotoReady, style: text.bodySmall),
-              const SizedBox(height: AppSpace.md),
-            ],
-            InfoNotice(
-              message: noShow ? l.noShowNextBody : l.problemNextBody,
-              icon: Icons.info_outline_rounded,
-            ),
           ],
-        ],
-      ),
-    );
-  }
-}
-
-class _KindRow extends StatelessWidget {
-  const _KindRow({required this.kind, required this.onTap});
-
-  final ProblemKind kind;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    final c = context.colors;
-    final label = problemKindLabel(l, kind);
-
-    return Semantics(
-      button: true,
-      label: label,
-      onTap: onTap,
-      child: ExcludeSemantics(
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 52),
-            child: Row(
-              children: [
-                Icon(_kindIcon(kind), color: c.textTertiary),
-                const SizedBox(width: AppSpace.md),
-                Expanded(
-                  child: Text(
-                    label,
-                    style: Theme.of(context).textTheme.bodyLarge,
+        ),
+        footer: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_error != null) ...[
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  _error!,
+                  style: text.bodyMedium?.copyWith(
+                    color: context.colors.danger,
                   ),
                 ),
-              ],
+              ),
+              const SizedBox(height: AppSpace.md),
+            ],
+            AppButton(
+              label: attaching
+                  ? l.problemSendPhoto
+                  : noShow
+                  ? l.noShowSendAction
+                  : l.problemSendAction,
+              isLoading: _busy,
+              onPressed: canSend ? _send : null,
             ),
-          ),
+            if (attaching) ...[
+              const SizedBox(height: AppSpace.xs),
+              AppButton(
+                label: l.problemBackToDelivery,
+                variant: AppButtonVariant.tertiary,
+                onPressed: _busy ? null : () => Navigator.of(context).pop(),
+              ),
+            ],
+          ],
+        ),
+        body: ListView(
+          padding: AppScrollPadding.pageWithFooter(context, top: AppSpace.xs),
+          children: [
+            if (kind == null)
+              AppRowCard(
+                children: [
+                  for (final option in widget.problems.generalKinds)
+                    AppRow(
+                      icon: _kindIcon(option),
+                      title: _shortProblemLabel(l, option, other),
+                      onTap: () => setState(() => _kind = option),
+                    ),
+                ],
+              ),
+            if (attaching) ...[
+              if (widget.problems.photoKinds.contains(kind)) ...[
+                _photoRow(l),
+                const SizedBox(height: AppSpace.md),
+                HintLine(text: l.problemPhotoIntro),
+              ],
+            ] else if (kind != null) ...[
+              if (noShow && dealLine != null) ...[
+                HintLine(text: l.noShowSheetIntro),
+                const SizedBox(height: AppSpace.md),
+              ],
+              AppTextField(
+                label: l.problemNoteLabel,
+                labelInside: true,
+                hint: l.problemNoteHint,
+                controller: _note,
+                minLines: _canClaim ? 2 : 3,
+                maxLines: 5,
+                maxLength: 1000,
+                enabled: !_busy,
+                textInputAction: TextInputAction.newline,
+                keyboardType: TextInputType.multiline,
+                textCapitalization: TextCapitalization.sentences,
+              ),
+              if (_canClaim) ...[
+                const SizedBox(height: AppSpace.md),
+                AppTextField(
+                  label: l.problemClaimLabel,
+                  helper: l.problemClaimHelp,
+                  controller: _claim,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  textInputAction: TextInputAction.done,
+                  unit: '€',
+                  enabled: !_busy,
+                ),
+              ],
+              if (widget.problems.photoKinds.contains(kind)) ...[
+                const SizedBox(height: AppSpace.md),
+                _photoRow(l),
+              ],
+              const SizedBox(height: AppSpace.md),
+              HintLine(
+                text: noShow
+                    ? l.noShowNextBody
+                    : canDispute
+                    ? l.problemDoesNotStopMoney
+                    : l.problemNextBody,
+              ),
+            ],
+          ],
         ),
       ),
     );

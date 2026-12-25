@@ -384,14 +384,13 @@ void main() {
     );
     await tester.pumpAndSettle();
     final l = L.of(tester.element(find.byType(DealDetailsScreen)));
-    final moneyHeader = find.text(l.dealMoneySection);
+    await tester.tap(find.byKey(const ValueKey('deal-all-steps')));
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
-      moneyHeader,
+      find.text(l.moneyBaseReward),
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.tap(moneyHeader);
-    await tester.pumpAndSettle();
 
     expect(find.text(l.moneyYouReceive), findsNothing);
     expect(find.text(l.moneyBaseReward), findsOneWidget);

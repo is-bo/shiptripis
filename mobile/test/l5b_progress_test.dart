@@ -309,6 +309,8 @@ void main() {
       // The same step is under the trip details, with the others.
       expect(find.text(l.progressYesDriveDeparted), findsOneWidget);
       await openTripDetails(tester);
+      await tester.tap(find.byKey(const ValueKey('trip-progress-row')));
+      await tester.pumpAndSettle();
       expect(find.text(l.progressTitle), findsOneWidget);
       await tester.tap(find.text(l.progressYesDriveDeparted));
       await tester.pumpAndSettle();
@@ -335,11 +337,23 @@ void main() {
       final l = _l(tester);
 
       await openTripDetails(tester);
+      await tester.tap(find.byKey(const ValueKey('trip-progress-row')));
+      await tester.pumpAndSettle();
       await tester.tap(find.text(l.progressYesDriveDeparted));
       await tester.pumpAndSettle();
 
       expect(backend.to('POST', '/api/journeys/9/legs/100/progress'), isEmpty);
-      expect(find.textContaining('Dec'), findsWidgets);
+      expect(
+        find.textContaining(
+          l.progressAvailableFrom(
+            LocaleFormats.time(
+              const Locale('en'),
+              DateTime.parse('2026-12-01T10:00:00Z'),
+            ),
+          ),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('a recent report can be undone, and a late one cannot', (
@@ -417,6 +431,8 @@ void main() {
       expect(find.text(l.progressYesDriveDeparted), findsOneWidget);
       expect(find.text(l.progressErrorOffline), findsOneWidget);
       await openTripDetails(tester);
+      await tester.tap(find.byKey(const ValueKey('trip-progress-row')));
+      await tester.pumpAndSettle();
       expect(find.text(l.progressNeedsNetwork), findsOneWidget);
     });
 
@@ -839,6 +855,8 @@ void main() {
         container: containerFor(backend),
         device: _tall,
       );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('deal-all-steps')));
       await tester.pumpAndSettle();
     }
 

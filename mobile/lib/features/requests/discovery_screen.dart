@@ -27,6 +27,7 @@ import '../../app/router.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/api/error_codes.dart';
 import '../../core/format/locale_formats.dart';
+import '../../core/time/place_clock.dart';
 import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/navigation.dart';
@@ -43,7 +44,7 @@ import '../../domain/public_discovery.dart' show ListingTarget;
 import '../../l10n/app_localizations.dart';
 import '../auth/email_gate.dart';
 import '../common/delivery_card.dart' show ParcelThumb;
-import '../common/formatters.dart' show formatWeight, routeWords;
+import '../common/formatters.dart' show formatRating, formatWeight, routeWords;
 import '../common/listing_safety.dart';
 import '../common/next_step.dart' show Perspective;
 import '../common/parcel_context.dart';
@@ -689,15 +690,18 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
     WidgetRef ref,
     DiscoveryRequestSummary? summary,
   ) async {
-    final updated = await showAppSheet<bool>(
-      context,
-      builder: (_) => RequestDatesSheet(
-        requestId: requestId,
-        initialReadyStart: summary?.readyWindowStart,
-        initialReadyEnd: summary?.readyWindowEnd,
-        initialDeadline: summary?.deadlineAt,
-        pickupZone: summary?.pickupPlace?.timeZone,
-        deliveryZone: summary?.deliveryPlace?.timeZone,
+    final updated = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => RequestDatesSheet(
+          requestId: requestId,
+          initialReadyStart: summary?.readyWindowStart,
+          initialReadyEnd: summary?.readyWindowEnd,
+          initialDeadline: summary?.deadlineAt,
+          pickupZone: summary?.pickupPlace?.timeZone,
+          deliveryZone: summary?.deliveryPlace?.timeZone,
+          pickupCity: summary?.pickupPlace?.name,
+          deliveryCity: summary?.deliveryPlace?.name,
+        ),
       ),
     );
     if (updated != true || !context.mounted) return;
@@ -776,21 +780,19 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
     // Authoritative check: view_journey action must be available
     if (!candidate.can(CandidateAction.viewJourney)) return;
 
-    // The trip sheet closes before the next sheet opens. It used to stay
-    // mounted underneath, so sending an offer and returning from the negotiation
-    // screen landed the sender back on a live "Request to carry" button for a
-    // Traveler they had just proposed to. It answers which action was pressed,
-    // and null when the sender simply dismissed it.
-    final result = await showAppSheet<_TripSheetResult>(
-      context,
-      builder: (sheetContext) => _TripDetailSheet(
-        candidate: candidate,
-        requestSummary: state.requestSummary,
-        requestId: requestId,
-        // The blocked traveler disappears from this list; re-read it so the
-        // sender is not left with a row the server no longer shows.
-        onBlocked: () =>
-            ref.read(findTravelersControllerProvider(requestId)).refresh(),
+    // The trip page closes before the next sheet opens, so sending an offer
+    // and returning does not land back on a stale propose button.
+    final result = await Navigator.of(context).push<_TripSheetResult>(
+      MaterialPageRoute<_TripSheetResult>(
+        builder: (_) => _TripDetailPage(
+          candidate: candidate,
+          requestSummary: state.requestSummary,
+          requestId: requestId,
+          // The blocked traveler disappears from this list; re-read it so the
+          // sender is not left with a row the server no longer shows.
+          onBlocked: () =>
+              ref.read(findTravelersControllerProvider(requestId)).refresh(),
+        ),
       ),
     );
 
@@ -1219,8 +1221,8 @@ class _ListFooter extends StatelessWidget {
 /// What the trip sheet was asked to do; null when the sender just closed it.
 enum _TripSheetResult { propose, updateParcel, viewOffer }
 
-class _TripDetailSheet extends StatelessWidget {
-  const _TripDetailSheet({
+class _TripDetailPage extends StatelessWidget {
+  const _TripDetailPage({
     required this.candidate,
     required this.requestSummary,
     required this.requestId,
@@ -1234,7 +1236,7 @@ class _TripDetailSheet extends StatelessWidget {
   /// reviews even when public listings are off.
   final int requestId;
 
-  /// Re-reads the list behind the sheet once its traveler is blocked.
+  /// Re-reads the list behind this page once its traveler is blocked.
   final VoidCallback? onBlocked;
 
   @override
@@ -1242,18 +1244,16 @@ class _TripDetailSheet extends StatelessWidget {
     final l = L.of(context);
     final c = context.colors;
     final text = Theme.of(context).textTheme;
+    final locale = Localizations.localeOf(context);
 
     final traveler = candidate.traveler;
+    final name = traveler.displayName.trim();
     final canPropose = candidate.can(CandidateAction.proposeOffer);
-    // The server offers the parcel update on partial rows only, and always
-    // with the changes that make this trip fit.
     final parcelUpdate = candidate.parcelUpdate;
     final canUpdate =
         candidate.can(CandidateAction.updateParcel) &&
         parcelUpdate != null &&
         parcelUpdate.isNotEmpty;
-    // An open request is viewed on its own screen; a decline closes the pair
-    // and gets a notice with no button.
     final negotiation = candidate.negotiation;
     final viewMatchId = candidate.can(CandidateAction.viewOffer)
         ? negotiation?.matchId
@@ -1264,9 +1264,14 @@ class _TripDetailSheet extends StatelessWidget {
       differences: candidate.differences,
       routeDifference: candidate.routeDifference,
     );
+    final partialNotice = partialLines.isEmpty
+        ? null
+        : partialLeadNotice(l, candidate, requestSummary);
     final route = candidate.route;
-    // The drawn route is already the parcel's part whenever it is cut short
-    // or the parcel itself needs a change: everything shown is aboard.
+    final multiLeg =
+        route.segments.length > 1 ||
+        route.continuesBefore ||
+        route.continuesAfter;
     final parcelPart =
         route.stops.length > 1 &&
             (route.continuesBefore ||
@@ -1276,124 +1281,279 @@ class _TripDetailSheet extends StatelessWidget {
         : null;
     final pickupLabel = placeLabel(requestSummary?.pickupPlace);
     final deliveryLabel = placeLabel(requestSummary?.deliveryPlace);
+    final firstStop = route.stops.firstOrNull;
+    final lastStop = route.stops.lastOrNull;
+    final departsAt =
+        candidate.departsAt ?? route.segments.firstOrNull?.departAt;
+    final arrivesAt =
+        candidate.arrivesAt ?? route.segments.lastOrNull?.arriveAt;
+    final zones = {
+      for (final stop in route.stops)
+        if (stop.timeZone != null && stop.timeZone!.isNotEmpty) stop.timeZone!,
+    };
+    final showsLocalTimes =
+        zones.length > 1 ||
+        (firstStop != null &&
+            departsAt != null &&
+            PlaceClock.differsFromDevice(firstStop.timeZone, departsAt)) ||
+        (lastStop != null &&
+            arrivesAt != null &&
+            PlaceClock.differsFromDevice(lastStop.timeZone, arrivesAt));
 
-    return AppSheet(
-      title: l.tripDetailsTitle,
-      actions: [
-        ListingSafetyMenu(
-          target: ListingTarget.trip(candidate.journeyId),
-          name: traveler.displayName,
-          onBlocked: onBlocked,
-        ),
-      ],
-      footer: canPropose
-          ? AppButton(
-              label: l.offerProposeTitle,
-              onPressed: () =>
-                  Navigator.of(context).pop(_TripSheetResult.propose),
-            )
-          : viewMatchId != null
-          ? AppButton(
-              label: l.discoveryViewOffer,
-              onPressed: () =>
-                  Navigator.of(context).pop(_TripSheetResult.viewOffer),
-            )
-          : declinedForGood
-          ? InfoNotice(
-              message: l.discoveryDeclinedChooseAnother,
-              tone: StatusTone.neutral,
-              icon: Icons.do_not_disturb_on_rounded,
-            )
-          : canUpdate
-          ? AppButton(
-              label: updateParcelButtonLabel(l, candidate),
-              onPressed: () =>
-                  Navigator.of(context).pop(_TripSheetResult.updateParcel),
-            )
-          : AppButton(label: l.offerProposeTitle, onPressed: null),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          TravelerPanel(
-            name: traveler.displayName,
-            verified: traveler.identityVerified,
-            rating: traveler.rating,
-            completedDeliveries: traveler.completedDeliveries,
-            onReviews: () => context.openTripReviews(
-              candidate.journeyId,
-              requestId: requestId,
-            ),
-            photo: traveler.photo,
-          ),
+    TripEnd stopEnd(RouteStopNode stop, DateTime? at) => TripEnd(
+      place: stop.label,
+      countryCode: stop.countryCode,
+      time: at == null
+          ? null
+          : LocaleFormats.time(locale, at, zone: stop.timeZone),
+      note: at == null
+          ? null
+          : LocaleFormats.dayMonth(locale, at, zone: stop.timeZone),
+    );
 
-          const SizedBox(height: AppSpace.lg),
+    final fitRows = _fitRows(context, candidate, requestSummary);
+    final checkRows = _checkRows(context, candidate);
+    final hasVolumeCaveat = candidate.caveats.contains('volume_unverified');
 
-          if (partialLines.isNotEmpty &&
-              pickupLabel != null &&
-              deliveryLabel != null) ...[
-            Row(
-              children: [
+    final footer = canPropose
+        ? AppButton(
+            label: l.offerProposeTitle,
+            onPressed: () =>
+                Navigator.of(context).pop(_TripSheetResult.propose),
+          )
+        : viewMatchId != null
+        ? AppButton(
+            label: l.discoveryViewOffer,
+            onPressed: () =>
+                Navigator.of(context).pop(_TripSheetResult.viewOffer),
+          )
+        : declinedForGood
+        ? InfoNotice(
+            message: l.discoveryDeclinedChooseAnother,
+            tone: StatusTone.neutral,
+            icon: Icons.do_not_disturb_on_rounded,
+          )
+        : canUpdate
+        ? Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AppButton(
+                label: updateParcelButtonLabel(l, candidate),
+                onPressed: () =>
+                    Navigator.of(context).pop(_TripSheetResult.updateParcel),
+              ),
+              if (name.isNotEmpty) ...[
+                const SizedBox(height: AppSpace.sm),
                 Text(
-                  l.tripYourParcel,
-                  style: text.labelMedium?.copyWith(color: c.textSecondary),
-                ),
-                const SizedBox(width: AppSpace.sm),
-                Expanded(
-                  child: InlineRoute(
-                    stops: [
-                      InlineRouteStop(label: pickupLabel),
-                      InlineRouteStop(label: deliveryLabel),
-                    ],
-                    style: text.labelMedium?.copyWith(color: c.textPrimary),
-                  ),
+                  l.findTravelersUpdateCaption(name),
+                  textAlign: TextAlign.center,
+                  style: text.bodySmall?.copyWith(color: c.textSecondary),
                 ),
               ],
+            ],
+          )
+        : AppButton(label: l.offerProposeTitle, onPressed: null);
+
+    return AppScaffold(
+      topBar: AppTopBar(
+        title: l.tripDetailsTitle,
+        showTitle: false,
+        showBack: true,
+        actions: [
+          ListingSafetyMenu(
+            target: ListingTarget.trip(candidate.journeyId),
+            name: traveler.displayName,
+            onBlocked: onBlocked,
+          ),
+        ],
+      ),
+      footer: footer,
+      body: ListView(
+        padding: AppScrollPadding.pageWithFooter(context, top: AppSpace.xs),
+        children: [
+          Row(
+            children: [
+              AppAvatar(
+                initials: travelerInitial(name),
+                name: name,
+                photo: traveler.photo,
+                size: 56,
+                isVerified: traveler.identityVerified,
+              ),
+              const SizedBox(width: AppSpace.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (name.isNotEmpty)
+                      Semantics(
+                        header: true,
+                        child: Text(name, style: text.headlineMedium),
+                      ),
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: AppSpace.xs,
+                      children: [
+                        if (traveler.rating.hasScore) ...[
+                          Icon(
+                            Icons.star_rounded,
+                            size: AppIconSize.medium,
+                            color: c.star,
+                          ),
+                          Text(
+                            formatRating(context, traveler.rating.average!),
+                            style: text.titleSmall,
+                          ),
+                        ] else
+                          Text(
+                            l.findTravelersNewTraveller,
+                            style: text.bodyMedium?.copyWith(
+                              color: c.textSecondary,
+                            ),
+                          ),
+                        if (traveler.completedDeliveries > 0) ...[
+                          Text(
+                            '·',
+                            style: text.bodyMedium?.copyWith(
+                              color: c.textSecondary,
+                            ),
+                          ),
+                          Text(
+                            l.findTravelersDeliveries(
+                              traveler.completedDeliveries,
+                            ),
+                            style: text.bodyMedium?.copyWith(
+                              color: c.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpace.lg),
+          if (firstStop != null && lastStop != null) ...[
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (partialLines.length > 1 &&
+                      pickupLabel != null &&
+                      deliveryLabel != null) ...[
+                    Row(
+                      children: [
+                        Text(
+                          l.tripYourParcel,
+                          style: text.labelMedium?.copyWith(
+                            color: c.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpace.sm),
+                        Expanded(
+                          child: InlineRoute(
+                            stops: [
+                              InlineRouteStop(label: pickupLabel),
+                              InlineRouteStop(label: deliveryLabel),
+                            ],
+                            style: text.labelMedium?.copyWith(
+                              color: c.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpace.md),
+                  ],
+                  TripTimes(
+                    mode: candidate.primaryMode,
+                    from: stopEnd(firstStop, departsAt),
+                    to: stopEnd(lastStop, arrivesAt),
+                  ),
+                  if (showsLocalTimes && !multiLeg) ...[
+                    const SizedBox(height: AppSpace.sm),
+                    HintLine(
+                      text: l.itineraryLocalTimes,
+                      icon: Icons.schedule_rounded,
+                    ),
+                  ],
+                  if (partialNotice != null) ...[
+                    const SizedBox(height: AppSpace.md),
+                    InfoNotice(
+                      title: partialNotice.title,
+                      message: partialNotice.message,
+                      tone: StatusTone.action,
+                      icon: Icons.alt_route_rounded,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpace.md),
+          ] else if (partialNotice != null) ...[
+            InfoNotice(
+              title: partialNotice.title,
+              message: partialNotice.message,
+              tone: StatusTone.action,
+              icon: Icons.alt_route_rounded,
             ),
             const SizedBox(height: AppSpace.md),
           ],
-
-          ItineraryTimeline(
-            stops: [
-              for (final stop in route.stops)
-                ItineraryStop(
-                  label: stop.label,
-                  countryCode: stop.countryCode,
-                  airportIata: stop.airportIata,
-                  timeZone: stop.timeZone,
+          if (multiLeg) ...[
+            AppCard(
+              child: ItineraryTimeline(
+                stops: [
+                  for (final stop in route.stops)
+                    ItineraryStop(
+                      label: stop.label,
+                      countryCode: stop.countryCode,
+                      airportIata: stop.airportIata,
+                      timeZone: stop.timeZone,
+                    ),
+                ],
+                legs: [
+                  for (final leg in route.segments)
+                    ItineraryLeg(
+                      mode: leg.mode,
+                      departAt: leg.departAt,
+                      arriveAt: leg.arriveAt,
+                    ),
+                ],
+                continuesBefore: route.continuesBefore,
+                continuesAfter: route.continuesAfter,
+                parcelPart: parcelPart,
+              ),
+            ),
+            const SizedBox(height: AppSpace.md),
+          ],
+          AppRowCard(
+            children: [
+              ...fitRows,
+              ...checkRows,
+              if (hasVolumeCaveat)
+                AppRow(
+                  leading: Icon(
+                    Icons.straighten_rounded,
+                    size: AppIconSize.large,
+                    color: c.waiting,
+                  ),
+                  title: l.findTravelersCaveatVolume,
                 ),
-            ],
-            legs: [
-              for (final leg in route.segments)
-                ItineraryLeg(
-                  mode: leg.mode,
-                  departAt: leg.departAt,
-                  arriveAt: leg.arriveAt,
+              AppRow(
+                icon: Icons.star_outline_rounded,
+                title: l.tripWhatPeopleSay,
+                subtitle: traveler.rating.hasScore
+                    ? l.reviewsCount(traveler.rating.count)
+                    : l.findTravelersNewTraveller,
+                onTap: () => context.openTripReviews(
+                  candidate.journeyId,
+                  requestId: requestId,
                 ),
+              ),
             ],
-            continuesBefore: route.continuesBefore,
-            continuesAfter: route.continuesAfter,
-            parcelPart: parcelPart,
           ),
-          PartialMatchNotice(lines: partialLines),
-
-          const SizedBox(height: AppSpace.lg),
-
-          // Match Quality & Timing Fit
-          Text(
-            partialLines.isEmpty
-                ? l.findTravelersWhyThisFits
-                : l.findTravelersRouteDetails,
-            style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: AppSpace.sm),
-          _WhyThisTripFits(
-            candidate: candidate,
-            requestSummary: requestSummary,
-          ),
-
-          _TripChecks(candidate: candidate),
-          _TripCaveats(candidate: candidate),
-
           // Saying "refresh and try again" would contradict the action that is
           // the real answer: propose, view an open offer, update the parcel, or
           // a closed decline.
@@ -1672,216 +1832,114 @@ class _Change extends StatelessWidget {
   }
 }
 
-class _WhyThisTripFits extends StatelessWidget {
-  const _WhyThisTripFits({
-    required this.candidate,
-    required this.requestSummary,
-  });
+List<Widget> _fitRows(
+  BuildContext context,
+  TravelerCandidate candidate,
+  DiscoveryRequestSummary? requestSummary,
+) {
+  final l = L.of(context);
+  final c = context.colors;
+  final locale = Localizations.localeOf(context);
+  final seen = <String>{};
+  final rows = <Widget>[];
 
-  final TravelerCandidate candidate;
-  final DiscoveryRequestSummary? requestSummary;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-    final locale = Localizations.localeOf(context);
-
-    final reasons = candidate.matchReasons;
-    final items = <String>[
-      ?switch (candidate.routeFit) {
-        RouteFit.excellent => l.findTravelersRouteFitExcellent,
-        RouteFit.good => l.findTravelersRouteFitGood,
-        RouteFit.compatible => l.findTravelersRouteFitCompatible,
-        // A verdict this app has never heard of is not one it may name.
-        RouteFit.unknown => null,
-      },
-    ];
-
-    for (final reason in reasons) {
-      final rendered = switch (reason.code) {
-        'picks_up_in' =>
-          reason.place != null
-              ? placeSentence(l.findTravelersPicksUpIn(reason.place!))
-              : null,
-        'arrives_in' =>
-          reason.place != null
-              ? placeSentence(l.findTravelersArrivesIn(reason.place!))
-              : null,
-        'direct_leg' => l.findTravelersDirectLeg,
-        'transfers' =>
-          reason.count != null ? l.findTravelersTransfers(reason.count!) : null,
-        'whole_trip_matches' => l.findTravelersWholeTripMatches,
-        'arrives_before_deadline' =>
-          reason.arrivesAt != null && reason.deadlineAt != null
-              ? l.findTravelersArrivesBeforeDeadline(
-                  LocaleFormats.dateTime(
-                    locale,
-                    reason.arrivesAt!,
-                    zone: requestSummary?.deliveryPlace?.timeZone,
-                  ),
-                  LocaleFormats.dateTime(
-                    locale,
-                    reason.deadlineAt!,
-                    zone: requestSummary?.deliveryPlace?.timeZone,
-                  ),
-                )
-              : null,
-        'has_room_for' =>
-          reason.weightKg != null
-              ? l.findTravelersHasRoomFor(reason.weightKg!)
-              : null,
-        // `identity_verified` and `flight_proof_approved` arrive in the same
-        // array but are not reasons this route fits this parcel — they are
-        // checks ShipTrip ran on the person and the ticket. They render in
-        // their own block so the route explanation stays a route explanation.
-        _ => null,
-      };
-      if (rendered != null && !items.contains(rendered)) {
-        items.add(rendered);
-      }
-    }
-
-    // Add timing fit label if not already present
-    if (candidate.timingFit != null) {
-      final timingText = switch (candidate.timingFit!) {
-        TimingFit.comfortable => l.findTravelersTimingComfortable,
-        TimingFit.fits => l.findTravelersTimingFits,
-        TimingFit.unknown => null,
-      };
-      if (timingText != null && !items.contains(timingText)) {
-        items.add(timingText);
-      }
-    }
-
-    if (items.isEmpty) {
-      return const SizedBox.shrink();
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final item in items)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpace.xs),
-                  child: Icon(
-                    Icons.check_circle_rounded,
-                    size: AppIconSize.small,
-                    color: c.success,
-                  ),
-                ),
-                const SizedBox(width: AppSpace.sm),
-                Expanded(
-                  child: Text(
-                    item,
-                    style: text.bodyMedium?.copyWith(color: c.textSecondary),
-                  ),
-                ),
-              ],
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-/// What ShipTrip checked, kept apart from why the route fits.
-///
-/// `identity_verified` and the ticket checks used to sit in the same
-/// ticked list as "Picks up in Paris", which read as though having a verified
-/// passport were a reason the route suited the parcel.
-class _TripChecks extends StatelessWidget {
-  const _TripChecks({required this.candidate});
-
-  final TravelerCandidate candidate;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-
-    final items = <String>[
-      for (final reason in candidate.matchReasons)
-        if (reason.code == 'identity_verified')
-          l.findTravelersIdentityVerified
-        else if (reason.code == 'flight_proof_approved')
-          l.findTravelersFlightProofApproved
-        else if (reason.code == 'sea_proof_approved')
-          l.findTravelersSeaProofApproved,
-    ];
-    if (items.isEmpty) return const SizedBox.shrink();
-
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpace.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            l.findTravelersTrustTitle,
-            style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: AppSpace.sm),
-          for (final item in {...items})
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(top: AppSpace.xs),
-                    child: Icon(
-                      Icons.verified_user_outlined,
-                      size: AppIconSize.small,
-                      color: c.success,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpace.sm),
-                  Expanded(
-                    child: Text(
-                      item,
-                      style: text.bodyMedium?.copyWith(color: c.textSecondary),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-        ],
+  void addRow(String title) {
+    if (!seen.add(title)) return;
+    rows.add(
+      AppRow(
+        leading: Icon(
+          Icons.check_circle_outline_rounded,
+          size: AppIconSize.large,
+          color: c.success,
+        ),
+        title: title,
       ),
     );
   }
+
+  final routeFit = switch (candidate.routeFit) {
+    RouteFit.excellent => l.findTravelersRouteFitExcellent,
+    RouteFit.good => l.findTravelersRouteFitGood,
+    RouteFit.compatible => l.findTravelersRouteFitCompatible,
+    RouteFit.unknown => null,
+  };
+  if (routeFit != null) addRow(routeFit);
+
+  for (final reason in candidate.matchReasons) {
+    final rendered = switch (reason.code) {
+      'picks_up_in' =>
+        reason.place != null
+            ? placeSentence(l.findTravelersPicksUpIn(reason.place!))
+            : null,
+      'arrives_in' =>
+        reason.place != null
+            ? placeSentence(l.findTravelersArrivesIn(reason.place!))
+            : null,
+      'direct_leg' => l.findTravelersDirectLeg,
+      'transfers' =>
+        reason.count != null ? l.findTravelersTransfers(reason.count!) : null,
+      'whole_trip_matches' => l.findTravelersWholeTripMatches,
+      'arrives_before_deadline' =>
+        reason.arrivesAt != null && reason.deadlineAt != null
+            ? l.findTravelersArrivesBeforeDeadline(
+                LocaleFormats.dateTime(
+                  locale,
+                  reason.arrivesAt!,
+                  zone: requestSummary?.deliveryPlace?.timeZone,
+                ),
+                LocaleFormats.dateTime(
+                  locale,
+                  reason.deadlineAt!,
+                  zone: requestSummary?.deliveryPlace?.timeZone,
+                ),
+              )
+            : null,
+      'has_room_for' =>
+        reason.weightKg != null
+            ? l.findTravelersHasRoomFor(reason.weightKg!)
+            : null,
+      _ => null,
+    };
+    if (rendered != null) addRow(rendered);
+  }
+
+  if (candidate.timingFit != null) {
+    final timingText = switch (candidate.timingFit!) {
+      TimingFit.comfortable => l.findTravelersTimingComfortable,
+      TimingFit.fits => l.findTravelersTimingFits,
+      TimingFit.unknown => null,
+    };
+    if (timingText != null) addRow(timingText);
+  }
+
+  return rows;
 }
 
-/// What the server could not fully check, said plainly.
-///
-/// The one caveat a sender can act on is `volume_unverified`: the traveller
-/// limits volume on a leg and this request has no dimensions, so the fit was
-/// not checked. Other caveats are for support and stay unspoken.
-class _TripCaveats extends StatelessWidget {
-  const _TripCaveats({required this.candidate});
-
-  final TravelerCandidate candidate;
-
-  @override
-  Widget build(BuildContext context) {
-    if (!candidate.caveats.contains('volume_unverified')) {
-      return const SizedBox.shrink();
-    }
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpace.lg),
-      child: InfoNotice(
-        message: L.of(context).findTravelersCaveatVolume,
-        tone: StatusTone.waiting,
-        icon: Icons.straighten_rounded,
+/// What Wassla checked, kept apart from why the route fits.
+List<Widget> _checkRows(BuildContext context, TravelerCandidate candidate) {
+  final l = L.of(context);
+  final c = context.colors;
+  final items = {
+    for (final reason in candidate.matchReasons)
+      if (reason.code == 'identity_verified')
+        l.findTravelersIdentityVerified
+      else if (reason.code == 'flight_proof_approved')
+        l.findTravelersFlightProofApproved
+      else if (reason.code == 'sea_proof_approved')
+        l.findTravelersSeaProofApproved,
+  };
+  return [
+    for (final item in items)
+      AppRow(
+        leading: Icon(
+          Icons.verified_user_outlined,
+          size: AppIconSize.large,
+          color: c.success,
+        ),
+        title: item,
+        subtitle: l.findTravelersTrustTitle,
       ),
-    );
-  }
+  ];
 }
 
 // ---------------------------------------------------------------------------

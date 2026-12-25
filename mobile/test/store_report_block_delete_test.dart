@@ -467,13 +467,17 @@ void main() {
         'the member confirm without case details', (tester) async {
       final server = _DeletionServer()..blockers = ['preservation_order'];
       await _openDeletion(tester, server);
-      expect(find.text(_en.deleteAccountFinishOpenTitle), findsOneWidget);
-      await tester.scrollUntilVisible(
-        find.text(_en.deleteAccountBlockerPreservation),
-        200,
-        scrollable: find.byType(Scrollable).first,
+      expect(find.text(_en.deleteAccountBlockersTitle(1)), findsOneWidget);
+      expect(
+        find.textContaining(
+          RegExp(
+            _en.deleteAccountBlockerShortPreservation,
+            caseSensitive: false,
+          ),
+        ),
+        findsOneWidget,
       );
-      expect(find.text(_en.deleteAccountBlockerPreservation), findsOneWidget);
+      expect(find.textContaining(_en.deleteAccountFinishAfter), findsOneWidget);
       await tester.scrollUntilVisible(
         _passwordField(),
         200,
@@ -497,20 +501,15 @@ void main() {
       final container = await _openDeletion(tester, server);
       final scroll = find.byType(Scrollable).first;
 
-      expect(find.text(_en.deleteAccountFinishOpenTitle), findsOneWidget);
-      expect(find.text(_en.deleteAccountFinishOpenBody), findsOneWidget);
+      expect(find.text(_en.deleteAccountBlockersTitle(4)), findsOneWidget);
+      expect(find.textContaining(_en.deleteAccountFinishAfter), findsOneWidget);
       for (final label in [
-        _en.deleteAccountBlockerDeliveries,
-        _en.deleteAccountBlockerProblems,
-        _en.deleteAccountBlockerPayments,
-        _en.deleteAccountBlockerRequests,
+        _en.deleteAccountBlockerShortDeliveries,
+        _en.deleteAccountBlockerShortProblems,
+        _en.deleteAccountBlockerShortPayments,
+        _en.deleteAccountBlockerShortRequests,
       ]) {
-        await tester.scrollUntilVisible(
-          find.text(label),
-          200,
-          scrollable: scroll,
-        );
-        expect(find.text(label), findsOneWidget);
+        expect(find.textContaining(label), findsWidgets);
       }
       expect(find.text(_en.deleteAccountCopyReference), findsNothing);
       expect(find.text(_en.deleteAccountAction), findsOneWidget);
@@ -613,13 +612,13 @@ void main() {
       await _settle(tester);
 
       expect(server.request, isNull);
-      expect(find.text(_en.deleteAccountFinishOpenTitle), findsOneWidget);
-      await tester.scrollUntilVisible(
-        find.text(_en.deleteAccountBlockerRequests),
-        200,
-        scrollable: find.byType(Scrollable).first,
+      expect(find.text(_en.deleteAccountBlockersTitle(1)), findsOneWidget);
+      expect(
+        find.textContaining(
+          RegExp(_en.deleteAccountBlockerShortRequests, caseSensitive: false),
+        ),
+        findsWidgets,
       );
-      expect(find.text(_en.deleteAccountBlockerRequests), findsOneWidget);
       expect(find.text(_en.deleteAccountAction), findsOneWidget);
       expect(find.text(_en.deleteAccountCopyReference), findsNothing);
     });
@@ -664,13 +663,13 @@ void main() {
         size: const Size(360, 800),
       );
       await tester.scrollUntilVisible(
-        find.text(_ar.deleteAccountFinishOpenTitle),
+        find.text(_ar.deleteAccountBlockersTitle(3)),
         200,
         scrollable: find.byType(Scrollable).first,
       );
       expect(
         Directionality.of(
-          tester.element(find.text(_ar.deleteAccountFinishOpenTitle)),
+          tester.element(find.text(_ar.deleteAccountBlockersTitle(3))),
         ),
         TextDirection.rtl,
       );

@@ -531,23 +531,17 @@ void main() {
     testWidgets('the details page has the figures and the earnings', (
       tester,
     ) async {
-      await _pump(tester, _backend());
+      final l = await _pump(tester, _backend());
       await openTripDetails(tester);
 
-      Finder figure(String name) => find.byKey(ValueKey('trip-figure-$name'));
-      for (final (name, value) in [
-        ('booked', '5'),
-        ('collected', '3'),
-        ('delivered', '1'),
-        ('expected', Money.eurCents(_eurTotal).format(_en)),
-        ('expected', Money.minor(_dzdTotal, 'DZD', 0).format(_en)),
-      ]) {
-        expect(
-          find.descendant(of: figure(name), matching: find.text(value)),
-          findsOneWidget,
-          reason: '$name $value',
-        );
-      }
+      expect(find.textContaining(l.tripParcelsCount(5)), findsOneWidget);
+      expect(find.textContaining(l.tripCollectedCount(3)), findsOneWidget);
+      expect(find.textContaining(l.tripDeliveredCount(1)), findsOneWidget);
+      expect(find.text(Money.eurCents(_eurTotal).format(_en)), findsOneWidget);
+      expect(
+        find.text(Money.minor(_dzdTotal, 'DZD', 0).format(_en)),
+        findsOneWidget,
+      );
     });
 
     testWidgets(
@@ -603,13 +597,13 @@ void main() {
         );
 
         await openTripDetails(tester);
-        final figuresY = tester
-            .getTopLeft(find.byKey(const ValueKey('trip-figure-booked')))
-            .dy;
-        final progressY = tester.getTopLeft(find.text(l.progressTitle)).dy;
-        final routeY = tester.getTopLeft(find.text(l.journeyRouteShape)).dy;
-        expect(figuresY, lessThan(progressY));
-        expect(progressY, lessThan(routeY));
+        final heroY = tester.getTopLeft(find.text(l.tripYouWillEarn).first).dy;
+        final progressRow = find.byKey(const ValueKey('trip-progress-row'));
+        final progressRowY = tester.getTopLeft(progressRow).dy;
+        expect(heroY, lessThan(progressRowY));
+        await tester.tap(progressRow);
+        await tester.pumpAndSettle();
+        expect(find.text(l.progressTitle), findsOneWidget);
         expect(find.text(l.tripProgressInCare(1)), findsOneWidget);
       },
     );
@@ -841,6 +835,11 @@ void main() {
 
         await openTripRequests(tester);
         expect(find.text(l.tripOffersCompatibleTitle), findsOneWidget);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        await openTripDetails(tester);
+        expect(find.text(l.tripParcelsCount(0)), findsOneWidget);
+        expect(find.text('€0'), findsNothing);
       },
     );
 
@@ -877,29 +876,64 @@ void main() {
       );
       await _pump(tester, backend);
       await openTripDetails(tester);
-      final expected = find.byKey(const ValueKey('trip-figure-expected'));
+      expect(find.text(Money.eurCents(3000).format(_en)), findsOneWidget);
       expect(
-        find.descendant(
-          of: expected,
-          matching: find.text(Money.eurCents(3000).format(_en)),
-        ),
+        find.text(Money.minor(40000, 'DZD', 0).format(_en)),
         findsOneWidget,
       );
-      expect(
-        find.descendant(
-          of: expected,
-          matching: find.text(Money.minor(40000, 'DZD', 0).format(_en)),
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(
-          of: expected,
-          matching: find.text(Money.eurCents(9999).format(_en)),
-        ),
-        findsNothing,
-      );
+      expect(find.text(Money.eurCents(9999).format(_en)), findsNothing);
     });
+
+    testWidgets(
+      'a waiting schedule change hides the change row and keeps the card',
+      (tester) async {
+        final backend = _backend()
+          ..on(
+            'GET',
+            '/api/journeys/501/schedule-changes',
+            const FakeResponse(200, {
+              'results': [
+                {
+                  'id': 3,
+                  'status': 'pending_senders',
+                  'waiting_for': 1,
+                  'legs': [
+                    {
+                      'leg_id': 2,
+                      'position': 1,
+                      'mode': 'FLIGHT',
+                      'origin_name': 'Lyon',
+                      'destination_name': 'Algiers',
+                      'origin_time_zone': 'Europe/Paris',
+                      'destination_time_zone': 'Africa/Algiers',
+                      'depart_at_before': '2026-12-27T14:30:00Z',
+                      'depart_at_after': '2026-12-27T16:30:00Z',
+                      'arrive_at_before': '2026-12-27T17:00:00Z',
+                      'arrive_at_after': '2026-12-27T19:00:00Z',
+                      'changed': true,
+                    },
+                  ],
+                  'parcels': [
+                    {
+                      'deal_id': 301,
+                      'tracking_number': 'WSL-7K3M9QXD',
+                      'material': true,
+                      'consent_state': 'pending',
+                    },
+                  ],
+                },
+              ],
+            }),
+          );
+        final l = await _pump(tester, backend);
+        await openTripDetails(tester);
+        expect(
+          find.byKey(const ValueKey('trip-change-times-row')),
+          findsNothing,
+        );
+        expect(find.text(l.scheduleWithdrawAction), findsOneWidget);
+      },
+    );
   });
 
   group('a draft trip', () {
@@ -934,13 +968,14 @@ void main() {
       expect(find.byKey(const ValueKey('trip-requests')), findsNothing);
 
       await openTripDetails(tester);
-      expect(find.byKey(const ValueKey('trip-figure-booked')), findsNothing);
+      expect(find.text(l.tripYouWillEarn), findsNothing);
+      expect(find.text(l.journeyDraftNextSteps), findsOneWidget);
       await tester.scrollUntilVisible(
-        find.text(l.journeyRouteShape),
-        300,
-        scrollable: _verticalScroll.last,
+        find.text(l.tripEditAction),
+        180,
+        scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text(l.journeyRouteShape), findsOneWidget);
+      expect(find.text(l.tripEditAction), findsOneWidget);
     });
   });
 
@@ -1013,7 +1048,7 @@ void main() {
       await tester.pumpAndSettle();
       await openTripDetails(tester);
       await tester.scrollUntilVisible(
-        find.text(l.journeyRouteShape),
+        find.text(l.journeyCancel),
         200,
         scrollable: _verticalScroll.last,
       );
@@ -1140,6 +1175,6 @@ List<UxMatrixScreen> uxTripDashboardMatrixScreens() => [
       await _pump(tester, _backend(), locale: locale, device: device);
       await openTripDetails(tester);
     },
-    primary: (_, l, _) => find.widgetWithText(AppButton, l.journeyCancel),
+    primary: (_, l, _) => find.byKey(const ValueKey('trip-cancel-row')),
   ),
 ];

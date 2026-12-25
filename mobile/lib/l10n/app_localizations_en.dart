@@ -231,6 +231,15 @@ class LEn extends L {
       'We couldn\'t complete that. Try again, and tell us if it keeps happening.';
 
   @override
+  String get notFoundTitle => 'This page is gone';
+
+  @override
+  String get notFoundBody => 'The link may be old.';
+
+  @override
+  String get notFoundGoHome => 'Go to Home';
+
+  @override
   String get stateSessionNotSavedTitle => 'This phone couldn\'t save that';
 
   @override
@@ -353,10 +362,18 @@ class LEn extends L {
   String get moneyRemainingToPay => 'Remaining to pay';
 
   @override
-  String get moneyRefundToYou => 'Refund to you';
+  String get paymentPayWhatIsLeftTitle => 'Pay what is left';
 
   @override
-  String get moneyBreakdownTitle => 'How this adds up';
+  String get paymentLeftToPay => 'Left to pay';
+
+  @override
+  String paymentAlreadyPaidOfTotal(String paid, String total) {
+    return '$paid of $total is already paid';
+  }
+
+  @override
+  String get moneyRefundToYou => 'Refund to you';
 
   @override
   String get moneyDepositNotExtra =>
@@ -552,6 +569,9 @@ class LEn extends L {
   String get requestDeclaredValue => 'Declared value';
 
   @override
+  String get parcelWorthLabel => 'Worth';
+
+  @override
   String get requestPhotos => 'Photos';
 
   @override
@@ -566,6 +586,9 @@ class LEn extends L {
 
   @override
   String get requestNoteLabel => 'Note';
+
+  @override
+  String get parcelNoteToTraveler => 'Your note to the traveler';
 
   @override
   String get requestFragile => 'Fragile';
@@ -651,7 +674,7 @@ class LEn extends L {
   String get journeyPublish => 'Publish journey';
 
   @override
-  String get journeyCancel => 'Cancel journey';
+  String get journeyCancel => 'Cancel this trip';
 
   @override
   String get journeyStatusDraft => 'Draft';
@@ -868,10 +891,10 @@ class LEn extends L {
       'That part of the route can\'t be driven. There\'s no road between those two countries, so it has to be a flight.';
 
   @override
-  String get journeyEditTitle => 'Edit journey';
+  String get tripEditAction => 'Edit the trip';
 
   @override
-  String get journeyEditAction => 'Edit';
+  String get journeyEditTitle => 'Edit journey';
 
   @override
   String get journeySaveChanges => 'Save changes';
@@ -1072,9 +1095,6 @@ class LEn extends L {
 
   @override
   String get findTravelersNewTraveller => 'New';
-
-  @override
-  String get findTravelersWhyThisFits => 'Why this trip fits';
 
   @override
   String get findTravelersIneligibleAwaitingDeposit =>
@@ -1360,31 +1380,63 @@ class LEn extends L {
   String get guestPayTitle => 'Payment request';
 
   @override
-  String get guestPayExplainer =>
-      'The person who sent you this link is asking you to pay this for their Wassla delivery. You don’t need an account.';
+  String get guestPayAsked => 'You’re asked to pay';
 
   @override
-  String guestPayExpiresAt(String when) {
-    return 'Expires $when';
+  String get guestPayWith => 'Pay with';
+
+  @override
+  String get guestPayNoAccount => 'You don’t need an account.';
+
+  @override
+  String get guestPayPaidTitle => 'This is already paid';
+
+  @override
+  String get guestPayPaidBody => 'Nothing more to do. You can close this page.';
+
+  @override
+  String get guestPayLessThanHour => 'less than an hour';
+
+  @override
+  String guestPayHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count more hours',
+      one: '1 more hour',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get guestPayWarning =>
-      'This link only lets you pay this amount. It gives no access to the delivery or to anyone’s details.';
+  String guestPayDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count more days',
+      one: '1 more day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String guestPayValidFor(String duration) {
+    return 'This link works for $duration.';
+  }
 
   @override
   String get guestPayPayerEmail => 'Email for your receipt';
 
   @override
   String get guestPayPayerEmailHelp =>
-      'We’ll send your receipt here, and tell you if a refund is ever due. It doesn’t create an account.';
+      'Also used if you get a refund. No account is created.';
 
   @override
-  String get guestPayInvalidTitle => 'This link isn\'t valid';
+  String get guestPayInvalidTitle => 'This link is no longer active';
 
   @override
   String get guestPayInvalidBody =>
-      'It may have expired, been cancelled, or already been paid.';
+      'It may have expired or been stopped by the person who sent it. If a payment is still needed, ask them for a new link.';
 
   @override
   String get recipientTitle => 'Who receives it?';
@@ -1611,6 +1663,147 @@ class LEn extends L {
   String get disputeOpenTitle => 'What went wrong?';
 
   @override
+  String get disputeReasonNotDelivered => 'It never arrived';
+
+  @override
+  String get disputeReasonDamaged => 'It’s damaged';
+
+  @override
+  String get disputeReasonWrongItem => 'It’s the wrong item';
+
+  @override
+  String get disputeReasonLate => 'It came too late';
+
+  @override
+  String disputeReasonNoShow(String name) {
+    return '$name didn’t come';
+  }
+
+  @override
+  String get disputeReasonPayment => 'A money problem';
+
+  @override
+  String disputeStopsMoneyTitle(String name) {
+    return '$name’s money stops now';
+  }
+
+  @override
+  String disputeOpenNoticeSender(String name) {
+    return 'Payment is paused while we check. Wassla can read your chat with $name while the dispute is open. A refund isn’t guaranteed.';
+  }
+
+  @override
+  String get disputeCheckingTitle => 'We’re checking';
+
+  @override
+  String get disputeWaitingProofTitle => 'Send us more proof';
+
+  @override
+  String get disputeStageYouTold => 'You tell us';
+
+  @override
+  String disputeStageOtherTold(String name) {
+    return '$name told us';
+  }
+
+  @override
+  String get disputeStageOpened => 'Opened';
+
+  @override
+  String get disputeStageWeCheck => 'We check';
+
+  @override
+  String get disputeStageWeDecide => 'We decide';
+
+  @override
+  String disputeStaysWithUs(String amount) {
+    return 'Your $amount stays with us';
+  }
+
+  @override
+  String get disputeStaysWithUsBody =>
+      'Nobody is paid until we decide. A refund isn’t guaranteed.';
+
+  @override
+  String get disputeWhatYouSent => 'What you sent';
+
+  @override
+  String get disputeWhatBothSent => 'What you both sent';
+
+  @override
+  String get disputeAddFewWords => 'Add a few words';
+
+  @override
+  String disputeDetailsRowSubtitle(String reference) {
+    return 'Case $reference, dates, history';
+  }
+
+  @override
+  String disputeDetailsDecidedRowSubtitle(String reference) {
+    return 'Case $reference, photos, history';
+  }
+
+  @override
+  String get disputeDecidedRefundSenderTitle => 'You get it all back';
+
+  @override
+  String get disputeDecidedRefundTravelerTitle => 'The sender gets a refund';
+
+  @override
+  String disputeDecidedTravelerPaidSenderTitle(String name) {
+    return '$name gets the money';
+  }
+
+  @override
+  String get disputeDecidedTravelerPaidTravelerTitle => 'You get your full pay';
+
+  @override
+  String get disputeDecidedSplitSenderTitle => 'You get part of it back';
+
+  @override
+  String get disputeDecidedSplitTravelerTitle => 'You get part of your pay';
+
+  @override
+  String disputeFromName(String parcel, String name) {
+    return '$parcel, from $name';
+  }
+
+  @override
+  String disputeOfYouPaid(String amount) {
+    return 'of the $amount you paid';
+  }
+
+  @override
+  String disputeInsteadOf(String amount) {
+    return 'instead of $amount';
+  }
+
+  @override
+  String get disputeWhyLabel => 'Why';
+
+  @override
+  String get disputeBackHowPaidTitle => 'Back the way you paid';
+
+  @override
+  String get disputeDecisionNotReceiptShort =>
+      'This is our decision, not proof the money has arrived yet. Check your payment method.';
+
+  @override
+  String get disputeNoRefundSentTitle => 'No refund is sent';
+
+  @override
+  String get disputeNoPayoutSentTitle => 'No pay for this delivery';
+
+  @override
+  String get disputeSentLikeOtherPayTitle => 'Sent like your other pay';
+
+  @override
+  String get disputeFollowInYourMoney => 'Follow it in Your money';
+
+  @override
+  String get disputeSeeDelivery => 'See the delivery';
+
+  @override
   String get disputeDescription => 'What happened?';
 
   @override
@@ -1665,15 +1858,6 @@ class LEn extends L {
   String get disputeResolutionTitle => 'Decision';
 
   @override
-  String get disputeResolutionRefunded => 'Refund decided for the sender';
-
-  @override
-  String get disputeResolutionTravelerPaid => 'Payout decided for the traveler';
-
-  @override
-  String get disputeResolutionPartial => 'Shared between both sides';
-
-  @override
   String get disputeWindowClosedTitle => 'The dispute window has closed';
 
   @override
@@ -1681,13 +1865,31 @@ class LEn extends L {
       'Disputes can be opened for 48 hours after delivery.';
 
   @override
-  String get cancelTitle => 'Cancel this delivery';
+  String get cancelTitle => 'Cancel this delivery?';
 
   @override
-  String get cancelConfirmAction => 'Cancel delivery';
+  String get cancelConfirmAction => 'Cancel the delivery';
 
   @override
   String get cancelKeepAction => 'Keep it';
+
+  @override
+  String get cancelYouGetBack => 'You get back';
+
+  @override
+  String cancelNotRefundedTitle(String amount) {
+    return '$amount isn’t refunded';
+  }
+
+  @override
+  String cancelLateReason(String name) {
+    return 'Pickup is close. It covers $name’s time and Wassla’s service.';
+  }
+
+  @override
+  String cancelFreeUntil(String deadline) {
+    return 'Free until $deadline';
+  }
 
   @override
   String get cancelFullRefund => 'You\'ll be refunded in full.';
@@ -1704,9 +1906,6 @@ class LEn extends L {
       'The parcel has already been picked up. If something\'s wrong, open a dispute instead.';
 
   @override
-  String get cancelOutcomeTitle => 'What happens';
-
-  @override
   String get cancelCancelledTitle => 'Cancelled';
 
   @override
@@ -1714,6 +1913,16 @@ class LEn extends L {
 
   @override
   String get ratingTitle => 'How was your experience?';
+
+  @override
+  String ratingHowWas(String name) {
+    return 'How was $name?';
+  }
+
+  @override
+  String ratingBlindNoteNamed(String name) {
+    return '$name sees it once you have both left one, or when the time is up.';
+  }
 
   @override
   String get ratingSenderPrompt => 'Rate the traveler';
@@ -1725,9 +1934,6 @@ class LEn extends L {
   String ratingScoreLabel(int score) {
     return '$score out of 5';
   }
-
-  @override
-  String get ratingTagsLabel => 'What stood out?';
 
   @override
   String get ratingTagCommunication => 'Good communication';
@@ -1757,7 +1963,7 @@ class LEn extends L {
   String get ratingCommentLabel => 'Anything else? (optional)';
 
   @override
-  String get ratingSubmit => 'Submit review';
+  String get ratingSubmit => 'Send my review';
 
   @override
   String get ratingWaitingForOther =>
@@ -2291,9 +2497,6 @@ class LEn extends L {
   }
 
   @override
-  String get timelineTitle => 'Progress';
-
-  @override
   String get timelineDone => 'Done';
 
   @override
@@ -2626,10 +2829,6 @@ class LEn extends L {
       'A traveler can pick up during this window and leave after it ends if they can deliver by your deadline.';
 
   @override
-  String get requestDeadlineHelp =>
-      'Choose the latest delivery time, at or after the end of the pickup window.';
-
-  @override
   String get requestDeadlineSameDay => 'Same day';
 
   @override
@@ -2813,9 +3012,6 @@ class LEn extends L {
   String get dealOpenChat => 'Message';
 
   @override
-  String get dealMoneySection => 'The money';
-
-  @override
   String get dealActionPay => 'Pay now';
 
   @override
@@ -2832,9 +3028,6 @@ class LEn extends L {
 
   @override
   String get dealActionCancel => 'Cancel this delivery';
-
-  @override
-  String get dealActionRate => 'Leave a rating';
 
   @override
   String dealFundingDeadline(String time) {
@@ -3007,37 +3200,7 @@ class LEn extends L {
       'The payout had already gone out before this dispute was opened.';
 
   @override
-  String get disputeOutcomeTravelerPaidSender =>
-      'Wassla decided in the traveler\'s favour: the payout goes to the traveler.';
-
-  @override
-  String get disputeOutcomeTravelerPaidTraveler =>
-      'Wassla decided in your favour: the payout goes to you.';
-
-  @override
-  String get disputeOutcomeRefundedSender =>
-      'Wassla decided in your favour: a refund goes to you.';
-
-  @override
-  String get disputeOutcomeRefundedTraveler =>
-      'Wassla decided in the sender\'s favour: a refund goes to the sender.';
-
-  @override
-  String get disputeOutcomeSplitSender =>
-      'Wassla decided a split: part is refunded to you and part goes to the traveler.';
-
-  @override
-  String get disputeOutcomeSplitTraveler =>
-      'Wassla decided a split: part goes to you and part is refunded to the sender.';
-
-  @override
-  String get disputeAmountsTitle => 'How the money was decided';
-
-  @override
   String get disputeAmountsExplainer => 'These amounts are Wassla\'s decision.';
-
-  @override
-  String get disputeResolutionNoteLabel => 'Note from Wassla';
 
   @override
   String get disputeTimelineTitle => 'What\'s happened';
@@ -3392,7 +3555,10 @@ class LEn extends L {
   String get payoutActionRefresh => 'Refresh status';
 
   @override
-  String get payoutEurManualTitle => 'EUR payouts by bank transfer';
+  String get payoutEurManualTitle => 'Your bank account';
+
+  @override
+  String get payoutEurManualSubtitle => 'We send you euros by transfer.';
 
   @override
   String get payoutEurManualNotConfiguredBody =>
@@ -3433,7 +3599,7 @@ class LEn extends L {
   String get payoutActionReplaceEurManual => 'Update bank details';
 
   @override
-  String get payoutEurBankCountryLabel => 'Bank country';
+  String get payoutEurBankCountrySub => 'Country of your bank';
 
   @override
   String get payoutEurManualIbanLabel => 'IBAN or account number';
@@ -3446,20 +3612,17 @@ class LEn extends L {
   String get payoutEurManualBicLabel => 'SWIFT/BIC';
 
   @override
-  String get payoutEurManualBicHint => '8 or 11 characters';
-
-  @override
-  String get payoutEurManualBankNameLabel => 'Bank name';
+  String get payoutEurManualBankShortLabel => 'Bank';
 
   @override
   String get payoutEurManualDocumentLabel => 'Bank account document';
 
   @override
-  String get payoutEurManualDocumentHelper =>
-      'Upload a clear photo or PDF of a bank statement or account confirmation showing the account holder and IBAN or account number. PDF files up to 8 MB.';
+  String get payoutEurManualDocumentTitle => 'Bank statement';
 
   @override
-  String get payoutEurManualDocumentAdd => 'Upload document';
+  String get payoutEurManualDocumentSub =>
+      'Photo or PDF with your name and IBAN, up to 8 MB';
 
   @override
   String get payoutEurManualDocumentReplace => 'Replace document';
@@ -3480,19 +3643,11 @@ class LEn extends L {
   String get payoutEurManualPdfFailed => 'Couldn\'t open the file. Try again.';
 
   @override
-  String get payoutEurManualFeeNotice =>
-      'Wassla sends your earnings in euros by bank transfer and pays the sending fee. Your bank may charge a small fee to receive it.';
+  String get payoutEurManualHint =>
+      'We check it before your first payout. Wassla pays the transfer; your bank may take a small fee. Applies to future payouts only.';
 
   @override
-  String get payoutEurManualReviewNotice =>
-      'Staff check these details before your first payout.';
-
-  @override
-  String get payoutEurManualScopeExplainer =>
-      'Your bank details and document are checked before your first manual EUR payout. Bank details apply to future payouts only.';
-
-  @override
-  String get payoutEurManualSubmitAction => 'Submit bank details';
+  String get payoutEurManualSubmitAction => 'Send for checking';
 
   @override
   String get payoutEurManualSubmitSuccess =>
@@ -3564,11 +3719,10 @@ class LEn extends L {
   String get payoutDzdRipLabel => 'RIP';
 
   @override
-  String get dzdFormTitle => 'Set up DZD payouts';
+  String get dzdFormTitle => 'Your CCP account';
 
   @override
-  String get dzdFormScopeExplainer =>
-      'Upload your full crossed cheque for review. You choose whether to accept DZD for future payments separately.';
+  String get dzdFormSubtitle => 'We check it once, then pay you there.';
 
   @override
   String get dzdFirstNameLabel => 'First name';
@@ -3583,16 +3737,13 @@ class LEn extends L {
   String get dzdCcpNumberHint => '1 to 10 digits';
 
   @override
-  String get dzdCcpKeyLabel => 'CCP key';
+  String get dzdCcpKeyShortLabel => 'Key';
 
   @override
   String get dzdCcpKeyHint => '2 digits';
 
   @override
-  String get dzdRipLabel => 'RIP';
-
-  @override
-  String get dzdRipHint => '20 digits';
+  String get dzdRipFieldLabel => 'RIP, 20 digits';
 
   @override
   String get dzdChequeProofLabel => 'Photo of the full crossed cheque';
@@ -3602,13 +3753,17 @@ class LEn extends L {
       'Upload a clear photo of the full crossed cheque.';
 
   @override
-  String get dzdChequeAddPhoto => 'Upload photo';
-
-  @override
   String get dzdChequeReplacePhoto => 'Replace photo';
 
   @override
-  String get dzdSubmitAction => 'Submit payout information';
+  String get dzdPrivacyHint => 'Only our staff see these details.';
+
+  @override
+  String get dzdSeparateChoiceHint =>
+      'You choose separately whether to accept dinars for future payments.';
+
+  @override
+  String get dzdSubmitAction => 'Send for checking';
 
   @override
   String get dzdSubmitSuccess => 'Cheque submitted for review.';
@@ -3647,6 +3802,30 @@ class LEn extends L {
   String get payoutDetailTitle => 'Payout detail';
 
   @override
+  String get payoutDetailPaidLabel => 'Paid to you';
+
+  @override
+  String payoutDetailFromSender(String name) {
+    return 'From $name';
+  }
+
+  @override
+  String get payoutToBank => 'To your bank account';
+
+  @override
+  String get payoutToCcp => 'To your CCP account';
+
+  @override
+  String get payoutByStripe => 'By Stripe';
+
+  @override
+  String get payoutByWassla => 'By Wassla';
+
+  @override
+  String get payoutPaymentNumberHelp =>
+      'Payment number, if you ask us about it';
+
+  @override
   String get payoutRailLabel => 'Payout rail';
 
   @override
@@ -3660,9 +3839,6 @@ class LEn extends L {
 
   @override
   String get payoutRailUnavailable => 'Unavailable';
-
-  @override
-  String get payoutReferenceLabel => 'Payout reference';
 
   @override
   String get payoutDeliveryLabel => 'Associated delivery';
@@ -3797,14 +3973,37 @@ class LEn extends L {
   String get guestPaymentTitle => 'Someone else pays';
 
   @override
+  String get guestPaymentSubtitle => 'They need no account.';
+
+  @override
+  String get guestHeroLabel => 'They pay';
+
+  @override
+  String guestWorksUntil(String date) {
+    return 'The link works until $date.';
+  }
+
+  @override
+  String get guestTrustHint => 'Only send it to someone you trust';
+
+  @override
+  String get guestNewLinkRow => 'Make a new link';
+
+  @override
+  String get guestNewLinkRowHint => 'The old one stops working';
+
+  @override
+  String get guestNewLinkConfirmTitle => 'Make a new payment link?';
+
+  @override
+  String get guestNewLinkConfirmBody =>
+      'The current link stops working as soon as the new one is ready.';
+
+  @override
   String get guestCreateAction => 'Create payment link';
 
   @override
-  String get guestShareLead =>
-      'Share this secure payment link with someone you trust. They can pay without a Wassla account.';
-
-  @override
-  String get guestShareAction => 'Share link';
+  String get guestShareAction => 'Share the link';
 
   @override
   String get guestCopyAction => 'Copy link';
@@ -3825,14 +4024,6 @@ class LEn extends L {
 
   @override
   String get guestLinkLabel => 'Payment link';
-
-  @override
-  String get guestStatusReady => 'Payment link ready';
-
-  @override
-  String guestStatusExpiresOn(String when) {
-    return 'Expires $when';
-  }
 
   @override
   String get guestStatusPaying => 'Someone is paying now';
@@ -3868,7 +4059,7 @@ class LEn extends L {
   String get guestMoreActions => 'More options';
 
   @override
-  String get guestRevokeAction => 'Revoke link';
+  String get guestRevokeAction => 'Turn the link off';
 
   @override
   String get guestRevokeConfirmTitle => 'Revoke this payment link?';
@@ -3954,17 +4145,17 @@ class LEn extends L {
       'We couldn’t refresh the payment status. You’re seeing the last confirmed status.';
 
   @override
-  String get guestPayPurposeDeposit => 'Payment for a delivery request';
+  String get guestPayPurposeDeposit => 'For a Wassla delivery';
 
   @override
-  String get guestPayPurposeDelivery => 'Payment for a delivery';
+  String get guestPayPurposeDelivery => 'For a Wassla delivery';
 
   @override
-  String get guestPayPurposeBoost => 'Boost for a delivery';
+  String get guestPayPurposeBoost => 'Extra reward for a delivery';
 
   @override
   String get guestPayHandoff =>
-      'You’ll finish on our payment provider’s secure page. Wassla never sees your card details.';
+      'You finish on a secure card page. Wassla never sees your card.';
 
   @override
   String get paymentSuccessAmountPaid => 'Amount paid';
@@ -4036,7 +4227,15 @@ class LEn extends L {
   String get findTravelersTrustTitle => 'Checks Wassla has done';
 
   @override
+  String get tripWhatPeopleSay => 'What people say';
+
+  @override
   String get journeyPostNew => 'Post a trip';
+
+  @override
+  String offerBoostLine(String amount) {
+    return '$amount is Boost';
+  }
 
   @override
   String offerBoostIncludedTraveler(String amount) {
@@ -4460,9 +4659,6 @@ class LEn extends L {
       'This trip has already left the pickup city, or no longer takes parcels there.';
 
   @override
-  String get findTravelersRouteDetails => 'Route details';
-
-  @override
   String get rejectRoute => 'The detour from the route is too large.';
 
   @override
@@ -4493,9 +4689,6 @@ class LEn extends L {
   String tripLeaves(String date) {
     return 'Leaves $date';
   }
-
-  @override
-  String get tripSpace => 'Space left';
 
   @override
   String tripSpaceLeft(String kg) {
@@ -4840,7 +5033,7 @@ class LEn extends L {
   String get journeyReviewTitle => 'Is this your trip?';
 
   @override
-  String get journeyPauseAction => 'Pause journey';
+  String get journeyPauseAction => 'Pause new requests';
 
   @override
   String get journeyPauseConfirmTitle => 'Pause this journey?';
@@ -4895,9 +5088,6 @@ class LEn extends L {
   String journeyHandoverWindow(String from, String to) {
     return 'Between $from and $to';
   }
-
-  @override
-  String get journeyCarryTitle => 'What you carry';
 
   @override
   String get journeyCarryAll => 'Takes every kind of item';
@@ -5453,7 +5643,7 @@ class LEn extends L {
   String get problemKindOther => 'Something else';
 
   @override
-  String get problemNoteLabel => 'Note (optional)';
+  String get problemNoteLabel => 'What happened? (optional)';
 
   @override
   String get problemNoteHint =>
@@ -5464,7 +5654,14 @@ class LEn extends L {
       'This records the problem for Wassla to review. It does not cancel the delivery or refund anyone by itself.';
 
   @override
-  String get problemSendAction => 'Send report';
+  String get problemPhotoOnlyStaff => 'Only our staff see it';
+
+  @override
+  String get problemDoesNotStopMoney =>
+      'A report doesn’t stop the money. Open a dispute for that.';
+
+  @override
+  String get problemSendAction => 'Send the report';
 
   @override
   String get problemReportedByYou => 'Reported by you';
@@ -5567,16 +5764,6 @@ class LEn extends L {
 
   @override
   String get scheduleReasonPickup => 'The pickup time moves.';
-
-  @override
-  String get scheduleSectionTitle => 'Trip times';
-
-  @override
-  String get scheduleSectionIntro =>
-      'Plans changed? Update your times. Senders whose parcel is affected are told, and some may need to agree.';
-
-  @override
-  String get scheduleChangeAction => 'Change times';
 
   @override
   String scheduleWaitingPill(int count) {
@@ -6365,15 +6552,86 @@ class LEn extends L {
   String get deleteAccountTitle => 'Delete your account';
 
   @override
-  String get deleteAccountIntro =>
-      'Deleting your account is permanent. You can’t sign in to it again, and we erase your name, email, phone number, sign-in methods, notifications, alerts and public profile.';
+  String get deleteAccountSubtitle => 'You can’t get it back.';
 
   @override
-  String get deleteAccountKeptTitle => 'What we keep';
+  String deleteAccountBlockersTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count things to finish first',
+      two: 'Two things to finish first',
+      one: 'One thing to finish first',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String get deleteAccountKeptBody =>
-      'The records other people and the law rely on stay, without your contact details: past deliveries, payments, payouts, ID check decisions, reviews, disputes and chat messages. If you ever paid or were paid, your name stays locked with those payment records for ten years.';
+  String get deleteAccountFinishAfter =>
+      'Confirm now and your account deletes itself after.';
+
+  @override
+  String deleteAccountListPair(String first, String second) {
+    return '$first and $second';
+  }
+
+  @override
+  String deleteAccountListLast(String items, String last) {
+    return '$items, and $last';
+  }
+
+  @override
+  String get deleteAccountBlockerShortDeliveries => 'a delivery';
+
+  @override
+  String get deleteAccountBlockerShortDisputes => 'an open dispute';
+
+  @override
+  String get deleteAccountBlockerShortProblems => 'a report being reviewed';
+
+  @override
+  String get deleteAccountBlockerShortPayouts => 'a payout on its way';
+
+  @override
+  String get deleteAccountBlockerShortRefunds => 'a refund on its way';
+
+  @override
+  String get deleteAccountBlockerShortPayments =>
+      'a payment being settled or disputed';
+
+  @override
+  String get deleteAccountBlockerShortRequests => 'an open parcel request';
+
+  @override
+  String get deleteAccountBlockerShortJourneys => 'an active trip';
+
+  @override
+  String get deleteAccountBlockerShortPreservation =>
+      'records we must keep for now';
+
+  @override
+  String get deleteAccountBlockerShortOther => 'something still open';
+
+  @override
+  String get deleteAccountRightAwayTitle => 'Right away';
+
+  @override
+  String get deleteAccountRightAwayBody =>
+      'Your profile disappears, you can’t sign in again, and nothing new can be started. Parcels nobody took are cancelled, and paid ones are refunded in full. Trips without a delivery are cancelled. Deliveries under way must finish first.';
+
+  @override
+  String get deleteAccountEraseTitle => 'We erase';
+
+  @override
+  String get deleteAccountEraseBody =>
+      'Your name, email, phone number, sign-in methods, notifications, alerts and public profile.';
+
+  @override
+  String get deleteAccountKeepTitle => 'We must keep';
+
+  @override
+  String get deleteAccountKeepBody =>
+      'Without your contact details: past deliveries, payments, payouts, ID check decisions, reviews, disputes and chat messages. If you ever paid or were paid, your name stays locked with those payment records for ten years.';
 
   @override
   String get deleteAccountBeingDeletedTitle => 'Your account is being deleted';
@@ -6388,13 +6646,6 @@ class LEn extends L {
   @override
   String get deleteAccountRestrictedBody =>
       'Your account is being deleted, so you can’t start anything new.';
-
-  @override
-  String get deleteAccountFinishOpenTitle => 'What happens when you confirm';
-
-  @override
-  String get deleteAccountFinishOpenBody =>
-      'Your profile disappears and nothing new can be started. Parcels nobody has accepted are cancelled, and paid ones are refunded in full. Trips without a delivery are cancelled. Deliveries under way must be finished. Then your account deletes itself.';
 
   @override
   String deleteAccountConfirmedNotice(String reference, String date) {
@@ -6507,9 +6758,6 @@ class LEn extends L {
 
   @override
   String get deleteAccountPasswordLabel => 'Your password';
-
-  @override
-  String get deleteAccountPasswordHelp => 'To confirm it’s you.';
 
   @override
   String get deleteAccountPasswordMissing => 'Enter your password.';
@@ -6682,6 +6930,42 @@ class LEn extends L {
 
   @override
   String get updateParcelDates => 'Change my parcel\'s dates';
+
+  @override
+  String get updateDatesTitle => 'New dates';
+
+  @override
+  String get updateDatesSubtitle => 'The price stays the same.';
+
+  @override
+  String get updateDatesWindowLabel => 'A traveler can collect it';
+
+  @override
+  String updateDatesFromValue(String when) {
+    return 'From $when';
+  }
+
+  @override
+  String updateDatesUntilValue(String when) {
+    return 'Until $when';
+  }
+
+  @override
+  String get updateDatesFromEmpty => 'Choose start date';
+
+  @override
+  String get updateDatesUntilEmpty => 'Choose end date';
+
+  @override
+  String get updateDatesArriveLabel => 'It must arrive';
+
+  @override
+  String updateDatesByValue(String when) {
+    return 'By $when';
+  }
+
+  @override
+  String get updateDatesSave => 'Save the new dates';
 
   @override
   String get updateParcelToFit => 'Update my parcel to fit';
@@ -7122,16 +7406,46 @@ class LEn extends L {
   String get tripTabDetails => 'Trip details';
 
   @override
-  String get tripFigureBooked => 'Booked';
+  String get tripYouWillEarn => 'You\'ll earn';
 
   @override
-  String get tripFigureCollected => 'Collected';
+  String tripParcelsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count parcels',
+      one: '1 parcel',
+      zero: 'No parcels yet',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String get tripFigureDelivered => 'Delivered';
+  String tripCollectedCount(int count) {
+    return '$count collected';
+  }
 
   @override
-  String get tripFigureExpected => 'Expected earnings';
+  String tripDeliveredCount(int count) {
+    return '$count delivered';
+  }
+
+  @override
+  String get tripTellSendersTitle => 'Tell your senders where you are';
+
+  @override
+  String tripLastUpdate(String step, String when) {
+    return 'Last: $step, $when';
+  }
+
+  @override
+  String get tripChangeTimesTitle => 'Change my times';
+
+  @override
+  String get tripChangeTimesSubtitle => 'We tell the senders it touches';
+
+  @override
+  String get tripPauseRowSubtitle => 'Your paid parcels carry on';
 
   @override
   String get tripGroupAwaitingConfirmation => 'Awaiting confirmation';
@@ -7157,9 +7471,6 @@ class LEn extends L {
 
   @override
   String get tripOffersCompatibleTitle => 'Parcels you could carry';
-
-  @override
-  String get tripDetailsTicketsTitle => 'Tickets';
 
   @override
   String tripProgressInCare(int count) {
@@ -7226,9 +7537,6 @@ class LEn extends L {
   String get dealHavingProblem => 'Something wrong?';
 
   @override
-  String get dealParcelDetails => 'Parcel details';
-
-  @override
   String get recipientSectionTitle => 'Recipient';
 
   @override
@@ -7242,12 +7550,6 @@ class LEn extends L {
   @override
   String get requestBookedExplain =>
       'Your payment is protected. Follow the delivery for pickup, transit and delivery updates.';
-
-  @override
-  String get requestPriceSection => 'Price';
-
-  @override
-  String get requestDatesSection => 'Dates';
 
   @override
   String get requestOpenTitle => 'Looking for a traveler';
@@ -7421,9 +7723,6 @@ class LEn extends L {
   String get ratingScreenTitle => 'Review';
 
   @override
-  String get ratingMaybeLater => 'Maybe later';
-
-  @override
   String get ratingReviewSubmitted => 'Review submitted';
 
   @override
@@ -7485,35 +7784,28 @@ class LEn extends L {
   String get tripPublishedManage => 'Manage my trip';
 
   @override
-  String get deliveryHelpWhatHappened => 'What happened?';
+  String get deliveryHelpLost => 'It’s lost';
 
   @override
-  String get deliveryHelpHandover => 'Handover problem';
+  String get deliveryHelpLate => 'It’s late';
 
   @override
-  String get deliveryHelpParcel => 'Parcel problem';
+  String get deliveryHelpDisputeSubtitle => 'The money stops while we check';
 
   @override
-  String get deliveryHelpTravel => 'Travel problem';
+  String get deliveryHelpCancelSubtitle => 'See what you get back first';
 
   @override
-  String get deliveryHelpPayment => 'Payment or refund';
+  String deliveryHelpReportPersonNamed(String name) {
+    return 'Report $name';
+  }
 
   @override
-  String get deliveryHelpUnsafe => 'Unsafe behaviour';
-
-  @override
-  String get deliveryHelpOther => 'Something else';
-
-  @override
-  String get deliveryHelpReportPerson => 'Report this person';
+  String get deliveryHelpReportPersonSubtitle => 'For your safety';
 
   @override
   String get deliveryHelpNothing =>
       'There is nothing to report on this delivery right now.';
-
-  @override
-  String get deliveryHelpOtherProblem => 'Describe another problem';
 
   @override
   String get problemReportedTitle => 'Problem reported';
@@ -7530,10 +7822,6 @@ class LEn extends L {
 
   @override
   String get problemBackToDelivery => 'Back to the delivery';
-
-  @override
-  String get disputeOpenWhy =>
-      'For a missing, damaged or wrong parcel, a late delivery, a missed meeting or a payment problem.';
 
   @override
   String get disputeCaseReference => 'Case reference';
@@ -7578,10 +7866,6 @@ class LEn extends L {
 
   @override
   String get disputeDecidedTitle => 'Decision made';
-
-  @override
-  String get disputeDecisionNotReceipt =>
-      'This is Wassla\'s decision. It does not confirm that the money has already reached you; check your payment method for its status.';
 
   @override
   String get disputeNotAllowedReportHint =>
@@ -8326,6 +8610,57 @@ class LEn extends L {
   String get dealDetails => 'Details';
 
   @override
+  String get dealRailPaid => 'Paid';
+
+  @override
+  String get dealRailPickedUp => 'Picked up';
+
+  @override
+  String dealRailPaidBy(String name) {
+    return 'Paid by $name';
+  }
+
+  @override
+  String get dealRailMoneyToYou => 'Money to you';
+
+  @override
+  String dealRecipientReceives(String name) {
+    return '$name receives it';
+  }
+
+  @override
+  String get dealYouGet => 'You get';
+
+  @override
+  String dealYouGetOn(String when) {
+    return 'On $when, if no dispute is open.';
+  }
+
+  @override
+  String get dealSenderHeldCaption =>
+      'We hold it until at least 48 hours after delivery.';
+
+  @override
+  String dealPayoutPaidOn(String when) {
+    return 'Paid on $when.';
+  }
+
+  @override
+  String get dealYourTrip => 'Your trip';
+
+  @override
+  String get dealTheParcel => 'The parcel';
+
+  @override
+  String get dealTheParcelSubtitle => 'What\'s inside, handover details';
+
+  @override
+  String get dealAllSteps => 'All the steps';
+
+  @override
+  String get dealAllStepsSubtitle => 'With their dates';
+
+  @override
   String get wayMapOpen => 'See the route on the map';
 
   @override
@@ -8711,14 +9046,6 @@ class LEn extends L {
   }
 
   @override
-  String get disputeChooseAnother => 'Choose something else';
-
-  @override
-  String disputePauses(String name) {
-    return 'This pauses $name’s payment while we check. A refund isn’t guaranteed.';
-  }
-
-  @override
   String get disputePausesYours =>
       'Your payment stays on pause while we check both sides.';
 
@@ -8728,16 +9055,7 @@ class LEn extends L {
   }
 
   @override
-  String get disputeShowTitle => 'Show us what happened';
-
-  @override
-  String get disputeShowBody => 'Photos and a few words help us decide.';
-
-  @override
   String get disputeSent => 'Sent';
-
-  @override
-  String get disputeDone => 'I’m done';
 
   @override
   String get scheduleDeclineConfirmAction => 'Say no';

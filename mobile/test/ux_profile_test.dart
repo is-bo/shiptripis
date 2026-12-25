@@ -1012,16 +1012,14 @@ void main() {
       );
       final l = _l(const Locale('en'));
 
-      expect(find.text(l.ratingTitle), findsOneWidget);
-      expect(find.text(l.ratingScreenTitle), findsOneWidget);
-      expect(find.text('Karim'), findsOneWidget);
+      expect(find.text(l.ratingHowWas('Karim')), findsOneWidget);
       expect(find.byType(AppAvatar), findsOneWidget);
-      expect(find.text('Winter clothes'), findsOneWidget);
-      expect(find.text('Paris'), findsOneWidget);
-      expect(find.text('Algiers'), findsOneWidget);
+      expect(find.textContaining('Winter clothes'), findsOneWidget);
+      expect(find.textContaining('Paris'), findsOneWidget);
+      expect(find.textContaining('Algiers'), findsOneWidget);
       expect(find.byIcon(Icons.star_outline_rounded), findsNWidgets(5));
-      expect(find.text('on time'), findsOneWidget);
-      expect(find.text('careful'), findsOneWidget);
+      expect(find.text('On time'), findsOneWidget);
+      expect(find.text('Careful'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.text(l.ratingCommentLabel),
         150,
@@ -1029,13 +1027,12 @@ void main() {
       );
       expect(find.text(l.ratingCommentLabel), findsOneWidget);
       expect(find.text(l.ratingSubmit), findsOneWidget);
-      expect(find.text(l.ratingMaybeLater), findsOneWidget);
       final submit = tester.widget<AppButton>(
         find.widgetWithText(AppButton, l.ratingSubmit),
       );
       expect(submit.onPressed, isNull, reason: 'a review needs a score');
 
-      await tester.tap(find.text(l.ratingMaybeLater));
+      await tester.tap(find.byIcon(Icons.arrow_back_rounded));
       await tester.pumpAndSettle();
 
       expect(find.byType(RateScreen), findsNothing);
@@ -1058,11 +1055,11 @@ void main() {
         await tester.tap(find.byIcon(Icons.star_outline_rounded).at(4));
         await tester.pump();
         await tester.scrollUntilVisible(
-          find.text('on time'),
+          find.text('On time'),
           150,
           scrollable: _verticalScroll.first,
         );
-        await tester.tap(find.text('on time'));
+        await tester.tap(find.text('On time'));
         await tester.pump();
         await tester.scrollUntilVisible(
           find.byType(TextFormField),
@@ -1080,7 +1077,7 @@ void main() {
           'tags': ['on_time'],
           'comment': 'Careful and kind',
         });
-        expect(find.text(l.ratingTitle), findsNothing);
+        expect(find.text(l.ratingHowWas('Karim')), findsNothing);
         expect(find.text(l.ratingReviewSubmitted), findsOneWidget);
         expect(find.text(l.ratingSubmittedBlindBody), findsOneWidget);
 
@@ -1104,7 +1101,6 @@ void main() {
 
         expect(find.text(l.ratingReviewSubmitted), findsOneWidget);
         expect(find.text(l.ratingSubmittedBlindBody), findsOneWidget);
-        expect(find.text(l.ratingMaybeLater), findsNothing);
         expect(find.text(l.ratingSubmit), findsNothing);
       },
     );

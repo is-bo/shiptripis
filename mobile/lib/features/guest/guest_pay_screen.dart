@@ -1,10 +1,8 @@
 /// Paying somebody else's delivery, from a link.
 ///
-/// This is the only anonymous screen in the app, and it exists for a specific
-/// person: a relative in Algiers who has no account, opened a link from a
-/// message, and needs to pay for a parcel somebody in Europe is sending. It
-/// therefore runs entirely outside the session — no auth header, no account,
-/// no shell.
+/// This is the only anonymous screen in the app, and it matches the approved
+/// guest web page (`templates/payments/guest.html`, `apps/finance/guest_web.py`).
+/// It runs entirely outside the session — no auth header, no account, no shell.
 ///
 /// ## What it deliberately does not show
 ///
@@ -18,7 +16,6 @@
 /// An opaque bearer string. It is never parsed, never logged, never persisted,
 /// and never put in an analytics event. It reaches this screen as a route
 /// parameter and goes straight back out in the two calls that need it.
-///
 library;
 
 import 'package:flutter/material.dart';
@@ -28,8 +25,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../app/local_currency.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/api/error_codes.dart';
-import '../../core/format/locale_formats.dart';
 import '../../core/money/local_prices.dart';
+import '../../core/time/clock.dart';
 import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/forms.dart';
@@ -80,6 +77,12 @@ class _GuestPayScreenState extends ConsumerState<GuestPayScreen> {
 
   void _checkAgain() => ref.invalidate(guestPaymentViewProvider(widget.token));
 
+  PaymentProviderId? _effectiveSelected(GuestPaymentView? view) {
+    if (view == null) return null;
+    if (view.providers.length == 1) return view.providers.single.provider;
+    return _selected;
+  }
+
   @override
   void didUpdateWidget(GuestPayScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -101,7 +104,7 @@ class _GuestPayScreenState extends ConsumerState<GuestPayScreen> {
     if (_busy || _handedOff || !_acceptedTerms) return;
     final current = ref.read(guestPaymentViewProvider(widget.token));
     final view = current.value;
-    final provider = _selected;
+    final provider = _effectiveSelected(view);
     if (current.isLoading ||
         current.hasError ||
         view == null ||
@@ -171,99 +174,124 @@ class _GuestPayScreenState extends ConsumerState<GuestPayScreen> {
   Widget build(BuildContext context) {
     final l = L.of(context);
     final view = ref.watch(guestPaymentViewProvider(widget.token));
-    final state = view.value?.checkoutState;
-    final picked =
-        view.value?.providers.any((p) => p.provider == _selected) ?? false;
-    final byCard = _selected != null
-        ? _selected == PaymentProviderId.stripe
-        : (view.value?.providers.any(
-                (p) => p.provider == PaymentProviderId.stripe,
-              ) ??
+    final now = ref.watch(clockProvider)();
+    final data = view.value;
+    final state = data?.checkoutState;
+    final selected = _effectiveSelected(data);
+    final picked = data?.providers.any((p) => p.provider == selected) ?? false;
+    final byCard = selected != null
+        ? selected == PaymentProviderId.stripe
+        : (data?.providers.any((p) => p.provider == PaymentProviderId.stripe) ??
               false);
     final paymentMoney = PaymentMoney.of(ref, byCard: byCard);
     final waiting = state == GuestCheckoutState.inProgress;
+    final showPayForm =
+        state == GuestCheckoutState.ready &&
+        !_handedOff &&
+        (data?.providers.isNotEmpty ?? false);
     final canShowFooter =
         waiting ||
         (state == GuestCheckoutState.ready &&
-            (_handedOff || view.hasError || view.value!.providers.isNotEmpty));
+            (_handedOff || view.hasError || data!.providers.isNotEmpty));
 
-    return AppScaffold(
-      topBar: AppTopBar(title: l.guestPayTitle),
-      body: AsyncView<GuestPaymentView>(
-        value: view,
-        onRetry: _checkAgain,
-        loading: () => const Padding(
-          padding: EdgeInsets.all(AppSpace.gutter),
-          child: SkeletonDetail(),
+    return DismissKeyboardOnTap(
+      child: AppScaffold(
+        topBar: AppTopBar(
+          title: l.guestPayTitle,
+          showTitle: !showPayForm,
+          showBack: Navigator.of(context).canPop(),
         ),
-        data: (data) {
-          final content = switch (data.checkoutState) {
-            GuestCheckoutState.paid => _status(
-              title: l.guestPaidTitle,
-              body: l.guestPaidBodyPlain,
-              icon: Icons.check_circle_outline_rounded,
-            ),
-            GuestCheckoutState.inactive => _status(
-              title: l.guestPayInvalidTitle,
-              body: l.guestPayInvalidBody,
-              icon: Icons.link_off_rounded,
-            ),
-            GuestCheckoutState.inProgress => _status(
-              title: l.paymentInProgressTitle,
-              body: l.paymentUnderReviewBody,
-              icon: Icons.hourglass_top_rounded,
-            ),
-            GuestCheckoutState.ready =>
-              _handedOff
-                  ? _AfterHandoff(view: data)
-                  : PaymentMoneyScope(
-                      mode: paymentMoney,
-                      child: _PayForm(
-                        formKey: _formKey,
-                        email: _email,
-                        view: data,
-                        paymentMoney: paymentMoney,
-                        selected: _selected,
-                        acceptedTerms: _acceptedTerms,
-                        onRefresh: _checkAgain,
-                        onSelect: (provider) =>
-                            setState(() => _selected = provider),
-                        onTermsChanged: (accepted) =>
-                            setState(() => _acceptedTerms = accepted),
-                      ),
-                    ),
-          };
-          if (!view.hasError) return content;
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(AppSpace.gutter),
-                child: InfoNotice(message: l.paymentStatusRefreshFailed),
+        body: AsyncView<GuestPaymentView>(
+          value: view,
+          onRetry: _checkAgain,
+          loading: () => const Padding(
+            padding: EdgeInsets.all(AppSpace.gutter),
+            child: SkeletonDetail(),
+          ),
+          data: (loaded) {
+            final content = switch (loaded.checkoutState) {
+              GuestCheckoutState.paid => _status(
+                title: l.guestPayPaidTitle,
+                body: l.guestPayPaidBody,
+                icon: Icons.check_circle_outline_rounded,
               ),
-              Expanded(child: content),
-            ],
-          );
-        },
+              GuestCheckoutState.inactive => _status(
+                title: l.guestPayInvalidTitle,
+                body: l.guestPayInvalidBody,
+                icon: Icons.link_off_rounded,
+              ),
+              GuestCheckoutState.inProgress => _status(
+                title: l.paymentInProgressTitle,
+                body: l.paymentUnderReviewBody,
+                icon: Icons.hourglass_top_rounded,
+              ),
+              GuestCheckoutState.ready =>
+                _handedOff
+                    ? const _AfterHandoff()
+                    : PaymentMoneyScope(
+                        mode: paymentMoney,
+                        child: _PayForm(
+                          formKey: _formKey,
+                          email: _email,
+                          view: loaded,
+                          now: now,
+                          paymentMoney: paymentMoney,
+                          selected: selected,
+                          acceptedTerms: _acceptedTerms,
+                          onRefresh: _checkAgain,
+                          onSelect: (provider) =>
+                              setState(() => _selected = provider),
+                          onTermsChanged: (accepted) =>
+                              setState(() => _acceptedTerms = accepted),
+                        ),
+                      ),
+            };
+            if (!view.hasError) return content;
+            return Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(AppSpace.gutter),
+                  child: InfoNotice(message: l.paymentStatusRefreshFailed),
+                ),
+                Expanded(child: content),
+              ],
+            );
+          },
+        ),
+        footer: !canShowFooter
+            ? null
+            : waiting || view.hasError || _handedOff
+            ? AppButton(
+                label: l.paymentCheckAgain,
+                icon: Icons.refresh_rounded,
+                variant: AppButtonVariant.secondary,
+                isLoading: view.isLoading,
+                onPressed: view.isLoading ? null : _checkAgain,
+              )
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AppButton(
+                    label: _payLabel(context, l, data, selected, paymentMoney),
+                    icon: Icons.lock_outline_rounded,
+                    isLoading: _busy,
+                    onPressed:
+                        _busy || view.isLoading || !picked || !_acceptedTerms
+                        ? null
+                        : _pay,
+                  ),
+                  const SizedBox(height: AppSpace.sm),
+                  Text(
+                    l.guestPayHandoff,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: context.colors.textTertiary,
+                    ),
+                  ),
+                ],
+              ),
       ),
-      footer: !canShowFooter
-          ? null
-          : waiting || view.hasError || _handedOff
-          ? AppButton(
-              // A tap would be refused while a payment is under way: the one
-              // thing to do is look again.
-              label: l.paymentCheckAgain,
-              icon: Icons.refresh_rounded,
-              variant: AppButtonVariant.secondary,
-              isLoading: view.isLoading,
-              onPressed: view.isLoading ? null : _checkAgain,
-            )
-          : AppButton(
-              label: _payLabel(context, l, view.value, _selected, paymentMoney),
-              isLoading: _busy,
-              onPressed: _busy || view.isLoading || !picked || !_acceptedTerms
-                  ? null
-                  : _pay,
-            ),
     );
   }
 
@@ -296,11 +324,35 @@ String _payLabel(
   return l.paymentPayAction(charge.format(locale));
 }
 
+/// Same wording as `guest_web.py:_duration`, using ICU plurals.
+String _validForDuration(L l, DateTime expiresAt, DateTime now) {
+  final hours = (expiresAt.difference(now).inSeconds / 3600).ceil();
+  if (hours < 1) return l.guestPayLessThanHour;
+  if (hours < 24) return l.guestPayHours(hours);
+  final days = (hours / 24).round();
+  return l.guestPayDays(days < 1 ? 1 : days);
+}
+
+(String, String, IconData) _providerCopy(L l, PaymentProviderId provider) =>
+    switch (provider) {
+      PaymentProviderId.chargily => (
+        l.paymentProviderChargily,
+        l.paymentProviderChargilySubtitle,
+        Icons.account_balance_rounded,
+      ),
+      _ => (
+        l.paymentProviderCard,
+        l.paymentProviderStripeSubtitle,
+        Icons.credit_card_outlined,
+      ),
+    };
+
 class _PayForm extends StatelessWidget {
   const _PayForm({
     required this.formKey,
     required this.email,
     required this.view,
+    required this.now,
     required this.paymentMoney,
     required this.selected,
     required this.acceptedTerms,
@@ -312,6 +364,7 @@ class _PayForm extends StatelessWidget {
   final GlobalKey<FormState> formKey;
   final TextEditingController email;
   final GuestPaymentView view;
+  final DateTime now;
   final PaymentMoney paymentMoney;
   final PaymentProviderId? selected;
   final bool acceptedTerms;
@@ -322,8 +375,6 @@ class _PayForm extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-    final c = context.colors;
-    final locale = Localizations.localeOf(context);
     final amount = view.amount;
 
     // Already filtered server-side to rails usable right now, so an empty list
@@ -345,8 +396,6 @@ class _PayForm extends StatelessWidget {
       );
     }
 
-    // The amount leads, named in the reader's language; then who is asking;
-    // then — only if a receipt will really be sent — where to send it.
     final purpose = switch (view.purpose) {
       PaymentPurpose.postingDeposit => l.guestPayPurposeDeposit,
       PaymentPurpose.dealBalance => l.guestPayPurposeDelivery,
@@ -357,98 +406,98 @@ class _PayForm extends StatelessWidget {
     return Form(
       key: formKey,
       child: ListView(
-        padding: AppScrollPadding.pageWithFooter(context),
+        padding: AppScrollPadding.pageWithFooter(context, top: AppSpace.xs),
         children: [
           if (amount != null)
-            AppCard(
-              child: PaymentAmountHero(
-                amount: amount,
-                label: purpose,
-                caption: view.expiresAt == null
-                    ? null
-                    : l.guestPayExpiresAt(
-                        LocaleFormats.dateTime(locale, view.expiresAt!),
-                      ),
-              ),
+            PaymentAmountHero(
+              amount: amount,
+              label: l.guestPayAsked,
+              caption: purpose,
             ),
-          const SizedBox(height: AppSpace.lg),
-          Text(
-            l.guestPayExplainer,
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(color: c.textSecondary),
-          ),
+          if (view.providers.length == 1) ...[
+            const SizedBox(height: AppSpace.lg),
+            _SingleProviderRow(option: view.providers.single),
+          ] else ...[
+            SectionHeader(title: l.guestPayWith),
+            for (final option in view.providers) ...[
+              _ProviderTile(
+                option: option,
+                selected: option.provider == selected,
+                onTap: () => onSelect(option.provider),
+              ),
+              const SizedBox(height: AppSpace.md),
+            ],
+          ],
           const SizedBox(height: AppSpace.lg),
 
           if (view.receiptEmailRequired) ...[
             AppTextField(
               label: l.guestPayPayerEmail,
               controller: email,
+              hint: 'name@example.com',
               helper: l.guestPayPayerEmailHelp,
               isRequired: true,
+              starred: false,
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.done,
               autofillHints: const [AutofillHints.email],
               validator: Validators.of(context).email,
-              prefixIcon: Icons.alternate_email_rounded,
-            ),
-            const SizedBox(height: AppSpace.lg),
-          ],
-
-          SectionHeader(title: l.paymentChooseProvider),
-          for (final option in view.providers) ...[
-            _ProviderTile(
-              option: option,
-              localCard:
-                  option.provider == PaymentProviderId.stripe &&
-                  paymentMoney.isLocal,
-              selected: option.provider == selected,
-              onTap: () => onSelect(option.provider),
             ),
             const SizedBox(height: AppSpace.md),
-          ],
-          if (paymentMoney.hasNotice) ...[
-            PaymentMoneyNotice(mode: paymentMoney),
+          ] else ...[
+            HintLine(text: l.guestPayNoAccount),
             const SizedBox(height: AppSpace.md),
           ],
 
           // The server records the 18-or-older declaration and this version
-          // of the Terms for the payer of this link.
+          // of the Terms for the payer of this link. Both links stay visible.
           TermsCheckTile(value: acceptedTerms, onChanged: onTermsChanged),
-          const SizedBox(height: AppSpace.sm),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ExcludeSemantics(
-                child: Padding(
-                  padding: const EdgeInsets.only(top: AppSpace.xs),
-                  child: Icon(
-                    Icons.lock_outline_rounded,
-                    size: AppIconSize.small,
-                    color: c.textTertiary,
-                  ),
-                ),
+
+          if (paymentMoney.hasNotice) PaymentMoneyNotice(mode: paymentMoney),
+
+          if (view.expiresAt != null) ...[
+            const SizedBox(height: AppSpace.md),
+            HintLine(
+              icon: Icons.schedule_rounded,
+              text: l.guestPayValidFor(
+                _validForDuration(l, view.expiresAt!, now),
               ),
-              const SizedBox(width: AppSpace.sm),
-              Expanded(
-                child: Text(
-                  l.guestPayHandoff,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodySmall?.copyWith(color: c.textTertiary),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpace.md),
-          Text(
-            l.guestPayWarning,
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: c.textSecondary),
-          ),
+            ),
+          ],
         ],
       ),
+    );
+  }
+}
+
+/// One usable rail: a plain row, already chosen, no round mark.
+class _SingleProviderRow extends StatelessWidget {
+  const _SingleProviderRow({required this.option});
+
+  final ProviderOption option;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final (label, subtitle, icon) = _providerCopy(l, option.provider);
+    final charge = option.settlementAmount;
+    return AppRowCard(
+      children: [
+        AppRow(
+          icon: icon,
+          title: label,
+          subtitle: subtitle,
+          trailing: charge == null
+              ? null
+              : MoneyText(
+                  charge,
+                  side: MoneySide.pays,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                ),
+        ),
+      ],
     );
   }
 }
@@ -458,11 +507,9 @@ class _ProviderTile extends StatelessWidget {
     required this.option,
     required this.selected,
     required this.onTap,
-    this.localCard = false,
   });
 
   final ProviderOption option;
-  final bool localCard;
   final bool selected;
   final VoidCallback onTap;
 
@@ -470,22 +517,7 @@ class _ProviderTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = L.of(context);
     final c = context.colors;
-
-    final (label, subtitle, icon) = switch (option.provider) {
-      PaymentProviderId.chargily => (
-        l.paymentProviderChargily,
-        l.paymentProviderChargilySubtitle,
-        Icons.account_balance_rounded,
-      ),
-      _ => (
-        localCard ? l.paymentProviderCard : l.paymentProviderStripe,
-        l.paymentProviderStripeSubtitle,
-        Icons.credit_card_rounded,
-      ),
-    };
-    // The rail's own charge, in the rail's own currency. The hero above shows
-    // the canonical euro obligation; these are not always the same number, and
-    // a payer about to enter a card needs to see the one that will be debited.
+    final (label, subtitle, icon) = _providerCopy(l, option.provider);
     final charge = option.settlementAmount;
 
     return Semantics(
@@ -558,17 +590,8 @@ class _ProviderTile extends StatelessWidget {
 }
 
 /// After the payer has been sent to the provider.
-///
-/// It says what is true — the payment is being finished on the provider's
-/// page, which shows the outcome, and the Sender sees it in ShipTrip — and
-/// claims nothing. J3 said "The payment is confirmed" here, beside "a redirect
-/// is not proof"; this surface cannot check, so it no longer says either
-/// (J7D). The provider returns the payer to ShipTrip's own result page, which
-/// reads the server's state.
 class _AfterHandoff extends StatelessWidget {
-  const _AfterHandoff({required this.view});
-
-  final GuestPaymentView view;
+  const _AfterHandoff();
 
   @override
   Widget build(BuildContext context) {

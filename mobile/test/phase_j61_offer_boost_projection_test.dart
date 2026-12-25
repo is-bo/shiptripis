@@ -281,11 +281,12 @@ void main() {
       final hero = tester.widget<OfferFigure>(find.byType(OfferFigure));
       expect(hero.amount, Money.eurCents(3500));
       expect(hero.label, l.offerYouEarn);
-      // The base and the Boost sit under it, as a breakdown, not as the hero.
-      expect(find.text(l.moneyBaseReward), findsOneWidget);
-      expect(find.text(l.moneyBoostBonus), findsOneWidget);
-      expect(find.textContaining(_eur(3000)), findsOneWidget);
-      expect(find.textContaining(_eur(500)), findsWidgets);
+      // The beige breakdown is gone; the Boost is one small line under the hero
+      // and the provisional explainer stays as a hint line.
+      expect(find.byType(MoneyBreakdown), findsNothing);
+      expect(find.text(l.moneyBaseReward), findsNothing);
+      expect(find.text(l.moneyBoostBonus), findsNothing);
+      expect(find.text(l.offerBoostLine(_eur(500))), findsOneWidget);
       expect(
         find.text(l.offerBoostIncludedTraveler(_eur(500))),
         findsOneWidget,
@@ -396,13 +397,19 @@ void main() {
               : DeviceProfile.smallAndroid,
         );
 
+        final boostText = Money.eurCents(500).format(locale);
         expect(find.text(l.offerYouEarn), findsOneWidget);
+        expect(find.text(l.offerBoostLine(boostText)), findsOneWidget);
+        expect(find.byType(MoneyBreakdown), findsNothing);
         await tester.scrollUntilVisible(
-          find.text(l.moneyBoostBonus),
+          find.text(l.offerBoostIncludedTraveler(boostText)),
           200,
           scrollable: find.byType(Scrollable).first,
         );
-        expect(find.text(l.moneyBoostBonus), findsOneWidget);
+        expect(
+          find.text(l.offerBoostIncludedTraveler(boostText)),
+          findsOneWidget,
+        );
         expect(tester.takeException(), isNull);
         if (locale.languageCode == 'ar') {
           expect(

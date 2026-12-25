@@ -1070,27 +1070,22 @@ void main() {
       await tester.tap(find.text(l.dealHavingProblem));
       await tester.pumpAndSettle();
 
-      final sheet = find.byType(BottomSheet);
-      Finder inSheet(String text) =>
-          find.descendant(of: sheet, matching: find.text(text));
-      expect(inSheet(l.deliveryHelpWhatHappened), findsOneWidget);
-      expect(inSheet(l.deliveryHelpHandover), findsOneWidget);
-      expect(inSheet(l.problemKindTravelerNoShow), findsOneWidget);
-      expect(inSheet(l.problemKindParcelMismatch), findsOneWidget);
-      expect(inSheet(l.deliveryHelpPayment), findsOneWidget);
-      expect(inSheet(l.dealActionCancel), findsOneWidget);
-      expect(inSheet(l.deliveryHelpUnsafe), findsOneWidget);
-      expect(inSheet(l.deliveryHelpReportPerson), findsOneWidget);
-      expect(inSheet(l.deliveryHelpOther), findsOneWidget);
-      expect(inSheet(l.deliveryHelpOtherProblem), findsOneWidget);
-      expect(inSheet(l.supportWriteTitle), findsOneWidget);
-      expect(inSheet(l.supportDeliveryAttached), findsOneWidget);
+      expect(find.text(l.dealHavingProblem), findsOneWidget);
+      expect(find.text(l.disputeReasonNoShow('Karim')), findsOneWidget);
+      expect(find.text(l.problemKindParcelMismatch), findsOneWidget);
+      expect(find.text(l.refusedCancelDelivery), findsOneWidget);
+      expect(
+        find.text(l.deliveryHelpReportPersonNamed('Karim')),
+        findsOneWidget,
+      );
+      expect(find.text(l.problemKindOther), findsOneWidget);
+      expect(find.text(l.supportWriteTitle), findsOneWidget);
+      expect(find.text(l.supportDeliveryAttached), findsOneWidget);
 
       // Not offered before pickup or not allowed by this delivery.
-      expect(inSheet(l.dealActionDispute), findsNothing);
-      expect(inSheet(l.problemKindRecipientUnavailable), findsNothing);
-      expect(inSheet(l.problemKindParcelDamaged), findsNothing);
-      expect(inSheet(l.deliveryHelpTravel), findsNothing);
+      expect(find.text(l.dealActionDispute), findsNothing);
+      expect(find.text(l.problemKindRecipientUnavailable), findsNothing);
+      expect(find.text(l.disputeReasonDamaged), findsNothing);
     });
 
     testWidgets('offers the traveler after pickup their allowed groups', (
@@ -1135,20 +1130,16 @@ void main() {
       await tester.tap(find.text(l.dealHavingProblem));
       await tester.pumpAndSettle();
 
-      final sheet = find.byType(BottomSheet);
-      Finder inSheet(String text) =>
-          find.descendant(of: sheet, matching: find.text(text));
-      expect(inSheet(l.problemKindRecipientUnavailable), findsOneWidget);
-      expect(inSheet(l.problemKindParcelDamaged), findsOneWidget);
-      expect(inSheet(l.problemKindTripDisrupted), findsOneWidget);
-      expect(inSheet(l.problemKindCustomsDelay), findsOneWidget);
-      expect(inSheet(l.deliveryHelpPayment), findsOneWidget);
-      expect(inSheet(l.dealActionDispute), findsOneWidget);
-      expect(inSheet(l.deliveryHelpOtherProblem), findsOneWidget);
+      expect(find.text(l.problemKindRecipientUnavailable), findsOneWidget);
+      expect(find.text(l.disputeReasonDamaged), findsOneWidget);
+      expect(find.text(l.problemKindTripDisrupted), findsOneWidget);
+      expect(find.text(l.problemKindCustomsDelay), findsOneWidget);
+      expect(find.text(l.dealActionDispute), findsOneWidget);
+      expect(find.text(l.problemKindOther), findsOneWidget);
 
       // The no-show and cancel flows are not allowed after pickup.
-      expect(inSheet(l.problemKindSenderUnavailable), findsNothing);
-      expect(inSheet(l.dealActionCancel), findsNothing);
+      expect(find.text(l.disputeReasonNoShow('Sarah')), findsNothing);
+      expect(find.text(l.refusedCancelDelivery), findsNothing);
     });
 
     testWidgets('report saves, retries only the photo, then confirms', (
@@ -1224,12 +1215,7 @@ void main() {
       );
       await tester.tap(find.text(l.dealHavingProblem));
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.descendant(
-          of: find.byType(BottomSheet),
-          matching: find.text(l.problemKindParcelLost),
-        ),
-      );
+      await tester.tap(find.text(l.deliveryHelpLost));
       await tester.pumpAndSettle();
 
       expect(
@@ -1240,12 +1226,7 @@ void main() {
         findsOneWidget,
       );
       await tester.enterText(find.byType(TextField).last, '12,34');
-      await tester.tap(
-        find.descendant(
-          of: find.byType(BottomSheet),
-          matching: find.text(l.disputeAddPhoto),
-        ),
-      );
+      await tester.tap(find.text(l.disputeAddPhoto));
       await tester.pumpAndSettle();
       await tester.tap(find.text(l.requestItemPhotoFromGallery));
       await tester.pumpAndSettle();
@@ -1265,13 +1246,7 @@ void main() {
       expect(backend.to('POST', photoPath), hasLength(2));
       expect(find.text(l.problemReportedTitle), findsOneWidget);
       expect(find.text(l.problemReportedBody), findsOneWidget);
-      expect(
-        find.descendant(
-          of: find.byType(BottomSheet),
-          matching: find.text(l.problemStatusOpen),
-        ),
-        findsOneWidget,
-      );
+      expect(find.text(l.problemStatusOpen), findsOneWidget);
       expect(find.text(l.problemBackToDelivery), findsOneWidget);
     });
   });
@@ -1332,13 +1307,22 @@ void main() {
         final l = L.of(tester.element(find.byType(DisputeOpenScreen)));
         final ends = DateTime.parse('2026-12-22T10:00:00Z').toLocal();
 
-        expect(find.text(l.disputeOpenWhy), findsOneWidget);
+        expect(find.text(l.disputeReasonNotDelivered), findsOneWidget);
+        expect(find.text(l.disputeReasonDamaged), findsOneWidget);
         expect(
           find.text(l.disputePossibleUntil(LocaleFormats.dateTime(_en, ends))),
           findsOneWidget,
         );
-        expect(find.text(l.disputePauses('Karim')), findsOneWidget);
-        expect(l.disputePauses('Karim'), contains('isn’t guaranteed'));
+        expect(find.text(l.disputeStopsMoneyTitle('Karim')), findsOneWidget);
+        expect(find.text(l.disputeOpenNoticeSender('Karim')), findsOneWidget);
+        expect(
+          l.disputeOpenNoticeSender('Karim'),
+          contains('isn’t guaranteed'),
+        );
+        expect(
+          l.disputeOpenNoticeSender('Karim'),
+          contains('read your chat with Karim'),
+        );
         expect(find.text(l.disputeSubmit), findsOneWidget);
         expect(
           find.text(l.disputeAbout('Winter clothes', 'Karim')),
@@ -1419,16 +1403,20 @@ void main() {
       );
       final l = L.of(tester.element(find.byType(DisputeDetailScreen)));
 
+      expect(find.text(l.disputeDecidedRefundSenderTitle), findsOneWidget);
+      expect(find.text(l.disputeOfYouPaid('€35')), findsOneWidget);
+      expect(find.text(l.disputeBackHowPaidTitle), findsOneWidget);
+      expect(find.text(l.disputeDecisionNotReceiptShort), findsOneWidget);
+      expect(find.text(l.disputeSeeDelivery), findsOneWidget);
+      await tester.tap(find.text(l.requestDetails));
+      await tester.pumpAndSettle();
       expect(find.text('Winter clothes'), findsOneWidget);
       expect(find.text(l.disputeViewDelivery), findsOneWidget);
       expect(find.text(l.disputeCaseReference), findsOneWidget);
-      expect(find.text('DS-108'), findsOneWidget);
+      expect(find.text('DS-108'), findsWidgets);
       expect(find.text(l.disputeWhatHappensNext), findsOneWidget);
       expect(find.text(l.disputeNextResolved), findsOneWidget);
       expect(find.text(l.disputeRequiredActions), findsOneWidget);
-      expect(find.text(l.disputeDecidedTitle), findsWidgets);
-      expect(find.text(l.disputeDecisionNotReceipt), findsOneWidget);
-      expect(find.text(l.disputeOutcomeRefundedSender), findsOneWidget);
       expect(find.text(l.disputeEventOpened), findsOneWidget);
       expect(find.text(l.disputeEventResolved), findsWidgets);
     });
@@ -1491,7 +1479,7 @@ void main() {
         await saveUxScreenshot(tester, boundary, 'help-sheet-$language');
         if (language == 'ar') {
           expect(
-            Directionality.of(tester.element(find.byType(BottomSheet))),
+            Directionality.of(tester.element(find.byType(Scaffold).last)),
             TextDirection.rtl,
           );
         }
@@ -1528,10 +1516,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(
-        Directionality.of(tester.element(find.byType(BottomSheet))),
+        Directionality.of(tester.element(find.byType(Scaffold).last)),
         TextDirection.rtl,
       );
-      expect(find.text(l.deliveryHelpWhatHappened), findsOneWidget);
+      expect(find.text(l.dealHavingProblem), findsOneWidget);
     });
   });
 }
@@ -1680,6 +1668,6 @@ List<UxMatrixScreen> uxDiscoveryProblemsMatrixScreens() => [
       locale: locale,
       device: device,
     ),
-    primary: (_, l, _) => find.widgetWithText(AppButton, l.disputeViewDelivery),
+    primary: (_, l, _) => find.widgetWithText(AppButton, l.disputeSeeDelivery),
   ),
 ];

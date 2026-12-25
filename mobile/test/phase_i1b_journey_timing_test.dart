@@ -16,7 +16,6 @@ import 'package:shiptrip/data/repositories.dart';
 import 'package:shiptrip/domain/account.dart';
 import 'package:shiptrip/domain/deal.dart';
 import 'package:shiptrip/features/deals/deal_details_screen.dart';
-import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/fake_api.dart';
 import 'support/harness.dart';
@@ -236,8 +235,15 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Route title and snapshot badge
-        expect(find.text('Route'), findsWidgets);
+        await tester.tap(find.byKey(const ValueKey('deal-all-steps')));
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          find.text('Frozen at booking'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+
+        // The snapshot badge
         expect(find.text('Frozen at booking'), findsOneWidget);
 
         // Stops
@@ -342,14 +348,7 @@ void main() {
           container: container,
         );
         await tester.pumpAndSettle();
-        final l = L.of(tester.element(find.byType(DealDetailsScreen)));
-        final moneyHeader = find.text(l.dealMoneySection);
-        await tester.scrollUntilVisible(
-          moneyHeader,
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.tap(moneyHeader);
+        await tester.tap(find.byKey(const ValueKey('deal-all-steps')));
         await tester.pumpAndSettle();
 
         final explanationFinder = find.text(

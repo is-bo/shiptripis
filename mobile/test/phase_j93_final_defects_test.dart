@@ -124,7 +124,7 @@ void main() {
 
         expect(find.text(l.dealUnavailableTitle), findsOneWidget);
         expect(find.text(l.dealUnavailableBody), findsOneWidget);
-        expect(find.text(l.timelineTitle), findsNothing);
+        expect(find.text(l.dealAllSteps), findsNothing);
         expect(find.text(l.dealOpenChat), findsNothing);
         expect(
           find.byWidgetPredicate(

@@ -199,6 +199,7 @@ class AppTextField extends StatelessWidget {
     this.focusNode,
     this.autofocus = false,
     this.textCapitalization = TextCapitalization.none,
+    this.labelInside = false,
     super.key,
   });
 
@@ -206,6 +207,10 @@ class AppTextField extends StatelessWidget {
   final TextEditingController controller;
   final String? hint;
   final String? helper;
+
+  /// The label small inside the box, above what is typed, and no line kept
+  /// free under it: for a short form that should fit on one screen.
+  final bool labelInside;
 
   /// A server-supplied error for this field. Takes precedence over [validator].
   final String? errorText;
@@ -251,8 +256,10 @@ class AppTextField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _FieldLabel(label: label, isRequired: isRequired && starred),
-        const SizedBox(height: AppSpace.sm),
+        if (!labelInside) ...[
+          _FieldLabel(label: label, isRequired: isRequired && starred),
+          const SizedBox(height: AppSpace.sm),
+        ],
         TextFormField(
           controller: controller,
           focusNode: focusNode,
@@ -294,9 +301,38 @@ class AppTextField extends StatelessWidget {
             counterText: '',
             errorText: errorText,
             // Reserved so an appearing error does not reflow the form.
-            helperText: helper ?? ' ',
+            helperText: helper ?? (labelInside ? null : ' '),
             helperMaxLines: 3,
             errorMaxLines: 3,
+            labelText: labelInside ? label : null,
+            floatingLabelBehavior: FloatingLabelBehavior.always,
+            floatingLabelStyle: labelInside
+                ? text.bodyMedium?.copyWith(color: c.textSecondary)
+                : null,
+            alignLabelWithHint: true,
+            contentPadding: labelInside
+                ? const EdgeInsets.symmetric(
+                    horizontal: AppSpace.lg,
+                    vertical: AppSpace.sm,
+                  )
+                : null,
+            enabledBorder: labelInside
+                ? _LabelInsideBorder(BorderSide(color: c.hairlineStrong))
+                : null,
+            focusedBorder: labelInside
+                ? _LabelInsideBorder(
+                    BorderSide(color: c.textPrimary, width: 1.6),
+                  )
+                : null,
+            errorBorder: labelInside
+                ? _LabelInsideBorder(BorderSide(color: c.danger))
+                : null,
+            focusedErrorBorder: labelInside
+                ? _LabelInsideBorder(BorderSide(color: c.danger, width: 2))
+                : null,
+            disabledBorder: labelInside
+                ? _LabelInsideBorder(BorderSide(color: c.hairline))
+                : null,
           ),
         ),
         // The screen reader is told the field is required as a word, not as a
@@ -312,6 +348,35 @@ class AppTextField extends StatelessWidget {
       ],
     );
   }
+}
+
+/// The house field outline, unbroken, with the label inside it. Material puts
+/// the label of an [OutlineInputBorder] on the line itself and cuts the line
+/// around it.
+class _LabelInsideBorder extends OutlineInputBorder {
+  const _LabelInsideBorder(BorderSide side)
+    : super(borderRadius: AppRadius.rMd, borderSide: side);
+
+  @override
+  bool get isOutline => false;
+
+  // The base class blends two outlines into a plain one, which would cut the
+  // line for the length of the focus animation.
+  @override
+  ShapeBorder? lerpFrom(ShapeBorder? a, double t) => this;
+
+  @override
+  ShapeBorder? lerpTo(ShapeBorder? b, double t) => b;
+
+  @override
+  void paint(
+    Canvas canvas,
+    Rect rect, {
+    double? gapStart,
+    double gapExtent = 0,
+    double gapPercentage = 0,
+    TextDirection? textDirection,
+  }) => super.paint(canvas, rect, textDirection: textDirection);
 }
 
 /// A unit label inside a field: `€`, `kg`, `cm`.

@@ -1,6 +1,6 @@
-/// Everything about one trip that is not needed right now: its figures, the
-/// updates given on the way, the route leg by leg, the tickets, what it takes,
-/// and the ways to change, pause or cancel it.
+/// Everything about one trip that is not needed right now: expected earnings,
+/// legs and tickets, updates given on the way, time changes, what it takes,
+/// and the ways to edit, pause or cancel it.
 library;
 
 import 'package:flutter/material.dart';
@@ -13,6 +13,7 @@ import '../../core/format/locale_formats.dart';
 import '../../core/money/local_prices.dart';
 import '../../core/money/money.dart';
 import '../../core/session/session.dart';
+import '../../core/time/place_clock.dart';
 import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/money.dart';
@@ -23,10 +24,15 @@ import '../../design/components/sheets.dart';
 import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
+import '../../design/typography.dart';
+import '../../domain/canonical_place.dart';
 import '../../domain/deal.dart';
 import '../../domain/journey.dart';
+import '../../domain/location.dart';
 import '../../domain/money_perspective.dart';
 import '../../domain/money_totals.dart';
+import '../../domain/progress.dart';
+import '../../domain/schedule_change.dart' show ScheduleChangeStatus;
 import '../../l10n/app_localizations.dart';
 import '../common/formatters.dart';
 import '../common/next_step.dart';
@@ -34,6 +40,7 @@ import '../common/status_copy.dart';
 import 'journey_create_screen.dart' show journeyRouteFailure;
 import 'journey_form_steps.dart' show CarryRefusalLine, parcelSizeLine;
 import 'journey_labels.dart';
+import 'progress_actions.dart';
 import 'progress_widgets.dart';
 import 'schedule_change_widgets.dart';
 import 'trip_moment.dart';
@@ -253,8 +260,13 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage>
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
+    final journey = ref.watch(journeyDetailProvider(journeyId)).value;
     return AppScaffold(
-      topBar: AppTopBar(title: l.tripTabDetails, showBack: true),
+      topBar: AppTopBar(
+        title: l.tripTabDetails,
+        subtitle: journey == null ? null : _headerSubtitle(context, journey),
+        showBack: true,
+      ),
       body: RefreshIndicator(
         onRefresh: () async => refreshJourney(ref, journeyId),
         child: AsyncView<Journey>(
@@ -265,7 +277,7 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage>
             children: const [SkeletonDetail()],
           ),
           data: (journey) => ListView(
-            padding: AppScrollPadding.page(context),
+            padding: AppScrollPadding.page(context, top: AppSpace.xs),
             children: _content(context, l, journey),
           ),
         ),
@@ -273,92 +285,224 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage>
     );
   }
 
+  static String? _headerSubtitle(BuildContext context, Journey journey) {
+    final locale = Localizations.localeOf(context);
+    final first = journey.legs.firstOrNull;
+    final last = journey.legs.lastOrNull;
+    final depart = journey.firstDeparture;
+    final zone = first?.originPlace?.timeZone;
+    final parts = [
+      if (first != null && last != null)
+        routeWords(
+          locale,
+          stopCity(first.originPlace, first.origin),
+          stopCity(last.destinationPlace, last.destination),
+        ),
+      if (depart != null) LocaleFormats.dayMonth(locale, depart, zone: zone),
+    ];
+    return parts.isEmpty ? null : parts.join(' · ');
+  }
+
   List<Widget> _content(BuildContext context, L l, Journey journey) {
-    final text = Theme.of(context).textTheme;
     final live = journey.status.isLive;
     final viewerId = ref.watch(accountProvider.select((a) => a?.id)) ?? 0;
     final carried = journey.status.isEditable
         ? null
         : carriedParcels(ref, journeyId: journeyId, viewerId: viewerId);
-    final proofLegs = [
-      for (final leg in journey.legs)
-        if (leg.proofRequired) leg,
-    ];
+    final inCareCount = carried == null || carried.loading
+        ? null
+        : carried.parcels
+              .where((p) => p.step.stage == DeliveryStage.inPossession)
+              .length;
+    final scheduleChanges = live
+        ? ref.watch(journeyScheduleChangesProvider(journey.id)).value
+        : null;
+    final hasWaitingChange = scheduleChanges?.any((c) => c.isWaiting) ?? false;
+    final hasScheduleNotice =
+        hasWaitingChange ||
+        (scheduleChanges?.firstOrNull?.status ==
+            ScheduleChangeStatus.withdrawn);
+    final progress = live
+        ? ref.watch(journeyProgressProvider(journey.id)).value
+        : null;
+    final lastUpdate = _lastUpdateLine(context, l, journey, progress);
+    final rulesRows = _rulesRows(context, l, journey);
+    final pauseRows = _actionRows(context, l, journey);
+
     return [
-      if (carried != null)
-        _Figures(parcels: carried.parcels)
-      else
+      if (carried != null) ...[
+        _EarningsHero(parcels: carried.parcels, loading: carried.loading),
+        const SizedBox(height: AppSpace.md),
+      ] else ...[
         HintLine(
           text: journey.autoPublish
               ? l.journeyDraftNextStepsAuto
               : l.journeyDraftNextSteps,
         ),
-      if (live)
-        JourneyProgressSection(
-          journeyId: journeyId,
-          inCareCount: carried == null || carried.loading
-              ? null
-              : carried.parcels
-                    .where((p) => p.step.stage == DeliveryStage.inPossession)
-                    .length,
-        ),
-      SectionHeader(title: l.journeyRouteShape),
-      AppCard(child: JourneyRouteLine(journey: journey)),
-      if (proofLegs.isNotEmpty) ...[
-        SectionHeader(title: l.tripDetailsTicketsTitle),
+        const SizedBox(height: AppSpace.md),
+      ],
+      _LegsCard(journey: journey),
+      if (live) ...[
+        const SizedBox(height: AppSpace.md),
         AppRowCard(
           children: [
-            for (final leg in proofLegs)
-              _ProofLegRow(
-                key: ValueKey('trip-proof-${leg.id}'),
-                journeyId: journey.id,
-                leg: leg,
+            AppRow(
+              key: const ValueKey('trip-progress-row'),
+              icon: Icons.campaign_outlined,
+              title: l.tripTellSendersTitle,
+              subtitle: lastUpdate,
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => _TripProgressPage(
+                    journeyId: journeyId,
+                    inCareCount: inCareCount,
+                  ),
+                ),
+              ),
+            ),
+            if (!hasWaitingChange)
+              AppRow(
+                key: const ValueKey('trip-change-times-row'),
+                icon: Icons.schedule_rounded,
+                title: l.tripChangeTimesTitle,
+                subtitle: l.tripChangeTimesSubtitle,
+                onTap: () => context.openChangeTimes(journey.id),
               ),
           ],
         ),
+        if (hasScheduleNotice) ...[
+          const SizedBox(height: AppSpace.md),
+          ScheduleChangeSection(journeyId: journey.id),
+        ],
       ],
-      _CarrySummary(journey: journey),
-      _HandoverSummary(journey: journey),
-      if (live) ScheduleChangeSection(journeyId: journey.id),
-      if (journey.notes.isNotEmpty) ...[
-        SectionHeader(title: l.journeyNotesLabel),
-        AppCard(child: Text(journey.notes, style: text.bodyMedium)),
+      if (rulesRows.isNotEmpty) ...[
+        const SizedBox(height: AppSpace.md),
+        AppRowCard(children: rulesRows),
       ],
-      const SizedBox(height: AppSpace.xxl),
-      if (journey.editable != null) ...[
-        AppButton(
-          label: l.journeyEditAction,
-          icon: Icons.edit_outlined,
-          variant: AppButtonVariant.secondary,
-          onPressed: journey.canEdit && !busy
+      if (pauseRows.isNotEmpty) ...[
+        const SizedBox(height: AppSpace.md),
+        if (live && journey.isPausedByStaff) ...[
+          InfoNotice(
+            message: l.journeyPausedStaffBody,
+            tone: StatusTone.waiting,
+            icon: Icons.pause_circle_outline_rounded,
+          ),
+          const SizedBox(height: AppSpace.md),
+        ],
+        AppRowCard(children: pauseRows),
+      ],
+    ];
+  }
+
+  List<Widget> _rulesRows(BuildContext context, L l, Journey journey) {
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    final locale = Localizations.localeOf(context);
+    final handoverLines = _handoverLines(l, locale, journey);
+    final maxSize = parcelSizeLine(l, journey.maxParcelSize);
+    final hasCarryExtras = !journey.acceptsFragile || maxSize != null;
+
+    return [
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+        child: Row(
+          crossAxisAlignment: hasCarryExtras
+              ? CrossAxisAlignment.start
+              : CrossAxisAlignment.center,
+          children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 40),
+              child: Center(
+                widthFactor: 1,
+                child: Icon(
+                  Icons.inventory_2_outlined,
+                  size: AppIconSize.large,
+                  color: c.textPrimary,
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpace.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CarryRefusalLine(
+                    refusedKeys: journey.refusedCategories,
+                    exceptions: journey.categoryExceptions,
+                    style: text.titleSmall,
+                  ),
+                  if (!journey.acceptsFragile)
+                    Text(
+                      l.journeyCarryNoFragile,
+                      style: text.bodyMedium?.copyWith(color: c.textSecondary),
+                    ),
+                  if (maxSize != null)
+                    Text(
+                      maxSize,
+                      style: text.bodyMedium?.copyWith(color: c.textSecondary),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      if (handoverLines.isNotEmpty)
+        AppRow(
+          icon: Icons.place_outlined,
+          title: l.journeyHandoverTitle,
+          subtitle: handoverLines.join('\n'),
+        ),
+      if (journey.notes.isNotEmpty)
+        AppRow(
+          icon: Icons.notes_rounded,
+          title: l.journeyNotesLabel,
+          subtitle: journey.notes,
+        ),
+      if (journey.editable != null)
+        AppRow(
+          key: const ValueKey('trip-edit-row'),
+          icon: journey.canEdit
+              ? Icons.edit_outlined
+              : Icons.lock_outline_rounded,
+          title: l.tripEditAction,
+          subtitle: journey.editable == false
+              ? _editBlockedReason(context, journey)
+              : null,
+          onTap: journey.canEdit && !busy
               ? () => context.openJourneyEdit(journey.id)
               : null,
         ),
-        if (journey.editable == false) ...[
-          const SizedBox(height: AppSpace.md),
-          HintLine(
-            text: _editBlockedReason(context, journey),
-            icon: Icons.lock_outline_rounded,
-          ),
-        ],
-        const SizedBox(height: AppSpace.lg),
-      ],
-      if (!journey.status.isFinished) ...[
-        if (live && !journey.isPaused) ...[
-          AppButton(
-            label: l.journeyPauseAction,
-            icon: Icons.pause_circle_outline_rounded,
-            variant: AppButtonVariant.secondary,
-            onPressed: busy ? null : pause,
-          ),
-          const SizedBox(height: AppSpace.md),
-        ],
-        AppButton(
-          label: l.journeyCancel,
-          variant: AppButtonVariant.destructive,
-          onPressed: busy ? null : cancel,
+    ];
+  }
+
+  List<Widget> _actionRows(BuildContext context, L l, Journey journey) {
+    if (journey.status.isFinished) return const [];
+    final live = journey.status.isLive;
+    return [
+      if (live && !journey.isPaused)
+        AppRow(
+          key: const ValueKey('trip-pause-row'),
+          icon: Icons.pause_circle_outline_rounded,
+          title: l.journeyPauseAction,
+          subtitle: l.tripPauseRowSubtitle,
+          onTap: busy ? null : pause,
         ),
-      ],
+      if (live && journey.isPaused && !journey.isPausedByStaff)
+        AppRow(
+          key: const ValueKey('trip-resume-row'),
+          icon: Icons.play_circle_outline_rounded,
+          title: l.journeyResumeAction,
+          subtitle: l.journeyPausedBannerTitle,
+          onTap: busy ? null : resume,
+        ),
+      AppRow(
+        key: const ValueKey('trip-cancel-row'),
+        icon: Icons.cancel_outlined,
+        title: l.journeyCancel,
+        titleColor: context.colors.danger,
+        onTap: busy ? null : cancel,
+      ),
     ];
   }
 }
@@ -369,18 +513,62 @@ void refreshJourney(WidgetRef ref, int journeyId) => ref
   ..invalidate(currentDealsProvider)
   ..invalidate(dealHistoryProvider)
   ..invalidate(matchesProvider)
-  ..invalidate(journeyProgressProvider(journeyId));
+  ..invalidate(journeyProgressProvider(journeyId))
+  ..invalidate(journeyScheduleChangesProvider(journeyId));
 
-/// How many parcels, how far they are, and what they will bring. Earnings are
-/// labelled expected rather than paid.
-class _Figures extends StatelessWidget {
-  const _Figures({required this.parcels});
+/// Navy earnings summary: one hero figure per currency (never added), or a
+/// plain "No parcels yet" card instead of a zero amount.
+class _EarningsHero extends StatelessWidget {
+  const _EarningsHero({required this.parcels, required this.loading});
 
   final List<CarriedParcel> parcels;
+  final bool loading;
 
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    final quiet = c.onBrand.withValues(alpha: 0.86);
+
+    Widget card(Widget figure, [String? caption]) => Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpace.gutter),
+      decoration: BoxDecoration(
+        color: c.moneyCard,
+        borderRadius: AppRadius.card,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            l.tripYouWillEarn,
+            style: text.bodyLarge?.copyWith(color: quiet),
+          ),
+          const SizedBox(height: AppSpace.xs),
+          figure,
+          if (caption != null) ...[
+            const SizedBox(height: AppSpace.xs),
+            Text(caption, style: text.bodyMedium?.copyWith(color: quiet)),
+          ],
+        ],
+      ),
+    );
+    final unknown = Text(
+      '—',
+      style: AppTypography.heroMoney(context, color: c.onBrand),
+    );
+
+    if (loading) return card(unknown);
+    if (parcels.isEmpty) {
+      return card(
+        Text(
+          l.tripParcelsCount(0),
+          style: text.headlineSmall?.copyWith(color: c.onBrand),
+        ),
+      );
+    }
+
     final collected = parcels
         .where(
           (item) =>
@@ -397,67 +585,289 @@ class _Figures extends StatelessWidget {
         )
         .length;
     final earnings = expectedEarnings(parcels);
-    Widget count(String key, String label, int value) => DetailRow(
-      key: ValueKey('trip-figure-$key'),
-      label: label,
-      value: Text('$value'),
-      emphasise: true,
-    );
-    return AppRowCard(
+    final countsLine = [
+      l.tripParcelsCount(parcels.length),
+      '${l.tripCollectedCount(collected)}, ${l.tripDeliveredCount(delivered)}',
+    ].join(' · ');
+
+    if (earnings.isEmpty) return card(unknown, countsLine);
+
+    if (earnings.length == 1) {
+      return MoneyHero(
+        amount: earnings.single,
+        label: l.tripYouWillEarn,
+        side: MoneySide.earns,
+        caption: countsLine,
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        count('booked', l.tripFigureBooked, parcels.length),
-        count('collected', l.tripFigureCollected, collected),
-        count('delivered', l.tripFigureDelivered, delivered),
-        DetailRow(
-          key: const ValueKey('trip-figure-expected'),
-          label: l.tripFigureExpected,
-          emphasise: true,
-          value: earnings.isEmpty
-              ? const Text('—')
-              : Wrap(
-                  alignment: WrapAlignment.end,
-                  spacing: AppSpace.sm,
-                  runSpacing: AppSpace.xs,
-                  children: [
-                    for (final amount in earnings)
-                      MoneyText(
-                        amount,
-                        side: MoneySide.earns,
-                        showEuros: true,
-                        alignment: CrossAxisAlignment.start,
-                        weight: 700,
-                        semanticPrefix: l.tripFigureExpected,
-                      ),
-                  ],
-                ),
-        ),
+        for (final (i, amount) in earnings.indexed) ...[
+          if (i > 0) const SizedBox(height: AppSpace.sm),
+          MoneyHero(
+            amount: amount,
+            label: l.tripYouWillEarn,
+            side: MoneySide.earns,
+            caption: i == earnings.length - 1 ? countsLine : null,
+          ),
+        ],
       ],
     );
   }
 }
 
-class _ProofLegRow extends StatelessWidget {
-  const _ProofLegRow({required this.journeyId, required this.leg, super.key});
+/// One row per leg with mode icon, route, times, flight/distance, room left,
+/// and the ticket status pill where a ticket is required.
+class _LegsCard extends StatelessWidget {
+  const _LegsCard({required this.journey});
 
-  final int journeyId;
-  final JourneyLeg leg;
+  final Journey journey;
 
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-    final style = legProofStateStyle(l, leg.proofState);
-    return AppRow(
-      icon: leg.mode.icon,
-      title: l.proofLegLabel(
-        leg.position + 1,
-        legOriginLabel(leg),
-        legDestinationLabel(leg),
-      ),
-      subtitle: style.label,
-      subtitleColor: StatusStyle.of(context, style.tone).accent,
-      onTap: () => context.openLegProof(journeyId, leg.id),
+    final locale = Localizations.localeOf(context);
+    final legs = journey.legs;
+    if (legs.isEmpty) {
+      return AppCard(
+        child: AppEmptyState(
+          title: l.journeyEmptyLegsTitle,
+          body: l.journeyEmptyLegsBody,
+          icon: Icons.route_rounded,
+          compact: true,
+        ),
+      );
+    }
+    final beside = hasRoomBeside(context);
+
+    return AppRowCard(
+      children: [
+        for (final leg in legs)
+          _legRow(context, l, locale, journey.id, leg, beside: beside),
+      ],
     );
   }
+
+  Widget _legRow(
+    BuildContext context,
+    L l,
+    Locale locale,
+    int journeyId,
+    JourneyLeg leg, {
+    required bool beside,
+  }) {
+    final proof = leg.proofRequired
+        ? legProofStateStyle(l, leg.proofState)
+        : null;
+    final pill = proof == null
+        ? null
+        : StatusPill(
+            label: proof.label,
+            tone: proof.tone,
+            icon: proof.icon,
+            compact: true,
+          );
+    final subtitleParts = [
+      ?_legTimes(l, locale, leg),
+      ?_legDetail(context, leg),
+      if (_capacityLabel(context, leg) case final room when room.isNotEmpty)
+        room,
+    ];
+    return AppRow(
+      key: leg.proofRequired ? ValueKey('trip-proof-${leg.id}') : null,
+      icon: leg.mode.icon,
+      title: _legRoute(
+        locale,
+        _cityAndCode(leg.originPlace, leg.origin),
+        _cityAndCode(leg.destinationPlace, leg.destination),
+      ),
+      subtitle: subtitleParts.isEmpty ? null : subtitleParts.join(' · '),
+      detail: pill != null && !beside
+          ? Padding(
+              padding: const EdgeInsets.only(top: AppSpace.xs),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: pill,
+              ),
+            )
+          : null,
+      trailing: pill != null && beside ? pill : null,
+      onTap: leg.proofRequired
+          ? () => context.openLegProof(journeyId, leg.id)
+          : null,
+    );
+  }
+}
+
+String? _legTimes(L l, Locale locale, JourneyLeg leg) {
+  final depart = leg.departAt;
+  final arrive = leg.arriveAt;
+  final originZone = leg.originPlace?.timeZone;
+  final destZone = leg.destinationPlace?.timeZone;
+  if (depart == null && arrive == null) return null;
+  if (depart != null && arrive != null) {
+    final sameDay =
+        PlaceClock.wall(originZone, depart).year ==
+            PlaceClock.wall(destZone, arrive).year &&
+        PlaceClock.wall(originZone, depart).month ==
+            PlaceClock.wall(destZone, arrive).month &&
+        PlaceClock.wall(originZone, depart).day ==
+            PlaceClock.wall(destZone, arrive).day;
+    if (sameDay) {
+      return l.tripHours(
+        LocaleFormats.time(locale, depart, zone: originZone),
+        LocaleFormats.time(locale, arrive, zone: destZone),
+      );
+    }
+    return l.tripHours(
+      LocaleFormats.dateTime(locale, depart, zone: originZone),
+      LocaleFormats.dateTime(locale, arrive, zone: destZone),
+    );
+  }
+  if (depart != null) {
+    return '${l.journeyDeparts} ${LocaleFormats.dateTime(locale, depart, zone: originZone)}';
+  }
+  return '${l.journeyArrives} ${LocaleFormats.dateTime(locale, arrive!, zone: destZone)}';
+}
+
+String _capacityLabel(BuildContext context, JourneyLeg leg) {
+  final l = L.of(context);
+  return [
+    formatCapacity(context, leg.capacityKg),
+    if (leg.capacityParcels != null)
+      l.journeyCapacityParcelsValue(leg.capacityParcels!),
+  ].where((part) => part.isNotEmpty).join(' · ');
+}
+
+String _isolateAr(Locale locale, String value) =>
+    locale.languageCode == 'ar' ? '\u2066$value\u2069' : value;
+
+/// "Lyon (LYS)": short enough for one row, and still says which airport.
+String _cityAndCode(CanonicalPlace? place, AppLocation? location) {
+  final city = stopCity(place, location);
+  if (city.isEmpty) return endpointLabel(place, location);
+  final code = place?.iataCode ?? '';
+  return code.isEmpty ? city : '$city ($code)';
+}
+
+String _legRoute(Locale locale, String from, String to) =>
+    locale.languageCode == 'ar'
+    ? '\u2068$from\u2069 ← \u2068$to\u2069'
+    : routeWords(locale, from, to);
+
+String? _legDetail(BuildContext context, JourneyLeg leg) {
+  final locale = Localizations.localeOf(context);
+  if (leg.flightNumber.isNotEmpty) {
+    return _isolateAr(locale, leg.flightNumber);
+  }
+  if (leg.isOwnerView && leg.distanceMeters != null) {
+    return _isolateAr(locale, '${(leg.distanceMeters! / 1000).round()} km');
+  }
+  if (leg.distanceBand != null) {
+    return formatDistanceBand(context, leg.distanceBand);
+  }
+  return null;
+}
+
+String _lastUpdateLine(
+  BuildContext context,
+  L l,
+  Journey journey,
+  JourneyProgress? progress,
+) {
+  final locale = Localizations.localeOf(context);
+  if (progress != null) {
+    ({LegProgress leg, TrackingEvent event, DateTime? at})? latest;
+    for (final leg in progress.legs) {
+      for (final event in leg.events) {
+        if (event.state != ProgressEventState.confirmed) continue;
+        final at = event.confirmedAt;
+        if (latest == null ||
+            (at != null && (latest.at == null || at.isAfter(latest.at!)))) {
+          latest = (leg: leg, event: event, at: at);
+        }
+      }
+    }
+    if (latest != null) {
+      final step = progressStepLabel(l, latest.leg.mode, latest.event.kind);
+      final at = latest.at;
+      if (at == null) return step;
+      final zone = latest.event.kind == ProgressKind.arrived
+          ? latest.leg.destinationTimeZone
+          : latest.leg.originTimeZone;
+      return l.tripLastUpdate(
+        step,
+        LocaleFormats.dateTime(locale, at, zone: zone),
+      );
+    }
+  }
+  final last = journey.lastProgress;
+  if (last != null) {
+    final leg = journey.legs.where((row) => row.id == last.legId).firstOrNull;
+    final step = progressStepLabel(
+      l,
+      leg?.mode ?? TransportMode.unknown,
+      last.kind,
+    );
+    final at = last.confirmedAt;
+    if (at == null) return step;
+    final zone = last.kind == ProgressKind.arrived
+        ? leg?.destinationPlace?.timeZone
+        : leg?.originPlace?.timeZone;
+    return l.tripLastUpdate(
+      step,
+      LocaleFormats.dateTime(locale, at, zone: zone),
+    );
+  }
+  return l.progressIntro;
+}
+
+List<String> _handoverLines(L l, Locale locale, Journey journey) {
+  final legs = journey.legs;
+  if (legs.isEmpty) return const [];
+
+  String name(int position) => position < legs.length
+      ? legOriginLabel(legs[position])
+      : legDestinationLabel(legs.last);
+
+  String? zoneAt(int position) => position < legs.length
+      ? legs[position].originPlace?.timeZone
+      : legs.last.destinationPlace?.timeZone;
+
+  final lines = <String>[];
+  final partial = journey.routes.any((route) => !route.enabled);
+  if (partial) {
+    final carried = [
+      for (final route in journey.routes)
+        if (route.enabled)
+          routeWords(locale, name(route.pickup), name(route.dropoff)),
+    ];
+    lines.add(l.journeyCarriesRoutes(carried.join(', ')));
+  }
+  for (final stop in journey.stops) {
+    if (!stop.hasHandoverDetail) continue;
+    final parts = [
+      name(stop.position),
+      if (stop.windowStart != null && stop.windowEnd != null)
+        l.journeyHandoverWindow(
+          LocaleFormats.dateTime(
+            locale,
+            stop.windowStart!,
+            zone: zoneAt(stop.position),
+          ),
+          LocaleFormats.dateTime(
+            locale,
+            stop.windowEnd!,
+            zone: zoneAt(stop.position),
+          ),
+        ),
+      if (stop.handoverNote.isNotEmpty) stop.handoverNote,
+    ];
+    lines.add(parts.join(' · '));
+  }
+  return lines;
 }
 
 String _editBlockedReason(BuildContext context, Journey journey) {
@@ -469,8 +879,35 @@ String _editBlockedReason(BuildContext context, Journey journey) {
   };
 }
 
+/// Pushed page holding the full trip-progress stepper and actions.
+class _TripProgressPage extends StatelessWidget {
+  const _TripProgressPage({required this.journeyId, this.inCareCount});
+
+  final int journeyId;
+  final int? inCareCount;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    return AppScaffold(
+      topBar: AppTopBar(title: l.tripTellSendersTitle, showBack: true),
+      body: ListView(
+        padding: AppScrollPadding.page(context, top: AppSpace.xs),
+        children: [
+          JourneyProgressSection(
+            journeyId: journeyId,
+            inCareCount: inCareCount,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A destructive row matching [AppRow]'s geometry and tap target.
+
 /// The route leg by leg, with each stop's time and each leg's mode, space and
-/// ticket.
+/// ticket. Kept for the public trip view in `journey_detail_screen.dart`.
 class JourneyRouteLine extends StatelessWidget {
   const JourneyRouteLine({required this.journey, super.key});
 
@@ -490,10 +927,6 @@ class JourneyRouteLine extends StatelessWidget {
       );
     }
 
-    // N legs join N+1 stops: every leg's origin, plus the final destination.
-    // Each stop carries its own context line — "Jijel Wilaya", "Paris
-    // department" — so a route of four unfamiliar names is readable without
-    // decoding the cards underneath it.
     final stops = <RouteStop>[
       for (final leg in legs)
         RouteStop(
@@ -525,8 +958,6 @@ class JourneyRouteLine extends StatelessWidget {
           modeLabel: transportModeLabel(context, leg.mode),
           detail: _legDetail(context, leg),
           capacityLabel: _capacityLabel(context, leg),
-          // A leg whose ticket was refused carries a state of its own, and the
-          // connector is where that belongs.
           tone: leg.proofState == LegProofState.rejected
               ? StatusTone.bad
               : (leg.needsProof ? StatusTone.action : null),
@@ -534,149 +965,5 @@ class JourneyRouteLine extends StatelessWidget {
     ];
 
     return RouteLine(stops: stops, segments: segments);
-  }
-
-  /// Weight first, then the parcel limit when the traveller declared one.
-  String _capacityLabel(BuildContext context, JourneyLeg leg) {
-    final l = L.of(context);
-    return [
-      formatCapacity(context, leg.capacityKg),
-      if (leg.capacityParcels != null)
-        l.journeyCapacityParcelsValue(leg.capacityParcels!),
-    ].where((part) => part.isNotEmpty).join(' · ');
-  }
-
-  /// Flight number for a flight; the distance the viewer is entitled to for a
-  /// drive — exact metres for the owner, a band for anyone else.
-  String? _legDetail(BuildContext context, JourneyLeg leg) {
-    if (leg.flightNumber.isNotEmpty) return leg.flightNumber;
-    if (leg.isOwnerView && leg.distanceMeters != null) {
-      return '${(leg.distanceMeters! / 1000).round()} km';
-    }
-    if (leg.distanceBand != null) {
-      return formatDistanceBand(context, leg.distanceBand);
-    }
-    return null;
-  }
-}
-
-/// Where parcels can change hands on this route: the window and note of the
-/// stops that have one, and — when the trip does not carry every route — the
-/// pickup → drop-off pairs it does carry.
-class _HandoverSummary extends StatelessWidget {
-  const _HandoverSummary({required this.journey});
-
-  final Journey journey;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-    final locale = Localizations.localeOf(context);
-    final legs = journey.legs;
-    if (legs.isEmpty) return const SizedBox.shrink();
-
-    String name(int position) => position < legs.length
-        ? legOriginLabel(legs[position])
-        : legDestinationLabel(legs.last);
-
-    // A stop's own clock: the place where the leg at its position starts, or
-    // the final destination for the last stop.
-    String? zoneAt(int position) => position < legs.length
-        ? legs[position].originPlace?.timeZone
-        : legs.last.destinationPlace?.timeZone;
-
-    final rows = [
-      for (final stop in journey.stops)
-        if (stop.hasHandoverDetail) stop,
-    ];
-    // Only a trip that leaves a route out says which ones it carries; when
-    // every route is on there is nothing to explain.
-    final partial = journey.routes.any((route) => !route.enabled);
-    final carried = [
-      for (final route in journey.routes)
-        if (route.enabled)
-          routeWords(locale, name(route.pickup), name(route.dropoff)),
-    ];
-    if (rows.isEmpty && !partial) return const SizedBox.shrink();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SectionHeader(title: l.journeyHandoverTitle),
-        AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (partial) ...[
-                Text(
-                  l.journeyCarriesRoutes(carried.join(', ')),
-                  style: text.bodyMedium,
-                ),
-                if (rows.isNotEmpty) const SizedBox(height: AppSpace.md),
-              ],
-              for (final stop in rows) ...[
-                Text(name(stop.position), style: text.titleSmall),
-                if (stop.windowStart != null && stop.windowEnd != null)
-                  Text(
-                    l.journeyHandoverWindow(
-                      LocaleFormats.dateTime(
-                        locale,
-                        stop.windowStart!,
-                        zone: zoneAt(stop.position),
-                      ),
-                      LocaleFormats.dateTime(
-                        locale,
-                        stop.windowEnd!,
-                        zone: zoneAt(stop.position),
-                      ),
-                    ),
-                    style: text.bodySmall?.copyWith(color: c.textSecondary),
-                  ),
-                if (stop.handoverNote.isNotEmpty)
-                  Text(stop.handoverNote, style: text.bodySmall),
-                if (stop != rows.last) const SizedBox(height: AppSpace.md),
-              ],
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// What this traveller will not take, when that is anything.
-class _CarrySummary extends StatelessWidget {
-  const _CarrySummary({required this.journey});
-
-  final Journey journey;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    final text = Theme.of(context).textTheme;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SectionHeader(title: l.journeyCarryTitle),
-        AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              CarryRefusalLine(
-                refusedKeys: journey.refusedCategories,
-                exceptions: journey.categoryExceptions,
-              ),
-              if (!journey.acceptsFragile)
-                Text(l.journeyCarryNoFragile, style: text.bodyMedium),
-              if (parcelSizeLine(l, journey.maxParcelSize) case final size?)
-                Text(size, style: text.bodyMedium),
-            ],
-          ),
-        ),
-      ],
-    );
   }
 }

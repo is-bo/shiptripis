@@ -600,9 +600,25 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
           ),
           const SizedBox(width: AppSpace.md),
           if (earned ?? base case final amount?)
-            OfferFigure(
-              amount: amount,
-              label: earned == null ? l.moneyBaseReward : l.offerYouEarn,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                OfferFigure(
+                  amount: amount,
+                  label: earned == null ? l.moneyBaseReward : l.offerYouEarn,
+                ),
+                if (offer.hasBoost &&
+                    earned != null &&
+                    base != null &&
+                    boost != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpace.xs),
+                    child: Text(
+                      l.offerBoostLine(boost.textFor(context, MoneySide.earns)),
+                      style: text.bodySmall?.copyWith(color: c.textSecondary),
+                    ),
+                  ),
+              ],
             ),
         ],
       ),
@@ -640,27 +656,18 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
       ),
       const SizedBox(height: AppSpace.md),
       _ParcelDetails(match: match, onCard: true),
-      // Every figure is a server field: the base the parcel pays and the
-      // bonus on top of it.
       if (offer.hasBoost &&
           earned != null &&
           base != null &&
-          boost != null) ...[
-        MoneyBreakdown(
-          side: MoneySide.earns,
-          explainer:
-              offer.boostTermsStatus == BoostTermsStatus.provisional &&
-                  !offer.canConfirmTotal
-              ? l.offerBoostIncludedTraveler(
-                  boost.textFor(context, MoneySide.earns),
-                )
-              : null,
-          lines: [
-            MoneyLine(label: l.moneyBaseReward, amount: base),
-            MoneyLine(label: l.moneyBoostBonus, amount: boost),
-          ],
+          boost != null &&
+          offer.boostTermsStatus == BoostTermsStatus.provisional &&
+          !offer.canConfirmTotal) ...[
+        HintLine(
+          text: l.offerBoostIncludedTraveler(
+            boost.textFor(context, MoneySide.earns),
+          ),
         ),
-        const SizedBox(height: AppSpace.md),
+        const SizedBox(height: AppSpace.sm),
       ],
       if (offer.note.isNotEmpty) ...[
         AppCard(child: Text(offer.note, style: text.bodyMedium)),

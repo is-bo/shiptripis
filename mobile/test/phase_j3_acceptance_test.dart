@@ -318,9 +318,9 @@ void main() {
         final l = L.of(tester.element(find.byType(GuestPaymentSheet)));
 
         expect(find.text(l.guestPaymentTitle), findsOneWidget);
-        expect(find.text(l.guestShareLead), findsOneWidget);
-        expect(find.text(l.guestCopyAction), findsOneWidget);
-        expect(find.byIcon(Icons.copy_rounded), findsWidgets);
+        expect(find.text(l.guestTrustHint), findsOneWidget);
+        expect(find.byTooltip(l.guestCopyAction), findsOneWidget);
+        expect(find.byIcon(Icons.copy_rounded), findsOneWidget);
         expect(
           backend.to('POST', '/api/payments/orders/order_test_123/guest-link'),
           hasLength(1),

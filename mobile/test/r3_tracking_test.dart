@@ -247,6 +247,33 @@ Future<void> _pumpDeal(
     device: device,
   );
   await tester.pumpAndSettle();
+  final allSteps = find.byKey(const ValueKey('deal-all-steps'));
+  if (allSteps.evaluate().isNotEmpty ||
+      find.byType(Scrollable).evaluate().isNotEmpty) {
+    await tester.scrollUntilVisible(
+      allSteps,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(allSteps);
+    await tester.pumpAndSettle();
+    await tester.tap(allSteps);
+    await tester.pumpAndSettle();
+  }
+}
+
+Future<void> _openProgress(WidgetTester tester) async {
+  await openTripDetails(tester);
+  final row = find.byKey(const ValueKey('trip-progress-row'));
+  await tester.scrollUntilVisible(
+    row,
+    200,
+    scrollable: find.byType(Scrollable).last,
+  );
+  await tester.ensureVisible(row);
+  await tester.pumpAndSettle();
+  await tester.tap(row);
+  await tester.pumpAndSettle();
 }
 
 L _dealL(WidgetTester tester) =>
@@ -604,7 +631,7 @@ void main() {
       expect(find.text(l.trackingSubtitleTraveler), findsOneWidget);
       expect(find.text(l.trackingTitle), findsNothing);
       expect(find.text(l.trackingSubtitle), findsNothing);
-      expect(find.text(l.dealViewTrip), findsOneWidget);
+      expect(find.text(l.dealYourTrip), findsOneWidget);
     });
 
     // Two legs: the first flown and landed, the second's departure overdue.
@@ -835,7 +862,7 @@ void main() {
       );
 
       // The steps themselves, in the traveler's own words.
-      await openTripDetails(tester);
+      await _openProgress(tester);
       expect(find.text(l.progressEventConfirmedByYou), findsOneWidget);
       expect(find.text(l.progressEventDueNoteYou), findsOneWidget);
       expect(find.text(l.progressEventConfirmedBy), findsNothing);
@@ -1242,7 +1269,7 @@ void main() {
       await _pumpJourney(tester, backend);
       final l = _l(tester);
 
-      await openTripDetails(tester);
+      await _openProgress(tester);
       await tester.tap(find.text(l.progressRunningLate));
       await tester.pumpAndSettle();
       expect(find.text(l.progressDelayTitle), findsOneWidget);
@@ -1340,7 +1367,7 @@ void main() {
       await _pumpJourney(tester, backend);
       final l = _l(tester);
 
-      await openTripDetails(tester);
+      await _openProgress(tester);
       await tester.tap(find.text(l.progressRunningLate));
       await tester.pumpAndSettle();
 
@@ -1386,7 +1413,7 @@ void main() {
       await _pumpJourney(tester, backend);
       final l = _l(tester);
 
-      await openTripDetails(tester);
+      await _openProgress(tester);
       await tester.tap(find.text(l.progressRunningLate));
       await tester.pumpAndSettle();
       expect(find.text(l.progressDelayLate30), findsNothing);
@@ -1419,7 +1446,7 @@ void main() {
       await _pumpJourney(tester, backend);
       final l = _l(tester);
 
-      await openTripDetails(tester);
+      await _openProgress(tester);
       await tester.tap(find.text(l.progressRunningLate));
       await tester.pumpAndSettle();
       await tester.tap(find.text(l.progressDelayOther));
@@ -1472,7 +1499,7 @@ void main() {
       await _pumpJourney(tester, backend);
       final l = _l(tester);
 
-      await openTripDetails(tester);
+      await _openProgress(tester);
       await tester.tap(find.text(l.progressRunningLate));
       await tester.pumpAndSettle();
       await tester.tap(find.text(l.progressDelayLate30));
@@ -1655,7 +1682,7 @@ void main() {
           );
           final l = L.of(tester.element(find.byType(Scaffold).first));
           expect(find.text(l.progressRunningLate), findsOneWidget);
-          await openTripDetails(tester);
+          await _openProgress(tester);
           await tester.scrollUntilVisible(find.text(l.progressTitle), 300);
           await tester.pumpAndSettle();
           expect(find.text(l.progressRunningLate), findsOneWidget);
@@ -1699,7 +1726,7 @@ void main() {
             keyboardInset: 260,
           );
           final l = L.of(tester.element(find.byType(Scaffold).first));
-          await openTripDetails(tester);
+          await _openProgress(tester);
           await tester.scrollUntilVisible(
             find.text(l.progressRunningLate),
             300,

@@ -38,8 +38,8 @@ import '../../design/components/primitives.dart';
 import '../../design/components/route.dart';
 import '../../design/components/sheets.dart';
 import '../../design/components/status.dart';
-import '../../design/components/trip.dart';
 import '../../design/components/tracking.dart';
+import '../../design/components/trip.dart';
 import '../../design/identity.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
@@ -50,6 +50,7 @@ import '../../domain/payment.dart';
 import '../../domain/pricing.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/delivery_card.dart';
+import '../common/details_fold.dart';
 import '../common/formatters.dart';
 import '../common/parcel_moment.dart';
 import '../common/status_copy.dart';
@@ -156,15 +157,18 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
   }
 
   Future<void> _extendDeadline(DeliveryRequest request) async {
-    final updated = await showAppSheet<bool>(
-      context,
-      builder: (_) => RequestDatesSheet(
-        requestId: request.id,
-        initialReadyStart: request.readyWindowStart,
-        initialReadyEnd: request.readyWindowEnd,
-        initialDeadline: request.deadlineAt,
-        pickupZone: request.pickupPlace?.timeZone,
-        deliveryZone: request.deliveryPlace?.timeZone,
+    final updated = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => RequestDatesSheet(
+          requestId: request.id,
+          initialReadyStart: request.readyWindowStart,
+          initialReadyEnd: request.readyWindowEnd,
+          initialDeadline: request.deadlineAt,
+          pickupZone: request.pickupPlace?.timeZone,
+          deliveryZone: request.deliveryPlace?.timeZone,
+          pickupCity: request.pickupPlace?.name,
+          deliveryCity: request.deliveryPlace?.name,
+        ),
       ),
     );
     if (updated != true || !mounted) return;
@@ -329,9 +333,10 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
   }
 
   void _openDetails(int requestId) => unawaited(
-    showAppSheet<void>(
-      context,
-      builder: (_) => _DetailsSheet(requestId: requestId),
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => _ParcelDetailsPage(requestId: requestId),
+      ),
     ),
   );
 
@@ -759,60 +764,391 @@ class _MoreMenu extends StatelessWidget {
   }
 }
 
-/// Everything on record about the parcel: what it is, what it costs, when.
-class _DetailsSheet extends ConsumerWidget {
-  const _DetailsSheet({required this.requestId});
+/// Everything on record about the parcel: photo, key figures, dates, note,
+/// payment state and tracking number, with the rest folded below.
+class _ParcelDetailsPage extends ConsumerWidget {
+  const _ParcelDetailsPage({required this.requestId});
 
   final int requestId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = L.of(context);
-    final request = ref.watch(requestDetailProvider(requestId)).value;
+    final request = ref.watch(requestDetailProvider(requestId));
+    final data = request.value;
     final pricing = ref.watch(requestPricingProvider(requestId)).value;
     final paid = (pricing?.payment?.orderStatus ?? '').toLowerCase() == 'paid';
-    return AppSheet(
-      title: request == null
-          ? l.requestDetails
-          : requestTitleLabel(context, l, request),
-      child: request == null
-          ? const SkeletonLines(count: 4)
-          : LocalMoney.paid(
-              rate: paid ? pricing?.payment?.paidRate : null,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (requestHasRoute(request))
-                    RouteSummary(
-                      from: requestPickupLabel(l, request),
-                      to: requestDeliveryLabel(l, request),
-                      fromCountry: request.pickupPlace?.countryCode,
-                      toCountry: request.deliveryPlace?.countryCode,
-                    )
-                  else
-                    Text(l.requestRouteNotRecorded),
-                  const SizedBox(height: AppSpace.md),
-                  if ((request.trackingNumber ?? '').trim().isNotEmpty) ...[
-                    TrackingNumberView(number: request.trackingNumber),
-                    const SizedBox(height: AppSpace.md),
-                  ],
-                  _ParcelDetails(
-                    request: request,
-                    pickup: request.pickupLocation,
-                    delivery: request.deliveryLocation,
-                  ),
-                  SectionHeader(title: l.requestPriceSection),
-                  _PriceSection(request: request, pricing: pricing),
-                  SectionHeader(title: l.requestDatesSection),
-                  _DatesSection(
-                    request: request,
-                    pickupZone: request.pickupPlace?.timeZone,
-                    deliveryZone: request.deliveryPlace?.timeZone,
-                    locale: Localizations.localeOf(context),
-                  ),
-                ],
-              ),
+
+    if (data == null) {
+      return AppScaffold(
+        topBar: AppTopBar(title: l.requestDetails, showBack: true),
+        body: AsyncView<DeliveryRequest>(
+          value: request,
+          onRetry: () => ref.invalidate(requestDetailProvider(requestId)),
+          loading: () => ListView(
+            padding: AppScrollPadding.page(context),
+            children: const [SkeletonDetail()],
+          ),
+          data: (_) => const SizedBox.shrink(),
+        ),
+      );
+    }
+
+    return AppScaffold(
+      topBar: AppTopBar(
+        title: requestTitleLabel(context, l, data),
+        showTitle: false,
+        showBack: true,
+      ),
+      body: LocalMoney.paid(
+        rate: paid ? pricing?.payment?.paidRate : null,
+        child: Builder(
+          builder: (context) =>
+              _ParcelDetailsBody(request: data, pricing: pricing),
+        ),
+      ),
+    );
+  }
+}
+
+class _ParcelDetailsBody extends StatelessWidget {
+  const _ParcelDetailsBody({required this.request, required this.pricing});
+
+  final DeliveryRequest request;
+  final RequestPricing? pricing;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    final locale = Localizations.localeOf(context);
+    final hasPhoto = request.itemPhotoMediaId != null;
+    final weight =
+        request.category == ItemCategory.documents ||
+            request.actualWeightKg == null
+        ? null
+        : formatWeight(context, request.actualWeightKg);
+    final declared = request.declaredValue;
+    final pickupZone = request.pickupPlace?.timeZone;
+    final deliveryZone = request.deliveryPlace?.timeZone;
+    final pickupCity = request.pickupPlace == null
+        ? ''
+        : placeLabel(request.pickupPlace!);
+    final deliveryCity = request.deliveryPlace == null
+        ? ''
+        : placeLabel(request.deliveryPlace!);
+    final collect = collectWords(
+      l,
+      locale,
+      from: request.readyWindowStart,
+      to: request.readyWindowEnd,
+      zone: pickupZone,
+    );
+    final deadline = request.deadlineAt;
+    final collectDiffers =
+        pickupZone != null &&
+        request.readyWindowStart != null &&
+        PlaceClock.differsFromDevice(pickupZone, request.readyWindowStart!);
+    final deliverDiffers =
+        deliveryZone != null &&
+        deadline != null &&
+        PlaceClock.differsFromDevice(deliveryZone, deadline);
+    final hasCollect =
+        collect != null ||
+        request.pickupPlace != null ||
+        request.pickupLocation != null;
+    final hasDeliver =
+        deadline != null ||
+        request.deliveryPlace != null ||
+        request.deliveryLocation != null;
+    final hasMoney = _priceLine(l, request, pricing) != null;
+    final hasTracking = (request.trackingNumber ?? '').trim().isNotEmpty;
+
+    final figures = <Widget>[
+      if (weight != null)
+        _Figure(
+          value: Text(
+            weight,
+            style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+            textAlign: TextAlign.center,
+          ),
+          label: l.requestWeight,
+        ),
+      if (declared != null)
+        _Figure(
+          value: MoneyText.exact(
+            declared,
+            semanticPrefix: l.requestDeclaredValue,
+            style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          label: l.parcelWorthLabel,
+        ),
+      _Figure(
+        value: Text(
+          request.fragile ? l.requestFragileYes : l.requestNotFragile,
+          style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+          textAlign: TextAlign.center,
+        ),
+        label: l.requestFragile,
+      ),
+    ];
+
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    final stackFigures = scale > 1.35;
+
+    return ListView(
+      padding: AppScrollPadding.page(context, top: AppSpace.xs),
+      children: [
+        if (hasPhoto) ...[
+          ClipRRect(
+            borderRadius: AppRadius.card,
+            child: _ItemPhoto(
+              requestId: request.id,
+              mediaId: request.itemPhotoMediaId!,
             ),
+          ),
+          const SizedBox(height: AppSpace.lg),
+        ],
+        Semantics(
+          header: true,
+          child: Text(
+            requestTitleLabel(context, l, request),
+            style: text.headlineLarge,
+          ),
+        ),
+        const SizedBox(height: AppSpace.lg),
+        if (stackFigures)
+          Wrap(
+            alignment: WrapAlignment.spaceEvenly,
+            spacing: AppSpace.lg,
+            runSpacing: AppSpace.md,
+            children: figures,
+          )
+        else
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [for (final figure in figures) Expanded(child: figure)],
+          ),
+        if (request.products.length > 1) ...[
+          const SizedBox(height: AppSpace.lg),
+          AppCard(child: ProductLines(products: request.products)),
+        ],
+        if (!requestHasRoute(request) && !hasCollect && !hasDeliver) ...[
+          const SizedBox(height: AppSpace.lg),
+          Text(l.requestRouteNotRecorded),
+        ],
+        if (hasCollect || hasDeliver || request.handlingNotes.isNotEmpty) ...[
+          const SizedBox(height: AppSpace.lg),
+          AppRowCard(
+            children: [
+              if (!requestHasRoute(request))
+                AppRow(
+                  icon: Icons.alt_route_rounded,
+                  title: l.requestRouteNotRecorded,
+                ),
+              if (hasCollect)
+                AppRow(
+                  leading: CountryMark.has(request.pickupPlace?.countryCode)
+                      ? CountryMark(request.pickupPlace!.countryCode, width: 28)
+                      : Icon(
+                          Icons.place_outlined,
+                          size: AppIconSize.large,
+                          color: c.textPrimary,
+                        ),
+                  title: collect?.title ?? requestPickupLabel(l, request),
+                  subtitle: [
+                    if (collect != null)
+                      cityWhen(l, pickupCity, collect.when)
+                    else if (pickupCity.isNotEmpty)
+                      pickupCity,
+                    if (collectDiffers && pickupCity.isNotEmpty)
+                      l.journeyLocalTime(pickupCity),
+                  ].where((s) => s.isNotEmpty).join('\n'),
+                ),
+              if (hasDeliver)
+                AppRow(
+                  leading: CountryMark.has(request.deliveryPlace?.countryCode)
+                      ? CountryMark(
+                          request.deliveryPlace!.countryCode,
+                          width: 28,
+                        )
+                      : Icon(
+                          Icons.place_outlined,
+                          size: AppIconSize.large,
+                          color: c.textPrimary,
+                        ),
+                  title: deadline == null
+                      ? requestDeliveryLabel(l, request)
+                      : l.previewDeliverBy(
+                          LocaleFormats.dayMonth(
+                            locale,
+                            deadline,
+                            zone: deliveryZone,
+                          ),
+                        ),
+                  subtitle: [
+                    if (deadline != null)
+                      cityWhen(
+                        l,
+                        deliveryCity,
+                        LocaleFormats.time(
+                          locale,
+                          deadline,
+                          zone: deliveryZone,
+                        ),
+                      )
+                    else if (deliveryCity.isNotEmpty)
+                      deliveryCity,
+                    if (deliverDiffers && deliveryCity.isNotEmpty)
+                      l.journeyLocalTime(deliveryCity),
+                  ].where((s) => s.isNotEmpty).join('\n'),
+                  subtitleColor: request.isExpired ? c.danger : null,
+                ),
+              if (request.handlingNotes.isNotEmpty)
+                AppRow(
+                  icon: Icons.notes_rounded,
+                  title: locale.languageCode == 'ar'
+                      ? '"\u2068${request.handlingNotes}\u2069"'
+                      : '"${request.handlingNotes}"',
+                  subtitle: l.parcelNoteToTraveler,
+                ),
+            ],
+          ),
+        ],
+        if (hasMoney || hasTracking) ...[
+          const SizedBox(height: AppSpace.md),
+          AppRowCard(
+            children: [
+              if (hasMoney) _PriceRow(request: request, pricing: pricing),
+              if (hasTracking) CopyRow.trackingNumber(request.trackingNumber!),
+            ],
+          ),
+        ],
+        const SizedBox(height: AppSpace.md),
+        DetailsFold(
+          children: [
+            if (requestHasRoute(request)) ...[
+              RouteSummary(
+                from: requestPickupLabel(l, request),
+                to: requestDeliveryLabel(l, request),
+                fromCountry: request.pickupPlace?.countryCode,
+                toCountry: request.deliveryPlace?.countryCode,
+              ),
+              const SizedBox(height: AppSpace.md),
+            ],
+            _ParcelDetails(
+              request: request,
+              pickup: request.pickupLocation,
+              delivery: request.deliveryLocation,
+            ),
+            if (request.readyWindowStart != null &&
+                    request.readyWindowEnd != null ||
+                request.deadlineAt != null) ...[
+              const SizedBox(height: AppSpace.md),
+              _DatesSection(
+                request: request,
+                pickupZone: pickupZone,
+                deliveryZone: deliveryZone,
+                locale: locale,
+              ),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _Figure extends StatelessWidget {
+  const _Figure({required this.value, required this.label});
+
+  final Widget value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      FittedBox(fit: BoxFit.scaleDown, child: value),
+      const SizedBox(height: AppSpace.xs),
+      Text(
+        label,
+        textAlign: TextAlign.center,
+        style: Theme.of(
+          context,
+        ).textTheme.bodySmall?.copyWith(color: context.colors.textSecondary),
+      ),
+    ],
+  );
+}
+
+({IconData icon, String label, Money amount, String? caption})? _priceLine(
+  L l,
+  DeliveryRequest request,
+  RequestPricing? pricing,
+) {
+  final orderStatus = (pricing?.payment?.orderStatus ?? '').toLowerCase();
+  final isBoosted =
+      (pricing?.boost.senderCost.isPositive ?? false) || request.isBoosted;
+  final paid = orderStatus == 'paid';
+  final priceTotal = pricing?.price.senderTotal;
+  final total =
+      (paid ? pricing?.payment?.paid : null) ??
+      pricing?.chosenTerms.senderTotalWithBoost ??
+      (priceTotal != null && priceTotal.isPositive ? priceTotal : null) ??
+      pricing?.payment?.amount;
+  if (total == null) return null;
+
+  final (icon, caption) = switch (orderStatus) {
+    'refunded' => (Icons.undo_rounded, l.parcelRefunded),
+    'partially_refunded' => (
+      Icons.undo_rounded,
+      l.paymentStatusPartiallyRefunded,
+    ),
+    'refund_pending' => (Icons.sync_rounded, l.parcelRefundPending),
+    _ => (
+      Icons.verified_user_outlined,
+      paid && !isBoosted ? l.requestFixedPriceCaption : null,
+    ),
+  };
+  return (
+    icon: icon,
+    label: paid ? l.offerYouPaid : l.moneyYouPay,
+    amount: total,
+    caption: caption,
+  );
+}
+
+class _PriceRow extends StatelessWidget {
+  const _PriceRow({required this.request, required this.pricing});
+
+  final DeliveryRequest request;
+  final RequestPricing? pricing;
+
+  @override
+  Widget build(BuildContext context) {
+    final line = _priceLine(L.of(context), request, pricing);
+    if (line == null) return const SizedBox.shrink();
+    final beside = hasRoomBeside(context);
+    final money = MoneyText(
+      line.amount,
+      side: MoneySide.pays,
+      showEuros: true,
+      alignment: beside ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+      semanticPrefix: line.label,
+    );
+    return AppRow(
+      icon: line.icon,
+      title: line.label,
+      subtitle: line.caption,
+      detail: beside
+          ? null
+          : Padding(
+              padding: const EdgeInsets.only(top: AppSpace.xs),
+              child: money,
+            ),
+      trailing: beside ? money : null,
     );
   }
 }
@@ -863,7 +1199,6 @@ class _ParcelDetails extends StatelessWidget {
     final l = L.of(context);
     final text = Theme.of(context).textTheme;
     final c = context.colors;
-    final declared = request.declaredValue;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -897,120 +1232,51 @@ class _ParcelDetails extends StatelessWidget {
           ),
           const SizedBox(height: AppSpace.md),
         ],
-        if (request.products.isNotEmpty) ...[
+        if (request.products.length == 1) ...[
           AppInsetGroup(child: ProductLines(products: request.products)),
           const SizedBox(height: AppSpace.md),
         ],
-        AppInsetGroup(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (request.products.isEmpty)
-                DetailRow(
-                  label: l.requestCategory,
-                  value: Text(itemCategoryLabel(l, request.category)),
-                ),
-              // Documents have no weight of their own; the category row says
-              // what they are.
-              if (request.category != ItemCategory.documents)
-                DetailRow(
-                  label: l.requestWeight,
-                  value: Text(formatWeight(context, request.actualWeightKg)),
-                ),
-              if (request.hasDimensions)
-                DetailRow(
-                  label: l.requestDimensions,
-                  value: Text(
-                    formatDimensions(
-                      context,
-                      request.lengthCm,
-                      request.widthCm,
-                      request.heightCm,
+        if (request.products.isEmpty ||
+            request.hasDimensions ||
+            request.media.length > 1)
+          AppInsetGroup(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (request.products.isEmpty)
+                  DetailRow(
+                    label: l.requestCategory,
+                    value: Text(itemCategoryLabel(l, request.category)),
+                  ),
+                if (request.hasDimensions)
+                  DetailRow(
+                    label: l.requestDimensions,
+                    value: Text(
+                      formatDimensions(
+                        context,
+                        request.lengthCm,
+                        request.widthCm,
+                        request.heightCm,
+                      ),
                     ),
                   ),
-                ),
-              if (declared != null)
-                DetailRow(
-                  label: l.requestDeclaredValue,
-                  value: MoneyText.exact(
-                    declared,
-                    semanticPrefix: l.requestDeclaredValue,
+                // Anything beyond the item photo is counted: each signed URL
+                // costs its own round trip.
+                if (request.media.length > 1)
+                  DetailRow(
+                    label: l.requestPhotos,
+                    value: Text(l.requestPhotoCount(request.media.length)),
+                    icon: Icons.photo_library_outlined,
                   ),
-                ),
-              DetailRow(
-                label: l.requestFragile,
-                value: Text(
-                  request.fragile ? l.requestFragileYes : l.requestNotFragile,
-                ),
-                icon: request.fragile
-                    ? Icons.warning_amber_rounded
-                    : Icons.inventory_2_outlined,
-              ),
-              // The sender's own note to the traveller — the only free text a
-              // parcel still carries.
-              if (request.handlingNotes.isNotEmpty)
-                DetailRow(
-                  label: l.requestNoteLabel,
-                  value: Text(request.handlingNotes, style: text.bodyLarge),
-                ),
-              // The required photograph of the item, shown rather than
-              // counted. Phase 8F-B made one mandatory precisely so a
-              // traveller can see what they are agreeing to carry, and a
-              // requirement whose answer nobody can look at is not one.
-              if (request.itemPhotoMediaId != null) ...[
-                const SizedBox(height: AppSpace.md),
-                _ItemPhoto(
-                  requestId: request.id,
-                  mediaId: request.itemPhotoMediaId!,
-                ),
               ],
-              // Anything beyond the required one is still only counted: the
-              // media list carries an id, a type and a byte count, and each
-              // URL costs its own signed round trip.
-              if (request.media.length > 1)
-                DetailRow(
-                  label: l.requestPhotos,
-                  value: Text(l.requestPhotoCount(request.media.length)),
-                  icon: Icons.photo_library_outlined,
-                ),
-            ],
+            ),
           ),
-        ),
       ],
     );
   }
 
   static String _placeLabel(AppLocation place) =>
       place.isExact ? place.displayLabel : place.coarseLabel;
-}
-
-class _PriceSection extends StatelessWidget {
-  const _PriceSection({required this.request, required this.pricing});
-
-  final DeliveryRequest request;
-  final RequestPricing? pricing;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    final isBoosted =
-        (pricing?.boost.senderCost.isPositive ?? false) || request.isBoosted;
-    final paid = (pricing?.payment?.orderStatus ?? '').toLowerCase() == 'paid';
-    final priceTotal = pricing?.price.senderTotal;
-    final total =
-        (paid ? pricing?.payment?.paid : null) ??
-        pricing?.chosenTerms.senderTotalWithBoost ??
-        (priceTotal != null && priceTotal.isPositive ? priceTotal : null) ??
-        pricing?.payment?.amount;
-    if (total == null) return const SizedBox.shrink();
-
-    return MoneyHero(
-      amount: total,
-      label: paid ? l.offerYouPaid : l.moneyYouPay,
-      side: MoneySide.pays,
-      caption: paid && !isBoosted ? l.requestFixedPriceCaption : null,
-    );
-  }
 }
 
 class _DatesSection extends StatelessWidget {

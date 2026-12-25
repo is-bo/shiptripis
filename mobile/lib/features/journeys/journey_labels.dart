@@ -30,6 +30,14 @@ String endpointLabel(CanonicalPlace? place, AppLocation? location) {
   return (coarse == null || coarse.isEmpty) ? _unknown : coarse;
 }
 
+/// The city alone, for one end of a leg: an airport reads as the city it serves.
+String stopCity(CanonicalPlace? place, AppLocation? location) {
+  final locality = place?.matchingLocalityName?.trim() ?? '';
+  if (locality.isNotEmpty) return locality;
+  if (place != null) return place.name.trim();
+  return location?.coarseLabel.trim() ?? '';
+}
+
 /// The supporting line under an endpoint: its wilaya, department, province.
 String? endpointContext(
   BuildContext context,

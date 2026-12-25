@@ -167,7 +167,7 @@ Future<void> _fillDzdCheque(WidgetTester tester) async {
     await tester.ensureVisible(fields.at(index));
     await tester.enterText(fields.at(index), value);
   }
-  final picker = find.text('Upload photo');
+  final picker = find.text('Photo of the full crossed cheque');
   await tester.ensureVisible(picker);
   await tester.pumpAndSettle();
   await tester.tap(picker);
@@ -810,7 +810,7 @@ void main() {
           await _fillDzdCheque(tester);
           await _tapAndWaitForFile(
             tester,
-            find.text('Submit payout information'),
+            find.text('Send for checking'),
             () => profile,
           );
           expect(find.byType(DzdSetupScreen), findsNothing);
@@ -886,7 +886,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         await _fillDzdCheque(tester);
-        final submit = find.text('Submit payout information');
+        final submit = find.text('Send for checking');
         await _tapAndWaitForFile(tester, submit, () => uploads == 1);
         expect(backend.to('POST', _profilePath), isEmpty);
         expect(find.byType(DzdSetupScreen), findsOneWidget);
@@ -928,14 +928,17 @@ void main() {
       // Exactly 5 text fields (First name, Last name, CCP, Key, RIP)
       expect(find.byType(TextFormField), findsNWidgets(5));
 
-      // Scroll to reveal cheque card and submit button
+      // Scroll to reveal cheque card
       await tester.drag(
         find.byType(SingleChildScrollView),
         const Offset(0, -600),
       );
       await tester.pumpAndSettle();
       expect(find.text('Photo of the full crossed cheque'), findsOneWidget);
-      expect(find.text('Upload photo'), findsOneWidget);
+      expect(
+        find.text('Upload a clear photo of the full crossed cheque.'),
+        findsOneWidget,
+      );
 
       // Verify ABSOLUTELY NO NIP anywhere
       expect(find.textContaining('NIP', findRichText: true), findsNothing);
@@ -1042,7 +1045,7 @@ void main() {
         const Offset(0, -600),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Submit payout information'));
+      await tester.tap(find.text('Send for checking'));
       await tester.pumpAndSettle();
 
       expect(find.text('This is required'), findsWidgets);
@@ -1243,12 +1246,16 @@ void main() {
 
       // What arrives, then the canonical EUR and the frozen rate it came from.
       expect(find.textContaining('11,700'), findsOneWidget);
-      expect(find.text('€45 · Frozen rate: 1 EUR = 260 DZD'), findsOneWidget);
+      expect(
+        find.textContaining('€45 · Frozen rate: 1 EUR = 260 DZD'),
+        findsOneWidget,
+      );
 
-      // Status pill
-      expect(find.text('Paid'), findsOneWidget);
+      // Paid label
+      expect(find.text('Paid to you'), findsOneWidget);
 
-      // Rail and reference
+      // Destination row and reference
+      expect(find.text('To your CCP account'), findsOneWidget);
       expect(find.text('CCP Transfer (DZD)'), findsOneWidget);
       expect(find.text('po-ref-123'), findsWidgets);
     });
@@ -1432,7 +1439,10 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
-      // Payout section rendered
+      // Payout section rendered inside "All the steps"
+      await tester.tap(find.byKey(const ValueKey('deal-all-steps')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
       await tester.scrollUntilVisible(
         find.text('View payout'),
         200,

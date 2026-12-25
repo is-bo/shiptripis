@@ -1166,12 +1166,12 @@ void main() {
         expect(find.textContaining(_fmt(_aed(135), locale)), findsWidgets);
         expect(find.textContaining(_fmt(_aed(20), locale)), findsOneWidget);
 
-        // Open details sheet: price hero in AED + euros, declared value stays EUR.
+        // Open details page: price in AED + euros, declared value stays EUR.
         await tester.tap(find.byKey(const ValueKey('parcel-details')));
         await tester.pumpAndSettle();
         expect(find.text(_fmt(Money.eurCents(15000), locale)), findsWidgets);
         expect(find.text(_fmt(_aed(600), locale)), findsNothing);
-        expect(find.text(l.requestDeclaredValue), findsOneWidget);
+        expect(find.text(l.parcelWorthLabel), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
 
@@ -1231,6 +1231,7 @@ void main() {
       testWidgets('offer negotiation (traveler and sender) in $locale', (
         tester,
       ) async {
+        final l = lookupL(locale);
         Map<String, dynamic> matchJson({required bool viewerIsSender}) => {
           'id': 55,
           'status': 'proposed',
@@ -1289,10 +1290,13 @@ void main() {
           container: _localContainer(travelerBackend),
         );
         await tester.pumpAndSettle();
+        // Traveler sees 110 AED / €27.50 and Boost line (20 AED), never sender's 155 AED.
         expect(find.text(_fmt(_aed(110), locale)), findsOneWidget);
         expect(find.text(_fmt(Money.eurCents(2750), locale)), findsOneWidget);
-        expect(find.text(_fmt(_aed(90), locale)), findsOneWidget);
-        expect(find.text(_fmt(_aed(20), locale)), findsOneWidget);
+        expect(
+          find.text(l.offerBoostLine(_fmt(_aed(20), locale))),
+          findsOneWidget,
+        );
         expect(find.text(_fmt(_aed(155), locale)), findsNothing);
         expect(tester.takeException(), isNull);
 
@@ -1460,7 +1464,7 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
-          expect(find.text(_fmt(_aed(135), locale)), findsOneWidget);
+          expect(find.textContaining(_fmt(_aed(135), locale)), findsOneWidget);
           expect(find.text(_fmt(_aed(115), locale)), findsOneWidget);
           expect(tester.takeException(), isNull);
 
@@ -1572,7 +1576,7 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
-          expect(find.text(_fmt(_aed(135), locale)), findsOneWidget);
+          expect(find.textContaining(_fmt(_aed(135), locale)), findsOneWidget);
           expect(find.text(_fmt(_aed(80), locale)), findsOneWidget);
           expect(tester.takeException(), isNull);
         },
@@ -1678,13 +1682,7 @@ void main() {
         final sheetBackend = _postingBackend(pendingOrder);
         await pumpApp(
           tester,
-          Scaffold(
-            body: SingleChildScrollView(
-              child: GuestPaymentSheet(
-                order: PaymentOrder.fromJson(pendingOrder),
-              ),
-            ),
-          ),
+          GuestPaymentSheet(order: PaymentOrder.fromJson(pendingOrder)),
           device: _phone360,
           locale: locale,
           container: _localContainer(sheetBackend),
@@ -2009,14 +2007,6 @@ void main() {
           container: _localContainer(dealBackend(withCardCharge: true)),
         );
         await tester.pumpAndSettle();
-        final moneySection = find.text(l.dealMoneySection);
-        await tester.scrollUntilVisible(
-          moneySection,
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.tap(moneySection);
-        await tester.pumpAndSettle();
         expect(find.text(paidAed), findsOneWidget);
         expect(find.text(todayAed), findsNothing);
         expect(tester.takeException(), isNull);
@@ -2029,13 +2019,13 @@ void main() {
           container: _localContainer(dealBackend(withCardCharge: true)),
         );
         await tester.pumpAndSettle();
-        expect(find.text(paidAed), findsOneWidget);
+        expect(find.textContaining(paidAed), findsOneWidget);
         expect(find.text(partialPaidAed), findsOneWidget);
         expect(find.text(partialTodayAed), findsNothing);
 
         await tester.tap(find.text(l.cancelConfirmAction));
         await tester.pumpAndSettle();
-        expect(find.text(paidAed), findsNWidgets(2));
+        expect(find.textContaining(paidAed), findsNWidgets(2));
         expect(find.text(partialPaidAed), findsNWidgets(2));
         expect(find.text(partialTodayAed), findsNothing);
         expect(tester.takeException(), isNull);
@@ -2076,7 +2066,7 @@ void main() {
           container: disputeContainer,
         );
         await tester.pumpAndSettle();
-        expect(find.text(paidAed), findsOneWidget);
+        expect(find.textContaining(paidAed), findsOneWidget);
         expect(find.text(partialPaidAed), findsOneWidget);
         expect(find.text(partialTodayAed), findsNothing);
         expect(
@@ -2093,9 +2083,9 @@ void main() {
           container: _localContainer(dealBackend(withCardCharge: false)),
         );
         await tester.pumpAndSettle();
-        expect(find.text(todayAed), findsOneWidget);
+        expect(find.textContaining(todayAed), findsOneWidget);
         expect(find.text(partialTodayAed), findsOneWidget);
-        expect(find.text(paidAed), findsNothing);
+        expect(find.textContaining(paidAed), findsNothing);
         expect(tester.takeException(), isNull);
 
         // Traveler's DealScreen is unchanged even if card_charge were sent.

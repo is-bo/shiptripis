@@ -354,8 +354,8 @@ void main() {
       await phone.boot(tester);
       await _open(tester, '/profile/payout-methods/dzd');
       expect(find.byType(DzdSetupScreen), findsOneWidget);
-      await tester.ensureVisible(find.text(_en.dzdChequeAddPhoto).first);
-      await tester.tap(find.text(_en.dzdChequeAddPhoto).first);
+      await tester.ensureVisible(find.text(_en.dzdChequeProofLabel).first);
+      await tester.tap(find.text(_en.dzdChequeProofLabel).first);
       await _settle(tester, 5);
       await tester.tap(find.text(_en.requestItemPhotoFromGallery));
       await _settle(tester, 5);

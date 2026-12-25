@@ -290,7 +290,7 @@ void main() {
         final l = lookupL(Locale(language));
         await tester.tap(find.text(l.requestExtendDeadlineAction));
         await tester.pumpAndSettle();
-        expect(find.text(l.updateParcelDates), findsOneWidget);
+        expect(find.text(l.updateDatesTitle), findsOneWidget);
         expect(tester.takeException(), isNull);
         await saveFpScreenshot(tester, boundary, 'dates-sheet-$language');
       });
@@ -385,10 +385,10 @@ void main() {
 
       await tester.tap(find.text(l.requestExtendDeadlineAction));
       await tester.pumpAndSettle();
-      expect(find.text(l.updateParcelDates), findsOneWidget);
+      expect(find.text(l.updateDatesTitle), findsOneWidget);
       await tester.tap(find.text(l.requestDeadlineNextDay));
       await tester.pumpAndSettle();
-      await tester.tap(find.text(l.updateParcelConfirm));
+      await tester.tap(find.text(l.updateDatesSave));
       await tester.pumpAndSettle();
 
       final patch = server.lastTo('PATCH', '/api/parcels/42');

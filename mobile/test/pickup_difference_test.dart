@@ -472,7 +472,7 @@ void main() {
       await tester.tap(find.widgetWithText(AppButton, l.collectNo));
       await tester.pumpAndSettle();
 
-      expect(find.text(l.deliveryHelpWhatHappened), findsOneWidget);
+      expect(find.text(l.dealHavingProblem), findsOneWidget);
       expect(find.text(l.differentParcelSheetTitle), findsNothing);
     });
   });
@@ -1355,6 +1355,7 @@ void main() {
         );
         final l = lookupL(_en);
 
+        await _scrollTo(tester, find.text(l.takenAsDifferentTitle));
         expect(find.text(l.takenAsDifferentTitle), findsOneWidget);
         await tester.tap(find.text(l.takenAsDifferentTitle));
         await tester.pumpAndSettle();

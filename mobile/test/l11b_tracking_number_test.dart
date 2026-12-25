@@ -335,7 +335,10 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('parcel-details')));
         await tester.pumpAndSettle();
         expect(_numberText, withNumber ? findsOneWidget : findsNothing);
-        expect(_shown, withNumber ? findsOneWidget : findsNothing);
+        expect(
+          find.byType(CopyRow),
+          withNumber ? findsOneWidget : findsNothing,
+        );
         await _drain(tester);
       });
 
@@ -418,6 +421,11 @@ void main() {
           container: containerFor(backend),
           device: _phone,
         );
+        await tester.pumpAndSettle();
+        final l = L.of(tester.element(find.byType(DisputeDetailScreen)));
+        await tester.ensureVisible(find.text(l.requestDetails));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l.requestDetails));
         await tester.pumpAndSettle();
         expect(_numberText, withNumber ? findsOneWidget : findsNothing);
         await _drain(tester);

@@ -1,7 +1,8 @@
 /// Editing a request's pickup window and deadline.
 ///
-/// This sheet only patches the three date fields. Used to extend a passed
-/// deadline from the request detail.
+/// Full-screen page that patches only the three date fields. The fixed price
+/// stays locked on the server (no extra charge and no refund of any
+/// difference). Any pending offer is withdrawn when dates change.
 library;
 
 import 'package:flutter/material.dart';
@@ -10,13 +11,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/api/error_codes.dart';
 import '../../core/format/locale_formats.dart';
+import '../../core/time/clock.dart';
 import '../../core/time/place_clock.dart';
 import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
-import '../../design/components/forms.dart';
+import '../../design/components/navigation.dart';
 import '../../design/components/primitives.dart';
-import '../../design/components/sheets.dart';
 import '../../design/components/status.dart';
+import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_localizations.dart';
 import '../auth/email_gate.dart';
@@ -30,6 +32,8 @@ class RequestDatesSheet extends ConsumerStatefulWidget {
     required this.initialDeadline,
     this.pickupZone,
     this.deliveryZone,
+    this.pickupCity,
+    this.deliveryCity,
     super.key,
   });
 
@@ -39,6 +43,8 @@ class RequestDatesSheet extends ConsumerStatefulWidget {
   final DateTime? initialDeadline;
   final String? pickupZone;
   final String? deliveryZone;
+  final String? pickupCity;
+  final String? deliveryCity;
 
   @override
   ConsumerState<RequestDatesSheet> createState() => _RequestDatesSheetState();
@@ -98,7 +104,7 @@ class _RequestDatesSheetState extends ConsumerState<RequestDatesSheet> {
     setState(() => _deadline = value);
   }
 
-  Map<String, String> _problems(L l) {
+  Map<String, String> _problems(L l, DateTime now) {
     final problems = <String, String>{};
     final start = _readyStart;
     final end = _readyEnd;
@@ -113,7 +119,7 @@ class _RequestDatesSheetState extends ConsumerState<RequestDatesSheet> {
     }
     if (deadline == null) {
       problems['deadline_at'] = l.validationRequired;
-    } else if (!deadline.isAfter(DateTime.now())) {
+    } else if (!deadline.isAfter(now)) {
       problems['deadline_at'] = l.validationDateInPast;
     } else if (end != null && deadline.isBefore(end)) {
       problems['deadline_at'] = l.validationDeadlineBeforeReady;
@@ -134,7 +140,9 @@ class _RequestDatesSheetState extends ConsumerState<RequestDatesSheet> {
     if (_busy) return;
     final l = L.of(context);
     final changes = _changes;
-    if (changes.isEmpty || _problems(l).isNotEmpty) return;
+    if (changes.isEmpty || _problems(l, ref.read(clockProvider)()).isNotEmpty) {
+      return;
+    }
     setState(() {
       _busy = true;
       _notice = null;
@@ -167,10 +175,12 @@ class _RequestDatesSheetState extends ConsumerState<RequestDatesSheet> {
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
     final locale = Localizations.localeOf(context);
-    final problems = _problems(l);
+    final now = ref.watch(clockProvider)();
+    final problems = _problems(l, now);
     final changes = _changes;
-    final now = DateTime.now();
     final end = _readyEnd;
     final chipBase = end != null && end.isAfter(now) ? end : now;
     final deadlineChips = <(String, DateTime)>[
@@ -187,41 +197,29 @@ class _RequestDatesSheetState extends ConsumerState<RequestDatesSheet> {
         deadlineEndOfDayIn(widget.deliveryZone, chipBase, 3),
       ),
     ];
+    final pickupLabel = widget.pickupCity?.trim().isNotEmpty == true
+        ? widget.pickupCity!.trim()
+        : widget.pickupZone;
+    final deliveryLabel = widget.deliveryCity?.trim().isNotEmpty == true
+        ? widget.deliveryCity!.trim()
+        : widget.deliveryZone;
     final pickupDiffers =
         widget.pickupZone != null &&
-        PlaceClock.differsFromDevice(
-          widget.pickupZone!,
-          _readyStart ?? DateTime.now(),
-        );
+        PlaceClock.differsFromDevice(widget.pickupZone!, _readyStart ?? now);
     final deliveryDiffers =
         widget.deliveryZone != null &&
-        PlaceClock.differsFromDevice(
-          widget.deliveryZone!,
-          _deadline ?? DateTime.now(),
-        );
+        PlaceClock.differsFromDevice(widget.deliveryZone!, _deadline ?? now);
+    final pickupError =
+        problems['ready_window_start'] ?? problems['ready_window_end'];
 
-    return AppSheet(
-      title: l.updateParcelDates,
-      footer: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AppButton(
-            label: l.updateParcelConfirm,
-            isLoading: _busy,
-            onPressed: _busy || changes.isEmpty || problems.isNotEmpty
-                ? null
-                : _save,
-          ),
-          const SizedBox(height: AppSpace.xs),
-          AppButton(
-            label: l.actionCancel,
-            variant: AppButtonVariant.secondary,
-            onPressed: _busy ? null : () => Navigator.of(context).pop(),
-          ),
-        ],
+    return AppScaffold(
+      topBar: AppTopBar(
+        title: l.updateDatesTitle,
+        subtitle: l.updateDatesSubtitle,
+        showBack: true,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      body: ListView(
+        padding: AppScrollPadding.pageWithFooter(context, top: AppSpace.sm),
         children: [
           if (_notice != null) ...[
             InfoNotice(
@@ -231,93 +229,139 @@ class _RequestDatesSheetState extends ConsumerState<RequestDatesSheet> {
             ),
             const SizedBox(height: AppSpace.md),
           ],
-          AppSelectField(
-            label: l.requestReadyFrom,
-            isRequired: true,
-            placeholder: l.actionSelect,
-            value: _readyStart == null
-                ? null
-                : LocaleFormats.dateTime(
-                    locale,
-                    _readyStart!,
-                    zone: widget.pickupZone,
-                  ),
-            helper: widget.pickupZone != null && pickupDiffers
-                ? l.journeyLocalTime(widget.pickupZone!)
-                : l.requestReadyWindowHelp,
-            errorText: problems['ready_window_start'],
-            icon: Icons.event_available_rounded,
-            onTap: _pickReadyStart,
+          Text(
+            l.updateDatesWindowLabel,
+            style: text.titleSmall?.copyWith(color: c.textSecondary),
           ),
-          const SizedBox(height: AppSpace.md),
-          AppSelectField(
-            label: l.requestReadyUntil,
-            isRequired: true,
-            placeholder: l.actionSelect,
-            value: _readyEnd == null
-                ? null
-                : LocaleFormats.dateTime(
-                    locale,
-                    _readyEnd!,
-                    zone: widget.pickupZone,
-                  ),
-            errorText: problems['ready_window_end'],
-            icon: Icons.event_busy_rounded,
-            onTap: _pickReadyEnd,
-          ),
-          const SizedBox(height: AppSpace.md),
-          if (deadlineChips.isNotEmpty) ...[
-            Wrap(
-              spacing: AppSpace.sm,
-              runSpacing: AppSpace.xs,
-              children: [
-                for (final (label, value) in deadlineChips)
-                  ChoiceChip(
-                    label: Text(label),
-                    selected: _deadline == value,
-                    onSelected: (selected) {
-                      if (selected) setState(() => _deadline = value);
-                    },
-                  ),
-                ChoiceChip(
-                  label: Text(l.requestDeadlineChoose),
-                  selected: false,
-                  onSelected: (value) {
-                    if (value) _pickDeadline();
-                  },
+          const SizedBox(height: AppSpace.sm),
+          AppRowCard(
+            children: [
+              AppRow(
+                icon: Icons.event_available_outlined,
+                title: _readyStart == null
+                    ? l.updateDatesFromEmpty
+                    : l.updateDatesFromValue(
+                        LocaleFormats.dateTime(
+                          locale,
+                          _readyStart!,
+                          zone: widget.pickupZone,
+                        ),
+                      ),
+                subtitle: pickupDiffers && pickupLabel != null
+                    ? l.journeyLocalTime(pickupLabel)
+                    : null,
+                trailing: Icon(
+                  Icons.expand_more_rounded,
+                  color: c.textTertiary,
                 ),
-              ],
+                onTap: _busy ? null : _pickReadyStart,
+              ),
+              AppRow(
+                icon: Icons.event_busy_outlined,
+                title: _readyEnd == null
+                    ? l.updateDatesUntilEmpty
+                    : l.updateDatesUntilValue(
+                        LocaleFormats.dateTime(
+                          locale,
+                          _readyEnd!,
+                          zone: widget.pickupZone,
+                        ),
+                      ),
+                trailing: Icon(
+                  Icons.expand_more_rounded,
+                  color: c.textTertiary,
+                ),
+                onTap: _busy ? null : _pickReadyEnd,
+              ),
+            ],
+          ),
+          if (pickupError != null) ...[
+            const SizedBox(height: AppSpace.xs),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+              child: Text(
+                pickupError,
+                style: text.bodySmall?.copyWith(color: c.danger),
+              ),
             ),
-            const SizedBox(height: AppSpace.md),
           ],
-          AppSelectField(
-            label: l.requestDeadline,
-            isRequired: true,
-            placeholder: l.actionSelect,
-            value: _deadline == null
-                ? null
-                : LocaleFormats.dateTime(
-                    locale,
-                    _deadline!,
-                    zone: widget.deliveryZone,
-                  ),
-            helper: widget.deliveryZone != null && deliveryDiffers
-                ? l.journeyLocalTime(widget.deliveryZone!)
-                : l.requestDeadlineHelp,
-            errorText: problems['deadline_at'],
-            icon: Icons.flag_outlined,
-            onTap: _pickDeadline,
+          const SizedBox(height: AppSpace.xs),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+            child: Text(
+              l.requestReadyWindowHelp,
+              style: text.bodySmall?.copyWith(color: c.textTertiary),
+            ),
           ),
+          const SizedBox(height: AppSpace.lg),
+          Text(
+            l.updateDatesArriveLabel,
+            style: text.titleSmall?.copyWith(color: c.textSecondary),
+          ),
+          const SizedBox(height: AppSpace.sm),
+          Wrap(
+            spacing: AppSpace.sm,
+            runSpacing: AppSpace.xs,
+            children: [
+              for (final (label, value) in deadlineChips)
+                ChoiceChip(
+                  label: Text(label),
+                  selected: _deadline == value,
+                  onSelected: _busy
+                      ? null
+                      : (selected) {
+                          if (selected) setState(() => _deadline = value);
+                        },
+                ),
+            ],
+          ),
+          const SizedBox(height: AppSpace.sm),
+          AppRowCard(
+            children: [
+              AppRow(
+                icon: Icons.calendar_today_outlined,
+                title: _deadline == null
+                    ? l.actionSelect
+                    : l.updateDatesByValue(
+                        LocaleFormats.dateTime(
+                          locale,
+                          _deadline!,
+                          zone: widget.deliveryZone,
+                        ),
+                      ),
+                subtitle: deliveryDiffers && deliveryLabel != null
+                    ? l.journeyLocalTime(deliveryLabel)
+                    : (widget.deliveryCity?.trim().isNotEmpty == true
+                          ? l.journeyLocalTime(widget.deliveryCity!.trim())
+                          : null),
+                trailing: Icon(
+                  Icons.expand_more_rounded,
+                  color: c.textTertiary,
+                ),
+                onTap: _busy ? null : _pickDeadline,
+              ),
+            ],
+          ),
+          if (problems['deadline_at'] case final error?) ...[
+            const SizedBox(height: AppSpace.xs),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+              child: Text(
+                error,
+                style: text.bodySmall?.copyWith(color: c.danger),
+              ),
+            ),
+          ],
           const SizedBox(height: AppSpace.md),
-          InfoNotice(
-            message: [
-              l.updateParcelPriceStays,
-              l.updateParcelOffersNote,
-            ].join('\n'),
-            tone: StatusTone.waiting,
-            icon: Icons.info_outline_rounded,
-          ),
+          HintLine(text: l.updateParcelOffersNote),
         ],
+      ),
+      footer: AppButton(
+        label: l.updateDatesSave,
+        isLoading: _busy,
+        onPressed: _busy || changes.isEmpty || problems.isNotEmpty
+            ? null
+            : _save,
       ),
     );
   }
