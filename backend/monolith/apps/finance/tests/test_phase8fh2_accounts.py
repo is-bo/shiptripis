@@ -72,6 +72,7 @@ H2 = dict(
     STRIPE_CONNECT_WEBHOOK_SECRET="whsec_connect_test",
     PAYMENTS_PUBLIC_BASE_URL="https://api.shiptrip.test",
     STRIPE_SECRET_KEY="sk_test_h2",
+    STRIPE_PUBLISHABLE_KEY="pk_test_h2",
     PAYOUT_DATA_KEYRING=json.dumps({"k": base64.b64encode(b"e" * 32).decode()}),
     PAYOUT_DATA_ACTIVE_KEY_ID="k",
     PAYOUT_ACCOUNT_FINGERPRINT_KEY=base64.b64encode(b"f" * 32).decode(),

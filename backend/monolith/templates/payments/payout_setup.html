@@ -3,8 +3,8 @@ Start and result screens for Stripe embedded payout setup.
 
 The state is chosen strictly from the server's `StripePayoutAccount` row by
 `apps.finance.payout_setup_web.setup_state`. No account data enters this page,
-and no script lives here: a later package mounts Stripe's form inside the empty
-`#payout-form` slot on `start` and `missing`.
+and Stripe's embedded onboarding script mounts inside `#payout-form` on `start`
+and `missing` only.
 {% endcomment %}
 {% block head_extra %}
   <style>
@@ -37,6 +37,12 @@ and no script lives here: a later package mounts Stripe's form inside the empty
     .result .rows { margin-top: 1.25rem; }
     .button.secondary { background: var(--sunken); color: var(--ink); }
     .button + .button { margin-top: .75rem; }
+    [hidden] { display: none !important; }
+    .loading { display: flex; flex-direction: column; gap: .75rem; margin-top: 1rem; }
+    .skel { height: 3.1rem; border-radius: .9rem; background: var(--sunken); }
+    .skel.tall { height: 6.5rem; }
+    .problem { display: flex; align-items: flex-start; gap: .7rem; margin-top: 1rem; padding: .7rem .9rem; border-radius: .9rem; background: var(--danger-soft); color: var(--ink); font-size: .95rem; }
+    .problem svg { width: 1.3rem; height: 1.3rem; margin-top: .1rem; color: var(--danger); }
     #payout-form { margin-top: 1rem; }
     #payout-form:empty { margin-top: 0; }
   </style>
@@ -108,6 +114,11 @@ and no script lives here: a later package mounts Stripe's form inside the empty
     {% endif %}
 
     {% csrf_token %}
+    <div id="loading" class="loading" role="status" aria-label="{{ t.loading }}">
+      <div class="skel"></div>
+      <div class="skel tall"></div>
+    </div>
+    <noscript><style>#loading{display:none}</style><p class="problem" role="alert"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.01"/></svg><span>{{ t.noscript }}</span></p></noscript>
     <div id="payout-form" dir="ltr"></div>
   </main>
   {% elif state == "unfinished" %}
@@ -179,7 +190,8 @@ and no script lives here: a later package mounts Stripe's form inside the empty
   {% endif %}
 {% endblock %}
 {% block foot %}
-  {% if state == "unfinished" %}<footer>
+  {% if state == "start" or state == "missing" %}{{ page_data|json_script:"setup-data" }}{% include "payments/_payout_setup_script.html" %}
+  {% elif state == "unfinished" %}<footer>
     <a class="button" href="?lang={{ lang }}">{{ t.continue_setup }}</a>
     <a class="button secondary" href="{{ app_link }}">{{ t.later }}</a>
   </footer>

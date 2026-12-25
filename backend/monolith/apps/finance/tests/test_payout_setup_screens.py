@@ -269,6 +269,7 @@ def test_setup_state_matrix(
 def test_copy_keys_nonempty_and_localized():
     assert set(SETUP_COPY) == set(LANGUAGES)
     en_keys = set(SETUP_COPY["en"])
+    assert {"loading", "noscript"} <= en_keys
     for lang in LANGUAGES:
         copy = SETUP_COPY[lang]
         assert set(copy) == en_keys
@@ -296,21 +297,55 @@ def test_copy_never_names_a_number_of_steps():
 @pytest.mark.parametrize("lang", LANGUAGES)
 @pytest.mark.parametrize("state", SETUP_STATES)
 def test_every_state_renders_in_every_language(lang, state):
-    context = setup_context(lang, state)
+    nonce = "test-nonce-value"
+    page_data = (
+        {
+            "key": "pk_test_screen",
+            "locale": "en" if lang == "en" else "fr",
+            "url": "/payouts/stripe/setup",
+            "lang": lang,
+            "fonts": [],
+        }
+        if state in ("start", "missing")
+        else None
+    )
+    context = setup_context(lang, state, nonce=nonce, page_data=page_data)
     rendered = render_to_string(TEMPLATE, context)
     text = html_lib.unescape(rendered)
     t = SETUP_COPY[lang]
 
     expected_dir = "rtl" if lang == "ar" else "ltr"
     assert f'<html lang="{lang}" dir="{expected_dir}">' in rendered
+    assert '<meta name="referrer" content="strict-origin">' in rendered
     assert context["heading"] in text
     assert 'role="status"' in rendered
-    assert "<script" not in rendered.lower()
 
     if state in ("start", "missing"):
         assert '<div id="payout-form" dir="ltr"></div>' in rendered
+        assert text.index(context["heading"]) < rendered.index('id="payout-form"')
+        assert (
+            f'<div id="loading" class="loading" role="status" aria-label="{t["loading"]}">'
+            in text
+        )
+        assert '<div class="skel"></div>' in rendered
+        assert '<div class="skel tall"></div>' in rendered
+        assert "<noscript><style>#loading{display:none}</style>" in rendered
+        assert t["noscript"] in text
+        assert '<script id="setup-data" type="application/json">' in rendered
+        assert (
+            f'<script id="stripe-connect-js" nonce="{nonce}" '
+            'src="https://connect-js.stripe.com/v1.0/connect.js" async></script>'
+            in rendered
+        )
+        script_tags = re.findall(r"<script\b[^>]*>", rendered, re.IGNORECASE)
+        executable = [tag for tag in script_tags if 'type="application/json"' not in tag]
+        assert len(executable) == 2
+        assert all(f'nonce="{nonce}"' in tag for tag in executable)
     else:
+        assert "<script" not in rendered.lower()
         assert 'id="payout-form"' not in rendered
+        assert 'id="loading"' not in rendered
+        assert "<noscript" not in rendered.lower()
 
     if lang == "ar" and state in ("start", "missing"):
         assert '<details class="glossary">' in rendered

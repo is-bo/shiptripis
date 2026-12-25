@@ -5,7 +5,6 @@ from __future__ import annotations
 import logging
 import secrets
 
-from django.conf import settings
 from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
 from django.shortcuts import render
 from django.urls import reverse
@@ -22,6 +21,7 @@ from .guest_web import (
     _language,
     _throttled,
     language_for_attempt,
+    stripe_fonts,
 )
 from .mode_safety import require_object_mode
 from .models import PaymentAttempt, PaymentProvider
@@ -69,22 +69,6 @@ def _done_url(attempt: PaymentAttempt, lang: str) -> str:
         base = f"{reverse('payment-return', args=[attempt.order.public_reference])}?result=success"
     sep = "&" if "?" in base else "?"
     return f"{base}{sep}lang={lang}"
-
-
-def _fonts(request: HttpRequest, lang: str) -> list[dict[str, str]]:
-    origin = (
-        getattr(settings, "PAYMENTS_PUBLIC_BASE_URL", "").rstrip("/")
-        or request.build_absolute_uri("/").rstrip("/")
-    )
-    family, path = (
-        ("Noto Sans Arabic", "/assets/fonts/notosansarabic.woff2")
-        if lang == "ar"
-        else ("DM Sans", "/assets/fonts/dmsans.woff2")
-    )
-    return [
-        {"family": family, "src": f"url({origin}{path})", "weight": w, "display": "swap"}
-        for w in ("400", "600")
-    ]
 
 
 def _render(
@@ -187,7 +171,7 @@ def card_payment_page(request: HttpRequest, token: str) -> HttpResponse:
             "Africa/Algiers": GUEST_COPY[lang]["euros_DZ"],
             "Africa/Tunis": GUEST_COPY[lang]["euros_TN"],
         },
-        "fonts": _fonts(request, lang),
+        "fonts": stripe_fonts(request, lang),
         "texts": {key: t[key] for key in _SCRIPT_TEXT_KEYS},
     }
     return _render(

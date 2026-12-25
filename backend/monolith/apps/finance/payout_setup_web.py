@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import secrets
 
 from django.conf import settings
 from django.core.cache import cache
@@ -28,7 +29,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 from rest_framework.throttling import AnonRateThrottle
 
-from .guest_web import LANGUAGE_NAMES, LANGUAGES, _language
+from .guest_web import LANGUAGE_NAMES, LANGUAGES, _language, stripe_fonts
 from .payment_return_web import APP_LINK
 from .payout_accounts import (
     STATE_OPEN,
@@ -117,6 +118,8 @@ SETUP_COPY: dict[str, dict[str, str]] = {
         ),
         "back_to_app": "Back to Wassla",
         "back_caption": "Or close this page.",
+        "loading": "Loading the form",
+        "noscript": "Turn on JavaScript in your browser to set up payouts.",
     },
     "fr": {
         "title": "Wassla — vos versements",
@@ -173,6 +176,8 @@ SETUP_COPY: dict[str, dict[str, str]] = {
         ),
         "back_to_app": "Retour à Wassla",
         "back_caption": "Ou fermez cette page.",
+        "loading": "Chargement du formulaire",
+        "noscript": "Activez JavaScript dans votre navigateur pour configurer vos versements.",
     },
     "ar": {
         "title": "Wassla — استلام أرباحك",
@@ -219,6 +224,8 @@ SETUP_COPY: dict[str, dict[str, str]] = {
         ),
         "back_to_app": "العودة إلى Wassla",
         "back_caption": "أو أغلق هذه الصفحة.",
+        "loading": "جارٍ تحميل النموذج",
+        "noscript": "فعّل JavaScript في متصفحك لإعداد استلام أرباحك.",
     },
 }
 
@@ -267,7 +274,17 @@ def setup_state(account, *, left_form: bool) -> str:
     return "checking"
 
 
-def setup_context(lang: str, state: str) -> dict:
+def _form_locale(lang: str) -> str:
+    return "en" if lang == "en" else "fr"
+
+
+def setup_context(
+    lang: str,
+    state: str,
+    *,
+    nonce: str = "",
+    page_data: dict | None = None,
+) -> dict:
     """Build the template context with no account data whatsoever."""
 
     t = SETUP_COPY[lang]
@@ -288,6 +305,9 @@ def setup_context(lang: str, state: str) -> dict:
             for code in LANGUAGES
         ],
         "app_link": APP_LINK,
+        "csp_nonce": nonce,
+        "referrer_policy": "strict-origin",
+        "page_data": page_data,
     }
     if lang == "ar" and state in ("start", "missing"):
         context["glossary_fr"] = FORM_GLOSSARY_FR
@@ -315,11 +335,26 @@ class PayoutSetupSecretThrottle(_AddressThrottle):
 
 def _apply_setup_headers(response: HttpResponse) -> HttpResponse:
     response["Cache-Control"] = "no-store, private"
-    response["Referrer-Policy"] = "no-referrer"
+    response["Referrer-Policy"] = "strict-origin"
     # Stripe's sign-in window needs its opener; production's same-origin default would cut it.
     response["Cross-Origin-Opener-Policy"] = "unsafe-none"
     response["X-Robots-Tag"] = "noindex"
     return response
+
+
+def _csp(nonce: str) -> str:
+    return (
+        "default-src 'none'; "
+        f"script-src 'nonce-{nonce}' https://connect-js.stripe.com https://js.stripe.com; "
+        "frame-src https://connect-js.stripe.com https://js.stripe.com; "
+        "connect-src 'self'; "
+        "img-src 'self' data: https://*.stripe.com; "
+        "font-src 'self'; "
+        "style-src 'self' 'unsafe-inline'; "
+        "base-uri 'none'; "
+        "form-action 'none'; "
+        "frame-ancestors 'none'"
+    )
 
 
 def _check_throttle(request: HttpRequest, throttle_cls) -> str | None:
@@ -334,12 +369,29 @@ def _check_throttle(request: HttpRequest, throttle_cls) -> str | None:
 def _render_page(
     request: HttpRequest, lang: str, state: str, *, status: int = 200
 ) -> HttpResponse:
-    return render(
+    page_data = None
+    if state in ("start", "missing"):
+        key = str(getattr(settings, "STRIPE_PUBLISHABLE_KEY", "") or "").strip()
+        if not key:
+            state, status = "error", 503
+        else:
+            form_locale = _form_locale(lang)
+            page_data = {
+                "key": key,
+                "locale": form_locale,
+                "url": reverse("payout-stripe-setup"),
+                "lang": lang,
+                "fonts": stripe_fonts(request, form_locale),
+            }
+    nonce = secrets.token_urlsafe(18)
+    response = render(
         request,
         "payments/payout_setup.html",
-        setup_context(lang, state),
+        setup_context(lang, state, nonce=nonce, page_data=page_data),
         status=status,
     )
+    response["Content-Security-Policy"] = _csp(nonce)
+    return response
 
 
 def _read_page_cookie(request: HttpRequest):
@@ -351,15 +403,18 @@ def _read_page_cookie(request: HttpRequest):
     return payload, account
 
 
-def _refresh_account_cooled(account):
+def _refresh_account_cooled(account, *, left_form: bool):
     """Re-read readiness from Stripe with a short per-account cooldown.
+
+    Leaving the form has its own cooldown: a traveler who finishes seconds after
+    the page opened must not be shown what Stripe said before.
 
     The cooldown is a convenience, not a control, so a cache outage degrades
     to refreshing anyway. A provider outage leaves the last known state in
     place rather than pretending setup failed.
     """
 
-    key = f"payout_setup_refresh:{account.pk}"
+    key = f"payout_setup_refresh:{account.pk}:{int(left_form)}"
     try:
         if not cache.add(key, 1, timeout=_REFRESH_COOLDOWN_SECONDS):
             return account
@@ -438,8 +493,9 @@ def _handle_get(request: HttpRequest) -> HttpResponse:
     if request.GET.get("failed") == "1":
         return _render_page(request, lang, "error")
 
-    account = _refresh_account_cooled(account)
-    screen = setup_state(account, left_form=request.GET.get("left") == "1")
+    left_form = request.GET.get("left") == "1"
+    account = _refresh_account_cooled(account, left_form=left_form)
+    screen = setup_state(account, left_form=left_form)
     return _render_page(request, lang, screen)
 
 

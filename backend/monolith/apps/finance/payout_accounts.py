@@ -1353,6 +1353,8 @@ def _link_pass(actor, country, gateway) -> dict:
     from .payout_profile_api import method_projection
 
     base = _setup_page_base()
+    if not str(getattr(settings, "STRIPE_PUBLISHABLE_KEY", "") or "").strip():
+        raise ConnectUnavailable("STRIPE_PUBLISHABLE_KEY is not configured.")
     account = _account_pass(actor, country, gateway)
     method = _method_for(actor)
     served = method.current_version_id

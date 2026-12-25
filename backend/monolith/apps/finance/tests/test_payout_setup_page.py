@@ -66,9 +66,47 @@ def _clean_cache():
 
 def _assert_setup_headers(response):
     assert response["Cache-Control"] == "no-store, private"
-    assert response["Referrer-Policy"] == "no-referrer"
+    assert response["Referrer-Policy"] == "strict-origin"
     assert response["Cross-Origin-Opener-Policy"] == "unsafe-none"
     assert response["X-Robots-Tag"] == "noindex"
+
+
+def _assert_setup_csp(response) -> str:
+    csp = response["Content-Security-Policy"]
+    match = re.search(r"script-src 'nonce-([A-Za-z0-9_-]+)'", csp)
+    assert match is not None, csp
+    nonce = match.group(1)
+    expected = (
+        "default-src 'none'; "
+        f"script-src 'nonce-{nonce}' https://connect-js.stripe.com https://js.stripe.com; "
+        "frame-src https://connect-js.stripe.com https://js.stripe.com; "
+        "connect-src 'self'; "
+        "img-src 'self' data: https://*.stripe.com; "
+        "font-src 'self'; "
+        "style-src 'self' 'unsafe-inline'; "
+        "base-uri 'none'; "
+        "form-action 'none'; "
+        "frame-ancestors 'none'"
+    )
+    assert csp == expected
+    html = response.content.decode()
+    if html:
+        assert '<meta name="referrer" content="strict-origin">' in html
+    script_tags = re.findall(r"<script\b[^>]*>", html, re.IGNORECASE)
+    for tag in script_tags:
+        if 'type="application/json"' not in tag:
+            assert f'nonce="{nonce}"' in tag, tag
+    return nonce
+
+
+def _extract_setup_data(html: str) -> dict:
+    match = re.search(
+        r'<script id="setup-data" type="application/json">(.*?)</script>',
+        html,
+        flags=re.S,
+    )
+    assert match is not None, "setup-data json_script missing"
+    return json.loads(match.group(1))
 
 
 def _unfinished_account(user, **overrides):
@@ -458,8 +496,13 @@ class TestReadinessRereadAndFlags:
         assert second.status_code == 200
         assert len(gateway.calls) == 1
 
+        # Leaving the form is answered with a fresh read, inside that cooldown.
+        for _ in range(2):
+            assert browser.get(SETUP_URL, {"left": "1"}).status_code == 200
+        assert len(gateway.calls) == 2
+
         # Once cooldown expires, Stripe is asked again; an outage falls back to last known state.
-        cache.delete(f"payout_setup_refresh:{account.pk}")
+        cache.delete(f"payout_setup_refresh:{account.pk}:0")
         down = _set_gateway(
             monkeypatch, FakeGateway(retrieve=ProviderUnavailable("stripe down"))
         )
@@ -769,8 +812,13 @@ class TestSecrecyHeadersThrottleAndLinkApi:
             "post_429": 429,
         }
         assert {k: r.status_code for k, r in answers.items()} == expected_statuses
+        nonces = []
         for name, response in answers.items():
             _assert_setup_headers(response)
+            if response["Content-Type"].startswith("text/html") and response.content:
+                nonces.append(_assert_setup_csp(response))
+        assert len(nonces) == 5
+        assert len(set(nonces)) == len(nonces)
 
     def test_put_and_delete_are_refused(self, traveler):  # noqa: F811
         browser = Client()
@@ -884,3 +932,178 @@ class TestSecrecyHeadersThrottleAndLinkApi:
         assert gateway.calls == []
         assert not StripePayoutAccount.objects.exists()
         assert not PayoutProviderOperation.objects.exists()
+
+    @pytest.mark.parametrize("empty_key", ["", "   "])
+    def test_missing_publishable_key_refuses_link_before_stripe_and_returns_503_on_form_screens(
+        self, traveler, monkeypatch, empty_key  # noqa: F811
+    ):
+        gateway = _set_gateway(monkeypatch, FakeGateway())
+        api = APIClient()
+        api.force_authenticate(traveler)
+
+        with override_settings(**{**H2, "STRIPE_PUBLISHABLE_KEY": empty_key}):
+            response = api.post(reverse("payout-stripe-onboarding"), {}, format="json")
+        assert response.status_code == 409
+        assert response.data["code"] == "stripe_connect_unavailable"
+        assert gateway.calls == []
+        assert not StripePayoutAccount.objects.exists()
+        assert not PayoutProviderOperation.objects.exists()
+
+        # Both `start` and `missing` turn into 503 error screens with no script or page_data.
+        method, account = _unfinished_account(traveler)
+        browser = Client()
+        browser.cookies[SETUP_COOKIE_NAME] = _page_state(traveler, method, account)
+        _set_gateway(monkeypatch, FakeGateway(retrieve=snapshot()))
+
+        with override_settings(**{**H2, "STRIPE_PUBLISHABLE_KEY": empty_key}):
+            start_503 = browser.get(SETUP_URL)
+        assert start_503.status_code == 503
+        _assert_setup_headers(start_503)
+        _assert_setup_csp(start_503)
+        start_html = start_503.content.decode()
+        assert SETUP_COPY["en"]["error_title"] in html_lib.unescape(start_html)
+        assert "<script" not in start_html.lower()
+        assert 'id="payout-form"' not in start_html
+
+        cache.clear()
+        _set_gateway(
+            monkeypatch,
+            FakeGateway(
+                retrieve=ready_snapshot(requirement_codes=["external_account"])
+            ),
+        )
+        with override_settings(**{**H2, "STRIPE_PUBLISHABLE_KEY": empty_key}):
+            missing_503 = browser.get(SETUP_URL)
+        assert missing_503.status_code == 503
+        _assert_setup_headers(missing_503)
+        _assert_setup_csp(missing_503)
+        missing_html = missing_503.content.decode()
+        assert SETUP_COPY["en"]["error_title"] in html_lib.unescape(missing_html)
+        assert "<script" not in missing_html.lower()
+        assert 'id="payout-form"' not in missing_html
+
+        # Non-form screens still render normally when the publishable key is missing.
+        cache.clear()
+        _set_gateway(monkeypatch, FakeGateway(retrieve=ready_snapshot()))
+        with override_settings(**{**H2, "STRIPE_PUBLISHABLE_KEY": empty_key}):
+            ready_200 = browser.get(SETUP_URL)
+        assert ready_200.status_code == 200
+        _assert_setup_headers(ready_200)
+        _assert_setup_csp(ready_200)
+        assert SETUP_COPY["en"]["ready_title"] in html_lib.unescape(
+            ready_200.content.decode()
+        )
+
+
+# --------------------------------------------------------------------------
+# Embedded Stripe Connect form wiring: CSP, nonce, page_data, script presence
+# --------------------------------------------------------------------------
+
+
+class TestEmbeddedFormWiring:
+    @pytest.mark.parametrize("lang,expected_locale", [("en", "en"), ("fr", "fr"), ("ar", "fr")])
+    @pytest.mark.parametrize("screen", ["start", "missing"])
+    def test_page_data_locale_fonts_nonce_and_privacy_on_form_screens(
+        self, traveler, monkeypatch, screen, lang, expected_locale  # noqa: F811
+    ):
+        if screen == "start":
+            method, account = _unfinished_account(traveler)
+            snap = snapshot()
+        else:
+            account = make_account(traveler, requirement_codes=["external_account"])
+            method = bind_version(traveler, account)
+            snap = ready_snapshot(requirement_codes=["external_account"])
+
+        _set_gateway(monkeypatch, FakeGateway(retrieve=snap))
+        browser = Client()
+        browser.cookies[SETUP_COOKIE_NAME] = _page_state(traveler, method, account)
+
+        first = browser.get(SETUP_URL, {"lang": lang})
+        second = browser.get(SETUP_URL, {"lang": lang})
+        assert first.status_code == 200
+        assert second.status_code == 200
+        _assert_setup_headers(first)
+        _assert_setup_headers(second)
+        nonce_1 = _assert_setup_csp(first)
+        nonce_2 = _assert_setup_csp(second)
+        assert nonce_1 != nonce_2
+
+        html = first.content.decode()
+        script_tags = re.findall(r"<script\b[^>]*>", html, re.IGNORECASE)
+        executable = [t for t in script_tags if 'type="application/json"' not in t]
+        assert len(executable) == 2
+        assert all(f'nonce="{nonce_1}"' in tag for tag in executable)
+        assert (
+            f'<script id="stripe-connect-js" nonce="{nonce_1}" '
+            'src="https://connect-js.stripe.com/v1.0/connect.js" async></script>'
+            in html
+        )
+
+        data = _extract_setup_data(html)
+        assert set(data) == {"key", "locale", "url", "lang", "fonts"}
+        assert data["key"] == H2["STRIPE_PUBLISHABLE_KEY"]
+        assert data["locale"] == expected_locale
+        assert data["url"] == SETUP_URL
+        assert data["lang"] == lang
+        assert data["fonts"] == [
+            {
+                "family": "DM Sans",
+                "src": "url(https://api.shiptrip.test/assets/fonts/dmsans.woff2)",
+                "weight": "400",
+                "display": "swap",
+            },
+            {
+                "family": "DM Sans",
+                "src": "url(https://api.shiptrip.test/assets/fonts/dmsans.woff2)",
+                "weight": "600",
+                "display": "swap",
+            },
+        ]
+        dumped = json.dumps(data)
+        for forbidden in (
+            traveler.email,
+            account.provider_account_id,
+            str(account.public_reference),
+            str(method.public_reference),
+            "Noto Sans Arabic",
+            "notosansarabic",
+            "France",
+        ):
+            assert forbidden not in dumped
+
+    def test_csp_exact_and_no_script_on_every_non_form_screen(
+        self, traveler, monkeypatch  # noqa: F811
+    ):
+        method, account = _unfinished_account(traveler)
+        browser = Client()
+        browser.cookies[SETUP_COOKIE_NAME] = _page_state(traveler, method, account)
+        nonces = []
+
+        # unfinished (?left=1), error (?failed=1), checking, ready, problem, expired
+        cases = [
+            ("unfinished", snapshot(), {"left": "1"}, 200),
+            ("error", snapshot(), {"failed": "1"}, 200),
+            ("checking", ready_snapshot(payouts_enabled=False), {}, 200),
+            ("ready", ready_snapshot(), {}, 200),
+            ("problem", ready_snapshot(disabled_reason="rejected.fraud"), {}, 200),
+        ]
+        for label, snap, params, expected_status in cases:
+            cache.clear()
+            _set_gateway(monkeypatch, FakeGateway(retrieve=snap))
+            resp = browser.get(SETUP_URL, params)
+            assert resp.status_code == expected_status, label
+            _assert_setup_headers(resp)
+            nonces.append(_assert_setup_csp(resp))
+            html = resp.content.decode()
+            assert SETUP_COPY["en"][f"{label}_title"] in html_lib.unescape(html), label
+            assert "<script" not in html.lower(), label
+            assert "setup-data" not in html, label
+
+        expired = Client().get(SETUP_URL)
+        assert expired.status_code == 400
+        _assert_setup_headers(expired)
+        nonces.append(_assert_setup_csp(expired))
+        expired_html = expired.content.decode()
+        assert SETUP_COPY["en"]["expired_title"] in html_lib.unescape(expired_html)
+        assert "<script" not in expired_html.lower()
+        assert len(set(nonces)) == len(nonces)

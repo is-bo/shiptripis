@@ -39,6 +39,7 @@ import logging
 import math
 from datetime import datetime
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.http import HttpRequest, HttpResponse, HttpResponseRedirect, JsonResponse
@@ -294,6 +295,22 @@ def _language(request: HttpRequest, link=None, *, fallback: str = "") -> str:
     if snapshot in LANGUAGES:
         return snapshot
     return "en"
+
+
+def stripe_fonts(request: HttpRequest, lang: str) -> list[dict[str, str]]:
+    origin = (
+        getattr(settings, "PAYMENTS_PUBLIC_BASE_URL", "").rstrip("/")
+        or request.build_absolute_uri("/").rstrip("/")
+    )
+    family, path = (
+        ("Noto Sans Arabic", "/assets/fonts/notosansarabic.woff2")
+        if lang == "ar"
+        else ("DM Sans", "/assets/fonts/dmsans.woff2")
+    )
+    return [
+        {"family": family, "src": f"url({origin}{path})", "weight": w, "display": "swap"}
+        for w in ("400", "600")
+    ]
 
 
 def language_for_attempt(request: HttpRequest, attempt=None, *, order=None) -> str:
