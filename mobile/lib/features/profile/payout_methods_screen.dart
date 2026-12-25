@@ -33,6 +33,7 @@ import '../../design/tokens.dart';
 import '../../design/typography.dart';
 import '../../domain/payout.dart';
 import '../../l10n/app_localizations.dart';
+import '../common/payment_page.dart';
 import '../common/status_copy.dart';
 import '../auth/email_gate.dart';
 import 'payouts_screen.dart' show moneyWaitingForAccount;
@@ -272,19 +273,11 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
       return;
     }
     _hostedSession = session;
-    // Setup opens over the app where it can. Never on iPhone, whose in-app
-    // browser cannot open Stripe's sign-in window, nor on an Android phone
-    // without browser tabs: it would get a web view, which Stripe refuses.
-    final overApp =
-        setup &&
-        defaultTargetPlatform == TargetPlatform.android &&
-        await supportsLaunchMode(LaunchMode.inAppBrowserView);
-    final opened = await launchUrl(
-      uri,
-      mode: overApp
-          ? LaunchMode.inAppBrowserView
-          : LaunchMode.externalApplication,
-    );
+    // Setup opens over the app, except on iPhone: its in-app browser cannot
+    // open the window where Stripe signs the traveler in.
+    final opened = setup && defaultTargetPlatform == TargetPlatform.android
+        ? await openPaymentPage(uri)
+        : await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!opened && mounted && _ownsSession(session)) {
       _hostedSession = null;
       AppSnack.failure(context, L.of(context).payoutOpenStripeError);

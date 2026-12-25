@@ -110,7 +110,8 @@ Activation sequence:
    marketplace model, platform pays Stripe fees, platform responsible for
    negative balances, Stripe-hosted requirement collection, Express Dashboard.
    An empty connected-account list does not prove this is done.
-3. Enable Stripe-hosted onboarding with Stripe's own bank-account collection.
+3. Setup runs in Stripe's own form on our page `/payouts/stripe/setup`, bank
+   account included.
    ShipTrip must never render an IBAN form.
 4. Deploy the route, then register the connected-accounts destination at the
    exact URL above with API version `2026-03-25.dahlia`, and store its own

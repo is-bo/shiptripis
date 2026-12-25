@@ -12,8 +12,8 @@ What this module deliberately does not do:
   such call in the Connect adapter at all;
 * accept a connected-account id from a client. The server creates the account,
   binds it, and only ever reads back the id it stored;
-* persist a raw Stripe Account, a bank object, an IBAN, a legal name or an
-  Account Link. Only masks, codes, booleans and opaque provider ids survive.
+* persist a raw Stripe Account, a bank object, an IBAN, a legal name, a
+  setup link or a form secret. Only masks, codes, booleans and opaque provider ids survive.
 
 Lock order (see `apps.core.financial_locks`): User -> TravelerPayoutMethod ->
 StripePayoutAccount. Never a Deal. Provider I/O always happens *outside* every
@@ -440,7 +440,7 @@ def account_country_refusal(country: str, account) -> ValidationError | None:
 
 
 def onboarding_incomplete(account) -> bool:
-    """Whether a hosted onboarding link still has work to do for this account.
+    """Whether the setup page still has work to do for this account.
 
     True while Stripe is still collecting from the Traveler, or while the
     application's payout schedule is unconfirmed (onboarding provisions it),

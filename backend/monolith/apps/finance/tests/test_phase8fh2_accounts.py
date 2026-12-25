@@ -5,8 +5,8 @@ Three things are being defended here:
 * one Traveler can never reach another's connected account, and no
   connected-account id supplied from outside this server is ever accepted;
 * `ready` means every gate H0 named, not `details_submitted`;
-* the hosted return leg is a re-read, never an assertion of success, and its
-  signed state is a capability for exactly that one re-read.
+* the setup page re-reads the account, never asserts success, and each signed
+  state serves only the purpose it was signed for.
 """
 
 from __future__ import annotations

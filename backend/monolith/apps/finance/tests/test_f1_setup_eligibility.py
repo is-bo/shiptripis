@@ -4,7 +4,7 @@ One function answers "may this account write payout setup now": active, not
 banned, a traveler role, a confirmed email (`payout_profiles.member_refusal`).
 Every setup write asks it on the User row it has locked: the preference write
 in `_method`, onboarding in `_plan_onboarding`, and once more in the last
-transaction before a hosted link is handed out. A creation already committed
+transaction before a setup link is handed out. A creation already committed
 when a ban arrives is still recorded, so the account at Stripe is known here,
 but it is not bound and no link is handed out.
 
