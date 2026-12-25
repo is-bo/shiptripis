@@ -1,11 +1,10 @@
 /// Cancel a delivery.
 ///
 /// **The consequence is shown before the confirmation, and every figure in it
-/// comes from the server.** `GET /api/deals/<id>/cancellation` returns a quote
-/// — what is refunded, what the traveller keeps, what the platform takes — and
-/// this screen renders exactly that. No percentage, no cap and no cutoff is
-/// hard-coded, because they are policy frozen onto the deal at funding time
-/// and two deals a day apart can differ.
+/// comes from the server.** `GET /api/deals/<id>/cancellation` returns this
+/// side's quote, and this screen renders exactly that. No percentage, no cap
+/// and no cutoff is hard-coded, because they are policy frozen onto the deal
+/// at funding time and two deals a day apart can differ.
 ///
 /// The quote answers `200` even when cancellation is refused, because the
 /// refusal is the thing the user came to find out.
@@ -47,20 +46,28 @@ class _CancelScreenState extends ConsumerState<CancelScreen> {
     final l = L.of(context);
     final locale = Localizations.localeOf(context);
 
+    final body = quote.isMoneyless
+        ? l.cancelKeepAction
+        : quote.isSender
+        ? (quote.isFullRefund ? l.cancelFullRefund : l.cancelWithCompensation)
+        : quote.compensatesTraveler
+        ? l.cancelTravelerCompensation(
+            quote.travelerCompensation!.format(locale),
+          )
+        : quote.isFullRefund
+        ? l.cancelTravelerFullRefund
+        : l.cancelTravelerNoPay;
+
     final confirmed = await confirmAction(
       context,
       title: l.cancelTitle,
-      body: quote.isMoneyless
-          ? l.cancelKeepAction
-          : (quote.compensatesTraveler
-                ? l.cancelWithCompensation
-                : l.cancelFullRefund),
+      body: body,
       confirmLabel: l.cancelConfirmAction,
       cancelLabel: l.cancelKeepAction,
       isDestructive: true,
-      // The numbers are repeated inside the dialog, not left behind on the
-      // screen: this is the moment the money actually moves.
-      consequence: quote.isMoneyless
+      // The sender's figures are repeated inside the dialog, not left behind
+      // on the screen: this is the moment the money actually moves.
+      consequence: quote.isMoneyless || !quote.isSender
           ? null
           : _Outcome(quote: quote, locale: locale),
     );
@@ -73,11 +80,15 @@ class _CancelScreenState extends ConsumerState<CancelScreen> {
           .cancel(dealId: widget.dealId);
       if (!mounted) return;
       refreshVolatileState(ref);
+      final settlement = result.outcome.settlement;
+      final refundedInFull =
+          quote.isSender &&
+          settlement != null &&
+          !settlement.isMoneyless &&
+          settlement.isFullRefund;
       AppSnack.success(
         context,
-        result.outcome.settlement?.compensatesTraveler ?? false
-            ? l.cancelCancelledTitle
-            : l.cancelRefundOnWay,
+        refundedInFull ? l.cancelRefundOnWay : l.cancelCancelledTitle,
       );
       context
         ..pop()
@@ -158,7 +169,7 @@ class _CancelScreenState extends ConsumerState<CancelScreen> {
   }
 }
 
-/// The server's numbers, rendered. Nothing here is derived.
+/// The server's outcome for this side, rendered. Nothing here is derived.
 class _Outcome extends StatelessWidget {
   const _Outcome({required this.quote, required this.locale});
 
@@ -169,18 +180,28 @@ class _Outcome extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = L.of(context);
 
+    if (!quote.isSender) {
+      final message = quote.compensatesTraveler
+          ? l.cancelTravelerCompensation(
+              quote.travelerCompensation!.format(locale),
+            )
+          : quote.isFullRefund
+          ? l.cancelTravelerFullRefund
+          : l.cancelTravelerNoPay;
+      return Text(
+        message,
+        style: Theme.of(
+          context,
+        ).textTheme.bodyMedium?.copyWith(color: context.colors.textSecondary),
+      );
+    }
+
     return MoneyBreakdown(
       lines: [
         if (quote.collected != null)
-          MoneyLine(label: l.moneyTotal, amount: quote.collected!),
-        if (quote.travelerCompensation != null &&
-            quote.travelerCompensation!.isPositive)
-          MoneyLine(
-            label: l.moneyTravelerCompensation,
-            amount: quote.travelerCompensation!,
-          ),
-        if (quote.platformFee != null && quote.platformFee!.isPositive)
-          MoneyLine(label: l.moneyPlatformFee, amount: quote.platformFee!),
+          MoneyLine(label: l.moneyTotalPaid, amount: quote.collected!),
+        if (quote.notRefunded != null && quote.notRefunded!.isPositive)
+          MoneyLine(label: l.moneyNotRefunded, amount: quote.notRefunded!),
         if (quote.senderRefund != null)
           MoneyLine.total(
             label: l.moneyRefundToYou,

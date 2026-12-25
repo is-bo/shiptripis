@@ -5,9 +5,8 @@
 /// price. Documents have no size, so their size page is not shown.
 ///
 /// **The price is the server's fixed posting price.** The sender does not
-/// choose a reward or a payment amount: the last step shows what the traveler
-/// receives, Wassla's fee and the total, computed and frozen by the server. The
-/// full total is paid before the request is published.
+/// choose a reward or a payment amount: the last step shows the one total they
+/// pay, computed and frozen by the server, before the request is published.
 ///
 /// ## Validation, and why it is written this way (Phase 8F-B)
 ///
@@ -3390,9 +3389,6 @@ class _ReviewCard extends StatelessWidget {
 }
 
 /// The fixed price the sender pays, as the server states it.
-///
-/// Every figure is the server's: the traveler's reward, Wassla's fee and the
-/// total (`economics`). Nothing here adds anything to anything.
 class _PricingTotalsCard extends StatelessWidget {
   const _PricingTotalsCard({required this.quote, required this.isCurrent});
 
@@ -3403,8 +3399,6 @@ class _PricingTotalsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = L.of(context);
     final lines = <MoneyLine>[
-      MoneyLine(label: l.moneyTravelerReceives, amount: quote.travelerReward),
-      MoneyLine(label: l.moneyPlatformFee, amount: quote.platformFee),
       MoneyLine.total(label: l.moneyYouPay, amount: quote.senderTotal),
     ];
 
@@ -3412,7 +3406,7 @@ class _PricingTotalsCard extends StatelessWidget {
       key: const ValueKey('request-pricing-totals'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        MoneyBreakdown(title: l.moneyBreakdownTitle, lines: lines),
+        MoneyBreakdown(lines: lines),
         const SizedBox(height: AppSpace.md),
         InfoNotice(
           message: l.postingPaymentFullPriceNote,

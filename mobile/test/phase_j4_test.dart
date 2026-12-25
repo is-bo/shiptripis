@@ -137,9 +137,6 @@ Map<String, dynamic> serverPayload() => {
     'ready_window_start': '2026-09-18T00:15:02.749723+00:00',
     'ready_window_end': '2026-09-18T02:15:02.749723+00:00',
     'deadline_at': '2026-09-18T17:15:02.749723+00:00',
-    'chosen_reward_eur_cents': 3000,
-    'boost_eur_cents': 0,
-    'total_offered_reward_eur_cents': 3000,
   },
 };
 
@@ -163,7 +160,7 @@ void main() {
 
       expect(page.request, isNotNull);
       expect(page.request!.id, 1);
-      expect(page.request!.totalOfferedRewardEurCents, 3000);
+      expect(page.request!.actualWeightKg, 2.0);
       expect(
         pricedBySize(
           actualKg: page.request!.actualWeightKg,
@@ -445,13 +442,12 @@ void main() {
   });
 
   group('fixed price', () {
-    test('the request carries the fixed reward, Boost and total', () {
+    test('the request carries parcel timing and weight', () {
       final request = FindTravelersPage.fromJson(serverPayload()).request;
 
       expect(request, isNotNull);
-      expect(request!.fixedRewardEurCents, 3000);
-      expect(request.boostEurCents, 0);
-      expect(request.totalOfferedRewardEurCents, 3000);
+      expect(request!.actualWeightKg, 2.0);
+      expect(request.deadlineAt, isNotNull);
     });
   });
 

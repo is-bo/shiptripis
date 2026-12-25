@@ -164,14 +164,7 @@ RequestCreatePricingSeed _seed({
 /// The fixed posting price. The figures are literals; nothing here computes.
 Map<String, dynamic> _quote(Map<String, dynamic> body) => {
   'currency': 'EUR',
-  'traveler_reward_eur_cents': 3000,
-  'economics': {
-    'traveler_reward_minor': 3000,
-    'commission_rate_bps': 2500,
-    'platform_fee_minor': 750,
-    'sender_total_minor': 3750,
-  },
-  'commission_rate_bps': 2500,
+  'economics': {'sender_total_minor': 3750},
   'pricing_version': 'v1',
   'actual_weight_kg': '2.50',
   'volumetric_weight_kg': '1.50',
@@ -184,7 +177,7 @@ Map<String, dynamic> _requestPricing() => {
   'request_status': 'open',
   'currency': 'EUR',
   'price': _quote(const {}),
-  'boost': {'currency': 'EUR', 'boost_eur_cents': 0},
+  'boost': {'currency': 'EUR', 'boost_sender_cost_eur_cents': 0},
   'chosen_terms': {'terms_status': 'unavailable', 'currency': 'EUR'},
   'payment': {
     'reference': 'pay-ref',
@@ -214,8 +207,7 @@ Map<String, dynamic> _createdRequest({String category = 'documents'}) => {
   'fragile': false,
   'handling_notes': '',
   'declared_value_eur_cents': 0,
-  'traveler_reward_eur_cents': 3000,
-  'total_offered_reward_eur_cents': 3000,
+  'is_boosted': false,
   'ready_window_start': '2026-10-01T09:00:00Z',
   'ready_window_end': '2026-10-01T11:00:00Z',
   'deadline_at': '2026-10-03T09:00:00Z',

@@ -27,7 +27,6 @@ import '../../app/router.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/api/error_codes.dart';
 import '../../core/format/locale_formats.dart';
-import '../../core/money/money.dart';
 import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/navigation.dart';
@@ -859,11 +858,8 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
 
     final outcome = await showAppSheet<_ProposeOutcome>(
       context,
-      builder: (sheetContext) => _ProposeSheet(
-        candidate: candidate,
-        requestSummary: requestSummary,
-        requestId: requestId,
-      ),
+      builder: (sheetContext) =>
+          _ProposeSheet(candidate: candidate, requestId: requestId),
     );
 
     if (outcome == null || !context.mounted) return null;
@@ -1918,14 +1914,9 @@ class _ProposeOutcome {
 }
 
 class _ProposeSheet extends ConsumerStatefulWidget {
-  const _ProposeSheet({
-    required this.candidate,
-    required this.requestSummary,
-    required this.requestId,
-  });
+  const _ProposeSheet({required this.candidate, required this.requestId});
 
   final TravelerCandidate candidate;
-  final DiscoveryRequestSummary? requestSummary;
 
   /// The parcel this screen is browsing for.
   final int requestId;
@@ -2034,22 +2025,8 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-    final locale = Localizations.localeOf(context);
-
     final traveler = widget.candidate.traveler;
-    final request = widget.requestSummary;
     final canPropose = widget.candidate.proposal != null;
-    final total = request == null
-        ? null
-        : Money.eurCents(request.totalOfferedRewardEurCents);
-    final rewardCents = request?.fixedRewardEurCents;
-    final reward = rewardCents == null ? null : Money.eurCents(rewardCents);
-    final boost = request == null
-        ? null
-        : Money.eurCents(request.boostEurCents);
-    final hasBoost = boost?.isPositive ?? false;
     final name = traveler.displayName;
 
     return AppSheet(
@@ -2085,62 +2062,6 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
                 )
                 .toList(),
           ),
-
-          const SizedBox(height: AppSpace.lg),
-
-          if (total != null)
-            AppInsetGroup(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (hasBoost && reward != null) ...[
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          l.moneyBaseReward,
-                          style: text.bodySmall?.copyWith(
-                            color: c.textSecondary,
-                          ),
-                        ),
-                        Text(
-                          reward.format(locale),
-                          style: text.bodySmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: c.textPrimary,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpace.xs),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          l.moneyBoostBonus,
-                          style: text.bodySmall?.copyWith(color: c.brandStrong),
-                        ),
-                        Text(
-                          '+${boost!.format(locale)}',
-                          style: text.bodySmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: c.brandStrong,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const Divider(height: 16),
-                  ],
-                  Text(
-                    l.discoveryTheyReceive(total.format(locale)),
-                    style: text.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: c.brandStrong,
-                    ),
-                  ),
-                ],
-              ),
-            ),
         ],
       ),
     );

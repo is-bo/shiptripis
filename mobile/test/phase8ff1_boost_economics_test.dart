@@ -22,9 +22,9 @@ FakeBackend j3BoostBackend({
       '/api/boosts/policy',
       const FakeResponse(200, {
         'currency': 'EUR',
-        'minimum_boost_eur_cents': 500,
-        'maximum_boost_eur_cents': 10000,
-        'preset_chips_eur_cents': [500, 1000, 1500],
+        'enabled': true,
+        'minimum_sender_cost_eur_cents': 500,
+        'maximum_sender_cost_eur_cents': 10000,
       }),
     )
     ..on(
@@ -35,12 +35,16 @@ FakeBackend j3BoostBackend({
         'request_status': 'open',
         'is_owner': true,
         'ranking_boost_active': currentBoostCents > 0,
-        'ranking_boost_weight': 1,
-        'affects_compatibility': false,
-        'active_count': currentBoostCents > 0 ? 1 : 0,
-        'occupied_slots': 0,
-        'purchases': <Object>[],
-        'boost_eur_cents': currentBoostCents,
+        'boost_sender_cost_eur_cents': currentBoostCents,
+        'policy': {
+          'currency': 'EUR',
+          'enabled': true,
+          'minimum_sender_cost_eur_cents': 500,
+          'maximum_sender_cost_eur_cents': 10000,
+          'settings_version': 'v1',
+          'affects_compatibility': false,
+          'has_expiry': false,
+        },
         'can_edit': canEdit,
         'history': <Object>[],
       }),
@@ -48,26 +52,27 @@ FakeBackend j3BoostBackend({
 
   if (expectedPutCents != null) {
     backend.handle('PUT', '/api/parcels/42/boost', (request) {
-      expect(request.body, {'boost_eur_cents': expectedPutCents});
+      expect(request.body, {'boost_sender_cost_eur_cents': expectedPutCents});
       return FakeResponse(200, {
         'delivery_request_id': 42,
         'request_status': 'open',
         'is_owner': true,
         'ranking_boost_active': false,
-        'ranking_boost_weight': 1,
-        'affects_compatibility': false,
-        'active_count': expectedPutCents > 0 ? 1 : 0,
-        'occupied_slots': 0,
-        'purchases': <Object>[],
-        'boost_eur_cents': currentBoostCents,
+        'boost_sender_cost_eur_cents': currentBoostCents,
+        'policy': {
+          'currency': 'EUR',
+          'enabled': true,
+          'minimum_sender_cost_eur_cents': 500,
+          'maximum_sender_cost_eur_cents': 10000,
+          'settings_version': 'v1',
+          'affects_compatibility': false,
+          'has_expiry': false,
+        },
         'pending_payment': {
           'public_reference': 'quote',
-          'boost_eur_cents': expectedPutCents,
-          'increase_eur_cents': 1000,
-          'amount_eur_cents': 1250,
-          'platform_fee_eur_cents': 250,
+          'boost_sender_cost_eur_cents': expectedPutCents,
+          'amount_eur_cents': expectedPutCents - currentBoostCents,
           'payment_currency': 'EUR',
-          'traveler_total_eur_cents': 4000,
         },
         'can_edit': canEdit,
         'history': <Object>[],
@@ -80,10 +85,10 @@ FakeBackend j3BoostBackend({
     '/api/payments/orders/quote',
     const FakeResponse(200, {
       'public_reference': 'quote',
-      'amount_eur_cents': 1250,
+      'amount_eur_cents': 1000,
       'purpose': 'boost',
       'delivery_request_id': 42,
-      'outstanding_eur_cents': 1250,
+      'outstanding_eur_cents': 1000,
       'status': 'pending',
     }),
   );
@@ -159,7 +164,13 @@ void main() {
     await tester.tap(find.text(l.boostReview));
     await tester.pumpAndSettle();
     expect(backend.to('PUT', '/api/parcels/42/boost'), hasLength(1));
-    expect(find.text(l.boostTravelerWillGet), findsOneWidget);
+    expect(find.text(l.moneyYouPay), findsOneWidget);
+    expect(find.text('€10'), findsOneWidget);
+    expect(find.text(l.boostAsSoonAsYouPay), findsOneWidget);
+    // No fee or traveler bonus shown to the sender.
+    expect(find.textContaining('Wassla fee'), findsNothing);
+    expect(find.textContaining('Boost fee'), findsNothing);
+    expect(find.textContaining('Traveler'), findsNothing);
     expect(find.text(l.boostCurrentActive('€10')), findsNothing);
   });
 

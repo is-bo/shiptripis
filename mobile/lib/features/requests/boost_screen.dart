@@ -48,11 +48,16 @@ class _BoostController extends AsyncNotifier<BoostState> {
   Future<void> quote(int cents) async {
     final result = await ref
         .read(boostRepositoryProvider)
-        .setBoost(requestId: id, amountEurCents: cents);
+        .setBoost(requestId: id, senderCostEurCents: cents);
+    final pending = result.pendingPayment;
+    // The server may charge one cent less than asked (rounding), so accept any
+    // pending total strictly above what is already paid and not above `cents`.
     if (!result.canEdit ||
         !result.isOwner ||
         result.deliveryRequestId != id ||
-        result.pendingPayment?.target.minorUnits != cents) {
+        pending == null ||
+        pending.target.minorUnits <= result.senderCost.minorUnits ||
+        pending.target.minorUnits > cents) {
       throw ApiException(
         kind: ApiFailureKind.malformed,
         code: ApiErrorCode.unknown,
@@ -142,17 +147,21 @@ class _BoostScreenState extends ConsumerState<BoostScreen> {
           ? l.validationMoneyPrecision
           : l.validationNumberInvalid;
     }
-    if (state.isBoosted && cents <= state.boostEur.minorUnits) {
+    if (state.isBoosted && cents <= state.senderCost.minorUnits) {
       return l.boostHigherRequired;
     }
     final policy = state.policy;
     final locale = Localizations.localeOf(context);
     if (policy != null) {
-      if (cents < policy.minimumBoost.minorUnits) {
-        return l.boostAmountBelowMinimum(policy.minimumBoost.format(locale));
+      if (cents < policy.minimumSenderCost.minorUnits) {
+        return l.boostAmountBelowMinimum(
+          policy.minimumSenderCost.format(locale),
+        );
       }
-      if (cents > policy.maximumBoost.minorUnits) {
-        return l.boostAmountAboveMaximum(policy.maximumBoost.format(locale));
+      if (cents > policy.maximumSenderCost.minorUnits) {
+        return l.boostAmountAboveMaximum(
+          policy.maximumSenderCost.format(locale),
+        );
       }
     }
     return cents <= 0 ? l.validationNumberInvalid : null;
@@ -267,14 +276,13 @@ class _BoostScreenState extends ConsumerState<BoostScreen> {
   Widget _form(BoostState state, bool locked, String? error, int? cents) {
     final l = L.of(context);
     final locale = Localizations.localeOf(context);
-    final economics = state.economics;
     final presets = {500: l.boostPreset5, 1000: l.boostPreset10}
       ..removeWhere(
         (amount, _) =>
-            amount <= state.boostEur.minorUnits ||
-            amount < (state.policy?.minimumBoost.minorUnits ?? 0) ||
+            amount <= state.senderCost.minorUnits ||
+            amount < (state.policy?.minimumSenderCost.minorUnits ?? 0) ||
             (state.policy != null &&
-                amount > state.policy!.maximumBoost.minorUnits),
+                amount > state.policy!.maximumSenderCost.minorUnits),
       );
     final canEdit = state.canEdit && state.isOwner;
     final other =
@@ -305,7 +313,7 @@ class _BoostScreenState extends ConsumerState<BoostScreen> {
         ],
         if (state.rankingBoostActive && state.isBoosted) ...[
           InfoNotice(
-            message: l.boostCurrentActive(state.boostEur.format(locale)),
+            message: l.boostCurrentActive(state.senderCost.format(locale)),
             tone: StatusTone.good,
             icon: Icons.rocket_launch_rounded,
           ),
@@ -383,28 +391,19 @@ class _BoostScreenState extends ConsumerState<BoostScreen> {
           const SizedBox(height: AppSpace.sm),
           HintLine(text: l.boostCompatibilityNote),
         ],
-        if (state.isBoosted && economics != null ||
-            state.history.isNotEmpty) ...[
+        if (state.isBoosted || state.history.isNotEmpty) ...[
           const SizedBox(height: AppSpace.lg),
           DetailsFold(
             title: l.boostHistoryTitle,
             children: [
-              if (state.isBoosted && economics != null) ...[
+              if (state.isBoosted) ...[
                 MoneyBreakdown(
                   title: l.boostBreakdownTitle,
                   explainer: l.boostAddsOnTop,
                   lines: [
-                    MoneyLine(
-                      label: l.boostTravelerBonusLabel,
-                      amount: economics.travelerBonus,
-                    ),
-                    MoneyLine(
-                      label: l.moneyBoostFee,
-                      amount: economics.platformFee,
-                    ),
                     MoneyLine.total(
                       label: l.boostYourCostLabel,
-                      amount: economics.senderCost,
+                      amount: state.senderCost,
                     ),
                   ],
                 ),
@@ -414,7 +413,7 @@ class _BoostScreenState extends ConsumerState<BoostScreen> {
                 AppRow(
                   title: _historyReason(l, ev.reason),
                   subtitle: LocaleFormats.fullDate(locale, ev.createdAt),
-                  trailing: MoneyText(ev.amount),
+                  trailing: MoneyText(ev.senderCost),
                 ),
             ],
           ),
@@ -520,7 +519,8 @@ class _Fact extends StatelessWidget {
   }
 }
 
-/// The bonus is live: what the traveler now gets and what it cost.
+/// The Boost is live: what was paid and what happens if nobody takes the
+/// parcel.
 class _BoostPaid extends ConsumerWidget {
   const _BoostPaid({required this.requestId, required this.paid});
 
@@ -531,8 +531,6 @@ class _BoostPaid extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = L.of(context);
     final locale = Localizations.localeOf(context);
-    final pricing = ref.watch(requestPricingProvider(requestId)).value;
-    final total = pricing?.boost.totalOfferedReward;
     return ListView(
       padding: AppScrollPadding.pageWithFooter(context),
       children: [
@@ -545,8 +543,6 @@ class _BoostPaid extends ConsumerWidget {
         ),
         AppRowCard(
           children: [
-            if (total != null)
-              _Fact(label: l.boostTravelerGets, value: total.format(locale)),
             if (paid case final paid?)
               _Fact(label: l.payResultPaidNow, value: paid.format(locale)),
             _Fact(label: l.boostIfNoOne, value: l.boostYouGetItBack),
@@ -661,13 +657,6 @@ class _BoostCheckoutState extends ConsumerState<_BoostCheckout> {
             ),
           );
         }
-        // Null until the read lands, and then the card shows the new total
-        // alone rather than a guess at the old one.
-        final now = ref
-            .watch(requestPricingProvider(state.deliveryRequestId))
-            .value
-            ?.boost
-            .totalOfferedReward;
         return CheckoutSection(
           key: ValueKey(quote.reference),
           orderReference: quote.reference,
@@ -689,18 +678,13 @@ class _BoostCheckoutState extends ConsumerState<_BoostCheckout> {
               MoneyHero(
                 amount: quote.cost,
                 label: l.moneyYouPay,
-                caption: l.boostSplit(
-                  quote.increase.format(locale),
-                  quote.fee.format(locale),
-                ),
+                caption: l.boostAsSoonAsYouPay,
               ),
-              const SizedBox(height: AppSpace.md),
-              _TravelerWillGet(now: now, after: quote.travelerTotal),
               if (state.isBoosted) ...[
                 const SizedBox(height: AppSpace.md),
                 HintLine(
                   text: l.boostGoesUp(
-                    state.boostEur.format(locale),
+                    state.senderCost.format(locale),
                     quote.target.format(locale),
                   ),
                   icon: Icons.rocket_launch_outlined,
@@ -710,74 +694,6 @@ class _BoostCheckoutState extends ConsumerState<_BoostCheckout> {
           ),
         );
       },
-    );
-  }
-}
-
-/// "The traveler will get €20 → €30".
-class _TravelerWillGet extends StatelessWidget {
-  const _TravelerWillGet({required this.now, required this.after});
-
-  final Money? now;
-  final Money after;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-    final quiet = text.bodyMedium?.copyWith(color: c.textSecondary);
-    final locale = Localizations.localeOf(context);
-    return AppCard(
-      child: Column(
-        children: [
-          Text(
-            l.boostTravelerWillGet,
-            textAlign: TextAlign.center,
-            style: text.titleSmall?.copyWith(color: c.textSecondary),
-          ),
-          const SizedBox(height: AppSpace.xs),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (now case final now? when now != after) ...[
-                  Text(
-                    now.format(locale),
-                    style: AppTypography.money(
-                      context,
-                      color: c.textSecondary,
-                      size: AppTypography.section,
-                      weight: 400,
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpace.md,
-                    ),
-                    child: Icon(
-                      Icons.arrow_forward_rounded,
-                      size: AppIconSize.large,
-                      color: c.hairlineStrong,
-                    ),
-                  ),
-                ],
-                Text(
-                  after.format(locale),
-                  style: AppTypography.figure(context, color: c.success),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: AppSpace.xs),
-          Text(
-            l.boostAsSoonAsYouPay,
-            textAlign: TextAlign.center,
-            style: quiet,
-          ),
-        ],
-      ),
     );
   }
 }

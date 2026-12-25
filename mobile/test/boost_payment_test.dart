@@ -18,8 +18,8 @@ const _phone = DeviceProfile(name: '360 px', size: Size(360, 800));
 const _en = Locale('en');
 final _l = lookupL(_en);
 
-/// A paid €5.01 Boost with a €1.26 fee. Raising it to €10 costs
-/// €4.99 plus €1.24, not a new €10 and not a fresh commission of €1.25.
+/// A paid €5.01 Boost. Raising the total paid for Boost to €10 costs €4.99
+/// now, not a new €10.
 class _Server {
   _Server({this.pending = true, this.dinars = false});
   bool pending;
@@ -33,15 +33,15 @@ class _Server {
   String purpose = 'boost';
   String? editRefusal;
   Map<String, dynamic>? badQuote;
+  int expectedPut = 1000;
+  int quoteTarget = 1000;
+  int quoteCost = 499;
 
-  Map<String, dynamic> pendingPayment({int target = 1000}) => {
+  Map<String, dynamic> pendingPayment({int? target, int? cost}) => {
     'public_reference': 'boost-ref',
     'payment_currency': dinars ? 'DZD' : 'EUR',
-    'boost_eur_cents': target,
-    'increase_eur_cents': 499,
-    'platform_fee_eur_cents': 124,
-    'amount_eur_cents': 623,
-    'traveler_total_eur_cents': 4000,
+    'boost_sender_cost_eur_cents': target ?? quoteTarget,
+    'amount_eur_cents': cost ?? quoteCost,
   };
 
   Map<String, dynamic> state() => {
@@ -50,16 +50,15 @@ class _Server {
     'is_owner': true,
     'can_edit': canEdit,
     'ranking_boost_active': true,
-    'boost_eur_cents': paid ? 1000 : 501,
-    'economics': {
-      'boost_traveler_bonus_eur_cents': paid ? 1000 : 501,
-      'boost_platform_fee_eur_cents': paid ? 250 : 126,
-      'boost_sender_cost_eur_cents': paid ? 1250 : 627,
-    },
+    'boost_sender_cost_eur_cents': paid ? quoteTarget : 501,
     'policy': {
+      'currency': 'EUR',
       'enabled': true,
-      'minimum_boost_eur_cents': 100,
-      'maximum_boost_eur_cents': 10000,
+      'minimum_sender_cost_eur_cents': 100,
+      'maximum_sender_cost_eur_cents': 10000,
+      'settings_version': 'v1',
+      'affects_compatibility': false,
+      'has_expiry': false,
     },
     if (pending && !paid && canEdit) 'pending_payment': pendingPayment(),
     if (history != null) 'history': history,
@@ -75,7 +74,7 @@ class _Server {
       if (badQuote != null) {
         return FakeResponse(200, {...state(), ...badQuote!});
       }
-      expect(request.body, {'boost_eur_cents': 1000});
+      expect(request.body, {'boost_sender_cost_eur_cents': expectedPut});
       pending = true;
       return FakeResponse(200, state());
     })
@@ -86,19 +85,19 @@ class _Server {
         'public_reference': 'boost-ref',
         'purpose': purpose,
         'delivery_request_id': 42,
-        'amount_eur_cents': 623,
+        'amount_eur_cents': quoteCost,
         'status': orderStatus ?? (paid ? 'paid' : 'pending'),
-        'outstanding_eur_cents': (paid || orderStatus != null) ? 0 : 623,
-        'paid_eur_cents': paid ? 623 : 0,
+        'outstanding_eur_cents': (paid || orderStatus != null) ? 0 : quoteCost,
+        'paid_eur_cents': paid ? quoteCost : 0,
         if (refunds != null) 'refunds': refunds,
         'providers': [
           {
             'provider': dinars ? 'chargily' : 'stripe',
             'payment_currency': dinars ? 'DZD' : 'EUR',
             'available': true,
-            'settlement_amount_minor': dinars ? 935 : 623,
+            'settlement_amount_minor': dinars ? 749 : quoteCost,
             'settlement_amount_exponent': dinars ? 0 : 2,
-            'canonical_amount_eur_cents': 623,
+            'canonical_amount_eur_cents': quoteCost,
             if (dinars) 'eur_dzd_rate': '150.000000',
           },
         ],
@@ -183,10 +182,14 @@ void main() {
         expect(server.api.to('PUT', _boost), hasLength(1));
         expect(server.api.to('POST', '$_order/checkout'), isEmpty);
         String eur(int cents) => Money.eurCents(cents).format(locale);
-        expect(find.text(eur(623)), findsOneWidget);
-        expect(find.text(l.boostSplit(eur(499), eur(124))), findsOneWidget);
+        expect(find.text(eur(499)), findsOneWidget);
         expect(find.text(l.boostGoesUp(eur(501), eur(1000))), findsOneWidget);
-        expect(find.text(eur(4000)), findsOneWidget);
+        expect(find.text(l.boostAsSoonAsYouPay), findsOneWidget);
+        // No fee, no split, no traveler total shown to the sender.
+        expect(find.textContaining('Wassla fee'), findsNothing);
+        expect(find.textContaining('Boost fee'), findsNothing);
+        expect(find.textContaining('Frais'), findsNothing);
+        expect(find.textContaining('رسوم'), findsNothing);
         expect(
           find.text(l.boostCurrentActive(Money.eurCents(1000).format(locale))),
           findsNothing,
@@ -195,6 +198,27 @@ void main() {
       });
     }
   }
+
+  testWidgets(
+    'accepts a server quote one cent lower than asked due to rounding',
+    (tester) async {
+      final server = _Server(pending: false)
+        ..expectedPut = 1000
+        ..quoteTarget = 999
+        ..quoteCost = 498;
+      await _open(tester, server);
+      await _tap(tester, _l.boostPreset10);
+      await tester.pumpAndSettle();
+      await _tap(tester, _l.boostReview);
+      await tester.pumpAndSettle();
+      expect(server.api.to('PUT', _boost), hasLength(1));
+      expect(find.text(_l.boostRefresh), findsNothing);
+      expect(find.text('€4.98'), findsOneWidget);
+      expect(find.text(_l.boostGoesUp('€5.01', '€9.99')), findsOneWidget);
+      expect(find.text(_l.paymentPayAction('€4.98')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
     'zero, lower, same, above the maximum and excess precision cannot create an order',
@@ -229,7 +253,7 @@ void main() {
     (tester) async {
       final server = _Server(dinars: true);
       await _open(tester, server);
-      final charge = Money.minor(935, 'DZD', 0).format(_en);
+      final charge = Money.minor(749, 'DZD', 0).format(_en);
       expect(find.text(_l.paymentPayAction(charge)), findsOneWidget);
       expect(find.text(_l.paymentProviderStripe), findsNothing);
       expect(server.api.to('PUT', _boost), isEmpty);
@@ -272,7 +296,7 @@ void main() {
     server.purpose = 'boost';
     await _tap(tester, _l.actionRefresh);
     await tester.pumpAndSettle();
-    expect(find.text(_l.paymentPayAction('€6.23')), findsOneWidget);
+    expect(find.text(_l.paymentPayAction('€4.99')), findsOneWidget);
     expect(find.text(_l.boostRefresh), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -283,7 +307,7 @@ void main() {
       (tester) async {
         final server = _Server()..editRefusal = code;
         await _open(tester, server);
-        final pay = _l.paymentPayAction('€6.23');
+        final pay = _l.paymentPayAction('€4.99');
         expect(find.text(pay), findsOneWidget);
         await _tap(tester, _l.boostChangeQuote);
         await tester.pumpAndSettle();
@@ -301,7 +325,7 @@ void main() {
         await _tap(tester, _l.boostReview);
         await tester.pumpAndSettle();
         expect(server.api.to('PUT', _boost).single.body, {
-          'boost_eur_cents': 1200,
+          'boost_sender_cost_eur_cents': 1200,
         });
         expect(server.api.to('GET', _boost), hasLength(boostGets + 1));
         expect(find.text(pay), findsOneWidget);
@@ -332,7 +356,9 @@ void main() {
       await _tap(tester, _l.boostReview);
       await tester.pumpAndSettle();
       expect(server.api.to('PUT', _boost), hasLength(index + 1));
-      expect(server.api.to('PUT', _boost).last.body, {'boost_eur_cents': 1000});
+      expect(server.api.to('PUT', _boost).last.body, {
+        'boost_sender_cost_eur_cents': 1000,
+      });
       expect(server.api.to('GET', _boost), hasLength(boostGets + index + 1));
       expect(find.text(_l.boostRefresh), findsOneWidget);
       expect(find.byType(CheckoutSection), findsNothing);
@@ -358,7 +384,7 @@ void main() {
         ),
       );
       await _open(tester, server);
-      final pay = _l.paymentPayAction('€6.23');
+      final pay = _l.paymentPayAction('€4.99');
       await _tap(tester, pay);
       await tester.tap(find.text(pay), warnIfMissed: false);
       await _settle(tester);
@@ -375,7 +401,7 @@ void main() {
       if (server.paid) {
         expect(server.api.to('GET', _boost), hasLength(before + 1));
         expect(find.text(_l.boostPaidTitle), findsOneWidget);
-        expect(find.text('€6.23'), findsOneWidget);
+        expect(find.text('€4.99'), findsOneWidget);
         expect(find.text(_l.protectionTitle), findsNothing);
         expect(find.text(_l.payResultDealNext), findsNothing);
         expect(find.byType(CheckoutSection), findsNothing);
@@ -418,7 +444,7 @@ void main() {
                     'id': 1,
                     'reason': 'unapplied_payment',
                     'status': refundStatus,
-                    'amount_eur_cents': 623,
+                    'amount_eur_cents': 499,
                   },
                 ];
         await _open(tester, server);
@@ -454,7 +480,7 @@ void main() {
       ),
     );
     await _open(tester, server);
-    final pay = _l.paymentPayAction('€6.23');
+    final pay = _l.paymentPayAction('€4.99');
     await _tap(tester, pay);
     await tester.tap(find.text(pay), warnIfMissed: false);
     await _settle(tester);
@@ -485,14 +511,12 @@ void main() {
       ..history = const [
         {
           'reason': 'sender_decreased',
-          'previous_eur_cents': 1000,
-          'amount_eur_cents': 500,
+          'boost_sender_cost_eur_cents': 500,
           'created_at': '2026-12-01T10:00:00Z',
         },
         {
           'reason': 'sender_removed',
-          'previous_eur_cents': 500,
-          'amount_eur_cents': 0,
+          'boost_sender_cost_eur_cents': 0,
           'created_at': '2026-12-02T10:00:00Z',
         },
       ];

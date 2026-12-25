@@ -58,32 +58,25 @@ Widget _settledResult(PaymentOrder order, {bool published = false}) => Builder(
 
 void main() {
   group('J3 Domain Models & Backend Contract Parsing', () {
-    test('PostingPrice parses the fixed posting price contract', () {
-      final quote = PostingPrice.fromJson(const {
-        'currency': 'EUR',
-        'traveler_reward_eur_cents': 1650,
-        'economics': {
-          'traveler_reward_minor': 1650,
-          'commission_rate_bps': 2500,
-          'platform_fee_minor': 413,
-          'sender_total_minor': 2063,
-        },
-        'commission_rate_bps': 2500,
-        'pricing_version': 'v1',
-        'actual_weight_kg': '1.00',
-        'volumetric_weight_kg': '1.50',
-        'chargeable_weight_kg': '1.5',
-      });
+    test(
+      'PostingPrice parses the sender-only fixed posting price contract',
+      () {
+        final quote = PostingPrice.fromJson(const {
+          'currency': 'EUR',
+          'economics': {'sender_total_minor': 2063},
+          'pricing_version': 'v1',
+          'actual_weight_kg': '1.00',
+          'volumetric_weight_kg': '1.50',
+          'chargeable_weight_kg': '1.5',
+        });
 
-      expect(quote.currency, 'EUR');
-      expect(quote.travelerReward, Money.eurCents(1650));
-      expect(quote.economics.travelerReward, Money.eurCents(1650));
-      expect(quote.platformFee, Money.eurCents(413));
-      expect(quote.senderTotal, Money.eurCents(2063));
-      expect(quote.commissionRateBps, 2500);
-      expect(quote.pricingVersion, 'v1');
-      expect(quote.isPricedBySize, isTrue);
-    });
+        expect(quote.currency, 'EUR');
+        expect(quote.economics.senderTotal, Money.eurCents(2063));
+        expect(quote.senderTotal, Money.eurCents(2063));
+        expect(quote.pricingVersion, 'v1');
+        expect(quote.isPricedBySize, isTrue);
+      },
+    );
 
     test('RequestPricing parses the fixed price, payment and actions', () {
       final json = {
@@ -92,39 +85,20 @@ void main() {
         'currency': 'EUR',
         'price': {
           'currency': 'EUR',
-          'traveler_reward_eur_cents': 1650,
-          'economics': {
-            'traveler_reward_minor': 1650,
-            'commission_rate_bps': 2500,
-            'platform_fee_minor': 413,
-            'sender_total_minor': 2063,
-          },
-          'commission_rate_bps': 2500,
+          'economics': {'sender_total_minor': 2063},
           'pricing_version': 'v1',
         },
-        'boost': {
-          'boost_eur_cents': 500,
-          'boost_platform_fee_eur_cents': 125,
-          'boost_sender_cost_eur_cents': 625,
-          'boost_traveler_bonus_eur_cents': 500,
-          'base_reward_eur_cents': 1650,
-          'total_offered_reward_eur_cents': 2150,
-        },
+        'boost': {'currency': 'EUR', 'boost_sender_cost_eur_cents': 500},
         'chosen_terms': {
           'terms_status': 'frozen',
           'currency': 'EUR',
-          'traveler_reward_minor': 1650,
-          'platform_fee_minor': 413,
           'sender_total_minor': 2063,
-          'boost_amount_minor': 500,
-          'boost_platform_fee_minor': 125,
-          'traveler_total_minor': 2150,
-          'sender_total_with_boost_minor': 2688,
+          'sender_total_with_boost_minor': 2563,
         },
         'payment': {
           'reference': 'pay-ref',
-          'amount_eur_cents': 2063,
-          'paid_eur_cents': 2063,
+          'amount_eur_cents': 2563,
+          'paid_eur_cents': 2563,
           'outstanding_eur_cents': 0,
           'order_status': 'paid',
         },
@@ -140,9 +114,9 @@ void main() {
 
       final reqPricing = RequestPricing.fromJson(json);
       expect(reqPricing.price.senderTotal, Money.eurCents(2063));
-      expect(reqPricing.boost.amount, Money.eurCents(500));
-      expect(reqPricing.chosenTerms.senderTotalWithBoost, Money.eurCents(2688));
-      expect(reqPricing.payment?.amount, Money.eurCents(2063));
+      expect(reqPricing.boost.senderCost, Money.eurCents(500));
+      expect(reqPricing.chosenTerms.senderTotalWithBoost, Money.eurCents(2563));
+      expect(reqPricing.payment?.amount, Money.eurCents(2563));
       expect(reqPricing.deadlinePassed, isTrue);
       expect(reqPricing.autoRefundAt!.toUtc(), DateTime.utc(2026, 12, 24, 9));
       expect(reqPricing.actions.canPay, isFalse);

@@ -165,11 +165,13 @@ Map<String, dynamic> _match({
           'allowed_actions': const ['accept', 'decline'],
           'expires_at': _future(),
           'currency': 'EUR',
-          'traveler_reward_minor': 3000,
-          'traveler_total_minor': 3000,
-          'sender_total_minor': 3500,
-          'sender_total_with_boost_minor': 3500,
-          'platform_fee_minor': 500,
+          if (awaitingUserId == travelerId) ...{
+            'traveler_reward_minor': 3000,
+            'traveler_total_minor': 3000,
+          } else ...{
+            'sender_total_minor': 3500,
+            'sender_total_with_boost_minor': 3500,
+          },
         },
 };
 

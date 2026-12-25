@@ -1,25 +1,24 @@
-/// The sender's Boost: an extra reward, in euros, added to what the traveler
-/// is offered (J2).
+/// The sender's Boost: an amount, in euros, paid to have a parcel seen first.
 ///
-/// A Boost raises ranking and goes to the traveler. It cannot make an
-/// incompatible traveler compatible. The server states this as a literal
-/// contract field, `affects_compatibility`, hard-coded false, and the client
-/// surfaces it as [BoostState.affectsCompatibility] so the copy on screen is
-/// backed by the API rather than by a promise in a comment. There is no paid
-/// Boost package.
+/// The amount the sender picks is what they pay in all. A Boost raises ranking
+/// and cannot make an incompatible traveler compatible. The server states this
+/// as a literal contract field, `affects_compatibility`, hard-coded false, and
+/// the client surfaces it as [BoostState.affectsCompatibility] so the copy on
+/// screen is backed by the API rather than by a promise in a comment. Neither
+/// Wassla's fee nor the traveler's share is sent here.
 library;
 
 import '../core/money/money.dart';
 import 'json.dart';
 
-/// The bounds and the rate a client may show before the sender chooses a Boost.
+/// The limits a client may show before the sender chooses a Boost, in what they
+/// pay.
 class BoostPolicy {
   const BoostPolicy({
     required this.currency,
     required this.enabled,
-    required this.minimumBoost,
-    required this.maximumBoost,
-    required this.boostCommissionRateBps,
+    required this.minimumSenderCost,
+    required this.maximumSenderCost,
     required this.settingsVersion,
     required this.affectsCompatibility,
     required this.hasExpiry,
@@ -30,11 +29,12 @@ class BoostPolicy {
         ? 'EUR'
         : readText(json['currency']),
     enabled: readBool(json['enabled']),
-    minimumBoost: Money.eurCents(readInt(json['minimum_boost_eur_cents']) ?? 0),
-    maximumBoost: Money.eurCents(
-      readInt(json['maximum_boost_eur_cents']) ?? 10000,
+    minimumSenderCost: Money.eurCents(
+      readInt(json['minimum_sender_cost_eur_cents']) ?? 0,
     ),
-    boostCommissionRateBps: readInt(json['boost_commission_rate_bps']) ?? 0,
+    maximumSenderCost: Money.eurCents(
+      readInt(json['maximum_sender_cost_eur_cents']) ?? 10000,
+    ),
     settingsVersion: readInt(json['settings_version']) ?? 0,
     affectsCompatibility: readBool(json['affects_compatibility']),
     hasExpiry: readBool(json['has_expiry']),
@@ -42,137 +42,65 @@ class BoostPolicy {
 
   final String currency;
   final bool enabled;
-  final Money minimumBoost;
-  final Money maximumBoost;
-  final int boostCommissionRateBps;
+  final Money minimumSenderCost;
+  final Money maximumSenderCost;
   final int settingsVersion;
   final bool affectsCompatibility;
   final bool hasExpiry;
-}
-
-/// J2 Additive Boost Economics.
-class BoostEconomics {
-  const BoostEconomics({
-    required this.economicsVersion,
-    required this.currency,
-    required this.boostEur,
-    required this.commissionRateBps,
-    required this.travelerBonus,
-    required this.platformFee,
-    required this.senderCost,
-    required this.roundingRule,
-  });
-
-  factory BoostEconomics.fromJson(Map<String, dynamic> json) => BoostEconomics(
-    economicsVersion: readText(json['economics_version']),
-    currency: readText(json['currency']).isEmpty
-        ? 'EUR'
-        : readText(json['currency']),
-    boostEur: Money.eurCents(readInt(json['boost_eur_cents']) ?? 0),
-    commissionRateBps: readInt(json['boost_commission_rate_bps']) ?? 0,
-    travelerBonus: Money.eurCents(
-      readInt(json['boost_traveler_bonus_eur_cents']) ?? 0,
-    ),
-    platformFee: Money.eurCents(
-      readInt(json['boost_platform_fee_eur_cents']) ?? 0,
-    ),
-    senderCost: Money.eurCents(
-      readInt(json['boost_sender_cost_eur_cents']) ?? 0,
-    ),
-    roundingRule: readText(json['rounding_rule']),
-  );
-
-  final String economicsVersion;
-  final String currency;
-  final Money boostEur;
-  final int commissionRateBps;
-  final Money travelerBonus;
-  final Money platformFee;
-  final Money senderCost;
-  final String roundingRule;
 }
 
 /// A history audit event when a sender sets or updates a Boost.
 class BoostIntentHistoryEvent {
   const BoostIntentHistoryEvent({
     required this.reason,
-    required this.previousAmount,
-    required this.amount,
+    required this.senderCost,
     required this.createdAt,
   });
 
   factory BoostIntentHistoryEvent.fromJson(Map<String, dynamic> json) =>
       BoostIntentHistoryEvent(
         reason: readText(json['reason']),
-        previousAmount: Money.eurCents(
-          readInt(json['previous_eur_cents']) ?? 0,
+        senderCost: Money.eurCents(
+          readInt(json['boost_sender_cost_eur_cents']) ?? 0,
         ),
-        amount: Money.eurCents(readInt(json['amount_eur_cents']) ?? 0),
         createdAt: readDate(json['created_at']) ?? DateTime.now(),
       );
 
   final String reason;
-  final Money previousAmount;
-  final Money amount;
+  final Money senderCost;
   final DateTime createdAt;
 }
 
 /// A quote for a separate order. None of this money is active yet.
 class PendingBoost {
-  const PendingBoost._(
-    this.reference,
-    this.currency,
-    this.target,
-    this.increase,
-    this.fee,
-    this.cost,
-    this.travelerTotal,
-  );
+  const PendingBoost._(this.reference, this.currency, this.target, this.cost);
 
   static PendingBoost? maybe(Object? raw) {
     final json = readObject(raw);
     if (json == null) return null;
     final reference = readText(json['public_reference']);
     final currency = readText(json['payment_currency']);
-    final target = Money.eurCentsOrNull(json['boost_eur_cents']);
-    final increase = Money.eurCentsOrNull(json['increase_eur_cents']);
-    final fee = Money.eurCentsOrNull(json['platform_fee_eur_cents']);
+    final target = Money.eurCentsOrNull(json['boost_sender_cost_eur_cents']);
     final cost = Money.eurCentsOrNull(json['amount_eur_cents']);
-    final travelerTotal = Money.eurCentsOrNull(
-      json['traveler_total_eur_cents'],
-    );
     if (!RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(reference) ||
         (currency != 'EUR' && currency != 'DZD') ||
         target == null ||
         !target.isPositive ||
-        increase == null ||
-        !increase.isPositive ||
-        fee == null ||
-        fee.minorUnits < 0 ||
         cost == null ||
-        !cost.isPositive ||
-        travelerTotal == null ||
-        !travelerTotal.isPositive) {
+        !cost.isPositive) {
       return null;
     }
-    return PendingBoost._(
-      reference,
-      currency,
-      target,
-      increase,
-      fee,
-      cost,
-      travelerTotal,
-    );
+    return PendingBoost._(reference, currency, target, cost);
   }
 
   final String reference;
   final String currency;
+
+  /// Total paid for the Boost in all after this payment settles.
   final Money target;
-  final Money increase;
-  final Money fee;
+
+  /// Amount to pay now for this increase.
   final Money cost;
-  final Money travelerTotal;
 }
 
 /// `GET /api/parcels/<id>/boost`.
@@ -185,8 +113,7 @@ class BoostState {
     required this.rankingBoostWeight,
     required this.affectsCompatibility,
     this.rankingBoostExpiresAt,
-    this.boostEur = Money.zeroEur,
-    this.economics,
+    this.senderCost = Money.zeroEur,
     this.pendingPayment,
     this.policy,
     this.canEdit = false,
@@ -202,10 +129,9 @@ class BoostState {
     rankingBoostWeight: readInt(json['ranking_boost_weight']) ?? 0,
     rankingBoostExpiresAt: readDate(json['ranking_boost_expires_at']),
     affectsCompatibility: readBool(json['affects_compatibility']),
-    boostEur: Money.eurCents(readInt(json['boost_eur_cents']) ?? 0),
-    economics: readObject(json['economics']) == null
-        ? null
-        : BoostEconomics.fromJson(readObject(json['economics'])!),
+    senderCost: Money.eurCents(
+      readInt(json['boost_sender_cost_eur_cents']) ?? 0,
+    ),
     pendingPayment: readBool(json['is_owner'])
         ? PendingBoost.maybe(json['pending_payment'])
         : null,
@@ -229,14 +155,13 @@ class BoostState {
   /// Contractually false.
   final bool affectsCompatibility;
 
-  /// J2 additive boost reward.
-  final Money boostEur;
-  final BoostEconomics? economics;
+  /// Total paid for the Boost so far, in canonical EUR cents.
+  final Money senderCost;
   final PendingBoost? pendingPayment;
   final BoostPolicy? policy;
   final bool canEdit;
   final DateTime? eligibleUntil;
   final List<BoostIntentHistoryEvent> history;
 
-  bool get isBoosted => boostEur.isPositive;
+  bool get isBoosted => senderCost.isPositive;
 }

@@ -62,9 +62,7 @@ Map<String, dynamic> _paymentJson({String? number}) => {
   'deal_status': 'payment_required',
   'currency': 'EUR',
   'tracking_number': ?number,
-  'sender_total_eur_cents': 3500,
-  'traveler_reward_eur_cents': 3000,
-  'platform_fee_eur_cents': 500,
+  'sender_total_with_boost_eur_cents': 3500,
   'order': {
     'public_reference': 'ord_7',
     'purpose': 'deal_balance',

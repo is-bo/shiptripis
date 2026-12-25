@@ -135,9 +135,6 @@ Map<String, dynamic> _dealPayment(Map<String, dynamic> order) => {
   'deal_id': 7,
   'deal_status': 'payment_required',
   'currency': 'EUR',
-  'sender_total_eur_cents': 3500,
-  'traveler_reward_eur_cents': 3000,
-  'platform_fee_eur_cents': 500,
   'sender_total_with_boost_eur_cents': 3500,
   'order': order,
 };
@@ -176,9 +173,7 @@ Map<String, dynamic> _request({
   'handling_notes': '',
   'actual_weight_kg': '1.00',
   'declared_value_eur_cents': 5000,
-  'traveler_reward_eur_cents': 3000,
-  'boost_eur_cents': 0,
-  'total_offered_reward_eur_cents': 3000,
+  'is_boosted': false,
   'ready_window_start': '2026-10-01T09:00:00Z',
   'ready_window_end': '2026-10-02T16:00:00Z',
   'deadline_at': '2026-10-04T09:00:00Z',
@@ -192,14 +187,7 @@ Map<String, dynamic> _request({
 
 Map<String, dynamic> _price() => {
   'currency': 'EUR',
-  'traveler_reward_eur_cents': 2800,
-  'economics': {
-    'traveler_reward_minor': 2800,
-    'commission_rate_bps': 2500,
-    'platform_fee_minor': 700,
-    'sender_total_minor': 3500,
-  },
-  'commission_rate_bps': 2500,
+  'economics': {'sender_total_minor': 3500},
   'pricing_version': 'v1',
   'actual_weight_kg': '1.00',
   'volumetric_weight_kg': '0.50',
