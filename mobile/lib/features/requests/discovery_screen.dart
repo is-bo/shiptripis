@@ -2332,7 +2332,7 @@ class _IneligibleView extends StatelessWidget {
           icon: switch (reason) {
             IneligibleReason.awaitingDeposit => Icons.payment_rounded,
             IneligibleReason.alreadyMatched => Icons.handshake_rounded,
-            IneligibleReason.inProgress => Icons.local_shipping_rounded,
+            IneligibleReason.inProgress => Icons.inventory_2_rounded,
             _ => Icons.block_rounded,
           },
           actionLabel: actionLabel,

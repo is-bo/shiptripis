@@ -527,6 +527,7 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
               attemptsRemaining: _attempt?.attemptsRemaining,
               enabled: !_busy && !_isLockedOut,
               onSubmitted: (_) => _submit(),
+              compact: isKeyboardVisible(context),
             ),
             const SizedBox(height: AppSpace.lg),
             NumberedSteps(

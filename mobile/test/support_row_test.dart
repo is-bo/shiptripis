@@ -5,6 +5,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,6 +24,7 @@ import 'package:shiptrip/l10n/app_localizations.dart';
 import 'support/discovery_harness.dart';
 import 'support/fake_api.dart';
 import 'support/harness.dart';
+import 'support/ux_screenshots.dart';
 
 Map<String, dynamic> _summary({
   bool enabled = true,
@@ -401,5 +403,32 @@ void main() {
       pushLocation({'channel': 'support.message.new', 'message_id': '12'}),
       '/chat/support',
     );
+  });
+
+  group('in the app\'s letters', () {
+    loadAppFonts();
+
+    for (final locale in L.supportedLocales) {
+      testWidgets(
+        'the name is never cut beside a date (${locale.languageCode})',
+        (tester) async {
+          await _pumpList(
+            tester,
+            _rowBackend(
+              summary: _summary(
+                state: 'solved',
+                last: _last(kind: 'solved', createdAt: '2025-12-24T10:00:00Z'),
+              ),
+            ),
+            locale: locale,
+            device: const DeviceProfile(name: '360x760', size: Size(360, 760)),
+          );
+          final name = tester.renderObject<RenderParagraph>(
+            find.text(lookupL(locale).supportTitle),
+          );
+          expect(name.didExceedMaxLines, isFalse);
+        },
+      );
+    }
   });
 }

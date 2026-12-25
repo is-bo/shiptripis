@@ -230,6 +230,7 @@ class ParcelCard extends StatelessWidget {
                   label: situation.label,
                   tone: situation.tone,
                   icon: situation.icon,
+                  glyph: situation.glyph,
                   compact: true,
                 )
               else

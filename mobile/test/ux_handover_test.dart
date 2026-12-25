@@ -6,13 +6,16 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shiptrip/app/router.dart';
 import 'package:shiptrip/core/format/locale_formats.dart';
 import 'package:shiptrip/core/money/money.dart';
 import 'package:shiptrip/design/components/codes.dart';
+import 'package:shiptrip/design/components/navigation.dart';
 import 'package:shiptrip/design/components/primitives.dart';
+import 'package:shiptrip/design/layout/app_scaffold.dart';
 import 'package:shiptrip/features/deals/delivery_screen.dart';
 import 'package:shiptrip/features/deals/pickup_screen.dart';
 import 'package:shiptrip/features/journeys/journey_detail_screen.dart';
@@ -1473,6 +1476,80 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
     });
+  });
+
+  group('the code page with the keyboard open', () {
+    loadAppFonts();
+
+    for (final locale in L.supportedLocales) {
+      for (final (size, keyboard) in const [
+        (Size(360, 804), 330.0),
+        (Size(360, 640), 260.0),
+      ]) {
+        for (final delivery in [true, false]) {
+          final name =
+              '${delivery ? 'delivery' : 'pickup'} ${locale.languageCode} '
+              '${size.height.toInt()}';
+          testWidgets('$name keeps its title and every box in view', (
+            tester,
+          ) async {
+            final boundary = GlobalKey();
+            await pumpDiscovery(
+              tester,
+              delivery
+                  ? const DeliveryScreen(dealId: 7)
+                  : const PickupScreen(dealId: 7),
+              _baseBackend(
+                _deal(
+                  sender: false,
+                  status: delivery ? 'delivery_ready' : 'pickup_ready',
+                  pickupConfirmed: delivery,
+                  canSubmitDelivery: delivery,
+                  canSubmitPickup: !delivery,
+                ),
+              ),
+              locale: locale,
+              device: DeviceProfile(
+                name: name,
+                size: size,
+                viewPadding: const EdgeInsets.only(top: 34),
+              ),
+              keyboardInset: keyboard,
+              captureBoundary: boundary,
+            );
+            final l = lookupL(locale);
+            if (!delivery) {
+              await tester.tap(find.text(l.collectYes));
+              await tester.pumpAndSettle();
+            }
+            await tester.showKeyboard(find.byType(TextField));
+            await tester.pumpAndSettle();
+            await saveUxScreenshot(tester, boundary, 'code_$name');
+
+            final title = tester.renderObject<RenderParagraph>(
+              find
+                  .descendant(
+                    of: find.byType(AppTopBar),
+                    matching: find.byType(RichText),
+                  )
+                  .first,
+            );
+            expect(title.didExceedMaxLines, isFalse);
+            final tiles = tester.getRect(find.byType(CodeTiles));
+            expect(
+              tiles.top,
+              greaterThanOrEqualTo(
+                tester.getRect(find.byType(AppTopBar)).bottom,
+              ),
+            );
+            expect(
+              tiles.bottom,
+              lessThanOrEqualTo(tester.getRect(find.byType(AppFooterBar)).top),
+            );
+          });
+        }
+      }
+    }
   });
 }
 

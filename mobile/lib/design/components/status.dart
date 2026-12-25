@@ -20,6 +20,7 @@ library;
 import 'package:flutter/material.dart';
 
 import '../../domain/transport_mode.dart';
+import '../icons.dart';
 import '../tokens.dart';
 
 export '../../domain/transport_mode.dart' show TransportMode;
@@ -86,6 +87,7 @@ class StatusPill extends StatelessWidget {
     required this.label,
     required this.tone,
     required this.icon,
+    this.glyph,
     this.semanticPrefix,
     this.compact = false,
     super.key,
@@ -97,6 +99,9 @@ class StatusPill extends StatelessWidget {
   /// Required, not optional. A pill without an icon is a pill that only
   /// communicates through colour.
   final IconData icon;
+
+  /// Wassla's own icon, drawn in place of [icon].
+  final WasslaGlyph? glyph;
 
   final String? semanticPrefix;
   final bool compact;
@@ -123,7 +128,10 @@ class StatusPill extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: AppIconSize.small, color: style.accent),
+            if (glyph case final glyph?)
+              WasslaIcon(glyph, size: AppIconSize.small, color: style.accent)
+            else
+              Icon(icon, size: AppIconSize.small, color: style.accent),
             SizedBox(width: compact ? AppSpace.xs : AppSpace.iconGap),
             Flexible(
               child: Text(

@@ -14,7 +14,12 @@ const uxScreenshots = bool.fromEnvironment('UX_SCREENSHOTS');
 
 /// Real fonts, so the pictures show the app's type instead of test boxes.
 void loadUxScreenshotFonts() {
-  if (!uxScreenshots) return;
+  if (uxScreenshots) loadAppFonts();
+}
+
+/// For a test of what fits: the boxes a test draws by default are far wider
+/// than the app's letters.
+void loadAppFonts() {
   setUpAll(() async {
     for (final (family, file) in [
       ('Fraunces', 'assets/fonts/Fraunces-Variable.ttf'),

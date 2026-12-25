@@ -23,6 +23,7 @@ import '../../design/components/primitives.dart';
 import '../../design/components/status.dart';
 import '../../design/components/trip.dart';
 import '../../design/earth.dart';
+import '../../design/icons.dart';
 import '../../design/tokens.dart';
 import '../../domain/canonical_place.dart';
 import '../../domain/deal.dart';
@@ -217,6 +218,7 @@ String? _whenLine(
 class _CardStrip extends StatelessWidget {
   const _CardStrip({
     this.icon,
+    this.glyph,
     this.title,
     this.subtitle,
     this.body,
@@ -229,6 +231,9 @@ class _CardStrip extends StatelessWidget {
   });
 
   final IconData? icon;
+
+  /// Wassla's own icon, drawn in place of [icon].
+  final WasslaGlyph? glyph;
   final String? title;
   final String? subtitle;
   final Widget? body;
@@ -274,7 +279,14 @@ class _CardStrip extends StatelessWidget {
     final row = Row(
       children: [
         if (icon != null) ...[
-          Icon(icon, size: AppIconSize.large, color: color ?? c.textSecondary),
+          if (glyph case final glyph?)
+            WasslaIcon(glyph, color: color ?? c.textSecondary)
+          else
+            Icon(
+              icon,
+              size: AppIconSize.large,
+              color: color ?? c.textSecondary,
+            ),
           const SizedBox(width: AppSpace.md),
         ],
         Expanded(
@@ -659,6 +671,7 @@ class HomeParcelTrip extends ConsumerWidget {
         final copy = dealSituationCopy(l, deal, step);
         strip = _CardStrip(
           icon: copy.icon,
+          glyph: copy.glyph,
           color: copy.tone == StatusTone.action
               ? c.attention
               : (copy.tone == StatusTone.good ? c.success : null),

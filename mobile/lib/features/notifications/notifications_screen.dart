@@ -811,6 +811,9 @@ class _Row extends StatelessWidget {
                                 const WasslaIcon(WasslaGlyph.delivered),
                               NotificationChannel.deliveryCodeAvailable =>
                                 const WasslaIcon(WasslaGlyph.code),
+                              NotificationChannel.matchInTransit ||
+                              NotificationChannel.dealUpdated =>
+                                const WasslaIcon(WasslaGlyph.send),
                               _ => Icon(
                                 _icon(notification.channel),
                                 size: AppIconSize.large,
@@ -907,14 +910,14 @@ IconData _icon(NotificationChannel channel) => switch (channel) {
   NotificationChannel.chatMessage => Icons.forum_rounded,
   NotificationChannel.supportMessage => Icons.support_agent_rounded,
   NotificationChannel.parcelCreated ||
-  NotificationChannel.parcelCancelled => Icons.inventory_2_rounded,
-  NotificationChannel.parcelDeadlinePassed => Icons.timer_off_rounded,
+  NotificationChannel.parcelCancelled ||
   NotificationChannel.matchInTransit ||
   NotificationChannel.matchCompleted ||
   NotificationChannel.deliveryCodeAvailable ||
   NotificationChannel.deliveryConfirmed ||
   NotificationChannel.dealUpdated ||
-  NotificationChannel.dealCancelled => Icons.local_shipping_rounded,
+  NotificationChannel.dealCancelled => Icons.inventory_2_rounded,
+  NotificationChannel.parcelDeadlinePassed => Icons.timer_off_rounded,
   NotificationChannel.pickupDifference => Icons.photo_camera_outlined,
   NotificationChannel.disputeOpened ||
   NotificationChannel.disputeResolved => Icons.gavel_outlined,
