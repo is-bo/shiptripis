@@ -6,8 +6,9 @@
 /// and no cutoff is hard-coded, because they are policy frozen onto the deal
 /// at funding time and two deals a day apart can differ.
 ///
-/// The quote answers `200` even when cancellation is refused, because the
-/// refusal is the thing the user came to find out.
+/// After pickup there is no cancellation at all; the path is a dispute. The
+/// server says so through `refusal_code`, and the client renders that rather
+/// than deciding it.
 library;
 
 import 'package:flutter/material.dart';
@@ -19,6 +20,7 @@ import '../../app/router.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/format/locale_formats.dart';
 import '../../core/money/local_prices.dart';
+import '../../core/session/session.dart';
 import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/money.dart';
@@ -29,7 +31,10 @@ import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/cancellation.dart';
+import '../../domain/deal.dart';
 import '../../l10n/app_localizations.dart';
+import '../common/next_step.dart' show dealParcelName;
+import 'deal_parts.dart' show otherPerson;
 
 class CancelScreen extends ConsumerStatefulWidget {
   const CancelScreen({required this.dealId, super.key});
@@ -71,7 +76,7 @@ class _CancelScreenState extends ConsumerState<CancelScreen> {
           ? null
           : LocalMoney.paid(
               rate: paidRate,
-              child: _Outcome(quote: quote),
+              child: _ConfirmFigures(quote: quote),
             ),
     );
     if (!confirmed || !mounted) return;
@@ -109,17 +114,29 @@ class _CancelScreenState extends ConsumerState<CancelScreen> {
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-    final locale = Localizations.localeOf(context);
+    final accountId = ref.watch(accountProvider.select((a) => a?.id));
     final quote = ref.watch(dealCancellationQuoteProvider(widget.dealId));
-    final paidRate = ref
-        .watch(dealDetailProvider(widget.dealId))
-        .value
-        ?.paidRate;
+    final deal = ref.watch(dealDetailProvider(widget.dealId)).value;
+    final paidRate = deal?.paidRate;
+    final loadedQuote = quote.value;
+    final isSender =
+        loadedQuote?.isSender ??
+        (accountId != null && deal != null ? deal.isSender(accountId) : true);
+    final other = deal == null
+        ? (isSender ? l.dealTheTraveler : l.dealTheSender)
+        : otherPerson(l, deal, isSender: isSender);
+    final canCancel = loadedQuote?.allowed ?? false;
 
     return LocalMoney.paid(
       rate: paidRate,
       child: AppScaffold(
-        topBar: AppTopBar(title: l.cancelTitle, showBack: true),
+        topBar: AppTopBar(
+          title: l.cancelTitle,
+          subtitle: deal == null
+              ? null
+              : l.disputeAbout(dealParcelName(l, deal), other),
+          showBack: true,
+        ),
         body: AsyncView<CancellationQuote>(
           value: quote,
           onRetry: () =>
@@ -129,49 +146,29 @@ class _CancelScreenState extends ConsumerState<CancelScreen> {
             child: SkeletonDetail(),
           ),
           data: (data) {
-            if (!data.allowed) return _Refused(quote: data);
-
-            return ListView(
-              padding: AppScrollPadding.pageWithFooter(context),
-              children: [
-                SectionHeader(title: l.cancelOutcomeTitle),
-
-                if (data.isMoneyless)
-                  InfoNotice(
-                    message: l.depositRefundNote,
-                    icon: Icons.info_outline_rounded,
-                  )
-                else
-                  _Outcome(quote: data),
-
-                if (data.isLate) ...[
-                  const SizedBox(height: AppSpace.lg),
-                  InfoNotice(
-                    message: l.cancelWithCompensation,
-                    tone: StatusTone.waiting,
-                    icon: Icons.schedule_rounded,
-                  ),
-                ],
-
-                if (data.cutoffAt != null && !data.isLate) ...[
-                  const SizedBox(height: AppSpace.lg),
-                  Text(
-                    LocaleFormats.dateTime(locale, data.cutoffAt!),
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: context.colors.textTertiary,
-                    ),
-                  ),
-                ],
-              ],
-            );
+            if (!data.allowed) return _Refused(quote: data, deal: deal);
+            return _CancelBody(quote: data, otherName: other);
           },
         ),
-        footer: quote.value?.allowed ?? false
-            ? AppButton(
-                label: l.cancelConfirmAction,
-                variant: AppButtonVariant.destructive,
-                isLoading: _busy,
-                onPressed: () => _cancel(quote.value!, paidRate: paidRate),
+        footer: canCancel
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppButton(
+                    label: l.cancelConfirmAction,
+                    variant: AppButtonVariant.destructive,
+                    isLoading: _busy,
+                    onPressed: () => _cancel(loadedQuote!, paidRate: paidRate),
+                  ),
+                  const SizedBox(height: AppSpace.xs),
+                  AppButton(
+                    label: l.cancelKeepAction,
+                    variant: AppButtonVariant.tertiary,
+                    onPressed: _busy
+                        ? null
+                        : () => Navigator.of(context).maybePop(),
+                  ),
+                ],
               )
             : null,
       ),
@@ -179,15 +176,36 @@ class _CancelScreenState extends ConsumerState<CancelScreen> {
   }
 }
 
-/// The server's outcome for this side, rendered. Nothing here is derived.
-class _Outcome extends StatelessWidget {
-  const _Outcome({required this.quote});
+class _CancelBody extends StatelessWidget {
+  const _CancelBody({required this.quote, required this.otherName});
 
   final CancellationQuote quote;
+  final String otherName;
 
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
+    final locale = Localizations.localeOf(context);
+    final freeUntil =
+        quote.isSender &&
+            !quote.isMoneyless &&
+            !quote.isLate &&
+            !quote.causedByTraveler &&
+            quote.cutoffAt != null
+        ? l.cancelFreeUntil(LocaleFormats.dateTime(locale, quote.cutoffAt!))
+        : null;
+
+    if (quote.isMoneyless) {
+      return ListView(
+        padding: AppScrollPadding.pageWithFooter(context, top: AppSpace.xs),
+        children: [
+          InfoNotice(
+            message: l.depositRefundNote,
+            icon: Icons.info_outline_rounded,
+          ),
+        ],
+      );
+    }
 
     if (!quote.isSender) {
       final message = quote.compensatesTraveler
@@ -197,14 +215,89 @@ class _Outcome extends StatelessWidget {
           : quote.isFullRefund
           ? l.cancelTravelerFullRefund
           : l.cancelTravelerNoPay;
-      return Text(
-        message,
-        style: Theme.of(
-          context,
-        ).textTheme.bodyMedium?.copyWith(color: context.colors.textSecondary),
+      return ListView(
+        padding: AppScrollPadding.pageWithFooter(context, top: AppSpace.xs),
+        children: [
+          AppCard(
+            child: Text(message, style: Theme.of(context).textTheme.bodyLarge),
+          ),
+        ],
       );
     }
 
+    final hasNotRefunded =
+        quote.notRefunded != null && quote.notRefunded!.isPositive;
+    final rows = <Widget>[
+      if (hasNotRefunded)
+        AppRow(
+          icon: Icons.schedule_rounded,
+          title: l.cancelNotRefundedTitle(
+            quote.notRefunded!.textFor(context, MoneySide.pays),
+          ),
+          subtitle: quote.isLate ? l.cancelLateReason(otherName) : null,
+        )
+      else if (quote.isFullRefund)
+        AppRow(
+          icon: Icons.check_circle_outline_rounded,
+          title: l.cancelFullRefund,
+          subtitle: freeUntil,
+        ),
+      if (quote.senderRefund == null && quote.collected != null)
+        AppRow(
+          icon: Icons.payments_outlined,
+          title: l.moneyTotalPaid,
+          trailing: MoneyText(quote.collected!, side: MoneySide.pays),
+        ),
+      if (quote.senderRefund != null && quote.senderRefund!.isPositive)
+        AppRow(
+          icon: Icons.credit_card_rounded,
+          title: l.disputeBackHowPaidTitle,
+        ),
+    ];
+
+    return ListView(
+      padding: AppScrollPadding.pageWithFooter(context, top: AppSpace.xs),
+      children: [
+        if (quote.senderRefund != null) ...[
+          MoneyHero(
+            amount: quote.senderRefund!,
+            label: l.cancelYouGetBack,
+            side: MoneySide.pays,
+            caption: quote.collected == null
+                ? null
+                : l.disputeOfYouPaid(
+                    quote.collected!.textFor(context, MoneySide.pays),
+                  ),
+          ),
+          const SizedBox(height: AppSpace.md),
+        ],
+        if (rows.isNotEmpty) AppRowCard(children: rows),
+        if (!hasNotRefunded && quote.isLate) ...[
+          const SizedBox(height: AppSpace.md),
+          InfoNotice(
+            message: l.cancelWithCompensation,
+            tone: StatusTone.waiting,
+            icon: Icons.schedule_rounded,
+          ),
+        ],
+        if (!quote.isFullRefund && !hasNotRefunded && freeUntil != null) ...[
+          const SizedBox(height: AppSpace.md),
+          HintLine(text: freeUntil, icon: Icons.schedule_rounded),
+        ],
+      ],
+    );
+  }
+}
+
+/// The sender's figures repeated inside the final confirmation dialog.
+class _ConfirmFigures extends StatelessWidget {
+  const _ConfirmFigures({required this.quote});
+
+  final CancellationQuote quote;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
     return MoneyBreakdown(
       side: MoneySide.pays,
       lines: [
@@ -224,13 +317,14 @@ class _Outcome extends StatelessWidget {
 
 /// Cancellation is not available. The refusal code says why, and each reason
 /// has a different next step.
-class _Refused extends ConsumerWidget {
-  const _Refused({required this.quote});
+class _Refused extends StatelessWidget {
+  const _Refused({required this.quote, required this.deal});
 
   final CancellationQuote quote;
+  final Deal? deal;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l = L.of(context);
 
     final body = switch (quote.refusalCode) {
@@ -241,17 +335,10 @@ class _Refused extends ConsumerWidget {
     };
 
     // After pickup a dispute may still be the way out — but only when the
-    // server says so. Offering it from the refusal code alone ignored the
-    // window and any dispute already on file, so a completed, protection-
-    // expired delivery still showed "Open a dispute".
+    // server says so.
     final canDispute =
         quote.refusalCode == 'cancellation_not_available_after_pickup' &&
-        (ref
-                .watch(dealDetailProvider(quote.dealId))
-                .value
-                ?.availableActions
-                .contains('open_dispute') ??
-            false);
+        (deal?.availableActions.contains('open_dispute') ?? false);
 
     return ListView(
       padding: AppScrollPadding.page(context),
