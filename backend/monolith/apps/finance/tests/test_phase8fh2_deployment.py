@@ -33,8 +33,6 @@ VALID = dict(
     api_version=PINNED_CONNECT_API_VERSION,
     webhook_secret="whsec_connect",
     allowed_countries=["FR"],
-    return_url=f"{BASE}/payouts/stripe/return",
-    refresh_url=f"{BASE}/payouts/stripe/refresh",
     public_base_url=BASE,
     stripe_secret_key="sk_test_key",
 )
@@ -55,8 +53,6 @@ class TestDisabledDeployment:
             api_version="",
             webhook_secret="",
             allowed_countries=[],
-            return_url="",
-            refresh_url="",
             public_base_url="",
             stripe_secret_key="",
         )
@@ -140,19 +136,8 @@ class TestEnabledDeployment:
     def test_an_invalid_mode_label_stops_the_boot(self):
         assert "EXPECTED_MODE" in refuse(expected_mode="staging")
 
-    def test_a_return_url_on_another_origin_stops_the_boot(self):
-        assert "RETURN_URL" in refuse(
-            return_url="https://attacker.invalid/payouts/stripe/return"
-        )
-
-    def test_an_http_return_url_stops_the_boot(self):
-        assert "RETURN_URL" in refuse(return_url="http://api.shiptrip.invalid/x")
-
-    def test_a_return_url_carrying_a_query_stops_the_boot(self):
-        assert "RETURN_URL" in refuse(return_url=f"{BASE}/x?next=https://elsewhere")
-
-    def test_identical_return_and_refresh_routes_stop_the_boot(self):
-        assert "REFRESH_URL" in refuse(refresh_url=f"{BASE}/payouts/stripe/return")
+    def test_a_missing_public_base_url_stops_the_boot(self):
+        assert "PAYMENTS_PUBLIC_BASE_URL" in refuse(public_base_url="")
 
     def test_a_country_outside_the_ceiling_stops_the_boot(self):
         assert "DZ" in refuse(allowed_countries=["FR", "DZ"])
@@ -197,8 +182,6 @@ class TestProductionBoot:
             STRIPE_CONNECT_EXPECTED_MODE="test",
             STRIPE_CONNECT_PLATFORM_ACCOUNT_ID="acct_1TESTplatform",
             STRIPE_CONNECT_WEBHOOK_SECRET="whsec_x",
-            STRIPE_CONNECT_ONBOARDING_RETURN_URL=f"{BASE}/payouts/stripe/return",
-            STRIPE_CONNECT_ONBOARDING_REFRESH_URL=f"{BASE}/payouts/stripe/refresh",
             STRIPE_SECRET_KEY="sk_live_x",
             STRIPE_WEBHOOK_SECRET="whsec_x",
         )
@@ -221,8 +204,6 @@ class TestProductionBoot:
             STRIPE_CONNECT_PLATFORM_ACCOUNT_ID="acct_1TESTplatform",
             STRIPE_CONNECT_WEBHOOK_SECRET="whsec_x",
             STRIPE_CONNECT_ALLOWED_COUNTRIES="FR",
-            STRIPE_CONNECT_ONBOARDING_RETURN_URL=f"{BASE}/payouts/stripe/return",
-            STRIPE_CONNECT_ONBOARDING_REFRESH_URL=f"{BASE}/payouts/stripe/refresh",
             STRIPE_SECRET_KEY="sk_live_x",
             STRIPE_WEBHOOK_SECRET="whsec_x",
         )
@@ -237,8 +218,6 @@ class TestProductionBoot:
             STRIPE_CONNECT_PLATFORM_ACCOUNT_ID="acct_1TESTplatform",
             STRIPE_CONNECT_WEBHOOK_SECRET="whsec_connect",
             STRIPE_CONNECT_ALLOWED_COUNTRIES="FR",
-            STRIPE_CONNECT_ONBOARDING_RETURN_URL=f"{BASE}/payouts/stripe/return",
-            STRIPE_CONNECT_ONBOARDING_REFRESH_URL=f"{BASE}/payouts/stripe/refresh",
             STRIPE_SECRET_KEY="sk_test_x",
             STRIPE_WEBHOOK_SECRET="whsec_x",
         )

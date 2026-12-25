@@ -44,15 +44,7 @@ STRIPE_CONNECT_API_VERSION = env.str(
     "STRIPE_CONNECT_API_VERSION", default="2026-03-25.dahlia"
 ).strip()
 STRIPE_CONNECT_WEBHOOK_SECRET = env.str("STRIPE_CONNECT_WEBHOOK_SECRET", default="")
-STRIPE_CONNECT_ONBOARDING_RETURN_URL = env.str(
-    "STRIPE_CONNECT_ONBOARDING_RETURN_URL", default=""
-).strip()
-STRIPE_CONNECT_ONBOARDING_REFRESH_URL = env.str(
-    "STRIPE_CONNECT_ONBOARDING_REFRESH_URL", default=""
-).strip()
-#: How long a signed onboarding return/refresh state stays valid. Stripe's own
-#: Account Link expires in five minutes, but the Traveler is inside Stripe's
-#: hosted flow for much longer than that before landing back here.
+#: How long the payout setup page's signed cookie stays valid, in seconds.
 STRIPE_CONNECT_STATE_TTL_SECONDS = env.int(
     "STRIPE_CONNECT_STATE_TTL_SECONDS", default=3600
 )
@@ -232,6 +224,12 @@ REST_FRAMEWORK = {
         # A guest link is an unauthenticated capability, so the surface that
         # accepts it is throttled hard against token guessing.
         "guest_payment": env.str("DRF_GUEST_PAYMENT_THROTTLE_RATE", default="20/min"),
+        "payout_setup_page": env.str(
+            "DRF_PAYOUT_SETUP_PAGE_THROTTLE_RATE", default="30/min"
+        ),
+        "payout_setup_secret": env.str(
+            "DRF_PAYOUT_SETUP_SECRET_THROTTLE_RATE", default="20/min"
+        ),
         "payment_checkout": env.str(
             "DRF_PAYMENT_CHECKOUT_THROTTLE_RATE", default="20/min"
         ),

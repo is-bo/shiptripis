@@ -1,35 +1,22 @@
-"""Owner-scoped Stripe Connect setup API, plus the two hosted-return routes.
+"""Owner-scoped Stripe Connect setup API.
 
 Four authenticated actions, one per thing a Traveler can actually do:
 
 * **Continue with Stripe** — `POST .../stripe/onboarding` creates or reuses the
-  account and returns one short-lived hosted URL.
-* **Resume setup** — the same call after an expired link. Stripe's Account Link
-  lives about five minutes; a new one is minted by an authenticated request,
-  never by following a redirect.
+  account and returns one short-lived URL to our payout setup page.
+* **Resume setup** — the same call after an expired link. The open link lives
+  five minutes; a new one is minted by an authenticated request.
 * **Refresh status** — `POST .../stripe/refresh` re-reads Stripe and
   re-evaluates readiness.
 * **Manage with Stripe** — `POST .../stripe/dashboard` returns a single-use
   Express Dashboard URL so bank details are changed at Stripe, not here.
-
-The two hosted routes (`/payouts/stripe/return`, `/payouts/stripe/refresh`) are
-where Stripe sends the browser. They carry a signed state and nothing else, and
-they can do exactly one thing: ask Stripe what the account's state now is.
-Returning from onboarding is not evidence of anything — a Traveler who taps
-"back" lands on the same URL as one who finished.
 """
 
 from __future__ import annotations
 
 import logging
 
-from django.core.exceptions import PermissionDenied, ValidationError as DomainError
-from django.shortcuts import render
-from django.utils.decorators import method_decorator
-from django.views import View
-from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_GET
-from django.core.cache import cache
+from django.core.exceptions import ValidationError as DomainError
 from rest_framework import serializers
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -40,10 +27,8 @@ from .payout_accounts import (
     AccountKeptProviderError,
     destination_account,
     open_dashboard,
-    read_onboarding_state,
     refresh_account,
     require_connect_enabled,
-    resolve_state_account,
     start_onboarding,
 )
 from .payout_mobile import setup_gate
@@ -139,7 +124,7 @@ class ConnectView(APIView):
 
 
 class StripeOnboardingView(ConnectView):
-    """Continue or resume Stripe-hosted onboarding."""
+    """Start or resume payout setup on our embedded setup page."""
 
     def post(self, request):
         data = OnboardingInput(data=request.data)
@@ -184,77 +169,3 @@ class StripeDashboardView(ConnectView):
         data.is_valid(raise_exception=True)
         url = open_dashboard(actor=request.user)
         return Response({"dashboard_url": url}, status=201)
-
-
-@method_decorator(never_cache, name="dispatch")
-@method_decorator(require_GET, name="dispatch")
-class _HostedStateView(View):
-    """Shared handling for the two Stripe-hosted redirect targets.
-
-    Plain Django views, not DRF: these render HTML for a browser Stripe
-    redirected, and content negotiation has no business in that path. The
-    signed state is the only credential, and it authorises exactly one thing.
-    """
-
-    outcome = ""
-
-    def get(self, request):
-        state = request.GET.get("state", "")
-        context = {"outcome": self.outcome, "valid": False, "status": None}
-        try:
-            account = resolve_state_account(read_onboarding_state(state))
-        except DomainError:
-            # An expired or tampered state is a dead end by design, and the page
-            # says so without revealing whether any account exists.
-            return render(request, "payments/connect_return.html", context, status=400)
-        context["valid"] = True
-        context["status"] = self._resolve(account)
-        return render(request, "payments/connect_return.html", context)
-
-    def _resolve(self, account):
-        return account.status
-
-
-class StripeOnboardingReturnView(_HostedStateView):
-    """Where Stripe sends the Traveler when they leave or finish onboarding.
-
-    Landing here proves only that a browser navigated. The account's state is
-    whatever a fresh authoritative retrieve says it is, so that is what runs —
-    and a short per-account cooldown keeps a reloaded tab from turning into a
-    provider request per keystroke.
-    """
-
-    outcome = "return"
-
-    def _resolve(self, account):
-        # A reloaded tab must not become one Stripe request per keystroke. The
-        # cooldown is a convenience, not a control, so a cache outage degrades
-        # to "refresh anyway" rather than to an error page.
-        key = f"connect_return_refresh:{account.pk}"
-        try:
-            if cache.get(key):
-                return account.status
-            cache.set(key, 1, timeout=15)
-        except Exception:  # noqa: BLE001 - the cache is not a correctness gate
-            logger.warning("finance.connect_return_cooldown_unavailable")
-        try:
-            refreshed, _ = refresh_account(account, gateway=get_connect_gateway())
-            return refreshed.status
-        except (ProviderError, DomainError, PermissionDenied):
-            # A provider outage on the return leg must not look like a failed
-            # setup. Report the last known state; the app can refresh later.
-            logger.warning("finance.connect_return_refresh_failed")
-            return account.status
-
-
-class StripeOnboardingRefreshView(_HostedStateView):
-    """Where Stripe sends the Traveler when the Account Link is stale.
-
-    Stripe's guidance is to mint a replacement link here. This deployment
-    deliberately does not: minting a hosted onboarding link from an
-    unauthenticated redirect would make the signed state a credential for
-    creating Stripe sessions. The page sends the Traveler back to the app,
-    where "Resume setup" is an authenticated request.
-    """
-
-    outcome = "refresh"

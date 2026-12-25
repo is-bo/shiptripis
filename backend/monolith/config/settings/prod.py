@@ -291,8 +291,6 @@ try:
         api_version=STRIPE_CONNECT_API_VERSION,  # noqa: F405
         webhook_secret=STRIPE_CONNECT_WEBHOOK_SECRET,  # noqa: F405
         allowed_countries=STRIPE_CONNECT_ALLOWED_COUNTRIES,  # noqa: F405
-        return_url=STRIPE_CONNECT_ONBOARDING_RETURN_URL,  # noqa: F405
-        refresh_url=STRIPE_CONNECT_ONBOARDING_REFRESH_URL,  # noqa: F405
         public_base_url=PAYMENTS_PUBLIC_BASE_URL,  # noqa: F405
         stripe_secret_key=STRIPE_SECRET_KEY,  # noqa: F405
         payouts_enabled=STRIPE_CONNECT_PAYOUTS_ENABLED,  # noqa: F405

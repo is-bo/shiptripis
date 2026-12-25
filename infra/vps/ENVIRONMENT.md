@@ -103,7 +103,6 @@ reachability and provider lifecycle policy are V3 verification items.
 | `STRIPE_CONNECT_API_VERSION` | Existing reviewed Connect version `2026-03-25.dahlia`. |
 | `STRIPE_CONNECT_ALLOWED_COUNTRIES` | Empty until reviewed TEST onboarding evidence, within existing application country ceiling. |
 | `STRIPE_CONNECT_PLATFORM_ACCOUNT_ID` | Owner-verified platform account; blank while disabled. |
-| `STRIPE_CONNECT_ONBOARDING_RETURN_URL`, `STRIPE_CONNECT_ONBOARDING_REFRESH_URL` | Distinct HTTPS URLs on public origin; blank while disabled. |
 | `EMAIL_ENABLED` | `false` by default; set `true` only at the owner-approved activation. |
 | `EMAIL_ACTIVATION_APPROVED` | `false`; independent VPS approval latch for activation. |
 | `EMAIL_ACTIVATION_NOT_BEFORE` | Empty while disabled. At activation set an ISO timestamp with timezone; older rows require explicit review. |

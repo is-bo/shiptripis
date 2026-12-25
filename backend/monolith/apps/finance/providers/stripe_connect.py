@@ -59,7 +59,6 @@ def _timing_operation(method: str, path: str) -> str:
     """Classify a Connect call without retaining identifiers from its path."""
 
     resources = (
-        ("/v1/account_links", "account_link"),
         ("/v1/account_sessions", "account_session"),
         ("/v1/accounts", "connected_account"),
         ("/v1/payment_intents", "payment_intent"),
@@ -207,7 +206,6 @@ class HostedLink:
     """A short-lived Stripe-hosted URL. Never persisted, never logged."""
 
     url: str
-    expires_at: int | None = None
     request_id: str = ""
 
 
@@ -851,33 +849,7 @@ class StripeConnectGateway:
             )
         )
 
-    # -- hosted links ------------------------------------------------------
-
-    def create_account_link(
-        self, *, account_id: str, refresh_url: str, return_url: str
-    ) -> HostedLink:
-        """Stripe-hosted onboarding. Stripe collects identity and bank details."""
-
-        response = self._request(
-            "POST",
-            "/v1/account_links",
-            data={
-                "account": account_id,
-                "type": "account_onboarding",
-                "refresh_url": refresh_url,
-                "return_url": return_url,
-                "collection_options[fields]": "currently_due",
-            },
-        )
-        url = str(response.body.get("url") or "")
-        if not url:
-            raise ProviderError("Stripe did not return an onboarding URL.")
-        expires = response.body.get("expires_at")
-        return HostedLink(
-            url=url,
-            expires_at=expires if isinstance(expires, int) else None,
-            request_id=response.request_id,
-        )
+    # -- setup form and dashboard access -----------------------------------
 
     def create_setup_form_session(self, *, account_id: str) -> SetupFormSession:
         """Open Stripe's own setup form for one account, and nothing else.

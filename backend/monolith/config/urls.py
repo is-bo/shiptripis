@@ -7,13 +7,7 @@ from apps.admin_panel import staff_recovery_views
 from apps.admin_panel.invitation_web import invitation_accept_page
 from apps.finance.guest_web import guest_payment_page
 from apps.finance.payment_return_web import payment_return_page
-from apps.finance.payout_account_api import (
-    StripeOnboardingRefreshView,
-    StripeOnboardingReturnView,
-)
-
-connect_return = StripeOnboardingReturnView.as_view()
-connect_refresh = StripeOnboardingRefreshView.as_view()
+from apps.finance.payout_setup_web import payout_setup_page
 
 admin.site.site_header = "Wassla Operations"
 admin.site.site_title = "Wassla Admin"
@@ -71,20 +65,13 @@ urlpatterns = [
         guest_payment_page,
         name="payment-guest-page",
     ),
-    # Where Stripe sends the Traveler's browser back from hosted Connect
-    # onboarding. Server-owned URLs, allowlisted in settings and bound to a
-    # signed state. Returning here is not evidence that setup finished, so the
-    # return route re-reads the account from Stripe and the refresh route only
-    # points back at the app, where minting a new link is authenticated.
+    # Our own payout setup page for Stripe's embedded onboarding form. Opened
+    # once with a short-lived signed state that exchanges itself for an
+    # HttpOnly cookie on this path; POST hands out the form's client_secret.
     path(
-        "payouts/stripe/return",
-        connect_return,
-        name="payout-stripe-onboarding-return",
-    ),
-    path(
-        "payouts/stripe/refresh",
-        connect_refresh,
-        name="payout-stripe-onboarding-refresh",
+        "payouts/stripe/setup",
+        payout_setup_page,
+        name="payout-stripe-setup",
     ),
     path("api/app/version", AppVersionView.as_view(), name="app-version"),
     path("api/", include("apps.accounts.urls")),

@@ -228,7 +228,7 @@ class TestCheckoutAdapterIsolation:
     def test_the_checkout_adapter_has_no_connect_account_surface(self):
         from apps.finance.providers.stripe import StripeGateway
 
-        for name in ("create_account", "create_account_link", "create_login_link"):
+        for name in ("create_account", "create_setup_form_session", "create_login_link"):
             assert not hasattr(StripeGateway, name)
 
     def test_a_checkout_session_is_eur_with_adaptive_pricing_off_by_default(self):
@@ -467,34 +467,6 @@ class TestSnapshot:
 
 
 class TestHostedLinks:
-    def test_the_account_link_uses_account_onboarding(self):
-        client = gateway(
-            FakeResponse(
-                body={
-                    "object": "account_link",
-                    "url": "https://connect.stripe.test/setup/c/acct/abc",
-                    "expires_at": 1700000300,
-                }
-            )
-        )
-        link = client.create_account_link(
-            account_id="acct_1TESTconnected",
-            return_url="https://api.shiptrip.test/payouts/stripe/return?state=s",
-            refresh_url="https://api.shiptrip.test/payouts/stripe/refresh?state=s",
-        )
-        data = client._session.calls[0]["data"]
-        assert data["type"] == ["account_onboarding"]
-        assert data["account"] == ["acct_1TESTconnected"]
-        assert data["return_url"][0].startswith("https://api.shiptrip.test/")
-        assert data["refresh_url"][0].startswith("https://api.shiptrip.test/")
-        assert link.expires_at == 1700000300
-
-    def test_a_link_response_without_a_url_is_refused(self):
-        with pytest.raises(ProviderError):
-            gateway(FakeResponse(body={"object": "account_link"})).create_account_link(
-                account_id="a", return_url="r", refresh_url="f"
-            )
-
     def test_the_setup_form_session_opens_the_setup_form_and_nothing_else(self):
         client = gateway(
             FakeResponse(body={"object": "account_session", "client_secret": "accs_secret_x"})

@@ -29,14 +29,17 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from urllib.parse import quote
 
 from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.signing import BadSignature, SignatureExpired, TimestampSigner
 from django.db import transaction
 from django.db.models import Exists, Q
+from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.models import User
@@ -185,9 +188,9 @@ class AccountCountryMismatch(ValidationError):
 class AccountKeptProviderError(ProviderError):
     """Stripe failed after the Traveler's account was bound, and it is kept.
 
-    Raised when the payout schedule or the hosted link fails once the account
-    and its method version are committed. The next onboarding call reuses that
-    account and finishes the step that failed; it never creates a second one.
+    Raised when the payout schedule fails once the account and its method
+    version are committed. The next onboarding call reuses that account and
+    finishes the step that failed; it never creates a second one.
     """
 
     code = "provider_error_after_binding"
@@ -1219,12 +1222,11 @@ def ensure_account(*, actor, country="", gateway=None):
     return _once_more(lambda: _account_pass(actor, country, gateway))
 
 # --------------------------------------------------------------------------
-# Hosted links and the signed return state
+# Setup page link and purpose-bound signed states
 # --------------------------------------------------------------------------
 
 #: Each purpose has its own salt, so a state signed for one is refused by the
-#: others: the return state, which travels through Stripe, never opens the form.
-STATE_RETURN = "shiptrip.payouts.stripe.onboarding.v1"
+#: other: the link state cannot act as the page cookie, nor vice versa.
 #: In the address the app opens. Exchanged at once for `STATE_PAGE`.
 STATE_OPEN = "wassla.payouts.stripe.setup_open.v1"
 #: In the setup page's own cookie, for as long as someone may take to fill it in.
@@ -1233,14 +1235,21 @@ STATE_PAGE = "wassla.payouts.stripe.setup_page.v1"
 OPEN_STATE_TTL_SECONDS = 5 * 60
 
 
-def sign_onboarding_state(*, user, method, account, purpose=STATE_RETURN) -> str:
-    """Bind a browser page to one user, method, account and mode.
+def state_ttl(purpose: str) -> int:
+    """Lifetime in seconds of a signed onboarding state for `purpose`."""
 
-    The state is the whole credential a browser page has. For the return route
-    it grants one thing: re-read this account's readiness from Stripe. For the
-    setup page it also opens Stripe's form for this account, where Stripe signs
-    the account holder in itself (`setup_form_secret`). It never marks anything
-    ready.
+    if purpose == STATE_OPEN:
+        return OPEN_STATE_TTL_SECONDS
+    return int(getattr(settings, "STRIPE_CONNECT_STATE_TTL_SECONDS", 3600))
+
+
+def sign_onboarding_state(*, user, method, account, purpose: str) -> str:
+    """Bind a setup page to one user, method, account and mode.
+
+    The state is the whole credential the setup page has: `STATE_OPEN` opens
+    the page once and exchanges itself for `STATE_PAGE`, and `STATE_PAGE`
+    re-reads readiness and requests Stripe's setup form secret for this
+    account (`setup_form_secret`). It never marks anything ready.
     """
 
     payload = json.dumps(
@@ -1257,14 +1266,10 @@ def sign_onboarding_state(*, user, method, account, purpose=STATE_RETURN) -> str
     return TimestampSigner(salt=purpose).sign(payload)
 
 
-def read_onboarding_state(state: str, *, purpose=STATE_RETURN) -> dict:
+def read_onboarding_state(state: str, *, purpose: str) -> dict:
     """Verify and unpack a state signed for `purpose`, or refuse it."""
 
-    ttl = (
-        OPEN_STATE_TTL_SECONDS
-        if purpose == STATE_OPEN
-        else int(getattr(settings, "STRIPE_CONNECT_STATE_TTL_SECONDS", 3600))
-    )
+    ttl = state_ttl(purpose)
     try:
         raw = TimestampSigner(salt=purpose).unsign(state, max_age=ttl)
         payload = json.loads(raw)
@@ -1314,15 +1319,28 @@ def resolve_state_account(payload: dict) -> StripePayoutAccount:
     return account
 
 
+def _setup_page_base() -> str:
+    base = str(getattr(settings, "PAYMENTS_PUBLIC_BASE_URL", "") or "").strip().rstrip("/")
+    if not base:
+        raise ConnectUnavailable("PAYMENTS_PUBLIC_BASE_URL is not configured.")
+    return base
+
+
+def _setup_page_url(base: str, state: str, language: str) -> str:
+    query = f"state={quote(state, safe='')}"
+    if language in ("en", "fr", "ar"):
+        query += f"&lang={language}"
+    return f"{base}{reverse('payout-stripe-setup')}?{query}"
+
+
 def start_onboarding(*, actor, country="", gateway=None) -> dict:
-    """Create/reuse the account and hand back one short-lived hosted URL.
+    """Create/reuse the account and hand back our short-lived setup page URL.
 
     The URL is returned to the authenticated owner and nowhere else: not to the
-    audit log, not to a notification, not to this process's own logs. It is
-    handed out only in a transaction that finds the Traveler still eligible
-    and the account still the destination of the version it was resolved on;
-    the method in the answer is read in that same transaction. A changed
-    version starts the call again, once.
+    audit log, not to a notification, not to this process's own logs. The state
+    is signed and the answer read inside a transaction that finds the Traveler
+    still eligible and the account still the destination of the version it was
+    resolved on. A changed version starts the call again, once.
     """
 
     _open_rail()
@@ -1334,34 +1352,28 @@ def _link_pass(actor, country, gateway) -> dict:
     from .payout_mobile import setup_gate
     from .payout_profile_api import method_projection
 
+    base = _setup_page_base()
     account = _account_pass(actor, country, gateway)
     method = _method_for(actor)
     served = method.current_version_id
-    state = sign_onboarding_state(user=actor, method=method, account=account)
-    return_url = _state_url(getattr(settings, "STRIPE_CONNECT_ONBOARDING_RETURN_URL", ""), state)
-    refresh_url = _state_url(getattr(settings, "STRIPE_CONNECT_ONBOARDING_REFRESH_URL", ""), state)
-    try:
-        link = gateway.create_account_link(
-            account_id=account.provider_account_id,
-            return_url=return_url,
-            refresh_url=refresh_url,
-        )
-    except ProviderError as exc:
-        # The account and its binding are committed by now; only the link
-        # is missing, and the next call reuses the account.
-        raise AccountKeptProviderError(
-            "Stripe did not return an onboarding link.", provider_code=exc.provider_code
-        ) from exc
     with transaction.atomic():
         user, locked = _lock_served(actor.pk, method.pk, served, account)
+        state = sign_onboarding_state(
+            user=user, method=locked, account=account, purpose=STATE_OPEN
+        )
+        expires_at = int(time.time()) + state_ttl(STATE_OPEN)
         record_admin_action(
             actor=user,
             action="payout_account.onboarding_link_issued",
             target=account,
-            after={"expires_at": link.expires_at, "mode": account.provider_mode},
+            after={"expires_at": expires_at, "mode": account.provider_mode},
         )
         answer = method_projection(locked, setup_gate(user))
-    return {"method": answer, "url": link.url, "expires_at": link.expires_at}
+    return {
+        "method": answer,
+        "url": _setup_page_url(base, state, user.preferred_language),
+        "expires_at": expires_at,
+    }
 
 
 def _lock_served(traveler_id, method_id, version_id, account):
@@ -1407,13 +1419,6 @@ def setup_form_secret(payload: dict, *, gateway=None) -> str:
             after={"mode": account.provider_mode},
         )
     return session.client_secret
-
-
-def _state_url(base: str, state: str) -> str:
-    if not base:
-        raise ConnectUnavailable("Connect onboarding return URLs are not configured.")
-    separator = "&" if "?" in base else "?"
-    return f"{base}{separator}state={state}"
 
 
 def destination_account(actor):

@@ -1,9 +1,9 @@
-"""Copy, state decision and context for the payout setup page.
+"""Copy, state decision, context and views for the payout setup page.
 
-This module owns the words and the screen choice for Stripe's embedded payout
-setup page. The screen is decided strictly from the server's own
-`StripePayoutAccount` row through `evaluate_readiness`, never from a query
-parameter or from the fact that the person left the form.
+This module owns the words, screen choice, safe opening and form-secret handoff
+for Stripe's embedded payout setup page. The screen is decided strictly from
+the server's own `StripePayoutAccount` row through `evaluate_readiness`, never
+from a query parameter or from the fact that the person left the form.
 
 No account data enters the rendered context: not a name, email, id, country,
 amount or bank.
@@ -11,14 +11,47 @@ amount or bank.
 
 from __future__ import annotations
 
-from .guest_web import LANGUAGE_NAMES, LANGUAGES
+import hashlib
+import logging
+
+from django.conf import settings
+from django.core.cache import cache
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.http import (
+    HttpRequest,
+    HttpResponse,
+    HttpResponseRedirect,
+    JsonResponse,
+)
+from django.shortcuts import render
+from django.urls import reverse
+from django.views.decorators.http import require_http_methods
+from rest_framework.throttling import AnonRateThrottle
+
+from .guest_web import LANGUAGE_NAMES, LANGUAGES, _language
 from .payment_return_web import APP_LINK
 from .payout_accounts import (
+    STATE_OPEN,
+    STATE_PAGE,
     STATUS_NEEDS_ATTENTION,
     STATUS_SETUP_REQUIRED,
     STATUS_UNAVAILABLE,
+    ConnectUnavailable,
+    _method_for,
     evaluate_readiness,
+    read_onboarding_state,
+    refresh_account,
+    resolve_state_account,
+    setup_form_secret,
+    sign_onboarding_state,
+    state_ttl,
 )
+from .providers.base import ProviderError
+
+logger = logging.getLogger(__name__)
+
+SETUP_COOKIE_NAME = "wassla_payout_setup"
+_REFRESH_COOLDOWN_SECONDS = 15
 
 SETUP_STATES = (
     "start",
@@ -260,3 +293,184 @@ def setup_context(lang: str, state: str) -> dict:
         context["glossary_fr"] = FORM_GLOSSARY_FR
         context["glossary_en"] = FORM_GLOSSARY_EN
     return context
+
+
+class _AddressThrottle(AnonRateThrottle):
+    """One bucket per client address, signed in or not (as GuestPaymentThrottle)."""
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {
+            "scope": self.scope,
+            "ident": self.get_ident(request),
+        }
+
+
+class PayoutSetupPageThrottle(_AddressThrottle):
+    scope = "payout_setup_page"
+
+
+class PayoutSetupSecretThrottle(_AddressThrottle):
+    scope = "payout_setup_secret"
+
+
+def _apply_setup_headers(response: HttpResponse) -> HttpResponse:
+    response["Cache-Control"] = "no-store, private"
+    response["Referrer-Policy"] = "no-referrer"
+    # Stripe's sign-in window needs its opener; production's same-origin default would cut it.
+    response["Cross-Origin-Opener-Policy"] = "unsafe-none"
+    response["X-Robots-Tag"] = "noindex"
+    return response
+
+
+def _check_throttle(request: HttpRequest, throttle_cls) -> str | None:
+    try:
+        allowed = throttle_cls().allow_request(request, None)
+    except Exception:  # noqa: BLE001 - fail closed when the cache cannot answer
+        logger.warning("finance.payout_setup_throttle_cache_unavailable")
+        return "unavailable"
+    return None if allowed else "throttled"
+
+
+def _render_page(
+    request: HttpRequest, lang: str, state: str, *, status: int = 200
+) -> HttpResponse:
+    return render(
+        request,
+        "payments/payout_setup.html",
+        setup_context(lang, state),
+        status=status,
+    )
+
+
+def _read_page_cookie(request: HttpRequest):
+    raw = request.COOKIES.get(SETUP_COOKIE_NAME, "")
+    if not raw:
+        raise ValidationError("Missing payout setup cookie.")
+    payload = read_onboarding_state(raw, purpose=STATE_PAGE)
+    account = resolve_state_account(payload)
+    return payload, account
+
+
+def _refresh_account_cooled(account):
+    """Re-read readiness from Stripe with a short per-account cooldown.
+
+    The cooldown is a convenience, not a control, so a cache outage degrades
+    to refreshing anyway. A provider outage leaves the last known state in
+    place rather than pretending setup failed.
+    """
+
+    key = f"payout_setup_refresh:{account.pk}"
+    try:
+        if not cache.add(key, 1, timeout=_REFRESH_COOLDOWN_SECONDS):
+            return account
+    except Exception:  # noqa: BLE001 - the cache is not a correctness gate
+        logger.warning("finance.payout_setup_cooldown_unavailable")
+    try:
+        refreshed, _ = refresh_account(account)
+        return refreshed
+    except (ProviderError, ValidationError, PermissionDenied):
+        logger.warning("finance.payout_setup_refresh_failed")
+        return account
+
+
+def _open_with_state(request: HttpRequest, lang: str) -> HttpResponse:
+    state = request.GET.get("state", "")
+    try:
+        payload = read_onboarding_state(state, purpose=STATE_OPEN)
+        account = resolve_state_account(payload)
+    except ValidationError:
+        return _render_page(request, lang, "expired", status=400)
+
+    digest = hashlib.sha256(state.encode("utf-8")).hexdigest()
+    claim_key = f"payout_setup_open:{digest}"
+    try:
+        claimed = cache.add(claim_key, 1, timeout=state_ttl(STATE_OPEN) + 60)
+    except Exception:  # noqa: BLE001 - fail closed when the cache cannot answer
+        logger.warning("finance.payout_setup_open_cache_unavailable")
+        return _render_page(request, lang, "error", status=503)
+
+    if not claimed:
+        try:
+            _, cookie_account = _read_page_cookie(request)
+        except ValidationError:
+            return _render_page(request, lang, "expired", status=400)
+        if cookie_account.pk != account.pk:
+            return _render_page(request, lang, "expired", status=400)
+
+    page_state = sign_onboarding_state(
+        user=account.traveler,
+        method=_method_for(account.traveler),
+        account=account,
+        purpose=STATE_PAGE,
+    )
+    path = reverse("payout-stripe-setup")
+    chosen_lang = request.GET.get("lang", "")
+    target = f"{path}?lang={chosen_lang}" if chosen_lang in LANGUAGES else path
+    response = HttpResponseRedirect(target)
+    response.set_cookie(
+        SETUP_COOKIE_NAME,
+        page_state,
+        max_age=state_ttl(STATE_PAGE),
+        path=path,
+        secure=bool(settings.SESSION_COOKIE_SECURE),
+        httponly=True,
+        samesite="Lax",
+    )
+    return response
+
+
+def _handle_get(request: HttpRequest) -> HttpResponse:
+    lang = _language(request)
+    limit = _check_throttle(request, PayoutSetupPageThrottle)
+    if limit == "throttled":
+        return _render_page(request, lang, "error", status=429)
+    if limit == "unavailable":
+        return _render_page(request, lang, "error", status=503)
+
+    if "state" in request.GET:
+        return _open_with_state(request, lang)
+
+    try:
+        _, account = _read_page_cookie(request)
+    except ValidationError:
+        return _render_page(request, lang, "expired", status=400)
+
+    if request.GET.get("failed") == "1":
+        return _render_page(request, lang, "error")
+
+    account = _refresh_account_cooled(account)
+    screen = setup_state(account, left_form=request.GET.get("left") == "1")
+    return _render_page(request, lang, screen)
+
+
+def _handle_post(request: HttpRequest) -> HttpResponse:
+    limit = _check_throttle(request, PayoutSetupSecretThrottle)
+    if limit == "throttled":
+        return JsonResponse({"code": "throttled"}, status=429)
+    if limit == "unavailable":
+        return JsonResponse({"code": "setup_unavailable"}, status=503)
+
+    try:
+        payload, _ = _read_page_cookie(request)
+    except ValidationError:
+        return JsonResponse({"code": "setup_link_expired"}, status=400)
+
+    try:
+        secret = setup_form_secret(payload)
+    except ConnectUnavailable:
+        return JsonResponse({"code": "setup_unavailable"}, status=503)
+    except (ValidationError, PermissionDenied):
+        return JsonResponse({"code": "setup_unavailable"}, status=403)
+    except ProviderError as exc:
+        logger.warning("finance.payout_setup_provider_error code=%s", exc.code)
+        return JsonResponse({"code": "stripe_unavailable"}, status=502)
+    return JsonResponse({"client_secret": secret})
+
+
+# HEAD is refused: a link checker's HEAD would spend the address's single use.
+@require_http_methods(["GET", "POST"])
+def payout_setup_page(request: HttpRequest) -> HttpResponse:
+    """Open the payout setup page safely (GET) or hand out its form secret (POST)."""
+
+    handle = _handle_post if request.method == "POST" else _handle_get
+    return _apply_setup_headers(handle(request))

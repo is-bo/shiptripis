@@ -163,11 +163,15 @@ def test_onboarding_resume_manage_refresh_and_owner_isolation(monkeypatch):
     gateway = FakeGateway(create=snapshot())
     monkeypatch.setattr("apps.finance.payout_accounts.get_connect_gateway", lambda: gateway)
     monkeypatch.setattr("apps.finance.payout_account_api.get_connect_gateway", lambda: gateway)
+    issued_urls = []
     for _ in range(2):
         response = client.post("/api/payouts/methods/stripe/onboarding", {}, format="json")
         assert response.status_code == 201, response.data
-        assert response.data["onboarding_url"] == gateway.link_url
+        assert response.data["onboarding_url"].startswith(
+            "https://api.shiptrip.test/payouts/stripe/setup?state="
+        )
         assert "no-store" in response["Cache-Control"]
+        issued_urls.append(response.data["onboarding_url"])
     assert len([c for c in gateway.calls if c[0] == "create_account"]) == 1
     for route in ("onboarding", "dashboard", "refresh"):
         url = f"/api/payouts/methods/stripe/{route}"
@@ -178,8 +182,10 @@ def test_onboarding_resume_manage_refresh_and_owner_isolation(monkeypatch):
     assert response.status_code == 200 and response.data["method"]["mobile"]["state"] == "ready"
     assert client.post("/api/payouts/methods/stripe/dashboard", {}, format="json").status_code == 201
     payload = str(client.get("/api/payouts/methods").data)
-    assert "acct_" not in payload and gateway.link_url not in payload
-    assert not Notification.objects.filter(payload__icontains=gateway.link_url).exists()
+    assert "acct_" not in payload
+    for url in issued_urls:
+        assert url not in payload
+        assert not Notification.objects.filter(payload__icontains=url).exists()
 
 
 def test_dzd_replacement_immutable_history_and_review(configured_h4):
@@ -1073,7 +1079,7 @@ ADVERTISED = {"configure_eur": "/api/payouts/methods/stripe/onboarding",
 
 
 class FlakyGateway(FakeGateway):
-    """Fails one step that runs after the account is bound, once."""
+    """Fails the schedule step that runs after the account is bound, once."""
 
     def __init__(self, *, failing, **kwargs):
         super().__init__(**kwargs)
@@ -1085,21 +1091,14 @@ class FlakyGateway(FakeGateway):
             raise ProviderUnavailable("synthetic schedule outage")
         return super().set_payout_schedule(**kwargs)
 
-    def create_account_link(self, **kwargs):
-        if self.failing == "link":
-            self.calls.append(("create_account_link", "failed"))
-            raise ProviderUnavailable("synthetic link outage")
-        return super().create_account_link(**kwargs)
 
-
-@pytest.mark.parametrize("failing", ["link", "schedule"])
 def test_f1_a_failure_after_binding_keeps_the_account_and_the_retry_reuses_it(
-    monkeypatch, configured_h4, failing
+    monkeypatch, configured_h4
 ):
     """Finding 9: the 502 does not claim nothing changed, and a retry finishes."""
-    created = snapshot(payout_schedule_interval="daily" if failing == "schedule" else "manual")
-    connect_gateway(monkeypatch, FlakyGateway(failing=failing, create=created))
-    user = make_user(f"f1kept-{failing}@h6a.test", is_email_verified=True)
+    created = snapshot(payout_schedule_interval="daily")
+    connect_gateway(monkeypatch, FlakyGateway(failing="schedule", create=created))
+    user = make_user("f1kept-schedule@h6a.test", is_email_verified=True)
     client = client_for(user)
     assert preference(client, "eur_only").status_code == 200
     failed = client.post("/api/payouts/methods/stripe/onboarding", {}, format="json")
@@ -1116,9 +1115,11 @@ def test_f1_a_failure_after_binding_keeps_the_account_and_the_retry_reuses_it(
     retry = connect_gateway(monkeypatch, FakeGateway(create=created, retrieve=snapshot()))
     resumed = client.post(ADVERTISED["resume_eur_setup"], {}, format="json")
     assert resumed.status_code == 201, resumed.data
+    assert resumed.data["onboarding_url"].startswith(
+        "https://api.shiptrip.test/payouts/stripe/setup?state="
+    )
     names = [name for name, _ in retry.calls]
-    assert "create_account" not in names and "create_account_link" in names
-    assert ("set_payout_schedule" in names) is (failing == "schedule")
+    assert "create_account" not in names and "set_payout_schedule" in names
     assert StripePayoutAccount.objects.filter(traveler=user).count() == 1
     account.refresh_from_db()
     assert account.payout_schedule_interval == "manual"
@@ -1174,10 +1175,6 @@ class HookedGateway(FakeGateway):
         self._maybe("create_account")
         return super().create_account(**kwargs)
 
-    def create_account_link(self, **kwargs):
-        self._maybe("create_account_link")
-        return super().create_account_link(**kwargs)
-
 
 def declare(user, country):
     """Commit an EUR declaration the way the PATCH does, from outside onboarding."""
@@ -1219,6 +1216,7 @@ def test_f1_a_declaration_committed_before_stripe_answers_is_never_overwritten(
         during="platform_identity", hook=lambda: declare(user, "FR"),
         create=snapshot(country="DE")))
     versions = PayoutMethodVersion.objects.count()
+    issued = audit_actions(user, "payout_account.onboarding_link_issued")
     refused = client.post(ONBOARDING, body, format="json")
     assert refused.status_code == 409, refused.data
     assert refused.data["code"] == code
@@ -1226,7 +1224,9 @@ def test_f1_a_declaration_committed_before_stripe_answers_is_never_overwritten(
     version = eur_version(user)
     assert version.country == "FR" and version.stripe_account_id is None
     assert PayoutMethodVersion.objects.count() == versions + 1
-    assert "create_account_link" not in [name for name, _ in gateway.calls]
+    assert "onboarding_url" not in refused.data
+    assert [name for name, _ in gateway.calls] == ["platform_identity"]
+    assert audit_actions(user, "payout_account.onboarding_link_issued") == issued
     eur = summary(client)["eur"]
     assert eur["unavailable_reason"] == "stripe_account_country_mismatch"
     assert eur["account_country"] == "DE" and eur["available_actions"] == []
@@ -1380,8 +1380,7 @@ def test_f1_an_unclear_creation_holds_the_declaration_until_onboarding_settles_i
     connect_gateway(monkeypatch, gateway)
     answered = client.post(ADVERTISED["resume_eur_setup"], {}, format="json")
     assert answered.status_code == 201, answered.data
-    names = [name for name, _ in gateway.calls if name not in ("create_account_link",
-                                                              "retrieve_account")]
+    names = [name for name, _ in gateway.calls if name != "retrieve_account"]
     creates = [kw for name, kw in gateway.calls if name == "create_account"]
     if outcome == "inside":
         assert names == ["platform_identity", "create_account"]
@@ -1665,7 +1664,7 @@ def test_f1_a_late_timeout_never_reopens_a_refusal_and_a_search_finds_only_its_o
     }))
     answered = client.post(ONBOARDING, {}, format="json")
     assert answered.status_code == 201, answered.data
-    assert [name for name, _ in gateway.calls if name != "create_account_link"] == [
+    assert [name for name, _ in gateway.calls] == [
         "platform_identity", "find_account_by_metadata"]
     assert gateway.calls[1][1]["key"] == "shiptrip_operation"
     assert gateway.calls[1][1]["value"] == str(v2.public_reference)
@@ -1862,6 +1861,7 @@ def test_f1_a_link_minted_while_the_preference_changed_is_never_handed_out(
     rows as they are (F1 F-C2): away, FR cannot use the DE account; away and
     back, the newer DE version gets a link of its own.
     """
+    from apps.finance import payout_accounts
     from apps.finance.payout_accounts import ensure_account
 
     user = make_user(f"f1link-{change}@h6a.test", is_email_verified=True)
@@ -1874,23 +1874,57 @@ def test_f1_a_link_minted_while_the_preference_changed_is_never_handed_out(
             declare(user, "DE")
             ensure_account(actor=user, gateway=FakeGateway())
 
-    gateway = connect_gateway(monkeypatch, HookedGateway(
-        during="create_account_link", hook=meanwhile, create=snapshot(country="DE")))
+    connect_gateway(monkeypatch, FakeGateway(create=snapshot(country="DE")))
+    real_method_for = payout_accounts._method_for
+    real_lock = payout_accounts._lock_served
+    checks = []
+    changed = []
+
+    def method_then_change(target_user, **kwargs):
+        result = real_method_for(target_user, **kwargs)
+        # Run outside `_link_pass`'s transaction so the concurrent change commits
+        # after `served` is captured and is not rolled back on `PreferenceChanged`.
+        if not changed and result is not None and result.current_version_id:
+            if result.current_version.stripe_account_id == account.pk and len(checks) == 0:
+                changed.append(True)
+                # Keep `result` holding the old `current_version_id` read before the change.
+                _ = result.current_version_id
+                meanwhile()
+        return result
+
+    def count_lock(*args, **kwargs):
+        checks.append(True)
+        return real_lock(*args, **kwargs)
+
+    # Trigger `meanwhile()` right after `_link_pass` reads `served` (outside its atomic block).
+    real_account_pass = payout_accounts._account_pass
+
+    def account_pass_then_arm(*args, **kwargs):
+        res = real_account_pass(*args, **kwargs)
+        if not changed:
+            monkeypatch.setattr(payout_accounts, "_method_for", method_then_change)
+        return res
+
+    monkeypatch.setattr(payout_accounts, "_account_pass", account_pass_then_arm)
+    monkeypatch.setattr(payout_accounts, "_lock_served", count_lock)
     answered = client.post(ONBOARDING, {}, format="json")
-    minted = [name for name, _ in gateway.calls].count("create_account_link")
+    assert changed
     version = eur_version(user)
     if change == "away":
         assert answered.status_code == 409, answered.data
         assert answered.data["code"] == "stripe_account_country_mismatch"
         assert "onboarding_url" not in answered.data
-        assert "connect.stripe.test" not in str(answered.data)
-        assert minted == 1
+        assert "/payouts/stripe/setup" not in str(answered.data)
+        assert len(checks) == 1
         assert audit_actions(user, "payout_account.onboarding_link_issued") == issued
         assert version.country == "FR" and version.stripe_account_id is None
     else:
         assert answered.status_code == 201, answered.data
         assert answered.data["method"]["version"] == str(version.public_reference)
-        assert minted == 2
+        assert answered.data["onboarding_url"].startswith(
+            "https://api.shiptrip.test/payouts/stripe/setup?state="
+        )
+        assert len(checks) == 2
         assert audit_actions(user, "payout_account.onboarding_link_issued") == issued + [
             "payout_account.onboarding_link_issued"]
         assert version.country == "DE" and version.stripe_account_id == account.pk

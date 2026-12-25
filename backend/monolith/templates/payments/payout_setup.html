@@ -107,6 +107,7 @@ and no script lives here: a later package mounts Stripe's form inside the empty
     </details>
     {% endif %}
 
+    {% csrf_token %}
     <div id="payout-form" dir="ltr"></div>
   </main>
   {% elif state == "unfinished" %}

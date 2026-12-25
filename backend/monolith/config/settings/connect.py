@@ -12,8 +12,6 @@ variables, never contents.
 
 from __future__ import annotations
 
-from urllib.parse import urlparse
-
 #: The connected-account countries this architecture may ever pay, each with
 #: the one currency its account and bank payouts use. Transfers always leave the
 #: platform in euros; Stripe converts them on arrival in a non-euro account
@@ -73,37 +71,6 @@ def normalise_countries(values) -> tuple:
     return tuple(seen)
 
 
-def _hosted_return_url(name: str, value: str, base: str) -> None:
-    """A server-owned HTTPS URL on this deployment's own public origin.
-
-    Stripe sends the Traveler's browser here after onboarding. Accepting an
-    arbitrary origin would make the platform's own configuration the open
-    redirect, so the check is origin equality against
-    `PAYMENTS_PUBLIC_BASE_URL`, not a pattern match.
-    """
-
-    parsed = urlparse(value)
-    try:
-        parsed.port
-    except ValueError as exc:
-        raise ConnectConfigurationError(f"{name} has an invalid port.") from exc
-    if parsed.scheme != "https" or not parsed.hostname:
-        raise ConnectConfigurationError(f"{name} must be an https:// URL.")
-    if parsed.username is not None or parsed.password is not None:
-        raise ConnectConfigurationError(f"{name} must not carry credentials.")
-    if parsed.query or parsed.fragment:
-        raise ConnectConfigurationError(f"{name} must not carry a query or fragment.")
-    origin = urlparse(base)
-    if (origin.scheme, origin.hostname, origin.port) != (
-        parsed.scheme,
-        parsed.hostname,
-        parsed.port,
-    ):
-        raise ConnectConfigurationError(
-            f"{name} must be on the PAYMENTS_PUBLIC_BASE_URL origin."
-        )
-
-
 def validate_connect_configuration(
     *,
     enabled: bool,
@@ -112,8 +79,6 @@ def validate_connect_configuration(
     api_version: str,
     webhook_secret: str,
     allowed_countries,
-    return_url: str,
-    refresh_url: str,
     public_base_url: str,
     stripe_secret_key: str,
     payouts_enabled: bool = False,
@@ -195,16 +160,5 @@ def validate_connect_configuration(
         )
     if not public_base_url:
         raise ConnectConfigurationError(
-            "PAYMENTS_PUBLIC_BASE_URL is required for Connect onboarding returns."
-        )
-    _hosted_return_url(
-        "STRIPE_CONNECT_ONBOARDING_RETURN_URL", return_url, public_base_url
-    )
-    _hosted_return_url(
-        "STRIPE_CONNECT_ONBOARDING_REFRESH_URL", refresh_url, public_base_url
-    )
-    if return_url == refresh_url:
-        raise ConnectConfigurationError(
-            "STRIPE_CONNECT_ONBOARDING_RETURN_URL and "
-            "STRIPE_CONNECT_ONBOARDING_REFRESH_URL must be different routes."
+            "PAYMENTS_PUBLIC_BASE_URL is required for Connect onboarding."
         )
