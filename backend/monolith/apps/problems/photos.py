@@ -40,13 +40,15 @@ MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 STORAGE_ERRORS = (StorageNotConfigured, BotoCoreError, ClientError)
 
 
-def _unavailable():
+def storage_unavailable():
     return services.ProblemError(
         "problem_photo_unavailable", "Photo storage is temporarily unavailable.", http_status=503
     )
 
 
-def _clean_photo(files):
+def clean_photo(files):
+    """The one uploaded photo as a JPEG without metadata, or the refusal."""
+
     policy = phase4_policy().disputes
     limit = min(MAX_UPLOAD_BYTES, policy.max_evidence_bytes)
     invalid = services.ProblemError(
@@ -99,7 +101,7 @@ def _attach(request, deal_id, problem_id):
         pk=problem_id, deal_id=deal_id, reported_by_id=actor_id,
     )
     problem = _upload_target(reports)
-    body = _clean_photo(request.FILES)
+    body = clean_photo(request.FILES)
     digest = hashlib.sha256(body).hexdigest()
     if problem.has_photo:
         return _replay(problem, digest)
@@ -145,7 +147,7 @@ class ProblemPhotoView(APIView):
         except services.ProblemError as exc:
             return Response(exc.as_payload(), status=exc.http_status)
         except (*STORAGE_ERRORS, NoActiveBusinessSettings, InvalidPhase4Policy):
-            return Response(_unavailable().as_payload(), status=503)
+            return Response(storage_unavailable().as_payload(), status=503)
         return Response(
             {"problem": services.problem_row(problem, viewer_id=request.user.pk)},
             status=201 if created else 200,
@@ -170,7 +172,7 @@ def photo_url(*, problem_id: int, actor) -> str:
             problem.photo_key, expires_in=ttl
         )
     except STORAGE_ERRORS:
-        raise _unavailable() from None
+        raise storage_unavailable() from None
     record_admin_action(
         actor=actor, action="problem.photo_viewed", target=problem,
         reason="Review incident evidence", metadata={"kind": problem.kind},

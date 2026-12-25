@@ -11,6 +11,7 @@
 {% if can_view_photo %}<div class="gap"></div><div class="card"><ul class="rows"><li>{% tile "lock" %}<div class="t"><b>Private photo</b><p>Opening it is recorded in the audit log.</p></div><div class="e"><form method="post">{% csrf_token %}<input type="hidden" name="action" value="view_photo"><button class="btn sec sm" type="submit">Open the photo</button></form></div></li></ul></div>{% endif %}</section>
 {% if dispute %}<div class="say">{% icon "info" 20 %}<div class="t"><b>The money is decided in the dispute</b><p>{% if payout_frozen %}<span dir="auto">{{ traveler_name }}</span>’s payout is frozen there. {% endif %}Closing this report does not release it.</p></div><a class="link" href="{% url 'admin_console:dispute-detail' dispute.pk %}">Open the dispute{% icon "go" 15 %}</a></div>{% endif %}
 <section><div class="sec-h"><h2>The report</h2></div><div class="card pad"><dl class="facts two">
+{% if problem.refusal_reason %}<div><dt>Why the traveler refused</dt><dd>{{ problem.get_refusal_reason_display }}</dd></div>{% endif %}
 <div><dt>Happened</dt><dd>{{ problem.get_stage_display|default:"Not recorded" }}</dd></div>
 {% if problem.claim_eur_cents %}<div><dt>Parcel value claimed</dt><dd>{{ problem.claim_eur_cents|eur }}<small>{{ problem.get_claim_outcome_display }}</small></dd></div>{% endif %}
 <div><dt>Delivery</dt><dd>{% st deal.get_status_display deal.status|status_tone %}</dd></div>
@@ -27,7 +28,19 @@
 {% include "admin/console/_form_errors.html" with form=acknowledge_form %}
 {% field acknowledge_form.reason label="What you will check" help="Saved in the audit log. Neither person sees it." %}
 <div class="btns"><button class="btn{% if next %} sec{% endif %} wide" type="submit">I am looking into it</button></div></form></section>{% endif %}
-{% if can_close %}<section class="card panel"><h2>Close the report</h2><p class="lead-p">{% if next %}Only if this is not a no-show. Recording a no-show closes the report by itself.{% else %}Check the report with both people first. Closing leaves the delivery, codes, refund and payout as they are.{% endif %}</p>
+{% if refusal_split %}<section class="card panel"><h2>Was it a different parcel?</h2><p class="lead-p">Compare the private photo with {% if parcel_url %}<a class="link" href="{{ parcel_url }}">the photo of the posted parcel</a>{% else %}the photo of the posted parcel{% endif %}. If it was different, the delivery ends and settles like a late cancellation:</p>
+<dl class="sum">
+<div><dt>Return to {{ sender_name }}</dt><dd>{{ refusal_split.sender_refund_eur_cents|eur }}</dd></div>
+<div><dt>Pay {{ traveler_name }}</dt><dd>{{ refusal_split.traveler_compensation_eur_cents|eur }}</dd></div>
+<div><dt>Wassla keeps</dt><dd>{{ refusal_split.platform_fee_eur_cents|eur }}</dd></div>
+<div class="total"><dt>Collected from {{ sender_name }}</dt><dd>{{ refusal_split.collected_eur_cents|eur }}</dd></div></dl>
+<hr><div class="say needs">{% icon "alert" 20 %}<div class="t"><b>This cannot be undone</b><p>The delivery is cancelled, and both people are told.</p></div></div>
+<form method="post">{% csrf_token %}<input type="hidden" name="action" value="prove_refusal">
+{% include "admin/console/_form_errors.html" with form=prove_form %}
+{% field prove_form.reason label="What the photo shows" help="Saved in the audit log. Neither person sees it." %}
+{% field prove_form.confirm %}
+<div class="btns"><button class="btn wide" type="submit">The parcel was different</button></div></form></section>{% elif refusal_blocked %}<div class="say">{% icon "info" 20 %}<div class="t"><b>The refusal cannot be decided here</b><p>{{ refusal_blocked }}</p></div></div>{% endif %}
+{% if can_close %}<section class="card panel"><h2>Close the report</h2><p class="lead-p">{% if next %}Only if this is not a no-show. Recording a no-show closes the report by itself.{% elif refusal_split %}Only if the photo does not show a different parcel. The delivery stays open and nobody is refunded.{% else %}Check the report with both people first. Closing leaves the delivery, codes, refund and payout as they are.{% endif %}</p>
 <form method="post">{% csrf_token %}<input type="hidden" name="action" value="close">
 {% include "admin/console/_form_errors.html" with form=close_form %}
 {% if close_form.claim_outcome %}<fieldset class="field"><legend>The {{ problem.claim_eur_cents|eur }} claimed for the parcel</legend><div class="opts">

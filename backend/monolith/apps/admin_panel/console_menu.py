@@ -66,7 +66,8 @@ MENU: tuple[tuple[str, tuple[Line, ...]], ...] = (
         ),
     )),
     ("Operations", (
-        _line("Deliveries", "box", "deals", ("view_deals",), "deal-detail", "deal-no-show"),
+        _line("Deliveries", "box", "deals", ("view_deals",), "deal-detail", "deal-no-show",
+              "deal-pickup-photo"),
         _line("Trips", "trip", "journeys", ("view_journeys",), "journey-detail", "journey-pause"),
         _line(
             "Parcels", "photo", "requests", ("view_requests",),

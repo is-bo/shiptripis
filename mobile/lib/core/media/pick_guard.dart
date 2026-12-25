@@ -61,6 +61,7 @@ enum PickPurpose {
   payoutCheque,
   disputeEvidence,
   problemPhoto,
+  pickupDifference,
   chatPhoto,
 }
 

@@ -402,6 +402,7 @@ class DisputeEvidenceRetentionTests(DealScenarioMixin, MediaStoresMixin, TestCas
     prefix = "s4-ev"
 
     def test_held_dispute_batch_cannot_starve_problem_and_parcel_photos(self):
+        from apps.handover.models import PickupDifference
         from apps.parcels.models import ParcelMedia, ParcelRequest
         from apps.problems.models import ShipmentProblem
 
@@ -423,9 +424,22 @@ class DisputeEvidenceRetentionTests(DealScenarioMixin, MediaStoresMixin, TestCas
             closed_reason="Checked", photo_bucket="private", photo_key="problems/test.jpg",
             photo_attached_at=PAST, photo_sha256="a" * 64,
         )
-        assert purge_expired_media(now=NOW, limit=2) == 2
+        pickup = {
+            entry: PickupDifference.objects.create(
+                deal=entry, packaging_changed=True, status="confirmed", closed_at=PAST,
+                photo_bucket="private", photo_key="handover/test.jpg", photo_sha256="a" * 64,
+                agreement_version="v1",
+            )
+            for entry in (deal, dispute.deal)
+        }
+        PickupDifference.objects.update(created_at=PAST)
+        assert purge_expired_media(now=NOW, limit=3) == 3
         problem.refresh_from_db()
         assert problem.photo_deleted_at == NOW
+        # The new photo of a different parcel leaves with its delivery's case.
+        for entry, gone in ((deal, NOW), (dispute.deal, None)):
+            pickup[entry].refresh_from_db()
+            assert pickup[entry].photo_deleted_at == gone
         assert not ParcelMedia.objects.filter(pk=photo.pk).exists()
         assert DisputeEvidence.objects.filter(
             dispute=dispute, media_deleted_at__isnull=True

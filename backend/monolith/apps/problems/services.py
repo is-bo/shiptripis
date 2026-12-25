@@ -1,10 +1,11 @@
 """Reporting, reading and handling problems (spec 12, plan L9A).
 
-Everything here reads the deal and appends to its timeline; nothing writes a
-`Deal` column or calls a lifecycle transition (plan 1.5 rule 3, plan 2.6). A
-no-show report is a request for a staff decision: only staff record a no-show,
-through the existing action (`apps.deals.cancellation.record_no_show`), and
-recording it closes the open reports with a reference to the audit row.
+Reporting reads the deal and appends to its timeline; it never writes a `Deal`
+column or calls a lifecycle transition (plan 1.5 rule 3, plan 2.6). A no-show
+report and a refusal are requests for a staff decision: only staff take it, the
+money rule lives in `apps.deals.cancellation` (`record_no_show`,
+`settle_refused_parcel`), and it closes the report with a reference to the
+audit row.
 """
 
 from __future__ import annotations
@@ -44,6 +45,7 @@ NO_SHOW_KIND_FOR = {role: kind for kind, role in NO_SHOW_REPORTER.items()}
 # Stable machine codes.
 NOT_A_PARTY = "not_a_party"
 KIND_INVALID = "problem_kind_invalid"
+REFUSAL_REASON_INVALID = "problem_refusal_reason_invalid"
 NOTE_TOO_LONG = "problem_note_too_long"
 REPORT_NOT_ALLOWED = "problem_report_not_allowed"
 KIND_NOT_ALLOWED_FOR_ROLE = "problem_kind_not_allowed_for_role"
@@ -186,7 +188,8 @@ def _incident_options(deal, role, now):
 
 
 @transaction.atomic
-def report_problem(*, deal_id: int, actor, kind: str, note: str = "", claim_eur_cents=None) -> ReportResult:
+def report_problem(*, deal_id: int, actor, kind: str, note: str = "", claim_eur_cents=None,
+                   refusal_reason: str = "") -> ReportResult:
     """`POST /api/deals/<id>/problems`. A repeat of a live report returns it."""
 
     from apps.deals.lifecycle import record_event
@@ -194,6 +197,10 @@ def report_problem(*, deal_id: int, actor, kind: str, note: str = "", claim_eur_
 
     if kind not in Kind.values:
         raise ProblemError(KIND_INVALID, "Unknown problem kind.", http_status=400)
+    if refusal_reason and (
+        kind != Kind.PICKUP_REFUSED or refusal_reason not in ShipmentProblem.RefusalReason.values
+    ):
+        raise ProblemError(REFUSAL_REASON_INVALID, "Unknown reason for a refusal.", http_status=400)
     note = (note or "").strip()
     if len(note) > NOTE_MAX_LENGTH:
         raise ProblemError(
@@ -226,7 +233,8 @@ def report_problem(*, deal_id: int, actor, kind: str, note: str = "", claim_eur_
     if kind == Kind.PICKUP_REFUSED:
         if role != Role.TRAVELER:
             raise ProblemError(KIND_NOT_ALLOWED_FOR_ROLE, "Only the traveler can refuse pickup.", http_status=403)
-        if not note:
+        refusal_reason = refusal_reason or ShipmentProblem.RefusalReason.OTHER
+        if refusal_reason == ShipmentProblem.RefusalReason.OTHER and not note:
             raise ProblemError(REASON_REQUIRED, "Give a reason for the refusal.", http_status=400)
     if claim_eur_cents is not None and (
         type(claim_eur_cents) is not int or not 0 < claim_eur_cents <= 9_007_199_254_740_991
@@ -235,7 +243,8 @@ def report_problem(*, deal_id: int, actor, kind: str, note: str = "", claim_eur_
     existing = _live(deal.pk, actor.pk, kind)
     if existing is not None:
         if existing.claim_eur_cents != claim_eur_cents or (
-            kind == Kind.PICKUP_REFUSED and existing.note != note
+            kind == Kind.PICKUP_REFUSED
+            and (existing.note, existing.refusal_reason) != (note, refusal_reason)
         ):
             raise ProblemError("problem_report_conflict", "Review the existing report first.")
         return ReportResult(existing, created=False)
@@ -277,6 +286,7 @@ def report_problem(*, deal_id: int, actor, kind: str, note: str = "", claim_eur_
                 claim_eur_cents=claim_eur_cents,
                 claim_outcome=ShipmentProblem.ClaimOutcome.PENDING if claim_eur_cents else "",
                 kind=kind,
+                refusal_reason=refusal_reason,
                 note=note,
                 status=Status.ESCALATED if escalated else Status.OPEN,
                 escalated_at=now if escalated else None,
@@ -288,6 +298,10 @@ def report_problem(*, deal_id: int, actor, kind: str, note: str = "", claim_eur_
             raise
         return ReportResult(existing, created=False)
 
+    if kind == Kind.PICKUP_REFUSED:
+        from apps.handover.differences import withdraw_on_refusal
+
+        withdraw_on_refusal(deal, actor_id=actor.pk)
     record_event(
         deal,
         DealEvent.Kind.PROBLEM_REPORTED,
@@ -336,12 +350,34 @@ def problem_row(problem: ShipmentProblem, *, viewer_id: int) -> dict:
         "has_photo": problem.has_photo,
         "claim_eur_cents": problem.claim_eur_cents if problem.reported_by_id == viewer_id else None,
         "claim_outcome": problem.claim_outcome if problem.reported_by_id == viewer_id else "",
+        "refusal_reason": problem.refusal_reason,
         "note": problem.note,
         "escalated": problem.escalated_at is not None,
         "created_at": problem.created_at,
         "acknowledged_at": problem.acknowledged_at,
         "closed_at": problem.closed_at,
     }
+
+
+def _refusal_settlement(deal, role: str, rows) -> dict | None:
+    """The money if staff see that the refused parcel was a different one.
+
+    Only while a refusal waits for that decision. The traveler reads their own
+    compensation, the sender the whole split of what they paid.
+    """
+
+    from apps.deals.cancellation import refusal_settlement
+    from apps.deals.lifecycle import PRE_PICKUP_STATUSES
+
+    if deal.pickup_confirmed_at or deal.status not in PRE_PICKUP_STATUSES or not any(
+        row.kind == Kind.PICKUP_REFUSED and row.status in ShipmentProblem.LIVE_STATUSES
+        for row in rows
+    ):
+        return None
+    split = refusal_settlement(deal)
+    if role == Role.SENDER:
+        return split
+    return {"traveler_compensation_eur_cents": split["traveler_compensation_eur_cents"]}
 
 
 def problems_view(deal, *, viewer, now: datetime | None = None) -> dict:
@@ -399,6 +435,7 @@ def problems_view(deal, *, viewer, now: datetime | None = None) -> dict:
         "reportable_kinds": reportable,
         "claimable_kinds": [kind for kind in reportable if kind in claims],
         "photo_kinds": sorted(ShipmentProblem.PHOTO_KINDS),
+        "refusal_settlement": _refusal_settlement(deal, role, rows),
         "results": [problem_row(row, viewer_id=viewer.pk) for row in rows],
     }
 
@@ -561,6 +598,72 @@ def close_problem(*, problem_id: int, actor, reason: str, claim_outcome: str = "
         reference=tracking.for_deal(problem.deal),
     )
     return problem
+
+
+def refusal_undecidable(problem: ShipmentProblem) -> tuple[str, str] | None:
+    """Why staff cannot say "the parcel was different" on this report now.
+
+    The code and its words, or None when they can. The delivery itself is
+    checked by the money rule, on the locked rows.
+    """
+
+    from apps.deals.lifecycle import PRE_PICKUP_STATUSES
+    from apps.handover.models import PickupDifference
+
+    if problem.kind != Kind.PICKUP_REFUSED:
+        return "not_a_refusal", "This report is not a refusal at pickup."
+    if problem.status == Status.CLOSED:
+        return ALREADY_CLOSED, "This report is already closed."
+    if problem.deal.pickup_confirmed_at or problem.deal.status not in PRE_PICKUP_STATUSES:
+        return "refusal_delivery_moved_on", "This delivery is no longer waiting for pickup."
+    if not problem.has_photo:
+        return "refusal_photo_missing", "The traveler sent no photo to decide on."
+    if problem.deal.pickup_differences.filter(
+        status__in=PickupDifference.LIVE_STATUSES
+    ).exists():
+        return "refusal_taken_back", "The traveler has since agreed to take the parcel."
+    return None
+
+
+@transaction.atomic
+def prove_refusal(*, problem_id: int, actor, reason: str) -> dict:
+    """Staff saw in the photo that the refused parcel was not the one posted.
+
+    Ends the delivery with the money of a late sender cancellation, writes the
+    audit row and closes the report with it, all together. A second press finds
+    the report closed.
+    """
+
+    from apps.admin_panel.services import record_admin_action
+    from apps.core.financial_locks import lock_deal_lifecycle
+    from apps.deals.cancellation import settle_refused_parcel
+
+    _require_manager(actor, "record_no_show", "view_evidence")
+    reason = _staff_reason(reason)
+    deal_id = (
+        ShipmentProblem.objects.filter(pk=problem_id).values_list("deal_id", flat=True).first()
+    )
+    if deal_id is None:
+        raise ProblemError(NOT_FOUND, "No such problem report.", http_status=404)
+    # The deal before its report, like a no-show decision.
+    before = lock_deal_lifecycle(deal_id).deal.status
+    problem = _lock_problem(problem_id, actor)
+    blocked = refusal_undecidable(problem)
+    if blocked:
+        raise ProblemError(*blocked)
+    result = settle_refused_parcel(deal_id=deal_id, admin_actor_id=actor.pk)
+    audit = record_admin_action(
+        actor=actor,
+        action="deal.refusal_proven",
+        target_type="deals.deal",
+        target_id=str(deal_id),
+        before={"status": before},
+        after=result,
+        reason=reason,
+        reference=tracking.for_deal(problem.deal),
+    )
+    _close(problem, actor=actor, reason=reason, audit=audit)
+    return result
 
 
 def close_no_show_reports(*, deal_id: int, actor, audit, party: str) -> list[int]:

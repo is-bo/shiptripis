@@ -39,6 +39,7 @@ import '../problems/problem_widgets.dart';
 import '../requests/product_lines.dart';
 import '../requests/request_labels.dart';
 import 'deal_parts.dart';
+import 'pickup_difference.dart';
 import 'tracking_card.dart';
 
 class DealDetailsScreen extends ConsumerWidget {
@@ -104,6 +105,23 @@ class DealDetailsScreen extends ConsumerWidget {
         ).textTheme.bodyMedium?.copyWith(color: context.colors.textSecondary),
       ),
       if (step.stage != DeliveryStage.issue) ProblemsSection(dealId: deal.id),
+      if (deal.handover?.difference?.isConfirmed ?? false) ...[
+        const SizedBox(height: AppSpace.lg),
+        AppRowCard(
+          children: [
+            AppRow(
+              title: l.takenAsDifferentTitle,
+              subtitle: l.takenAsDifferentRowSubtitle,
+              icon: Icons.compare_arrows_rounded,
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => TakenAsDifferentScreen(dealId: deal.id),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
       if (deal.route != null && deal.tracking.isNotEmpty)
         _TrackingSection(deal: deal, isSender: isSender),
       _TripSection(deal: deal, isSender: isSender),
@@ -218,23 +236,20 @@ List<LifecycleStep> _buildSteps(
       label: l.dealStepPickedUp,
       state: stateFor(
         done: pickedUp,
-        // Whoever the server says can act on the code right now.
+        // Whoever the server says can act on the pickup right now.
         mine:
             (handover?.canSubmitPickupCode ?? false) ||
-            (handover?.canRevealPickupCode ?? false),
+            (handover?.canRevealPickupCode ?? false) ||
+            (handover?.canAnswerDifference ?? false),
         reached: isFunded && recipientRecorded,
       ),
       timeLabel: at(deal.pickupConfirmedAt),
-      actionLabel:
-          !pickedUp &&
-              ((handover?.canSubmitPickupCode ?? false) ||
-                  (handover?.canRevealPickupCode ?? false))
-          ? l.dealActionPickup
+      actionLabel: !pickedUp && (handover?.canActOnPickup ?? false)
+          ? ((handover?.canAnswerDifference ?? false)
+                ? l.nextActionCheckNewPhoto
+                : l.dealActionPickup)
           : null,
-      onAction:
-          !pickedUp &&
-              ((handover?.canSubmitPickupCode ?? false) ||
-                  (handover?.canRevealPickupCode ?? false))
+      onAction: !pickedUp && (handover?.canActOnPickup ?? false)
           ? () => context.openPickup(deal.id)
           : null,
     ),

@@ -411,8 +411,7 @@ class _DealScreenState extends ConsumerState<DealScreen> {
     final pickupOpen =
         step.stage == DeliveryStage.issue &&
         deal.pickupConfirmedAt == null &&
-        ((handover?.canRevealPickupCode ?? false) ||
-            (handover?.canSubmitPickupCode ?? false));
+        (handover?.canActOnPickup ?? false);
 
     return AppScaffold(
       topBar: AppTopBar(

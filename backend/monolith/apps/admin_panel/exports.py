@@ -384,6 +384,7 @@ def _commission_lines(spec: ExportRequest) -> Iterator[list]:
                             PaymentRefund.Reason.DEAL_CANCELLED_FUNDED,
                             PaymentRefund.Reason.DISPUTE_RESOLUTION,
                             PaymentRefund.Reason.NO_SHOW,
+                            PaymentRefund.Reason.PARCEL_REFUSED,
                         ),
                         attempt__is_unapplied=False,
                         provider_mode=spec.mode,

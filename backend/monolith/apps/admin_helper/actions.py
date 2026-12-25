@@ -1280,6 +1280,7 @@ NEVER: dict[str, str] = {
     "request-approval": "Approving or rejecting a paid parcel: staff decide it on the request page.",
     "request-proof": "Private product proofs: staff look at them on the request page.",
     "request-photo": "Parcel photos: staff look at them on the request page.",
+    "deal-pickup-photo": "The traveler's photo of a different parcel: staff look at it on the delivery page.",
     "dispute-proof": "Private product proofs: staff look at them on the dispute page.",
     "catalogue-new": "Adding a parcel category: console-only, needs view_settings and manage_settings, a fresh two-step code and an audit row.",
     "catalogue-edit": "Editing a parcel category: console-only, needs view_settings and manage_settings, a fresh two-step code and an audit row.",
@@ -1288,7 +1289,8 @@ NEVER: dict[str, str] = {
 #: Operations of a page in `CONSOLE_POSTS` that the helper still never does.
 NEVER_ON_PAGE: dict[str, str] = {
     "problem-detail": (
-        "Staff use the console to view private evidence, decide a parcel value claim "
+        "Staff use the console to view private evidence, decide a parcel value claim, "
+        "accept a refusal at pickup (it ends the delivery and moves money) "
         "and close the report with the people involved."
     ),
     "payout-detail": "Manual dinar payout steps, re-reading Stripe, opening or releasing a Finance hold and cancelling an unsent manual payout.",

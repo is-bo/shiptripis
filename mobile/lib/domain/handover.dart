@@ -22,6 +22,7 @@
 library;
 
 import 'json.dart';
+import 'parcel_catalogue.dart';
 
 enum HandoverCodeStatus {
   buffered,
@@ -34,6 +35,75 @@ enum HandoverCodeStatus {
 }
 
 enum HandoverKind { pickup, delivery, unknown }
+
+enum PickupDifferenceStatus { waiting, confirmed, declined, withdrawn, unknown }
+
+/// A different parcel taken at pickup: what changed from what was posted, its
+/// status, and when it was declared and answered. The photo has its own signed
+/// route keyed by [id].
+class PickupDifference {
+  const PickupDifference({
+    required this.id,
+    required this.status,
+    required this.packagingChanged,
+    required this.hasPhoto,
+    this.items,
+    this.postedItems,
+    this.weightKg,
+    this.postedWeightKg,
+    this.category,
+    this.categoryLabels,
+    this.createdAt,
+    this.closedAt,
+  });
+
+  static PickupDifference? maybe(Object? raw) {
+    final json = readObject(raw);
+    if (json == null) return null;
+    final id = readInt(json['id']);
+    if (id == null) return null;
+    final category = readString(json['category'])?.trim();
+    final rawLabels = readObject(json['category_labels']);
+    final labels = rawLabels == null
+        ? null
+        : LocalizedLabels.fromJson(rawLabels);
+    return PickupDifference(
+      id: id,
+      status: readEnum(
+        json['status'],
+        PickupDifferenceStatus.values,
+        fallback: PickupDifferenceStatus.unknown,
+      ),
+      packagingChanged: readBool(json['packaging_changed']),
+      items: readInt(json['items']),
+      postedItems: readInt(json['posted_items']),
+      weightKg: readDouble(json['weight_kg']),
+      postedWeightKg: readDouble(json['posted_weight_kg']),
+      category: category == null || category.isEmpty ? null : category,
+      categoryLabels: labels == null || labels.isEmpty ? null : labels,
+      hasPhoto: readBool(json['has_photo']),
+      createdAt: readDate(json['created_at']),
+      closedAt: readDate(json['closed_at']),
+    );
+  }
+
+  final int id;
+  final PickupDifferenceStatus status;
+  final bool packagingChanged;
+  final int? items;
+  final int? postedItems;
+  final double? weightKg;
+  final double? postedWeightKg;
+  final String? category;
+  final LocalizedLabels? categoryLabels;
+  final bool hasPhoto;
+  final DateTime? createdAt;
+  final DateTime? closedAt;
+
+  bool get isWaiting => status == PickupDifferenceStatus.waiting;
+  bool get isConfirmed => status == PickupDifferenceStatus.confirmed;
+  bool get isDeclined => status == PickupDifferenceStatus.declined;
+}
 
 /// What the state endpoint says about one of the two codes.
 ///
@@ -92,6 +162,9 @@ class HandoverState {
     required this.travelerCanViewDeliveryCode,
     required this.canSubmitPickupCode,
     required this.canSubmitDeliveryCode,
+    this.canDeclareDifference = false,
+    this.canAnswerDifference = false,
+    this.difference,
     this.pickupConfirmedAt,
     this.deliveryCodeAvailableAt,
     this.deliveryCodeReleasedAt,
@@ -117,6 +190,9 @@ class HandoverState {
       ),
       canSubmitPickupCode: readBool(json['can_submit_pickup_code']),
       canSubmitDeliveryCode: readBool(json['can_submit_delivery_code']),
+      canDeclareDifference: readBool(json['can_declare_difference']),
+      canAnswerDifference: readBool(json['can_answer_difference']),
+      difference: PickupDifference.maybe(json['difference']),
     );
   }
 
@@ -145,9 +221,20 @@ class HandoverState {
 
   final bool canSubmitPickupCode;
   final bool canSubmitDeliveryCode;
+  final bool canDeclareDifference;
+  final bool canAnswerDifference;
+  final PickupDifference? difference;
 
   bool get isPickupConfirmed => pickupConfirmedAt != null;
   bool get isDeliveryConfirmed => deliveryConfirmedAt != null;
+
+  /// True while the viewer has any live action on the pickup page: code
+  /// reveal/entry, answering a different parcel, or returning to wait.
+  bool get canActOnPickup =>
+      canRevealPickupCode ||
+      canSubmitPickupCode ||
+      canAnswerDifference ||
+      canDeclareDifference;
 }
 
 /// Plaintext. Sender-only, transient, never stored.

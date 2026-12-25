@@ -152,6 +152,8 @@ Use `/ponytail-review` as a first pass before the gate review; it does not repla
 - Exact locations stay hidden until the deal is funded.
 - The traveler can never retrieve the delivery code, and it stays locked for 30 minutes after pickup.
   Final delivery is the traveler entering the recipient's code.
+- A different parcel at pickup is refused, or taken with a new photo the sender must confirm before the pickup
+  code works (addendum, section 31).
 - Payout waits 48 hours after delivery, and a dispute freezes it.
 - Progress reports, problem reports and schedule changes sit beside the deal: they never write
   `Deal.status`.

@@ -760,6 +760,7 @@ class PaymentRefund(models.Model):
         )
         DISPUTE_RESOLUTION = "dispute_resolution", "Dispute resolution"
         NO_SHOW = "no_show", "Verified no-show"
+        PARCEL_REFUSED = "parcel_refused", "Refused parcel was different"
         APPROVAL_REJECTED = "approval_rejected", "Posting request rejected on approval"
 
     STAFF_REASONS = (Reason.ADMIN,)

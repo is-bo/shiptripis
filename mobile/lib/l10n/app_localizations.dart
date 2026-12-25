@@ -9332,12 +9332,6 @@ abstract class L {
   /// **'The parcel is damaged'**
   String get problemKindParcelDamaged;
 
-  /// No description provided for @problemRefuseAction.
-  ///
-  /// In en, this message translates to:
-  /// **'Refuse parcel'**
-  String get problemRefuseAction;
-
   /// No description provided for @problemKindPickupRefused.
   ///
   /// In en, this message translates to:
@@ -9373,24 +9367,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'The parcel was not delivered'**
   String get problemKindNotDelivered;
-
-  /// No description provided for @problemRefuseReason.
-  ///
-  /// In en, this message translates to:
-  /// **'Why are you refusing the parcel?'**
-  String get problemRefuseReason;
-
-  /// No description provided for @problemRefuseBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Leave the parcel with the sender. Do not enter the pickup code. This report does not cancel the delivery or change refunds or payouts.'**
-  String get problemRefuseBody;
-
-  /// No description provided for @problemRefuseNext.
-  ///
-  /// In en, this message translates to:
-  /// **'To cancel, check the amounts in the delivery’s cancellation screen first. If the sender did not come, use the no-show option instead.'**
-  String get problemRefuseNext;
 
   /// No description provided for @problemClaimLabel.
   ///
@@ -16177,6 +16153,726 @@ abstract class L {
   /// In en, this message translates to:
   /// **'This name can\'t be used. Please use your own name.'**
   String get nameReserved;
+
+  /// No description provided for @nextActionCheckNewPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the new photo'**
+  String get nextActionCheckNewPhoto;
+
+  /// No description provided for @situationNewPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'A new photo was taken'**
+  String get situationNewPhoto;
+
+  /// No description provided for @situationNewPhotoNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} took a new photo'**
+  String situationNewPhotoNamed(String name);
+
+  /// No description provided for @differentParcelSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'It’s different. What do you want to do?'**
+  String get differentParcelSheetTitle;
+
+  /// No description provided for @differentParcelTakeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Take it anyway'**
+  String get differentParcelTakeTitle;
+
+  /// No description provided for @differentParcelTakeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New photo, then {name} confirms'**
+  String differentParcelTakeSubtitle(String name);
+
+  /// No description provided for @differentParcelRefuseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Refuse it'**
+  String get differentParcelRefuseTitle;
+
+  /// No description provided for @differentParcelRefuseSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave the parcel with {name}'**
+  String differentParcelRefuseSubtitle(String name);
+
+  /// No description provided for @differentParcelWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Never take something forbidden, or a parcel you can’t open and look inside.'**
+  String get differentParcelWarning;
+
+  /// No description provided for @takeDifferentTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What are you taking?'**
+  String get takeDifferentTitle;
+
+  /// No description provided for @takeDifferentTakePhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Take a photo'**
+  String get takeDifferentTakePhoto;
+
+  /// No description provided for @takeDifferentRetakePhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to retake photo'**
+  String get takeDifferentRetakePhoto;
+
+  /// No description provided for @takeDifferentYourPhotoAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Your photo, {time}'**
+  String takeDifferentYourPhotoAt(String time);
+
+  /// No description provided for @takeDifferentWhatsDifferent.
+  ///
+  /// In en, this message translates to:
+  /// **'What’s different?'**
+  String get takeDifferentWhatsDifferent;
+
+  /// No description provided for @takeDifferentChipPackaging.
+  ///
+  /// In en, this message translates to:
+  /// **'Packaging'**
+  String get takeDifferentChipPackaging;
+
+  /// No description provided for @takeDifferentChipItems.
+  ///
+  /// In en, this message translates to:
+  /// **'Number of items'**
+  String get takeDifferentChipItems;
+
+  /// No description provided for @takeDifferentChipWeight.
+  ///
+  /// In en, this message translates to:
+  /// **'Weight'**
+  String get takeDifferentChipWeight;
+
+  /// No description provided for @takeDifferentChipAnotherItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Another item'**
+  String get takeDifferentChipAnotherItem;
+
+  /// No description provided for @takeDifferentItemsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Items'**
+  String get takeDifferentItemsLabel;
+
+  /// No description provided for @takeDifferentWeightLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Weight'**
+  String get takeDifferentWeightLabel;
+
+  /// No description provided for @takeDifferentCategoryLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Kind of item'**
+  String get takeDifferentCategoryLabel;
+
+  /// No description provided for @takeDifferentCategoryPlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose what kind of item it is'**
+  String get takeDifferentCategoryPlaceholder;
+
+  /// No description provided for @takeDifferentAgreeLead.
+  ///
+  /// In en, this message translates to:
+  /// **'I looked inside. I agree to carry this parcel as it is in my photo, and '**
+  String get takeDifferentAgreeLead;
+
+  /// No description provided for @takeDifferentAgreeBold.
+  ///
+  /// In en, this message translates to:
+  /// **'I’m responsible for it until it’s delivered'**
+  String get takeDifferentAgreeBold;
+
+  /// No description provided for @takeDifferentAgreeEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'.'**
+  String get takeDifferentAgreeEnd;
+
+  /// No description provided for @takeDifferentSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask {name} to confirm'**
+  String takeDifferentSubmit(String name);
+
+  /// No description provided for @takeDifferentMissingPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Take a photo of the parcel first.'**
+  String get takeDifferentMissingPhoto;
+
+  /// No description provided for @takeDifferentMissingChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Select at least one thing that’s different.'**
+  String get takeDifferentMissingChange;
+
+  /// No description provided for @takeDifferentMissingItems.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the number of items (1 to 999).'**
+  String get takeDifferentMissingItems;
+
+  /// No description provided for @takeDifferentMissingWeight.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the parcel’s weight.'**
+  String get takeDifferentMissingWeight;
+
+  /// No description provided for @takeDifferentMissingCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose what kind of item it is.'**
+  String get takeDifferentMissingCategory;
+
+  /// No description provided for @takeDifferentMissingAgree.
+  ///
+  /// In en, this message translates to:
+  /// **'Tick the box to agree before sending.'**
+  String get takeDifferentMissingAgree;
+
+  /// No description provided for @takeDifferentErrorInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Check what you entered and try again.'**
+  String get takeDifferentErrorInvalid;
+
+  /// No description provided for @takeDifferentErrorPhotoTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'That photo is too large. Take it again and try once more.'**
+  String get takeDifferentErrorPhotoTooLarge;
+
+  /// No description provided for @takeDifferentErrorPhotoUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos could not be saved right now. Try again in a moment.'**
+  String get takeDifferentErrorPhotoUnavailable;
+
+  /// No description provided for @cannotTakeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You can’t take this one'**
+  String get cannotTakeTitle;
+
+  /// No description provided for @cannotTakeNeedsApproval.
+  ///
+  /// In en, this message translates to:
+  /// **'This kind of item needs a check by Wassla before it travels. Leave it with {name}.'**
+  String cannotTakeNeedsApproval(String name);
+
+  /// No description provided for @cannotTakeUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This kind of item is not allowed on this delivery. Leave it with {name}.'**
+  String cannotTakeUnavailable(String name);
+
+  /// No description provided for @cannotTakeTooHeavy.
+  ///
+  /// In en, this message translates to:
+  /// **'This parcel is heavier than the {max} limit for this delivery. Leave it with {name}.'**
+  String cannotTakeTooHeavy(String max, String name);
+
+  /// No description provided for @cannotTakeTooHeavyGeneric.
+  ///
+  /// In en, this message translates to:
+  /// **'This parcel is too heavy for this delivery. Leave it with {name}.'**
+  String cannotTakeTooHeavyGeneric(String name);
+
+  /// No description provided for @cannotTakeListTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You can’t take'**
+  String get cannotTakeListTitle;
+
+  /// No description provided for @cannotTakeRuleForbidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Forbidden items'**
+  String get cannotTakeRuleForbidden;
+
+  /// No description provided for @cannotTakeRuleApproval.
+  ///
+  /// In en, this message translates to:
+  /// **'Items Wassla must approve first'**
+  String get cannotTakeRuleApproval;
+
+  /// No description provided for @cannotTakeRuleWeight.
+  ///
+  /// In en, this message translates to:
+  /// **'More than 1 kg heavier than posted'**
+  String get cannotTakeRuleWeight;
+
+  /// No description provided for @cannotTakeRefuseAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Refuse the parcel'**
+  String get cannotTakeRefuseAction;
+
+  /// No description provided for @waitingForPerson.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for {name}'**
+  String waitingForPerson(String name);
+
+  /// No description provided for @waitingForPersonBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is checking your photo on their phone. The code page opens by itself.'**
+  String waitingForPersonBody(String name);
+
+  /// No description provided for @waitingCodeLockedNote.
+  ///
+  /// In en, this message translates to:
+  /// **'The pickup code doesn’t work until {name} says yes. Don’t leave with the parcel yet.'**
+  String waitingCodeLockedNote(String name);
+
+  /// No description provided for @waitingRefuseInstead.
+  ///
+  /// In en, this message translates to:
+  /// **'Refuse it instead'**
+  String get waitingRefuseInstead;
+
+  /// No description provided for @differenceDeclinedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} said this is not their parcel. Refuse it, or take a new photo.'**
+  String differenceDeclinedNotice(String name);
+
+  /// No description provided for @confirmDifferenceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Is this your parcel?'**
+  String get confirmDifferenceTitle;
+
+  /// No description provided for @confirmDifferenceSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} says it’s not the one in your photo, but will take it.'**
+  String confirmDifferenceSubtitle(String name);
+
+  /// No description provided for @confirmDifferenceYourPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Your photo'**
+  String get confirmDifferenceYourPhoto;
+
+  /// No description provided for @confirmDifferencePackagingChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed'**
+  String get confirmDifferencePackagingChanged;
+
+  /// No description provided for @confirmDifferenceItemLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Item'**
+  String get confirmDifferenceItemLabel;
+
+  /// No description provided for @confirmDifferencePriceLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Price'**
+  String get confirmDifferencePriceLabel;
+
+  /// No description provided for @confirmDifferencePriceNoChange.
+  ///
+  /// In en, this message translates to:
+  /// **'No change'**
+  String get confirmDifferencePriceNoChange;
+
+  /// No description provided for @differenceChangedA11y.
+  ///
+  /// In en, this message translates to:
+  /// **'{label}: was {before}, now {after}'**
+  String differenceChangedA11y(String label, String before, String after);
+
+  /// No description provided for @confirmDifferenceCounts.
+  ///
+  /// In en, this message translates to:
+  /// **'From now on, {name}’s photo is the one that counts.'**
+  String confirmDifferenceCounts(String name);
+
+  /// No description provided for @confirmDifferenceYes.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes, show the pickup code'**
+  String get confirmDifferenceYes;
+
+  /// No description provided for @confirmDifferenceNo.
+  ///
+  /// In en, this message translates to:
+  /// **'No, that’s wrong'**
+  String get confirmDifferenceNo;
+
+  /// No description provided for @confirmDifferenceWaitPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait for the new photo to load before confirming.'**
+  String get confirmDifferenceWaitPhoto;
+
+  /// No description provided for @confirmDifferenceClosedRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'This changed meanwhile. Look at the latest state.'**
+  String get confirmDifferenceClosedRefresh;
+
+  /// No description provided for @confirmDifferenceDeclinedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} has been told'**
+  String confirmDifferenceDeclinedTitle(String name);
+
+  /// No description provided for @confirmDifferenceDeclinedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Bring the parcel in your photo so the pickup code works, or cancel the delivery.'**
+  String get confirmDifferenceDeclinedBody;
+
+  /// No description provided for @takenAsDifferentTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Taken as different'**
+  String get takenAsDifferentTitle;
+
+  /// No description provided for @takenAsDifferentRowSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'See both photos and what changed'**
+  String get takenAsDifferentRowSubtitle;
+
+  /// No description provided for @takenAsDifferentBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'Before'**
+  String get takenAsDifferentBefore;
+
+  /// No description provided for @takenAsDifferentAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, {time}'**
+  String takenAsDifferentAfter(String name, String time);
+
+  /// No description provided for @takenAsDifferentYouShort.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get takenAsDifferentYouShort;
+
+  /// No description provided for @takenAsDifferentTravelerAgreed.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} took a new photo and agreed to carry it and be responsible'**
+  String takenAsDifferentTravelerAgreed(String name);
+
+  /// No description provided for @takenAsDifferentYouAgreed.
+  ///
+  /// In en, this message translates to:
+  /// **'You took a new photo and agreed to carry it and be responsible'**
+  String get takenAsDifferentYouAgreed;
+
+  /// No description provided for @takenAsDifferentSenderConfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} confirmed it’s their parcel'**
+  String takenAsDifferentSenderConfirmed(String name);
+
+  /// No description provided for @takenAsDifferentYouConfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'You confirmed it’s your parcel'**
+  String get takenAsDifferentYouConfirmed;
+
+  /// No description provided for @takenAsDifferentPickupEntered.
+  ///
+  /// In en, this message translates to:
+  /// **'Pickup code entered'**
+  String get takenAsDifferentPickupEntered;
+
+  /// No description provided for @takenAsDifferentStaffNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Wassla staff see both photos and these times if there is a dispute.'**
+  String get takenAsDifferentStaffNote;
+
+  /// No description provided for @photoNoLongerKept.
+  ///
+  /// In en, this message translates to:
+  /// **'This photo is no longer kept'**
+  String get photoNoLongerKept;
+
+  /// No description provided for @refuseParcelTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Refuse the parcel'**
+  String get refuseParcelTitle;
+
+  /// No description provided for @refuseParcelSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave it with {name}. Don’t type the pickup code.'**
+  String refuseParcelSubtitle(String name);
+
+  /// No description provided for @refuseParcelWhy.
+  ///
+  /// In en, this message translates to:
+  /// **'Why?'**
+  String get refuseParcelWhy;
+
+  /// No description provided for @refusalReasonAnotherItem.
+  ///
+  /// In en, this message translates to:
+  /// **'It’s another item'**
+  String get refusalReasonAnotherItem;
+
+  /// No description provided for @refusalReasonTooBig.
+  ///
+  /// In en, this message translates to:
+  /// **'Too big or heavy'**
+  String get refusalReasonTooBig;
+
+  /// No description provided for @refusalReasonForbidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Forbidden'**
+  String get refusalReasonForbidden;
+
+  /// No description provided for @refusalReasonCannotInspect.
+  ///
+  /// In en, this message translates to:
+  /// **'I can’t look inside'**
+  String get refusalReasonCannotInspect;
+
+  /// No description provided for @refusalReasonOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get refusalReasonOther;
+
+  /// No description provided for @refuseParcelPhotoLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo of the parcel'**
+  String get refuseParcelPhotoLabel;
+
+  /// No description provided for @refuseParcelPhotoCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Only Wassla staff see it. It shows them that the parcel was different.'**
+  String get refuseParcelPhotoCaption;
+
+  /// No description provided for @refuseParcelNoPhotoNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Wassla can only pay you for coming if your photo shows the parcel was different.'**
+  String get refuseParcelNoPhotoNote;
+
+  /// No description provided for @refuseParcelNoteOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a note (optional)'**
+  String get refuseParcelNoteOptional;
+
+  /// No description provided for @refuseParcelNoteRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a note'**
+  String get refuseParcelNoteRequired;
+
+  /// No description provided for @refuseParcelNoteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} can read it too.'**
+  String refuseParcelNoteHint(String name);
+
+  /// No description provided for @refuseParcelPickReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a reason first.'**
+  String get refuseParcelPickReason;
+
+  /// No description provided for @refuseParcelOtherNeedsNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Write a short note explaining why.'**
+  String get refuseParcelOtherNeedsNote;
+
+  /// No description provided for @refuseParcelContinueWithoutPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue without photo'**
+  String get refuseParcelContinueWithoutPhoto;
+
+  /// No description provided for @refusedTravelerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You refused the parcel'**
+  String get refusedTravelerTitle;
+
+  /// No description provided for @refusedTravelerSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} and Wassla have been told. The delivery is still open and nobody has been refunded.'**
+  String refusedTravelerSubtitle(String name);
+
+  /// No description provided for @refusedTravelerBringsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} brings the right parcel'**
+  String refusedTravelerBringsTitle(String name);
+
+  /// No description provided for @refusedTravelerBringsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Check it again. The same pickup code works.'**
+  String get refusedTravelerBringsBody;
+
+  /// No description provided for @refusedTravelerWasslaTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wassla checks your photo'**
+  String get refusedTravelerWasslaTitle;
+
+  /// No description provided for @refusedTravelerWasslaBody.
+  ///
+  /// In en, this message translates to:
+  /// **'If the parcel was different, the delivery is cancelled and you get {amount} for coming.'**
+  String refusedTravelerWasslaBody(String amount);
+
+  /// No description provided for @refusedTravelerNoPhotoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No photo was sent'**
+  String get refusedTravelerNoPhotoTitle;
+
+  /// No description provided for @refusedTravelerNoPhotoBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a photo so Wassla can check it. Without one, you cannot be paid for coming.'**
+  String get refusedTravelerNoPhotoBody;
+
+  /// No description provided for @refusedAddPhotoAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a photo'**
+  String get refusedAddPhotoAction;
+
+  /// No description provided for @refusedTravelerCancelTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Or you cancel'**
+  String get refusedTravelerCancelTitle;
+
+  /// No description provided for @refusedTravelerCancelFullRefund.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} gets a full refund and you are not paid. It is better to wait for Wassla’s check.'**
+  String refusedTravelerCancelFullRefund(String name);
+
+  /// No description provided for @refusedTravelerCancelGeneric.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the cancellation details before cancelling.'**
+  String get refusedTravelerCancelGeneric;
+
+  /// No description provided for @refusedSenderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} refused the parcel'**
+  String refusedSenderTitle(String name);
+
+  /// No description provided for @refusedSenderSubtitleWithReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason: {reason, select, another_item{it’s another item} too_big{it’s too big or heavy} forbidden{it’s forbidden} cannot_inspect{it wasn’t possible to look inside} other{see the note below}}. You keep the parcel, and nothing has been refunded yet.'**
+  String refusedSenderSubtitleWithReason(String reason);
+
+  /// No description provided for @refusedSenderSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You keep the parcel, and nothing has been refunded yet.'**
+  String get refusedSenderSubtitle;
+
+  /// No description provided for @refusedSenderNoteFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Note from {name}'**
+  String refusedSenderNoteFrom(String name);
+
+  /// No description provided for @refusedSenderBringTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bring the parcel in your photo'**
+  String get refusedSenderBringTitle;
+
+  /// No description provided for @refusedSenderBringBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} checks it again. Your pickup code still works.'**
+  String refusedSenderBringBody(String name);
+
+  /// No description provided for @refusedSenderCancelTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Or cancel'**
+  String get refusedSenderCancelTitle;
+
+  /// No description provided for @refusedMoneyYouPaid.
+  ///
+  /// In en, this message translates to:
+  /// **'You paid'**
+  String get refusedMoneyYouPaid;
+
+  /// No description provided for @refusedMoneyToTraveler.
+  ///
+  /// In en, this message translates to:
+  /// **'To {name}, for coming'**
+  String refusedMoneyToTraveler(String name);
+
+  /// No description provided for @refusedMoneyWasslaFee.
+  ///
+  /// In en, this message translates to:
+  /// **'Wassla’s fee'**
+  String get refusedMoneyWasslaFee;
+
+  /// No description provided for @refusedMoneyBackToYou.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to you'**
+  String get refusedMoneyBackToYou;
+
+  /// No description provided for @refusedMessagePerson.
+  ///
+  /// In en, this message translates to:
+  /// **'Message {name}'**
+  String refusedMessagePerson(String name);
+
+  /// No description provided for @refusedCancelDelivery.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel the delivery'**
+  String get refusedCancelDelivery;
+
+  /// No description provided for @refusedSeeWhatHappensNext.
+  ///
+  /// In en, this message translates to:
+  /// **'See what happens next'**
+  String get refusedSeeWhatHappensNext;
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

@@ -256,3 +256,85 @@ class HandoverCodeAccess(models.Model):
 
     def __str__(self) -> str:
         return f"HandoverCodeAccess#{self.pk} code={self.code_id} {self.purpose}"
+
+
+class PickupDifference(models.Model):
+    """A parcel that is not the one posted, taken anyway.
+
+    The traveler photographs what they are really given, says what changed and
+    agrees to answer for it; the sender confirms it is their parcel. While the
+    sender's answer is waiting the pickup code opens nothing. The row and its
+    photo are the record of what was handed over: nothing here changes the
+    price, the request or a deal status.
+    """
+
+    class Status(models.TextChoices):
+        WAITING = "waiting", "Waiting for the sender"
+        CONFIRMED = "confirmed", "Confirmed by the sender"
+        DECLINED = "declined", "The sender said no"
+        WITHDRAWN = "withdrawn", "Withdrawn by the traveler"
+
+    #: The statement the traveler accepts ("I looked inside. I agree to carry
+    #: this parcel as it is in my photo, and I'm responsible for it until it's
+    #: delivered."). A new wording is a new version.
+    AGREEMENT_VERSION = "pickup_difference_v1"
+
+    LIVE_STATUSES = (Status.WAITING, Status.CONFIRMED)
+
+    deal = models.ForeignKey(
+        "deals.Deal", on_delete=models.PROTECT, related_name="pickup_differences"
+    )
+    status = models.CharField(
+        max_length=12, choices=Status.choices, default=Status.WAITING
+    )
+    packaging_changed = models.BooleanField(default=False)
+    #: What changed, null or blank where nothing did, beside what was posted.
+    items = models.PositiveSmallIntegerField(null=True, blank=True)
+    posted_items = models.PositiveSmallIntegerField(null=True, blank=True)
+    weight_kg = models.DecimalField(
+        max_digits=6, decimal_places=2, null=True, blank=True
+    )
+    posted_weight_kg = models.DecimalField(
+        max_digits=6, decimal_places=2, null=True, blank=True
+    )
+    category = models.CharField(max_length=32, blank=True, default="")
+    category_labels = models.JSONField(default=dict, blank=True)
+    photo_bucket = models.CharField(max_length=64)
+    photo_key = models.CharField(max_length=255)
+    photo_sha256 = models.CharField(max_length=64)
+    photo_deleted_at = models.DateTimeField(null=True, blank=True)
+    agreement_version = models.CharField(max_length=32)
+    #: When the photo was sent and the statement accepted: one request, one time.
+    created_at = models.DateTimeField(auto_now_add=True)
+    #: The sender's answer, or the traveler's withdrawal.
+    closed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "handover_pickup_difference"
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["deal"],
+                condition=Q(status__in=("waiting", "confirmed")),
+                name="handover_one_live_difference",
+            ),
+            models.CheckConstraint(
+                condition=Q(status="waiting", closed_at__isnull=True)
+                | (~Q(status="waiting") & Q(closed_at__isnull=False)),
+                name="handover_difference_closed_consistent",
+            ),
+            models.CheckConstraint(
+                condition=Q(packaging_changed=True)
+                | Q(items__isnull=False)
+                | Q(weight_kg__isnull=False)
+                | ~Q(category=""),
+                name="handover_difference_names_a_change",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"Deal #{self.deal_id} pickup difference ({self.status})"
+
+    @property
+    def has_photo(self) -> bool:
+        return self.photo_deleted_at is None

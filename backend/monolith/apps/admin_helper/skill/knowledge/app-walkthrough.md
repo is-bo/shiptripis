@@ -168,7 +168,8 @@ Home > "Add a journey" (or Deliveries > "Post a trip"). Screen "Add a journey".
 <!-- src: mobile/lib/features/deals/cancel_screen.dart, backend core/migrations/0006_seed_phase4_business_settings.py -->
 
 ## How does a user report a problem or a no-show?
-- Choose "Report a problem" on the delivery screen. At pickup the traveler can refuse a parcel and must explain why. The other person is told and staff review the refusal. Reporting leaves the delivery and money unchanged.
+- Choose "Report a problem" on the delivery screen. The other person is told. Reporting leaves the delivery and money unchanged.
+- At pickup the traveler compares the parcel with the photo. If it is different they refuse it (a reason, a photo for staff) or take it anyway (a new photo, what changed, an agreement), and then the sender must confirm the new photo before the pickup code works. See problems-and-disputes.md.
 - During carriage and through the remaining dispute window, report loss, theft, seizure, delay, damage or non-delivery. A sender may add a parcel value claim except for delay. See problems-and-disputes.md for the separate dispute process.
 - No-show buttons ("The sender did not come" shown to the traveler, "The traveler did not come" to the sender) only appear from the agreed pickup time until pickup is confirmed, on a funded deal without a staff decision. Before that time: "This can't be reported right now. The pickup time may not have come yet, or the parcel may already be collected." The other side sees "The traveler says you did not come" with "Reply in chat". "Wassla staff will look at it. Nothing is cancelled or refunded yet."
 - Reports progress from Sent or With Wassla staff to Being looked at and Closed. Refusals, incidents, damage, mismatches and no-shows go immediately to staff.
