@@ -5280,7 +5280,7 @@ abstract class L {
   /// Explainer under the settlement breakdown.
   ///
   /// In en, this message translates to:
-  /// **'These amounts are Wassla\'s decision. Nothing here is worked out on your phone.'**
+  /// **'These amounts are Wassla\'s decision.'**
   String get disputeAmountsExplainer;
 
   /// Row label for the resolution note.

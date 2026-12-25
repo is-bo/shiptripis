@@ -3044,8 +3044,7 @@ class LAr extends L {
   String get disputeAmountsTitle => 'كيف تم تقرير المبالغ';
 
   @override
-  String get disputeAmountsExplainer =>
-      'هذه المبالغ هي قرار Wassla. لا شيء هنا يُحسب على هاتفك.';
+  String get disputeAmountsExplainer => 'هذه المبالغ هي قرار Wassla.';
 
   @override
   String get disputeResolutionNoteLabel => 'ملاحظة من Wassla';

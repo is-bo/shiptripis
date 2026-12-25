@@ -3034,8 +3034,7 @@ class LEn extends L {
   String get disputeAmountsTitle => 'How the money was decided';
 
   @override
-  String get disputeAmountsExplainer =>
-      'These amounts are Wassla\'s decision. Nothing here is worked out on your phone.';
+  String get disputeAmountsExplainer => 'These amounts are Wassla\'s decision.';
 
   @override
   String get disputeResolutionNoteLabel => 'Note from Wassla';

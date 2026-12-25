@@ -1552,7 +1552,7 @@
   "@disputeAmountsTitle": {
     "description": "Title of the settlement breakdown."
   },
-  "disputeAmountsExplainer": "These amounts are Wassla's decision. Nothing here is worked out on your phone.",
+  "disputeAmountsExplainer": "These amounts are Wassla's decision.",
   "@disputeAmountsExplainer": {
     "description": "Explainer under the settlement breakdown."
   },

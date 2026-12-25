@@ -830,6 +830,7 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
                   amount,
                   side: MoneySide.earns,
                   showEuros: true,
+                  alignment: CrossAxisAlignment.start,
                 ),
               ),
               const SizedBox(height: AppSpace.md),

@@ -863,7 +863,7 @@
   "disputeOutcomeSplitSender": "قررت Wassla تقاسم المبلغ: يُستردّ لك جزء ويُدفع الجزء الآخر إلى المسافر.",
   "disputeOutcomeSplitTraveler": "قررت Wassla تقاسم المبلغ: يُدفع لك جزء ويُستردّ الجزء الآخر إلى المُرسِل.",
   "disputeAmountsTitle": "كيف تم تقرير المبالغ",
-  "disputeAmountsExplainer": "هذه المبالغ هي قرار Wassla. لا شيء هنا يُحسب على هاتفك.",
+  "disputeAmountsExplainer": "هذه المبالغ هي قرار Wassla.",
   "disputeResolutionNoteLabel": "ملاحظة من Wassla",
   "disputeTimelineTitle": "ماذا حدث",
   "disputeEventOpened": "تم فتح النزاع",

@@ -424,6 +424,7 @@ class _Figures extends StatelessWidget {
                         amount,
                         side: MoneySide.earns,
                         showEuros: true,
+                        alignment: CrossAxisAlignment.start,
                         weight: 700,
                         semanticPrefix: l.tripFigureExpected,
                       ),

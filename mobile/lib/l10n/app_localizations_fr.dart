@@ -3066,8 +3066,7 @@ class LFr extends L {
   String get disputeAmountsTitle => 'Décision sur les montants';
 
   @override
-  String get disputeAmountsExplainer =>
-      'Ces montants sont décidés par Wassla. Rien ici n’est calculé sur votre téléphone.';
+  String get disputeAmountsExplainer => 'Ces montants sont décidés par Wassla.';
 
   @override
   String get disputeResolutionNoteLabel => 'Note de Wassla';

@@ -863,7 +863,7 @@
   "disputeOutcomeSplitSender": "Wassla a décidé un partage : une partie vous est remboursée et une partie revient au voyageur.",
   "disputeOutcomeSplitTraveler": "Wassla a décidé un partage : une partie vous revient et une partie est remboursée à l’expéditeur.",
   "disputeAmountsTitle": "Décision sur les montants",
-  "disputeAmountsExplainer": "Ces montants sont décidés par Wassla. Rien ici n’est calculé sur votre téléphone.",
+  "disputeAmountsExplainer": "Ces montants sont décidés par Wassla.",
   "disputeResolutionNoteLabel": "Note de Wassla",
   "disputeTimelineTitle": "Ce qui s’est passé",
   "disputeEventOpened": "Litige ouvert",
