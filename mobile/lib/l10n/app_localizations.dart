@@ -3102,7 +3102,7 @@ abstract class L {
   /// No description provided for @disputeDecidedTravelerPaidSenderTitle.
   ///
   /// In en, this message translates to:
-  /// **'We paid {name}'**
+  /// **'{name} gets the money'**
   String disputeDecidedTravelerPaidSenderTitle(String name);
 
   /// No description provided for @disputeDecidedTravelerPaidTravelerTitle.
@@ -14525,7 +14525,7 @@ abstract class L {
   /// No description provided for @dealYouGetOn.
   ///
   /// In en, this message translates to:
-  /// **'On {when}, if no problem is reported.'**
+  /// **'On {when}, if no dispute is open.'**
   String dealYouGetOn(String when);
 
   /// No description provided for @dealSenderHeldCaption.

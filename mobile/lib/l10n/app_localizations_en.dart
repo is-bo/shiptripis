@@ -1751,7 +1751,7 @@ class LEn extends L {
 
   @override
   String disputeDecidedTravelerPaidSenderTitle(String name) {
-    return 'We paid $name';
+    return '$name gets the money';
   }
 
   @override
@@ -8633,7 +8633,7 @@ class LEn extends L {
 
   @override
   String dealYouGetOn(String when) {
-    return 'On $when, if no problem is reported.';
+    return 'On $when, if no dispute is open.';
   }
 
   @override

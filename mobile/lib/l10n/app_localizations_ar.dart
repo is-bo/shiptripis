@@ -1704,7 +1704,7 @@ class LAr extends L {
   }
 
   @override
-  String get disputeCheckingTitle => 'نحن نراجع الطلب';
+  String get disputeCheckingTitle => 'نراجع النزاع';
 
   @override
   String get disputeWaitingProofTitle => 'أرسل لنا المزيد من الإثباتات';
@@ -1762,7 +1762,7 @@ class LAr extends L {
 
   @override
   String disputeDecidedTravelerPaidSenderTitle(String name) {
-    return 'دفعنا إلى $name';
+    return 'يذهب المال إلى $name';
   }
 
   @override
@@ -8654,7 +8654,7 @@ class LAr extends L {
 
   @override
   String dealYouGetOn(String when) {
-    return 'في $when، إذا لم يُبلَّغ عن أي مشكلة.';
+    return 'في $when، إذا لم يكن هناك نزاع مفتوح.';
   }
 
   @override

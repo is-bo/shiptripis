@@ -810,7 +810,7 @@
   },
   "disputeDecidedRefundSenderTitle": "You get it all back",
   "disputeDecidedRefundTravelerTitle": "The sender gets a refund",
-  "disputeDecidedTravelerPaidSenderTitle": "We paid {name}",
+  "disputeDecidedTravelerPaidSenderTitle": "{name} gets the money",
   "@disputeDecidedTravelerPaidSenderTitle": {
     "placeholders": {
       "name": {
@@ -4869,7 +4869,7 @@
     }
   },
   "dealYouGet": "You get",
-  "dealYouGetOn": "On {when}, if no problem is reported.",
+  "dealYouGetOn": "On {when}, if no dispute is open.",
   "@dealYouGetOn": {
     "placeholders": {
       "when": {

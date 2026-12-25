@@ -1692,7 +1692,7 @@ class LFr extends L {
 
   @override
   String disputeReasonNoShow(String name) {
-    return '$name n’est pas venu';
+    return '$name n’était pas là';
   }
 
   @override
@@ -1767,7 +1767,7 @@ class LFr extends L {
 
   @override
   String disputeDecidedTravelerPaidSenderTitle(String name) {
-    return 'Nous avons payé $name';
+    return 'L’argent va à $name';
   }
 
   @override
@@ -8748,7 +8748,7 @@ class LFr extends L {
 
   @override
   String dealYouGetOn(String when) {
-    return 'Le $when, si aucun problème n’est signalé.';
+    return 'Le $when, si aucun litige n’est ouvert.';
   }
 
   @override
