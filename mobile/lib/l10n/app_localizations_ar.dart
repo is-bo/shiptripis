@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -346,6 +347,17 @@ class LAr extends L {
 
   @override
   String get moneyRemainingToPay => 'المتبقي للدفع';
+
+  @override
+  String get paymentPayWhatIsLeftTitle => 'ادفع المبلغ المتبقي';
+
+  @override
+  String get paymentLeftToPay => 'المتبقي للدفع';
+
+  @override
+  String paymentAlreadyPaidOfTotal(String paid, String total) {
+    return 'تم دفع $paid من أصل $total';
+  }
 
   @override
   String get moneyRefundToYou => 'المبلغ المسترد لك';
@@ -886,8 +898,7 @@ class LAr extends L {
       many: 'تم تحديث الرحلة. أُعيد $count إثباتاً إلى المراجعة.',
       few: 'تم تحديث الرحلة. أُعيدت $count إثباتات إلى المراجعة.',
       two: 'تم تحديث الرحلة. أُعيد إثباتا رحلتين إلى المراجعة.',
-      one:
-          'تم تحديث الرحلة. أُعيد إثبات رحلة واحدة إلى المراجعة لأن الرحلة تغيّرت.',
+      one: 'تم تحديث الرحلة. أُعيد إثبات رحلة واحدة إلى المراجعة لأن الرحلة تغيّرت.',
       zero: 'تم تحديث الرحلة.',
     );
     return '$_temp0';
@@ -1613,6 +1624,147 @@ class LAr extends L {
   String get disputeOpenTitle => 'ما المشكلة؟';
 
   @override
+  String get disputeReasonNotDelivered => 'لم يصل أبدًا';
+
+  @override
+  String get disputeReasonDamaged => 'وصل متضررًا';
+
+  @override
+  String get disputeReasonWrongItem => 'ليس الغرض المطلوب';
+
+  @override
+  String get disputeReasonLate => 'وصل متأخرًا جدًا';
+
+  @override
+  String disputeReasonNoShow(String name) {
+    return 'لم يحضر $name';
+  }
+
+  @override
+  String get disputeReasonPayment => 'مشكلة في المال';
+
+  @override
+  String disputeStopsMoneyTitle(String name) {
+    return 'يتوقف الدفع إلى $name الآن';
+  }
+
+  @override
+  String disputeOpenNoticeSender(String name) {
+    return 'يُوقف الدفع مؤقتًا أثناء المراجعة. تستطيع Wassla قراءة محادثتك مع $name ما دام النزاع مفتوحًا. الاسترداد غير مضمون.';
+  }
+
+  @override
+  String get disputeCheckingTitle => 'نحن نراجع الطلب';
+
+  @override
+  String get disputeWaitingProofTitle => 'أرسل لنا المزيد من الإثباتات';
+
+  @override
+  String get disputeStageYouTold => 'أخبرتنا';
+
+  @override
+  String disputeStageOtherTold(String name) {
+    return 'أخبرنا $name';
+  }
+
+  @override
+  String get disputeStageOpened => 'مفتوح';
+
+  @override
+  String get disputeStageWeCheck => 'نراجع';
+
+  @override
+  String get disputeStageWeDecide => 'نقرر';
+
+  @override
+  String disputeStaysWithUs(String amount) {
+    return 'تبقى $amount لدينا';
+  }
+
+  @override
+  String get disputeStaysWithUsBody =>
+      'لا يُدفع لأي طرف حتى نقرر. الاسترداد غير مضمون.';
+
+  @override
+  String get disputeWhatYouSent => 'ما أرسلته';
+
+  @override
+  String get disputeWhatBothSent => 'ما أرسله الطرفان';
+
+  @override
+  String get disputeAddFewWords => 'أضف بضع كلمات';
+
+  @override
+  String disputeDetailsRowSubtitle(String reference) {
+    return 'الملف $reference، التواريخ، السجل';
+  }
+
+  @override
+  String disputeDetailsDecidedRowSubtitle(String reference) {
+    return 'الملف $reference، الصور، السجل';
+  }
+
+  @override
+  String get disputeDecidedRefundSenderTitle => 'تسترد المبلغ كاملًا';
+
+  @override
+  String get disputeDecidedRefundTravelerTitle => 'يسترد المرسل المبلغ';
+
+  @override
+  String disputeDecidedTravelerPaidSenderTitle(String name) {
+    return 'دفعنا إلى $name';
+  }
+
+  @override
+  String get disputeDecidedTravelerPaidTravelerTitle => 'تحصل على أجرك كاملًا';
+
+  @override
+  String get disputeDecidedSplitSenderTitle => 'تسترد جزءًا من المبلغ';
+
+  @override
+  String get disputeDecidedSplitTravelerTitle => 'تحصل على جزء من أجرك';
+
+  @override
+  String disputeFromName(String parcel, String name) {
+    return '$parcel، من $name';
+  }
+
+  @override
+  String disputeOfYouPaid(String amount) {
+    return 'من أصل $amount دفعتها';
+  }
+
+  @override
+  String disputeInsteadOf(String amount) {
+    return 'بدلًا من $amount';
+  }
+
+  @override
+  String get disputeWhyLabel => 'السبب';
+
+  @override
+  String get disputeBackHowPaidTitle => 'يُعاد بالطريقة التي دفعت بها';
+
+  @override
+  String get disputeDecisionNotReceiptShort =>
+      'هذا قرارنا وليس إثباتًا لوصول المال بعد. تحقق من وسيلة الدفع.';
+
+  @override
+  String get disputeNoRefundSentTitle => 'لا يوجد استرداد';
+
+  @override
+  String get disputeNoPayoutSentTitle => 'لا يوجد أجر لهذا التوصيل';
+
+  @override
+  String get disputeSentLikeOtherPayTitle => 'يُرسل كباقي أرباحك';
+
+  @override
+  String get disputeFollowInYourMoney => 'تابعه في أموالك';
+
+  @override
+  String get disputeSeeDelivery => 'عرض التوصيل';
+
+  @override
   String get disputeDescription => 'ماذا حدث؟';
 
   @override
@@ -1682,13 +1834,31 @@ class LAr extends L {
       'يمكن فتح النزاعات خلال 48 ساعة بعد التوصيل.';
 
   @override
-  String get cancelTitle => 'إلغاء هذا التوصيل';
+  String get cancelTitle => 'إلغاء هذا التوصيل؟';
 
   @override
   String get cancelConfirmAction => 'إلغاء التوصيل';
 
   @override
   String get cancelKeepAction => 'الإبقاء عليه';
+
+  @override
+  String get cancelYouGetBack => 'تسترد';
+
+  @override
+  String cancelNotRefundedTitle(String amount) {
+    return '$amount غير مستردة';
+  }
+
+  @override
+  String cancelLateReason(String name) {
+    return 'موعد الاستلام قريب. يغطي هذا وقت $name وخدمة Wassla.';
+  }
+
+  @override
+  String cancelFreeUntil(String deadline) {
+    return 'مجاني حتى $deadline';
+  }
 
   @override
   String get cancelFullRefund => 'سيُسترجع لك المبلغ كاملاً.';
@@ -1715,6 +1885,16 @@ class LAr extends L {
 
   @override
   String get ratingTitle => 'كيف كانت تجربتك؟';
+
+  @override
+  String ratingHowWas(String name) {
+    return 'كيف كان $name؟';
+  }
+
+  @override
+  String ratingBlindNoteNamed(String name) {
+    return 'سيراه $name بعد أن يكتب كل منكما تقييمه، أو عند انتهاء المهلة.';
+  }
 
   @override
   String get ratingSenderPrompt => 'قيّم المسافر';
@@ -1758,7 +1938,7 @@ class LAr extends L {
   String get ratingCommentLabel => 'أي شيء آخر؟ (اختياري)';
 
   @override
-  String get ratingSubmit => 'إرسال التقييم';
+  String get ratingSubmit => 'إرسال تقييمي';
 
   @override
   String get ratingWaitingForOther =>
@@ -5453,6 +5633,13 @@ class LAr extends L {
       'يسجّل هذا البلاغ المشكلة لتراجعها Wassla. وهو لا يلغي التسليم ولا يسترد أي مبلغ من تلقاء نفسه.';
 
   @override
+  String get problemPhotoOnlyStaff => 'فريقنا فقط يراها';
+
+  @override
+  String get problemDoesNotStopMoney =>
+      'البلاغ لا يوقف المال. افتح نزاعًا لذلك.';
+
+  @override
   String get problemSendAction => 'إرسال البلاغ';
 
   @override
@@ -7401,9 +7588,6 @@ class LAr extends L {
   String get ratingScreenTitle => 'تقييم';
 
   @override
-  String get ratingMaybeLater => 'ربما لاحقًا';
-
-  @override
   String get ratingReviewSubmitted => 'تم إرسال التقييم';
 
   @override
@@ -7464,35 +7648,28 @@ class LAr extends L {
   String get tripPublishedManage => 'إدارة رحلتي';
 
   @override
-  String get deliveryHelpWhatHappened => 'ماذا حدث؟';
+  String get deliveryHelpLost => 'فُقد الطرد';
 
   @override
-  String get deliveryHelpHandover => 'مشكلة في التسليم';
+  String get deliveryHelpLate => 'تأخر الطرد';
 
   @override
-  String get deliveryHelpParcel => 'مشكلة في الطرد';
+  String get deliveryHelpDisputeSubtitle => 'يُوقف المال مؤقتًا أثناء المراجعة';
 
   @override
-  String get deliveryHelpTravel => 'مشكلة في السفر';
+  String get deliveryHelpCancelSubtitle => 'اطّلع أولًا على ما ستسترده';
 
   @override
-  String get deliveryHelpPayment => 'الدفع أو الاسترداد';
+  String deliveryHelpReportPersonNamed(String name) {
+    return 'الإبلاغ عن $name';
+  }
 
   @override
-  String get deliveryHelpUnsafe => 'سلوك غير آمن';
-
-  @override
-  String get deliveryHelpOther => 'شيء آخر';
-
-  @override
-  String get deliveryHelpReportPerson => 'الإبلاغ عن هذا الشخص';
+  String get deliveryHelpReportPersonSubtitle => 'من أجل سلامتك';
 
   @override
   String get deliveryHelpNothing =>
       'لا يوجد ما يمكن الإبلاغ عنه في هذا التسليم حاليًا.';
-
-  @override
-  String get deliveryHelpOtherProblem => 'وصف مشكلة أخرى';
 
   @override
   String get problemReportedTitle => 'تم الإبلاغ عن المشكلة';
@@ -7509,10 +7686,6 @@ class LAr extends L {
 
   @override
   String get problemBackToDelivery => 'العودة إلى التسليم';
-
-  @override
-  String get disputeOpenWhy =>
-      'لطرد مفقود أو متضرر أو مختلف، أو تأخير، أو موعد فائت، أو مشكلة في الدفع.';
 
   @override
   String get disputeCaseReference => 'مرجع الملف';
@@ -8702,9 +8875,6 @@ class LAr extends L {
   }
 
   @override
-  String get disputeChooseAnother => 'اختر شيئًا آخر';
-
-  @override
   String disputePauses(String name) {
     return 'يتوقف الدفع إلى $name أثناء المراجعة. الاسترداد غير مضمون.';
   }
@@ -8726,9 +8896,6 @@ class LAr extends L {
 
   @override
   String get disputeSent => 'أُرسلت';
-
-  @override
-  String get disputeDone => 'انتهيت';
 
   @override
   String get scheduleDeclineConfirmAction => 'رفض';

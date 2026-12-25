@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -355,6 +356,17 @@ class LFr extends L {
 
   @override
   String get moneyRemainingToPay => 'Reste à payer';
+
+  @override
+  String get paymentPayWhatIsLeftTitle => 'Payer le reste';
+
+  @override
+  String get paymentLeftToPay => 'Reste à payer';
+
+  @override
+  String paymentAlreadyPaidOfTotal(String paid, String total) {
+    return '$paid sur $total sont déjà payés';
+  }
 
   @override
   String get moneyRefundToYou => 'Montant remboursé';
@@ -897,8 +909,7 @@ class LFr extends L {
       locale: localeName,
       other:
           'Trajet mis à jour. $count justificatifs de vol repassent en vérification car ces vols ont changé.',
-      one:
-          'Trajet mis à jour. Un justificatif de vol repasse en vérification car ce vol a changé.',
+      one: 'Trajet mis à jour. Un justificatif de vol repasse en vérification car ce vol a changé.',
     );
     return '$_temp0';
   }
@@ -1626,6 +1637,149 @@ class LFr extends L {
   String get disputeOpenTitle => 'Que s’est-il passé ?';
 
   @override
+  String get disputeReasonNotDelivered => 'Il n’est jamais arrivé';
+
+  @override
+  String get disputeReasonDamaged => 'Il est abîmé';
+
+  @override
+  String get disputeReasonWrongItem => 'Ce n’est pas le bon colis';
+
+  @override
+  String get disputeReasonLate => 'Il est arrivé trop tard';
+
+  @override
+  String disputeReasonNoShow(String name) {
+    return '$name n’est pas venu';
+  }
+
+  @override
+  String get disputeReasonPayment => 'Un problème d’argent';
+
+  @override
+  String disputeStopsMoneyTitle(String name) {
+    return 'Paiement en pause pour $name';
+  }
+
+  @override
+  String disputeOpenNoticeSender(String name) {
+    return 'Le paiement est en pause pendant l’examen. Wassla peut lire votre discussion avec $name tant que le litige est ouvert. Le remboursement n’est pas garanti.';
+  }
+
+  @override
+  String get disputeCheckingTitle => 'Nous vérifions';
+
+  @override
+  String get disputeWaitingProofTitle => 'Envoyez-nous plus de preuves';
+
+  @override
+  String get disputeStageYouTold => 'Vous nous prévenez';
+
+  @override
+  String disputeStageOtherTold(String name) {
+    return '$name nous a prévenus';
+  }
+
+  @override
+  String get disputeStageOpened => 'Ouvert';
+
+  @override
+  String get disputeStageWeCheck => 'Nous vérifions';
+
+  @override
+  String get disputeStageWeDecide => 'Nous décidons';
+
+  @override
+  String disputeStaysWithUs(String amount) {
+    return 'Vos $amount restent avec nous';
+  }
+
+  @override
+  String get disputeStaysWithUsBody =>
+      'Personne n’est payé avant notre décision. Le remboursement n’est pas garanti.';
+
+  @override
+  String get disputeWhatYouSent => 'Ce que vous avez envoyé';
+
+  @override
+  String get disputeWhatBothSent => 'Ce que vous avez envoyé tous les deux';
+
+  @override
+  String get disputeAddFewWords => 'Ajouter quelques mots';
+
+  @override
+  String disputeDetailsRowSubtitle(String reference) {
+    return 'Dossier $reference, dates, historique';
+  }
+
+  @override
+  String disputeDetailsDecidedRowSubtitle(String reference) {
+    return 'Dossier $reference, photos, historique';
+  }
+
+  @override
+  String get disputeDecidedRefundSenderTitle => 'Tout vous est remboursé';
+
+  @override
+  String get disputeDecidedRefundTravelerTitle => 'L’expéditeur est remboursé';
+
+  @override
+  String disputeDecidedTravelerPaidSenderTitle(String name) {
+    return 'Nous avons payé $name';
+  }
+
+  @override
+  String get disputeDecidedTravelerPaidTravelerTitle =>
+      'Vous recevez tout votre paiement';
+
+  @override
+  String get disputeDecidedSplitSenderTitle => 'Une partie vous est remboursée';
+
+  @override
+  String get disputeDecidedSplitTravelerTitle => 'Vous recevez une partie';
+
+  @override
+  String disputeFromName(String parcel, String name) {
+    return '$parcel, avec $name';
+  }
+
+  @override
+  String disputeOfYouPaid(String amount) {
+    return 'sur les $amount payés';
+  }
+
+  @override
+  String disputeInsteadOf(String amount) {
+    return 'au lieu de $amount';
+  }
+
+  @override
+  String get disputeWhyLabel => 'Pourquoi';
+
+  @override
+  String get disputeBackHowPaidTitle => 'Remboursé par le même moyen';
+
+  @override
+  String get disputeDecisionNotReceiptShort =>
+      'C’est notre décision, pas la preuve que l’argent est arrivé. Vérifiez votre moyen de paiement.';
+
+  @override
+  String get disputeNoRefundSentTitle => 'Aucun remboursement envoyé';
+
+  @override
+  String get disputeNoPayoutSentTitle => 'Aucun paiement pour cette livraison';
+
+  @override
+  String get disputeSentLikeOtherPayTitle =>
+      'Envoyé comme vos autres paiements';
+
+  @override
+  String get disputeFollowInYourMoney => 'Suivez-le dans Votre argent';
+
+  @override
+  String get disputeSeeDelivery => 'Voir la livraison';
+
+  @override
   String get disputeDescription => 'Racontez-nous';
 
   @override
@@ -1699,13 +1853,31 @@ class LFr extends L {
       'Les litiges peuvent être ouverts pendant 48 heures après la livraison.';
 
   @override
-  String get cancelTitle => 'Annuler cette livraison';
+  String get cancelTitle => 'Annuler cette livraison ?';
 
   @override
   String get cancelConfirmAction => 'Annuler la livraison';
 
   @override
   String get cancelKeepAction => 'Conserver';
+
+  @override
+  String get cancelYouGetBack => 'Vous récupérez';
+
+  @override
+  String cancelNotRefundedTitle(String amount) {
+    return '$amount non remboursés';
+  }
+
+  @override
+  String cancelLateReason(String name) {
+    return 'La remise est proche. Cela couvre le temps pris par $name et le service de Wassla.';
+  }
+
+  @override
+  String cancelFreeUntil(String deadline) {
+    return 'Gratuit jusqu’au $deadline';
+  }
 
   @override
   String get cancelFullRefund => 'Vous recevrez un remboursement intégral.';
@@ -1732,6 +1904,16 @@ class LFr extends L {
 
   @override
   String get ratingTitle => 'Comment s’est passée votre expérience ?';
+
+  @override
+  String ratingHowWas(String name) {
+    return 'Comment était $name ?';
+  }
+
+  @override
+  String ratingBlindNoteNamed(String name) {
+    return '$name le verra quand vous aurez tous les deux laissé un avis, ou à la fin du délai.';
+  }
 
   @override
   String get ratingSenderPrompt => 'Évaluer le voyageur';
@@ -1775,7 +1957,7 @@ class LFr extends L {
   String get ratingCommentLabel => 'Autre chose ? (facultatif)';
 
   @override
-  String get ratingSubmit => 'Envoyer l’avis';
+  String get ratingSubmit => 'Envoyer mon avis';
 
   @override
   String get ratingWaitingForOther =>
@@ -5529,6 +5711,13 @@ class LFr extends L {
       'Cela enregistre le problème pour que Wassla l’examine. Cela n’annule pas la livraison et ne rembourse personne à soi seul.';
 
   @override
+  String get problemPhotoOnlyStaff => 'Seule notre équipe la voit';
+
+  @override
+  String get problemDoesNotStopMoney =>
+      'Un signalement n’arrête pas le paiement. Ouvrez un litige pour cela.';
+
+  @override
   String get problemSendAction => 'Envoyer le signalement';
 
   @override
@@ -7512,9 +7701,6 @@ class LFr extends L {
   String get ratingScreenTitle => 'Avis';
 
   @override
-  String get ratingMaybeLater => 'Plus tard';
-
-  @override
   String get ratingReviewSubmitted => 'Avis envoyé';
 
   @override
@@ -7576,35 +7762,30 @@ class LFr extends L {
   String get tripPublishedManage => 'Gérer mon trajet';
 
   @override
-  String get deliveryHelpWhatHappened => 'Que s’est-il passé ?';
+  String get deliveryHelpLost => 'Il est perdu';
 
   @override
-  String get deliveryHelpHandover => 'Problème de remise';
+  String get deliveryHelpLate => 'Il est en retard';
 
   @override
-  String get deliveryHelpParcel => 'Problème de colis';
+  String get deliveryHelpDisputeSubtitle =>
+      'L’argent est mis en pause pendant l’examen';
 
   @override
-  String get deliveryHelpTravel => 'Problème de trajet';
+  String get deliveryHelpCancelSubtitle =>
+      'Voyez d’abord ce que vous récupérez';
 
   @override
-  String get deliveryHelpPayment => 'Paiement ou remboursement';
+  String deliveryHelpReportPersonNamed(String name) {
+    return 'Signaler $name';
+  }
 
   @override
-  String get deliveryHelpUnsafe => 'Comportement dangereux';
-
-  @override
-  String get deliveryHelpOther => 'Autre chose';
-
-  @override
-  String get deliveryHelpReportPerson => 'Signaler cette personne';
+  String get deliveryHelpReportPersonSubtitle => 'Pour votre sécurité';
 
   @override
   String get deliveryHelpNothing =>
       'Rien à signaler sur cette livraison pour le moment.';
-
-  @override
-  String get deliveryHelpOtherProblem => 'Décrire un autre problème';
 
   @override
   String get problemReportedTitle => 'Problème signalé';
@@ -7621,10 +7802,6 @@ class LFr extends L {
 
   @override
   String get problemBackToDelivery => 'Retour à la livraison';
-
-  @override
-  String get disputeOpenWhy =>
-      'Pour un colis perdu, abîmé ou différent, un retard, un rendez-vous manqué ou un problème de paiement.';
 
   @override
   String get disputeCaseReference => 'Référence du dossier';
@@ -8808,9 +8985,6 @@ class LFr extends L {
   }
 
   @override
-  String get disputeChooseAnother => 'Choisir autre chose';
-
-  @override
   String disputePauses(String name) {
     return 'Le paiement pour $name sera en pause pendant l’examen. Le remboursement n’est pas garanti.';
   }
@@ -8833,9 +9007,6 @@ class LFr extends L {
 
   @override
   String get disputeSent => 'Envoyée';
-
-  @override
-  String get disputeDone => 'J’ai terminé';
 
   @override
   String get scheduleDeclineConfirmAction => 'Dire non';
