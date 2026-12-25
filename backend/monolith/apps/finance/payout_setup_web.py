@@ -1,0 +1,262 @@
+"""Copy, state decision and context for the payout setup page.
+
+This module owns the words and the screen choice for Stripe's embedded payout
+setup page. The screen is decided strictly from the server's own
+`StripePayoutAccount` row through `evaluate_readiness`, never from a query
+parameter or from the fact that the person left the form.
+
+No account data enters the rendered context: not a name, email, id, country,
+amount or bank.
+"""
+
+from __future__ import annotations
+
+from .guest_web import LANGUAGE_NAMES, LANGUAGES
+from .payment_return_web import APP_LINK
+from .payout_accounts import (
+    STATUS_NEEDS_ATTENTION,
+    STATUS_SETUP_REQUIRED,
+    STATUS_UNAVAILABLE,
+    evaluate_readiness,
+)
+
+SETUP_STATES = (
+    "start",
+    "missing",
+    "unfinished",
+    "checking",
+    "ready",
+    "problem",
+    "error",
+    "expired",
+)
+
+#: French and Arabic lines follow the approved drawings verbatim where a line
+#: exists. Support labels in `problem_body` match `profileTitle` and
+#: `actionContactSupport` in `mobile/lib/l10n/app_{en,fr,ar}.arb`.
+SETUP_COPY: dict[str, dict[str, str]] = {
+    "en": {
+        "title": "Wassla — payout setup",
+        "languages": "Language",
+        "start_title": "Receive your earnings in euros",
+        "start_body": "You only do this once. Have ready:",
+        "need_id_title": "Your ID document",
+        "need_id_body": "In case you're asked for it",
+        "need_iban_title": "Your IBAN",
+        "need_iban_body": "An account in your name",
+        "need_phone_title": "Your phone",
+        "need_phone_body": "To receive a code",
+        "iban_hint": "Your IBAN goes straight to Stripe. Wassla never sees it.",
+        "form_lang_label": "Form language",
+        "glossary_title": "Form word meanings",
+        "glossary_fr_heading": "French",
+        "glossary_en_heading": "English",
+        "missing_title": "Something is missing",
+        "missing_body": "Stripe asks for it here. The rest is saved.",
+        "unfinished_title": "Not finished yet",
+        "unfinished_body": (
+            "What you completed is saved. Pick up where you left off."
+        ),
+        "unfinished_row_title": "Your earnings will wait",
+        "unfinished_row_body": "They go out once setup is complete",
+        "continue_setup": "Continue",
+        "later": "Later",
+        "checking_title": "Stripe is checking your details",
+        "checking_body": "You don't have to do anything.",
+        "checking_row_title": "We'll let you know",
+        "checking_row_body": (
+            "As soon as setup is complete, or if anything is missing"
+        ),
+        "ready_title": "Your account is ready",
+        "ready_body": "You can receive your earnings.",
+        "ready_row_title": "48 hours after delivery",
+        "ready_row_body": "Your earnings go to your bank",
+        "problem_title": "There is a problem with your payout account",
+        "problem_body": (
+            "Write to us from Profile, Contact support in the Wassla app."
+        ),
+        "error_title": "The form didn't open",
+        "error_body": "Nothing is lost. Check your connection and try again.",
+        "retry": "Try again",
+        "expired_title": "This link has expired",
+        "expired_body": (
+            "Go back to Wassla and tap the button again to get a new one."
+        ),
+        "back_to_app": "Back to Wassla",
+        "back_caption": "Or close this page.",
+    },
+    "fr": {
+        "title": "Wassla — vos versements",
+        "languages": "Langue",
+        "start_title": "Recevez vos gains en euros",
+        "start_body": "À faire une seule fois. Ayez sous la main :",
+        "need_id_title": "Votre pièce d’identité",
+        "need_id_body": "Au cas où on vous la demande",
+        "need_iban_title": "Votre IBAN",
+        "need_iban_body": "Un compte à votre nom",
+        "need_phone_title": "Votre téléphone",
+        "need_phone_body": "Pour recevoir un code",
+        "iban_hint": (
+            "Votre IBAN va directement à Stripe. Wassla ne le voit pas."
+        ),
+        "form_lang_label": "Langue du formulaire",
+        "glossary_title": "Sens des mots du formulaire",
+        "glossary_fr_heading": "En français",
+        "glossary_en_heading": "En anglais",
+        "missing_title": "Il manque une information",
+        "missing_body": "Stripe vous la demande ici. Le reste est gardé.",
+        "unfinished_title": "Pas encore terminé",
+        "unfinished_body": (
+            "Les étapes validées sont gardées. Vous reprenez où vous en étiez."
+        ),
+        "unfinished_row_title": "Vos gains vous attendront",
+        "unfinished_row_body": "Ils partent une fois le compte prêt",
+        "continue_setup": "Reprendre",
+        "later": "Plus tard",
+        "checking_title": "Stripe vérifie vos informations",
+        "checking_body": "Vous n’avez rien à faire.",
+        "checking_row_title": "On vous prévient",
+        "checking_row_body": (
+            "Dès que votre compte est prêt, ou s’il manque quelque chose"
+        ),
+        "ready_title": "Votre compte est prêt",
+        "ready_body": "Vous pouvez recevoir vos gains.",
+        "ready_row_title": "48 h après la livraison",
+        "ready_row_body": "Vos gains partent vers votre banque",
+        "problem_title": "Il y a un problème avec votre compte",
+        "problem_body": (
+            "Écrivez-nous depuis Profil, Contacter le support dans "
+            "l’application Wassla."
+        ),
+        "error_title": "Le formulaire ne s’ouvre pas",
+        "error_body": (
+            "Rien n’est perdu. Vérifiez votre connexion et réessayez."
+        ),
+        "retry": "Réessayer",
+        "expired_title": "Ce lien a expiré",
+        "expired_body": (
+            "Revenez dans Wassla et appuyez à nouveau sur le bouton pour en "
+            "obtenir un nouveau."
+        ),
+        "back_to_app": "Retour à Wassla",
+        "back_caption": "Ou fermez cette page.",
+    },
+    "ar": {
+        "title": "Wassla — استلام أرباحك",
+        "languages": "اللغة",
+        "start_title": "استلم أرباحك باليورو",
+        "start_body": "خطوة تقوم بها مرة واحدة. جهّز ما يلي:",
+        "need_id_title": "بطاقة هويتك أو جواز سفرك",
+        "need_id_body": "قد تُطلب منك",
+        "need_iban_title": "رقم حسابك (IBAN)",
+        "need_iban_body": "حساب باسمك",
+        "need_phone_title": "هاتفك",
+        "need_phone_body": "لاستلام رمز التأكيد",
+        "iban_hint": "يصل رقم حسابك إلى Stripe مباشرة. لا تراه Wassla.",
+        "form_lang_label": "لغة النموذج",
+        "glossary_title": "معاني كلمات النموذج",
+        "glossary_fr_heading": "الفرنسية",
+        "glossary_en_heading": "الإنجليزية",
+        "missing_title": "هناك معلومة ناقصة",
+        "missing_body": "تطلبها منك Stripe هنا. الباقي محفوظ.",
+        "unfinished_title": "لم يكتمل الإعداد بعد",
+        "unfinished_body": "الخطوات التي أكملتها محفوظة. تابع من حيث توقفت.",
+        "unfinished_row_title": "أرباحك ستنتظرك",
+        "unfinished_row_body": "تُرسل عندما يصبح الحساب جاهزًا",
+        "continue_setup": "متابعة الإعداد",
+        "later": "لاحقًا",
+        "checking_title": "تتحقق Stripe من معلوماتك",
+        "checking_body": "ليس عليك فعل أي شيء.",
+        "checking_row_title": "سنخبرك",
+        "checking_row_body": "عندما يصبح حسابك جاهزًا أو إذا نقص شيء",
+        "ready_title": "حسابك جاهز",
+        "ready_body": "يمكنك الآن استلام أرباحك.",
+        "ready_row_title": "بعد 48 ساعة من التسليم",
+        "ready_row_body": "تُرسل أرباحك إلى مصرفك",
+        "problem_title": "هناك مشكلة في حساب استلام أرباحك",
+        "problem_body": (
+            "راسلنا من الحساب ثم التواصل مع الدعم في تطبيق Wassla."
+        ),
+        "error_title": "لا يمكن فتح النموذج",
+        "error_body": "لم يضِع شيء. تحقّق من اتصالك وأعد المحاولة.",
+        "retry": "أعد المحاولة",
+        "expired_title": "انتهت صلاحية هذا الرابط",
+        "expired_body": (
+            "عد إلى Wassla واضغط على الزر مجددًا للحصول على رابط جديد."
+        ),
+        "back_to_app": "العودة إلى Wassla",
+        "back_caption": "أو أغلق هذه الصفحة.",
+    },
+}
+
+#: Word lists shown only in Arabic on `start` and `missing`.
+FORM_GLOSSARY_FR: tuple[tuple[str, str], ...] = (
+    ("Prénom", "الاسم الشخصي"),
+    ("Nom", "اسم العائلة"),
+    ("Date de naissance", "تاريخ الميلاد"),
+    ("Adresse", "العنوان"),
+    ("Compte bancaire", "الحساب المصرفي"),
+    ("Pièce d’identité", "وثيقة الهوية"),
+    ("Continuer", "متابعة"),
+)
+
+FORM_GLOSSARY_EN: tuple[tuple[str, str], ...] = (
+    ("First name", "الاسم الشخصي"),
+    ("Last name", "اسم العائلة"),
+    ("Date of birth", "تاريخ الميلاد"),
+    ("Address", "العنوان"),
+    ("Bank account", "الحساب المصرفي"),
+    ("ID document", "وثيقة الهوية"),
+    ("Continue", "متابعة"),
+)
+
+_HEADING = {state: f"{state}_title" for state in SETUP_STATES}
+_BODY = {state: f"{state}_body" for state in SETUP_STATES}
+
+
+def setup_state(account, *, left_form: bool) -> str:
+    """Choose the page state from the server's account row alone.
+
+    Order matters: `ready` and problem states outrank incomplete details, and
+    unsubmitted details (even with a pending capability) outrank `missing` so
+    the person is offered the form rather than told Stripe is checking.
+    """
+
+    verdict = evaluate_readiness(account)
+    if verdict.ready:
+        return "ready"
+    if verdict.status in (STATUS_NEEDS_ATTENTION, STATUS_UNAVAILABLE):
+        return "problem"
+    if not account.details_submitted:
+        return "unfinished" if left_form else "start"
+    if verdict.status == STATUS_SETUP_REQUIRED:
+        return "missing"
+    return "checking"
+
+
+def setup_context(lang: str, state: str) -> dict:
+    """Build the template context with no account data whatsoever."""
+
+    t = SETUP_COPY[lang]
+    context = {
+        "lang": lang,
+        "dir": "rtl" if lang == "ar" else "ltr",
+        "t": t,
+        "state": state,
+        "heading": t[_HEADING[state]],
+        "body": t[_BODY[state]],
+        "languages": [
+            {
+                "code": code,
+                "name": LANGUAGE_NAMES[code],
+                "current": code == lang,
+                "href": f"?lang={code}",
+            }
+            for code in LANGUAGES
+        ],
+        "app_link": APP_LINK,
+    }
+    if lang == "ar" and state in ("start", "missing"):
+        context["glossary_fr"] = FORM_GLOSSARY_FR
+        context["glossary_en"] = FORM_GLOSSARY_EN
+    return context

@@ -1,0 +1,196 @@
+{% extends "payments/_shell.html" %}{% comment %}
+Start and result screens for Stripe embedded payout setup.
+
+The state is chosen strictly from the server's `StripePayoutAccount` row by
+`apps.finance.payout_setup_web.setup_state`. No account data enters this page,
+and no script lives here: a later package mounts Stripe's form inside the empty
+`#payout-form` slot on `start` and `missing`.
+{% endcomment %}
+{% block head_extra %}
+  <style>
+    .note { display: flex; align-items: flex-start; gap: .75rem; margin: 0 0 1rem; padding: .85rem 1rem; border-radius: 1rem; background: var(--attention-soft); color: var(--attention); text-align: start; }
+    .note svg { width: 1.35rem; height: 1.35rem; margin-top: .1rem; }
+    .note .title { margin: 0; color: var(--attention); font: 600 1rem/1.3 var(--words); letter-spacing: 0; }
+    .note .lead { margin-top: .15rem; color: var(--ink); font-size: .92rem; line-height: 1.4; }
+    .intro { margin-bottom: 1rem; }
+    .form-lang { margin: 1rem 0; }
+    .form-lang-options { display: grid; grid-template-columns: 1fr 1fr; padding: .2rem; border: 1px solid var(--hairline-strong); border-radius: 99rem; background: var(--surface); }
+    .form-lang-options label { position: relative; display: block; cursor: pointer; }
+    .form-lang-options input { position: absolute; inline-size: 1px; block-size: 1px; opacity: 0; overflow: hidden; }
+    .form-lang-options span { display: flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: .4rem .75rem; border-radius: 99rem; color: var(--ink); font-weight: 600; font-size: .95rem; text-align: center; }
+    .form-lang-options input:checked + span { background: var(--button); color: var(--on-button); }
+    .form-lang-options input:focus-visible + span { outline: .16rem solid var(--link); outline-offset: .15rem; }
+    .glossary { margin: 1rem 0 0; border: 1px solid var(--hairline); border-radius: 1rem; background: var(--surface); overflow: hidden; }
+    .glossary summary { display: flex; align-items: center; gap: .6rem; min-height: 2.75rem; padding: .5rem 1rem; color: var(--link); font-weight: 600; font-size: .95rem; list-style: none; cursor: pointer; }
+    .glossary summary::-webkit-details-marker { display: none; }
+    .glossary summary svg { width: 1.2rem; height: 1.2rem; }
+    .glossary summary span { flex: 1; min-width: 0; }
+    .glossary summary .chev { transition: transform .15s; }
+    .glossary[open] summary .chev { transform: rotate(180deg); }
+    .glossary-body { padding: 0 1rem .75rem; border-top: 1px solid var(--hairline); }
+    .glossary-body h2 { margin: .85rem 0 .25rem; color: var(--quiet); font: 600 .85rem/1.3 var(--words); }
+    .glossary-list { margin: 0; padding: 0; list-style: none; }
+    .glossary-list li { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; padding: .45rem 0; font-size: .94rem; }
+    .glossary-list li + li { border-top: 1px solid var(--hairline); }
+    .glossary-list b { font-weight: 600; text-align: left; }
+    .glossary-list span { color: var(--quiet); }
+    .result .rows { margin-top: 1.25rem; }
+    .button.secondary { background: var(--sunken); color: var(--ink); }
+    .button + .button { margin-top: .75rem; }
+    #payout-form { margin-top: 1rem; }
+    #payout-form:empty { margin-top: 0; }
+  </style>
+{% endblock %}
+{% block content %}
+  {% if state == "start" or state == "missing" %}
+  <main>
+    {% if state == "missing" %}
+    <div class="note">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v4.5M12 16v.01"/></svg>
+      <div role="status">
+        <h1 class="title">{{ heading }}</h1>
+        <p class="lead">{{ body }}</p>
+      </div>
+    </div>
+    {% else %}
+    <div class="intro" role="status">
+      <h1 class="title">{{ heading }}</h1>
+      <p class="lead">{{ body }}</p>
+    </div>
+
+    <ul class="rows">
+      <li class="row">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="11.5" r="2"/><path d="M6.5 16c.6-1.2 1.5-1.8 2.5-1.8s1.9.6 2.5 1.8M14 10h4M14 13.5h3"/></svg>
+        <span><b>{{ t.need_id_title }}</b><small>{{ t.need_id_body }}</small></span>
+      </li>
+      <li class="row">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10l9-6 9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 18h18"/></svg>
+        <span><b>{{ t.need_iban_title }}</b><small>{{ t.need_iban_body }}</small></span>
+      </li>
+      <li class="row">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 17.5h2"/></svg>
+        <span><b>{{ t.need_phone_title }}</b><small>{{ t.need_phone_body }}</small></span>
+      </li>
+    </ul>
+
+    <p class="hint">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>
+      <span>{{ t.iban_hint }}</span>
+    </p>
+    {% endif %}
+
+    {% if lang == "ar" %}
+    <fieldset class="form-lang">
+      <legend>{{ t.form_lang_label }}</legend>
+      <div class="form-lang-options">
+        <label><input type="radio" name="form_lang" value="fr" checked><span lang="fr">Français</span></label>
+        <label><input type="radio" name="form_lang" value="en"><span lang="en">English</span></label>
+      </div>
+    </fieldset>
+
+    <details class="glossary">
+      <summary>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M9 4v2M6 6c.4 3.4 2.4 6.2 6 8M11.5 6c-.8 3.6-3.2 6.8-7 8.5"/><path d="M13 20l4-9 4 9M14.6 16.8h4.8"/></svg>
+        <span>{{ t.glossary_title }}</span>
+        <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+      </summary>
+      <div class="glossary-body">
+        <h2>{{ t.glossary_fr_heading }}</h2>
+        <ul class="glossary-list">
+          {% for word, meaning in glossary_fr %}<li><span>{{ meaning }}</span><b dir="ltr" lang="fr">{{ word }}</b></li>{% endfor %}
+        </ul>
+        <h2>{{ t.glossary_en_heading }}</h2>
+        <ul class="glossary-list">
+          {% for word, meaning in glossary_en %}<li><span>{{ meaning }}</span><b dir="ltr" lang="en">{{ word }}</b></li>{% endfor %}
+        </ul>
+      </div>
+    </details>
+    {% endif %}
+
+    <div id="payout-form" dir="ltr"></div>
+  </main>
+  {% elif state == "unfinished" %}
+  <main class="result">
+    <div class="mark wait" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 7v10M14.5 7v10"/></svg></div>
+    <div role="status">
+      <h1 class="title">{{ heading }}</h1>
+      <p class="lead">{{ body }}</p>
+    </div>
+    <ul class="rows">
+      <li class="row">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.5"/><path d="M6.5 9.5v.01M17.5 14.5v.01"/></svg>
+        <span><b>{{ t.unfinished_row_title }}</b><small>{{ t.unfinished_row_body }}</small></span>
+      </li>
+    </ul>
+  </main>
+  {% elif state == "checking" %}
+  <main class="result">
+    <div class="mark wait" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 1.5"/></svg></div>
+    <div role="status">
+      <h1 class="title">{{ heading }}</h1>
+      <p class="lead">{{ body }}</p>
+    </div>
+    <ul class="rows">
+      <li class="row">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 16v-5a6 6 0 0 0-12 0v5l-2 2h16l-2-2z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>
+        <span><b>{{ t.checking_row_title }}</b><small>{{ t.checking_row_body }}</small></span>
+      </li>
+    </ul>
+  </main>
+  {% elif state == "ready" %}
+  <main class="result">
+    <div class="mark good" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+    <div role="status">
+      <h1 class="title">{{ heading }}</h1>
+      <p class="lead">{{ body }}</p>
+    </div>
+    <ul class="rows">
+      <li class="row">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 1.5"/></svg>
+        <span><b>{{ t.ready_row_title }}</b><small>{{ t.ready_row_body }}</small></span>
+      </li>
+    </ul>
+  </main>
+  {% elif state == "problem" %}
+  <main class="result">
+    <div class="mark bad" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v4.5M12 16v.01"/></svg></div>
+    <div role="status">
+      <h1 class="title">{{ heading }}</h1>
+      <p class="lead">{{ body }}</p>
+    </div>
+  </main>
+  {% elif state == "error" %}
+  <main class="result">
+    <div class="mark wait" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M7 18h10a4 4 0 0 0 1-7.87M14.5 7.2A5 5 0 0 0 6.7 10.6M6.5 11.2A3.5 3.5 0 0 0 7 18"/></svg></div>
+    <div role="status">
+      <h1 class="title">{{ heading }}</h1>
+      <p class="lead">{{ body }}</p>
+    </div>
+  </main>
+  {% elif state == "expired" %}
+  <main class="result">
+    <div class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 15l6-6"/><path d="M11 6.5l1.2-1.2a4.2 4.2 0 0 1 6 6L17 12.5"/><path d="M13 17.5l-1.2 1.2a4.2 4.2 0 0 1-6-6L7 11.5"/><path d="M4 4l16 16"/></svg></div>
+    <div role="status">
+      <h1 class="title">{{ heading }}</h1>
+      <p class="lead">{{ body }}</p>
+    </div>
+  </main>
+  {% endif %}
+{% endblock %}
+{% block foot %}
+  {% if state == "unfinished" %}<footer>
+    <a class="button" href="?lang={{ lang }}">{{ t.continue_setup }}</a>
+    <a class="button secondary" href="{{ app_link }}">{{ t.later }}</a>
+  </footer>
+  {% elif state == "checking" or state == "ready" %}<footer>
+    <a class="button" href="{{ app_link }}">{{ t.back_to_app }}</a>
+    <p class="caption">{{ t.back_caption }}</p>
+  </footer>
+  {% elif state == "problem" or state == "expired" %}<footer>
+    <a class="button" href="{{ app_link }}">{{ t.back_to_app }}</a>
+  </footer>
+  {% elif state == "error" %}<footer>
+    <a class="button" href="?lang={{ lang }}">{{ t.retry }}</a>
+    <a class="button secondary" href="{{ app_link }}">{{ t.back_to_app }}</a>
+  </footer>{% endif %}
+{% endblock %}
