@@ -104,6 +104,8 @@ var subscribeChannels = []string{
 	"discovery.request_fits_trip",
 	// The same the other way: a new trip fits the sender's open request.
 	"discovery.trip_fits_request",
+	// A trip went live and open requests already fit it.
+	"discovery.requests_waiting",
 	// L5A progress: the traveler's report reaches the sender; the reminder the traveler.
 	"deal.progress_reported",
 	"journey.leg_reminder",

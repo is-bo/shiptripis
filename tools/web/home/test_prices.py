@@ -81,7 +81,7 @@ def server(a, b, kg):
         delivery_request=types.SimpleNamespace(actual_weight_kg=str(kg), length_cm=None, width_cm=None, height_cm=None, deadline_at=now + timedelta(days=10)),
         matched_distance_meters=far, matched_distance_method='', added_distance_meters=0, estimated_arrival_at=now, policy=policy)
     money = economics.calculate_offer_economics(quote.recommended_reward_eur_cents, policy.settings_version)
-    return far, money['traveler_reward_minor'], money['platform_fee_minor'], money['sender_total_minor']
+    return far, money['traveler_reward_minor'], money['sender_total_minor']
 
 
 weights = [0.1, 0.4, 0.5, 0.7, 1, 1.3, 1.5, 2, 2.4, 3, 4, 5, 7, 10, 15, 20, 23]
@@ -89,7 +89,7 @@ weights = [0.1, 0.4, 0.5, 0.7, 1, 1.3, 1.5, 2, 2.4, 3, 4, 5, 7, 10, 15, 20, 23]
 cases = [(a, b, w) for i, a in enumerate(CITIES) for j, b in enumerate(CITIES) if a != b for w in {1.5, *weights[(i + j) % 5::5]}]
 run = """const fs=require('fs'),vm=require('vm');const cases=JSON.parse(fs.readFileSync(0,'utf8'));const m={exports:{}};
 vm.runInNewContext(fs.readFileSync(process.argv[1],'utf8'),{module:m,Math,String,Infinity});
-console.log(JSON.stringify(cases.map(c=>{const p=m.exports.price(...c);return [p.reward,p.fee,p.total]})))"""
+console.log(JSON.stringify(cases.map(c=>{const p=m.exports.price(...c);return [p.reward,p.total]})))"""
 page = json.loads(subprocess.run(['node', '-e', run, str(ROOT / 'web/assets/home/home.js')], input=json.dumps(cases), capture_output=True, encoding='utf-8', check=True).stdout)
 bands = set()
 for case, js in zip(cases, page):

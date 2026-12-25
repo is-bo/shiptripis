@@ -96,14 +96,10 @@ class DealTerms {
     required this.currency,
     required this.isLegacy,
     this.travelerReward,
-    this.commissionRateBps,
-    this.platformFee,
     this.senderTotal,
     this.boostAmount,
     this.boostTravelerBonus,
-    this.boostPlatformFee,
     this.travelerTotal,
-    this.platformTotal,
     this.senderTotalWithBoost,
     this.businessSettingsVersion,
     this.pricingVersion,
@@ -121,11 +117,6 @@ class DealTerms {
         json['traveler_reward_minor'],
         currency: currency,
       ),
-      commissionRateBps: readInt(json['commission_rate_bps']),
-      platformFee: Money.minorOrNull(
-        json['platform_fee_minor'],
-        currency: currency,
-      ),
       senderTotal: Money.minorOrNull(
         json['sender_total_minor'],
         currency: currency,
@@ -138,16 +129,8 @@ class DealTerms {
         json['boost_traveler_bonus_minor'],
         currency: currency,
       ),
-      boostPlatformFee: Money.minorOrNull(
-        json['boost_platform_fee_minor'],
-        currency: currency,
-      ),
       travelerTotal: Money.minorOrNull(
         json['traveler_total_minor'],
-        currency: currency,
-      ),
-      platformTotal: Money.minorOrNull(
-        json['platform_total_minor'],
         currency: currency,
       ),
       senderTotalWithBoost: Money.minorOrNull(
@@ -162,21 +145,14 @@ class DealTerms {
 
   final String currency;
 
-  /// What the traveller is paid.
+  /// What the traveller is paid before any Boost. Traveler-only.
   final Money? travelerReward;
 
-  final int? commissionRateBps;
-
-  /// Added on top of the reward.
-  final Money? platformFee;
-
-  /// What the sender pays. Frozen at acceptance.
+  /// What the sender pays before any Boost. Sender-only.
   final Money? senderTotal;
   final Money? boostAmount;
   final Money? boostTravelerBonus;
-  final Money? boostPlatformFee;
   final Money? travelerTotal;
-  final Money? platformTotal;
   final Money? senderTotalWithBoost;
 
   final int? businessSettingsVersion;

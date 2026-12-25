@@ -663,7 +663,7 @@ class PaymentOrder {
   final PaymentProviderId? resumeProvider;
 
   /// True for the traveller's cut-down view of a Deal's balance order: status
-  /// and outstanding only, no attempts and no payer detail.
+  /// only, no amounts, no attempts and no payer detail.
   final bool isReducedProjection;
 
   /// True when the parcel behind this order needs staff approval before it can
@@ -723,14 +723,7 @@ class DealPaymentState {
     required this.currency,
     required this.viewerIsTraveler,
     this.trackingNumber,
-    this.senderTotal,
-    this.travelerReward,
-    this.platformFee,
-    this.boostAmount,
-    this.travelerBoostBonus,
-    this.platformBoostRevenue,
     this.travelerTotal,
-    this.platformTotal,
     this.senderTotalWithBoost,
     this.order,
   });
@@ -747,18 +740,7 @@ class DealPaymentState {
       currency: readText(json['currency']).isEmpty
           ? 'EUR'
           : readText(json['currency']),
-      senderTotal: Money.eurCentsOrNull(json['sender_total_eur_cents']),
-      travelerReward: Money.eurCentsOrNull(json['traveler_reward_eur_cents']),
-      platformFee: Money.eurCentsOrNull(json['platform_fee_eur_cents']),
-      boostAmount: Money.eurCentsOrNull(json['boost_amount_eur_cents']),
-      travelerBoostBonus: Money.eurCentsOrNull(
-        json['traveler_boost_bonus_eur_cents'],
-      ),
-      platformBoostRevenue: Money.eurCentsOrNull(
-        json['platform_boost_revenue_eur_cents'],
-      ),
       travelerTotal: Money.eurCentsOrNull(json['traveler_total_eur_cents']),
-      platformTotal: Money.eurCentsOrNull(json['platform_total_eur_cents']),
       senderTotalWithBoost: Money.eurCentsOrNull(
         json['sender_total_with_boost_eur_cents'],
       ),
@@ -766,7 +748,7 @@ class DealPaymentState {
           ? null
           : PaymentOrder.fromJson(
               order,
-              // The traveller's copy carries status and outstanding only.
+              // The traveller's copy carries status only.
               isReducedProjection: viewerIsTraveler,
             ),
       viewerIsTraveler: viewerIsTraveler,
@@ -777,14 +759,7 @@ class DealPaymentState {
   final String dealStatusRaw;
   final String? trackingNumber;
   final String currency;
-  final Money? senderTotal;
-  final Money? travelerReward;
-  final Money? platformFee;
-  final Money? boostAmount;
-  final Money? travelerBoostBonus;
-  final Money? platformBoostRevenue;
   final Money? travelerTotal;
-  final Money? platformTotal;
   final Money? senderTotalWithBoost;
   final PaymentOrder? order;
   final bool viewerIsTraveler;

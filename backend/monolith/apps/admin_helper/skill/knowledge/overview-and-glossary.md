@@ -56,7 +56,7 @@ Staff roles (slugs in brackets):
 A worked example. Sender in Paris wants a parcel carried to Algiers. A traveler flies Paris to Algiers.
 
 1. Traveler publishes a journey (legs, dates, optional stops). Publishing needs an approved identity check (KYC) and an approved ticket for every flight and ferry leg, so staff review those first (IDs and tickets); the journey then goes live by itself unless the traveler chose to publish it later. A published journey goes straight from `draft` to `active`.
-2. Sender posts a delivery request. The server fixes one price: a traveler reward (say 16.50 EUR) plus Wassla's commission on top (25%, 2,500 bps, rounded up to a cent = 4.13 EUR), sender total 20.63 EUR. The sender sees price, fee and total before posting and cannot change them. The request starts `awaiting_deposit` ("Payment needed") and is not visible until the whole amount is paid.
+2. Sender posts a delivery request. The server fixes one price: a traveler reward (say 16.50 EUR) plus Wassla's commission on top (25%, 2,500 bps, rounded up to a cent = 4.13 EUR), sender total 20.63 EUR. The sender sees the total before posting and cannot change it. The request starts `awaiting_deposit` ("Payment needed") and is not visible until the whole amount is paid.
 3. Sender pays the full posting payment by Stripe (EUR) or Chargily (DZD shown, converted from EUR at a frozen rate). The request becomes `open` after provider confirmation and any required staff approval. The price is frozen on that payment.
 4. Match and offer. Sender asks a traveler to carry the parcel at the fixed price. Offers wait for an answer for 6 hours by default (or until pickup time if sooner). The traveler accepts or declines; there is no counter-offer, and a decline closes that parcel for that trip.
 5. Acceptance freezes the reward, fees, Boost and rates. The posting payment and paid Boosts normally fund the deal at once. Exact locations unlock at funding.
@@ -67,7 +67,7 @@ A worked example. Sender in Paris wants a parcel carried to Algiers. A traveler 
 10. Payout goes to the traveler by Stripe transfer (EUR), manual euro transfer, or a manual dinar settlement (CCP/RIP) that finance records. Automatic Stripe payout is off by default (`auto_stripe_enabled` false).
 - Cancel or dispute paths: refund to the sender (full, partial or none), see the disputes and cancellation files.
 - Nobody accepts by the deadline: the sender has 7 days to extend the deadline or cancel for a full refund (Wassla's fee included); with no choice the request expires and the posting payment is refunded in full automatically.
-- Boost example: boost of 10.00 EUR, Boost commission 25% = 2.50 EUR (its own Settings value, seeded equal to the base 25%). Traveler gets the whole 10.00 EUR extra; sender pays 12.50 EUR extra.
+- Boost example: the sender picks 10.00 EUR and pays 10.00 EUR. 8.00 EUR goes to the traveler, 2.00 EUR is Wassla's fee (Boost commission 25% of the traveler's part, its own Settings value, seeded equal to the base 25%).
 <!-- src: apps/core/business_settings.py (fee = ceil(reward x bps / 10000)), apps/matching/posting_pricing.py, apps/matching/v1_services.py, apps/deals/lifecycle.py, apps/disputes/services.py (_assert_dispute_window_open), apps/trips/services.py (publish), apps/finance/services.py, apps/finance/jobs.py, apps/core/migrations/0004, 0006, 0010 -->
 
 ## Glossary: deal statuses (`Deal.status`)
@@ -156,7 +156,7 @@ Stripe disbursement (the bank leg of a Stripe payout): `planned`, `committed`, `
 ## Glossary: other terms
 
 - Tracking number: a parcel id like `WSL-7K3M9QXD` ("WSL-" plus 8 characters; no 0, 1, I, L, O, U). Random, identifies a parcel, never grants access. Users may type it in any case, with or without "WSL-".
-- Boost: the sender's extra reward on a request to attract a traveler, added after publishing. Traveler receives all of it; commission 25% is added on top. It never overrides compatibility.
+- Boost: the sender's extra reward on a request to attract a traveler, added after publishing. The sender picks what they pay; the console's Boost amount is the traveler's part, and Wassla's 25% of it is the rest. It never overrides compatibility.
 - Compatibility: whether a parcel fits a journey (route, dates, weight, deadline). Stored as an immutable snapshot on the match.
 - Fixed price: the traveler reward set once by the server from the parcel's route, weight, size and dates, plus Wassla's fee; paid in full before publishing and frozen on the posting payment.
 - Business settings revision: the versioned Settings the admin console edits. Each posting payment and deal freezes the values it uses, so later changes do not affect it.

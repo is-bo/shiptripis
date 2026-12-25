@@ -37,14 +37,7 @@ Map<String, dynamic> _order() => const {
 
 Map<String, dynamic> _price() => const {
   'currency': 'EUR',
-  'traveler_reward_eur_cents': 1650,
-  'economics': {
-    'traveler_reward_minor': 1650,
-    'commission_rate_bps': 2500,
-    'platform_fee_minor': 413,
-    'sender_total_minor': 2063,
-  },
-  'commission_rate_bps': 2500,
+  'economics': {'sender_total_minor': 2063},
   'pricing_version': 'v1',
   'actual_weight_kg': '3.00',
   'volumetric_weight_kg': '1.50',
@@ -103,13 +96,18 @@ void main() {
 
   for (final locale in const [Locale('en'), Locale('fr'), Locale('ar')]) {
     testWidgets(
-      'the fixed price and its two parts render in ${locale.languageCode}',
+      'the fixed price renders without a fee or reward split in ${locale.languageCode}',
       (tester) async {
         final l = await pumpPayment(tester, locale);
         String eur(int cents) => Money.eurCents(cents).format(locale);
         expect(find.text(l.moneyYouPay), findsWidgets);
         expect(find.text(eur(2063)), findsOneWidget);
-        expect(find.text(l.moneySplit(eur(1650), eur(413))), findsOneWidget);
+        // No fee line, no reward amount, no split caption.
+        expect(find.textContaining(eur(1650)), findsNothing);
+        expect(find.textContaining(eur(413)), findsNothing);
+        expect(find.textContaining('Wassla fee'), findsNothing);
+        expect(find.textContaining('Frais Wassla'), findsNothing);
+        expect(find.textContaining('رسوم Wassla'), findsNothing);
         await tester.scrollUntilVisible(
           find.text(l.payStoryRefund),
           180,

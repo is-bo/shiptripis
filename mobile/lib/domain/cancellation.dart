@@ -67,8 +67,10 @@ class CancellationQuote {
     this.causedBy = '',
     this.collected,
     this.senderRefund,
+    this.notRefunded,
     this.travelerCompensation,
-    this.platformFee,
+    this.isMoneyless = false,
+    this.isFullRefund = false,
     this.cutoffAt,
     this.agreedPickupAt,
   });
@@ -81,10 +83,12 @@ class CancellationQuote {
         refusalCode: readText(json['refusal_code']),
         collected: Money.eurCentsOrNull(json['collected_eur_cents']),
         senderRefund: Money.eurCentsOrNull(json['sender_refund_eur_cents']),
+        notRefunded: Money.eurCentsOrNull(json['not_refunded_eur_cents']),
         travelerCompensation: Money.eurCentsOrNull(
           json['traveler_compensation_eur_cents'],
         ),
-        platformFee: Money.eurCentsOrNull(json['platform_fee_eur_cents']),
+        isMoneyless: readBool(json['is_moneyless']),
+        isFullRefund: readBool(json['is_full_refund']),
         isLate: readBool(json['is_late']),
         causedBy: readText(json['caused_by']),
         cutoffAt: readDate(json['cutoff_at']),
@@ -99,19 +103,25 @@ class CancellationQuote {
   final bool allowed;
   final String refusalCode;
 
-  /// Total taken from the sender so far.
+  /// Total taken from the sender so far. Sender-only.
   final Money? collected;
 
-  /// What goes back to the sender.
+  /// What goes back to the sender. Sender-only.
   final Money? senderRefund;
 
-  /// What the traveller keeps for a late sender cancellation. Zero when the
-  /// traveller cancels — they are never compensated for their own withdrawal.
+  /// What is not refunded on a late sender cancellation. Sender-only.
+  final Money? notRefunded;
+
+  /// What the traveller receives for a late sender cancellation. Traveler-only.
   final Money? travelerCompensation;
 
-  /// The platform's cut of the cancellation. Policy-configured and currently
-  /// zero at launch, but **read the field** rather than assuming.
-  final Money? platformFee;
+  /// Nothing was ever collected, so there is nothing to explain financially.
+  /// Published as a boolean so the traveler can read it without seeing amounts.
+  final bool isMoneyless;
+
+  /// Everything collected goes back to the sender. Published as a boolean so
+  /// the traveler can read it without seeing amounts.
+  final bool isFullRefund;
 
   /// Whose doing the cancellation is. `traveler` for a sender who declined new
   /// times: no late penalty, and nothing is owed to the traveler.
@@ -128,9 +138,6 @@ class CancellationQuote {
   final DateTime? agreedPickupAt;
 
   bool get isSender => actorRole == 'sender';
-
-  /// Nothing was ever collected, so there is nothing to explain financially.
-  bool get isMoneyless => collected == null || collected!.isZero;
 
   bool get compensatesTraveler =>
       travelerCompensation != null && travelerCompensation!.isPositive;

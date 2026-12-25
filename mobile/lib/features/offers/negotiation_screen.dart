@@ -17,10 +17,11 @@
 ///
 /// ## Money (J6.1)
 ///
-/// An offer's reward is its **base** reward; the sender's Boost is added on top.
-/// Every total here is a server field that already includes the Boost — this
-/// screen never adds the two. Accepting sends the totals the confirmation
-/// showed, and the server refuses if they are no longer what would commit.
+/// Each side sees only its own figures: the traveler sees what they are paid
+/// (base reward, Boost bonus, and total); the sender sees only the total they
+/// pay. Every total here is a server field — this screen never adds anything.
+/// Accepting sends only the total this side was shown, and the server refuses
+/// if it is no longer what would commit.
 ///
 /// ## Live money (J6.2)
 ///
@@ -241,31 +242,40 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
 
   Future<void> _accept(Offer offer) async {
     if (_busy || _acceptPending) return;
+    final account = ref.read(accountProvider);
+    final match = ref.read(matchDetailProvider(widget.matchId)).value;
+    final perspective = account == null
+        ? null
+        : match?.moneyPerspectiveFor(account.id);
+    if (perspective == null) return;
     setState(() => _acceptPending = true);
     try {
       final l = L.of(context);
       final locale = Localizations.localeOf(context);
-      final total = offer.travelerTotal;
+      final isSender = perspective.isSender;
+      final total = offer.amountFor(perspective);
       final confirmed = await confirmAction(
         context,
         title: total == null
             ? l.offerAccept
+            : isSender
+            ? l.offerAcceptSenderConfirmTitle(total.format(locale))
             : l.offerAcceptTravelerConfirmTitle(total.format(locale)),
-        body: l.offerAcceptTravelerBody,
+        body: isSender ? l.offerAcceptSenderBody : l.offerAcceptTravelerBody,
         confirmLabel: l.offerAccept,
       );
       if (!confirmed || !mounted) return;
 
       await _run(offer, () async {
-        // Exactly the totals on the screen and in the dialog. If the sender
-        // changed their Boost in the meantime the server refuses, the screen
-        // refreshes, and the user is told the amounts moved.
+        // Send back only the total this side was shown. If the sender raised
+        // their Boost in the meantime the server refuses, the screen refreshes,
+        // and the user is told the amount moved.
         final deal = await ref
             .read(matchingRepositoryProvider)
             .accept(
               offer.id,
-              shownTravelerTotal: offer.travelerTotal,
-              shownSenderTotal: offer.senderTotalWithBoost,
+              shownTravelerTotal: isSender ? null : offer.travelerTotal,
+              shownSenderTotal: isSender ? offer.senderTotalWithBoost : null,
             );
         if (!mounted) return;
         refreshVolatileState(ref);
@@ -615,16 +625,19 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
       _ParcelDetails(match: match, onCard: true),
       // Every figure is a server field: the base the parcel pays and the
       // bonus on top of it.
-      if (offer.hasBoost && earned != null && base != null) ...[
+      if (offer.hasBoost &&
+          earned != null &&
+          base != null &&
+          boost != null) ...[
         MoneyBreakdown(
           explainer:
               offer.boostTermsStatus == BoostTermsStatus.provisional &&
                   !offer.canConfirmTotal
-              ? l.offerBoostIncludedTraveler(boost!.format(locale))
+              ? l.offerBoostIncludedTraveler(boost.format(locale))
               : null,
           lines: [
             MoneyLine(label: l.moneyBaseReward, amount: base),
-            MoneyLine(label: l.moneyBoostBonus, amount: boost!),
+            MoneyLine(label: l.moneyBoostBonus, amount: boost),
           ],
         ),
         const SizedBox(height: AppSpace.md),
@@ -762,8 +775,13 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
           offer.status == OfferStatus.pending &&
           offer.hasBoost &&
           offer.boostTermsStatus == BoostTermsStatus.provisional) ...[
-        HintLine(text: l.offerBoostIncludedSender(boost!.format(locale))),
-        const SizedBox(height: AppSpace.md),
+        if (isSender) ...[
+          HintLine(text: l.offerBoostIncludedSender),
+          const SizedBox(height: AppSpace.md),
+        ] else if (boost != null) ...[
+          HintLine(text: l.offerBoostIncludedTraveler(boost.format(locale))),
+          const SizedBox(height: AppSpace.md),
+        ],
       ],
       DetailsFold(
         children: [
@@ -775,12 +793,11 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
               const SizedBox(height: AppSpace.md),
             ],
             if (isSender) ...[
-              MoneyBreakdown(
-                title: l.moneyBreakdownTitle,
-                explainer: l.moneyRewardNotReduced,
-                lines: _senderLines(l, offer),
-              ),
-              const SizedBox(height: AppSpace.md),
+              if (_senderLines(l, offer) case final lines
+                  when lines.isNotEmpty) ...[
+                MoneyBreakdown(lines: lines),
+                const SizedBox(height: AppSpace.md),
+              ],
             ] else if (offer.travelerTotal ?? offer.travelerReward
                 case final amount?) ...[
               DetailRow(label: l.offerYouEarn, value: MoneyText(amount)),
@@ -809,36 +826,15 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
       );
 }
 
-/// What the sender's payment is made of. Every figure is a server field.
+/// What the sender pays, as one server-published total.
 List<MoneyLine> _senderLines(L l, Offer offer) {
-  final reward = offer.travelerReward;
-  final fee = offer.platformFee;
-  if (!offer.hasTotals) {
-    return [
-      if (reward != null) MoneyLine(label: l.moneyBaseReward, amount: reward),
-      if (fee != null) MoneyLine(label: l.moneyPlatformFee, amount: fee),
-      if (offer.senderTotal != null)
-        MoneyLine.total(
-          label: l.moneyTotalExcludingBoost,
-          amount: offer.senderTotal!,
-        ),
-    ];
+  if (offer.senderTotalWithBoost case final total?) {
+    return [MoneyLine.total(label: l.offerYouPaid, amount: total)];
   }
-  return [
-    if (offer.hasBoost) ...[
-      if (reward != null) MoneyLine(label: l.moneyBaseReward, amount: reward),
-      MoneyLine(label: l.moneyBoostBonus, amount: offer.boostTravelerBonus!),
-      MoneyLine.total(
-        label: l.moneyTravelerReceives,
-        amount: offer.travelerTotal!,
-      ),
-    ] else
-      MoneyLine(label: l.moneyTravelerReceives, amount: offer.travelerTotal!),
-    if (fee != null) MoneyLine(label: l.moneyPlatformFee, amount: fee),
-    if (offer.boostPlatformFee?.isPositive ?? false)
-      MoneyLine(label: l.moneyBoostFee, amount: offer.boostPlatformFee!),
-    MoneyLine.total(label: l.offerYouPaid, amount: offer.senderTotalWithBoost!),
-  ];
+  if (offer.senderTotal case final total?) {
+    return [MoneyLine.total(label: l.moneyTotalExcludingBoost, amount: total)];
+  }
+  return const [];
 }
 
 /// What the traveler earns, beside the parcel's name.
@@ -968,17 +964,14 @@ class _ParcelDetails extends StatelessWidget {
 /// The money a viewer is actually shown for one offer, in minor units.
 ///
 /// Compared, never computed: it is how the screen notices that a re-read
-/// changed what it had on display. A record, so equality is by value. The
-/// sender-only figures are left out for a Traveler, who is not told the offer
-/// updated because a number they never see moved.
-typedef _ShownFigures = (int?, int?, int?, int?);
+/// changed what it had on display. A record, so equality is by value, and each
+/// side tracks only its own figures.
+typedef _ShownFigures = (int?, int?);
 
-_ShownFigures _shownFigures(Offer offer, MoneyPerspective perspective) => (
-  offer.travelerTotal?.minorUnits,
-  offer.boostTravelerBonus?.minorUnits,
-  perspective.isSender ? offer.boostPlatformFee?.minorUnits : null,
-  perspective.isSender ? offer.senderTotalWithBoost?.minorUnits : null,
-);
+_ShownFigures _shownFigures(Offer offer, MoneyPerspective perspective) =>
+    perspective.isSender
+    ? (offer.senderTotalWithBoost?.minorUnits, offer.senderTotal?.minorUnits)
+    : (offer.travelerTotal?.minorUnits, offer.boostTravelerBonus?.minorUnits);
 
 List<Widget> _trackingNumber(Match match) => [
   if ((match.trackingNumber ?? '').trim().isNotEmpty) ...[

@@ -366,14 +366,9 @@ String _modeSummary(BuildContext context, TravelerCandidate candidate) {
   CandidateNegotiation negotiation,
 ) {
   final l = L.of(context);
-  final amount = negotiation.amount;
   return switch (negotiation.state) {
     NegotiationState.offerSent => (
-      label: amount == null
-          ? l.offerStatusPending
-          : l.findTravelersOfferSent(
-              amount.format(Localizations.localeOf(context)),
-            ),
+      label: l.offerStatusPending,
       tone: StatusTone.waiting,
       icon: Icons.outbox_rounded,
     ),

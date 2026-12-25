@@ -12,6 +12,7 @@ from django.utils.functional import cached_property
 from rest_framework import serializers
 
 from apps.accounts.photos import public_photo
+from apps.core.party_money import seen_by, side_of
 from apps.parcels.models import ParcelRequest
 from apps.parcels.projection import (
     item_photo_media_id,
@@ -40,8 +41,6 @@ from .public_contract import public_compatibility_payload, public_terms_snapshot
 #: offers keep them; admin and the database keep them in every case.
 LEGACY_DZD_FIELDS = (
     "base_amount_dzd",
-    "base_fee_dzd",
-    "commission_dzd",
     "total_dzd",
 )
 
@@ -121,15 +120,11 @@ class OfferSerializer(serializers.ModelSerializer):
             "proposed_by",
             "proposer_id",
             "base_amount_dzd",
-            "base_fee_dzd",
-            "commission_dzd",
             "total_dzd",
             "economics_version",
             "currency",
             "traveler_reward_minor",
             "traveler_seen_total_minor",
-            "commission_rate_bps",
-            "platform_fee_minor",
             "sender_total_minor",
             "pricing_version",
             "business_settings_version_id",
@@ -184,7 +179,10 @@ class OfferSerializer(serializers.ModelSerializer):
             user_id=self._user_id(),
             traveler_total_minor=data["traveler_total_minor"],
         )
-        return data
+        side = side_of(
+            self._user_id(), sender_id=match.sender_id, traveler_id=match.traveler_id
+        )
+        return seen_by(side, data)
 
 
 class OfferListSerializer(OfferSerializer):

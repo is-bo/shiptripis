@@ -28,6 +28,7 @@ from rest_framework import serializers
 from apps.accounts.photos import public_photo
 from apps.core.business_settings import business_settings_in
 from apps.core.languages import CommunicationLanguage
+from apps.core.party_money import TRAVELER, seen_by, side_of
 from apps.core.phase4_policy import Phase4Policy
 from apps.discovery.profiles import is_visible, profiles_enabled_in
 from apps.locations.city_names import request_city, request_country_code
@@ -50,6 +51,14 @@ from .timeline import deal_timeline
 def _viewer_for(serializer_context) -> object | None:
     request = serializer_context.get("request")
     return getattr(request, "user", None)
+
+
+def _side(deal: Deal, viewer) -> str | None:
+    return side_of(
+        getattr(viewer, "id", None),
+        sender_id=deal.sender_id,
+        traveler_id=deal.traveler_id,
+    )
 
 
 def deal_counterparty(deal: Deal, viewer) -> dict:
@@ -128,12 +137,13 @@ def _member_is_public(member) -> bool:
 
 
 class DealTermsSnapshotSerializer(serializers.ModelSerializer):
+    """Both sides' figures; the Deal serializers narrow them to the viewer's."""
+
     business_settings_version = serializers.IntegerField(
         source="business_settings_version.version", read_only=True, allow_null=True
     )
     policy_snapshot = serializers.SerializerMethodField()
     traveler_total_minor = serializers.IntegerField(read_only=True)
-    platform_total_minor = serializers.IntegerField(read_only=True)
     sender_total_with_boost_minor = serializers.IntegerField(read_only=True)
 
     class Meta:
@@ -141,14 +151,10 @@ class DealTermsSnapshotSerializer(serializers.ModelSerializer):
         fields = (
             "currency",
             "traveler_reward_minor",
-            "commission_rate_bps",
-            "platform_fee_minor",
             "sender_total_minor",
             "boost_amount_minor",
             "boost_traveler_bonus_minor",
-            "boost_platform_fee_minor",
             "traveler_total_minor",
-            "platform_total_minor",
             "sender_total_with_boost_minor",
             "business_settings_version",
             "pricing_version",
@@ -286,6 +292,11 @@ class DealSummarySerializer(serializers.ModelSerializer):
             "open_issue",
         )
         read_only_fields = fields
+
+    def to_representation(self, deal: Deal) -> dict:
+        return seen_by(
+            _side(deal, _viewer_for(self.context)), super().to_representation(deal)
+        )
 
     def get_tracking_number(self, deal: Deal) -> str:
         return tracking.for_deal(deal)
@@ -435,6 +446,11 @@ class DealSerializer(serializers.ModelSerializer):
     parcel = serializers.SerializerMethodField()
     open_issue = serializers.SerializerMethodField()
 
+    def to_representation(self, deal: Deal) -> dict:
+        return seen_by(
+            _side(deal, _viewer_for(self.context)), super().to_representation(deal)
+        )
+
     def get_tracking_number(self, deal: Deal) -> str:
         return tracking.for_deal(deal)
 
@@ -537,12 +553,14 @@ class DealSerializer(serializers.ModelSerializer):
 
         Both parties see it. The traveler needs to know when they will be paid
         and the sender needs to know how long their payment stays protected, and
-        neither number is something the client should be deriving.
+        neither number is something the client should be deriving. The amount is
+        the traveler's alone.
         """
 
         from .arrival import payout_floor_projection
 
         payout = getattr(deal, "payout", None)
+        is_traveler = _side(deal, _viewer_for(self.context)) == TRAVELER
         return {
             "protection_ends_at": deal.protection_ends_at,
             "delivery_confirmed_at": deal.delivery_confirmed_at,
@@ -555,7 +573,11 @@ class DealSerializer(serializers.ModelSerializer):
                 if payout is None
                 else {
                     "status": payout.status,
-                    "amount_eur_cents": int(payout.amount_eur_cents),
+                    **(
+                        {"amount_eur_cents": int(payout.amount_eur_cents)}
+                        if is_traveler
+                        else {}
+                    ),
                     "eligible_at": payout.eligible_at,
                     "method": payout.method,
                     "paid_at": payout.paid_at,

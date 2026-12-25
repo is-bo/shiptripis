@@ -534,14 +534,7 @@ Map<String, dynamic> _requestJson({
 
 Map<String, dynamic> _priceJson() => const {
   'currency': 'EUR',
-  'traveler_reward_eur_cents': 3000,
-  'economics': {
-    'traveler_reward_minor': 3000,
-    'commission_rate_bps': 2500,
-    'platform_fee_minor': 750,
-    'sender_total_minor': 3750,
-  },
-  'commission_rate_bps': 2500,
+  'economics': {'sender_total_minor': 3750},
   'pricing_version': 'v1',
   'actual_weight_kg': '2.50',
   'volumetric_weight_kg': '1.50',
@@ -556,7 +549,7 @@ Map<String, dynamic> _requestPricing({
   'request_status': status,
   'currency': 'EUR',
   'price': _priceJson(),
-  'boost': {'currency': 'EUR', 'boost_eur_cents': 0},
+  'boost': {'currency': 'EUR', 'boost_sender_cost_eur_cents': 0},
   'chosen_terms': {'terms_status': 'unavailable', 'currency': 'EUR'},
   'payment': {
     'reference': 'posting-ref',
@@ -672,15 +665,12 @@ Map<String, dynamic> _matchForRequest({
     'match': 701,
     'status': offerStatus,
     'currency': 'EUR',
-    'traveler_reward_minor': 3000,
-    'traveler_total_minor': 3000,
     'sender_total_minor': 3750,
     'sender_total_with_boost_minor': 3750,
-    'platform_fee_minor': 750,
     'awaiting_party': offerStatus == 'pending' ? 'traveler' : null,
     'awaiting_user_id': offerStatus == 'pending' ? 99 : null,
     'allowed_actions': offerStatus == 'pending'
-        ? const ['accept', 'decline']
+        ? const ['withdraw']
         : const <String>[],
     'expires_at': offerStatus == 'pending' ? _future() : null,
   },
@@ -736,9 +726,6 @@ Map<String, dynamic> _askMatch({
     'currency': 'EUR',
     'traveler_reward_minor': travelerTotalMinor,
     'traveler_total_minor': travelerTotalMinor,
-    'sender_total_minor': travelerTotalMinor + 500,
-    'sender_total_with_boost_minor': travelerTotalMinor + 500,
-    'platform_fee_minor': 500,
     'boost_terms_status': 'provisional',
   },
   'created_at': '2026-12-17T08:00:00Z',
@@ -1810,8 +1797,7 @@ void main() {
 
         final accepted = backend.to('POST', '/api/offers/8010/accept');
         expect(accepted, hasLength(1));
-        expect(accepted.single.body['traveler_total_minor'], 3000);
-        expect(accepted.single.body['sender_total_with_boost_minor'], 3500);
+        expect(accepted.single.body, {'traveler_total_minor': 3000});
         expect(find.textContaining('at deal {id: 7}'), findsOneWidget);
         expect(backend.to('POST', '/api/offers/8020/accept'), isEmpty);
         expect(backend.to('POST', '/api/offers/8010/decline'), isEmpty);
@@ -2888,11 +2874,6 @@ void main() {
               'deal_id': 7,
               'deal_status': 'payment_required',
               'currency': 'EUR',
-              'traveler_reward_eur_cents': 5000,
-              'traveler_boost_bonus_eur_cents': 2000,
-              'traveler_total_eur_cents': 7000,
-              'platform_fee_eur_cents': 1250,
-              'platform_boost_revenue_eur_cents': 500,
               'sender_total_with_boost_eur_cents': 8750,
               'order': _dealOrder(failed: failed),
             }),

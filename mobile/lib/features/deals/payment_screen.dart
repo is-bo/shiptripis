@@ -9,10 +9,9 @@
 ///   reads the order first and then hands it to the shared checkout section.
 ///
 /// * **The traveller sees a different, deliberately reduced payload** — a
-///   status and an outstanding amount, no attempts and nothing about who paid
-///   or how. `DealPaymentState.viewerIsTraveler` records which projection
-///   arrived so this screen never reads the absence of attempts as "never
-///   attempted".
+///   status only, no amounts, no attempts and nothing about who paid or how.
+///   `DealPaymentState.viewerIsTraveler` records which projection arrived so
+///   this screen never reads the absence of attempts as "never attempted".
 ///
 /// A deposit already paid on the request shows up here as
 /// `deposit_credit_eur_cents`, rendered as a subtraction labelled as already
@@ -404,60 +403,38 @@ class _Summary extends StatelessWidget {
         ],
         parcel,
         if (!isTraveler) ...[
-          MoneyBreakdown(
-            title: l.moneyBreakdownTitle,
-            // The deposit is credit, not another fee. `MoneyLine.credit`
-            // renders it as a subtraction in the success tone precisely so it
-            // cannot be misread as one.
-            explainer: (order?.hasCredit ?? false)
-                ? l.moneyDepositNotExtra
-                : l.moneyRewardNotReduced,
-            lines: [
-              if (state.travelerReward != null)
-                MoneyLine(
-                  label: l.moneyBaseReward,
-                  amount: state.travelerReward!,
-                ),
-              if (state.travelerBoostBonus?.isPositive ?? false)
-                MoneyLine(
-                  label: l.moneyBoostBonus,
-                  amount: state.travelerBoostBonus!,
-                ),
-              if (state.travelerTotal != null)
-                MoneyLine.total(
-                  label: l.moneyTravelerReceives,
-                  amount: state.travelerTotal!,
-                ),
-              if (state.platformFee != null)
-                MoneyLine(
-                  label: l.moneyPlatformFee,
-                  amount: state.platformFee!,
-                ),
-              if (state.platformBoostRevenue?.isPositive ?? false)
-                MoneyLine(
-                  label: l.moneyBoostFee,
-                  amount: state.platformBoostRevenue!,
-                ),
-              if (state.senderTotalWithBoost ?? order?.amount case final total?)
-                MoneyLine(label: l.moneyTotal, amount: total),
-              if (order?.paid != null)
-                MoneyLine(
-                  label: l.paymentSummaryAlreadyPaid,
-                  amount: order!.paid!,
-                ),
-              if (order?.depositCredit != null &&
-                  order!.depositCredit!.isPositive)
-                MoneyLine.credit(
-                  label: l.moneyDepositPaid,
-                  amount: order!.depositCredit!,
-                ),
-              if (order?.outstanding != null)
-                MoneyLine.total(
-                  label: l.moneyRemainingToPay,
-                  amount: order!.outstanding!,
-                ),
-            ],
-          ),
+          if (<MoneyLine>[
+                if (state.senderTotalWithBoost ?? order?.amount
+                    case final total?)
+                  MoneyLine(label: l.moneyTotal, amount: total),
+                if (order?.paid != null)
+                  MoneyLine(
+                    label: l.paymentSummaryAlreadyPaid,
+                    amount: order!.paid!,
+                  ),
+                if (order?.depositCredit != null &&
+                    order!.depositCredit!.isPositive)
+                  MoneyLine.credit(
+                    label: l.moneyDepositPaid,
+                    amount: order!.depositCredit!,
+                  ),
+                if (order?.outstanding != null)
+                  MoneyLine.total(
+                    label: l.moneyRemainingToPay,
+                    amount: order!.outstanding!,
+                  ),
+              ]
+              case final lines when lines.isNotEmpty)
+            MoneyBreakdown(
+              title: l.moneyBreakdownTitle,
+              // The deposit is credit, not another charge. `MoneyLine.credit`
+              // renders it as a subtraction in the success tone precisely so it
+              // cannot be misread as one.
+              explainer: (order?.hasCredit ?? false)
+                  ? l.moneyDepositNotExtra
+                  : null,
+              lines: lines,
+            ),
         ],
       ],
     );

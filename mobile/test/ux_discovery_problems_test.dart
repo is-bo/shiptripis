@@ -63,9 +63,6 @@ Map<String, dynamic> _summary() => {
   'id': _requestId,
   'title': 'Winter clothes',
   'category': 'clothing',
-  'chosen_reward_eur_cents': 3000,
-  'boost_eur_cents': 500,
-  'total_offered_reward_eur_cents': 3500,
   'actual_weight_kg': 2.5,
   'chargeable_weight_kg': 2.5,
   'pickup_place': _place(1, 'Paris', 'FR'),
@@ -684,11 +681,7 @@ void main() {
               reads == 1
                   ? _directCandidate()
                   : _directCandidate(
-                      negotiation: {
-                        'match_id': 77,
-                        'state': 'offer_sent',
-                        'amount_eur_cents': 3000,
-                      },
+                      negotiation: {'match_id': 77, 'state': 'offer_sent'},
                     ),
             ],
           ),
@@ -729,7 +722,8 @@ void main() {
         findsOneWidget,
       );
       expect(reads, greaterThanOrEqualTo(2));
-      expect(find.text(l.findTravelersOfferSent('€30')), findsOneWidget);
+      expect(find.text(l.offerStatusPending), findsOneWidget);
+      expect(find.textContaining('€30'), findsNothing);
       expect(find.textContaining('at negotiation'), findsNothing);
       final sent = backend.lastTo('POST', '/api/matches/propose')!;
       expect(sent.body, {
@@ -1385,8 +1379,6 @@ void main() {
             'protection_ends_at': '2026-12-23T10:00:00Z',
             'resolution': 'full_sender_refund',
             'sender_refund_eur_cents': 3500,
-            'traveler_payout_eur_cents': 0,
-            'platform_fee_eur_cents': 0,
             'collected_total_eur_cents': 3500,
             'resolution_note': null,
             'resolved_at': '2026-12-22T12:00:00Z',
@@ -1605,8 +1597,6 @@ FakeBackend _disputeDetailBackend() {
         'protection_ends_at': '2026-12-23T10:00:00Z',
         'resolution': 'full_sender_refund',
         'sender_refund_eur_cents': 3500,
-        'traveler_payout_eur_cents': 0,
-        'platform_fee_eur_cents': 0,
         'collected_total_eur_cents': 3500,
         'resolution_note': null,
         'resolved_at': '2026-12-22T12:00:00Z',

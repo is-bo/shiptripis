@@ -67,18 +67,19 @@ class PrepaidBoostTests(TestCase):
         pay_boost(*self.args, 501)
         set_boost_commission(9000)
         state = set_boost_intent(
-            delivery_request_id=self.request.pk, actor_id=self.sender.pk, amount_eur_cents=502,
+            delivery_request_id=self.request.pk, actor_id=self.sender.pk, sender_cost_eur_cents=628,
         )
         pending = state["pending_payment"]
-        assert pending["increase_eur_cents"] == pending["amount_eur_cents"] == 1
-        assert pending["platform_fee_eur_cents"] == 0
-        assert state["boost_eur_cents"] == 501
-        assert state["policy"]["boost_commission_rate_bps"] == 2500
+        assert pending["amount_eur_cents"] == 1
+        assert state["boost_sender_cost_eur_cents"] == 627
+        # The band follows the rate the first payment locked, not the new one.
+        assert state["policy"]["minimum_sender_cost_eur_cents"] == 125
         order = boost_order(*self.args, 502)
+        assert order.terms_snapshot["platform_fee_eur_cents"] == 0
         assert str(order.public_reference) == pending["public_reference"]
         attempt = pending_test_capture(order, provider="stripe")
         reconcile_attempt(attempt_id=attempt.pk, outcome="failed")
-        assert self.state()["boost_eur_cents"] == 501
+        assert self.state()["boost_sender_cost_eur_cents"] == 627
         assert self.state()["pending_payment"] == pending
         # A new target replaces only the outstanding order.
         pay_boost(*self.args, 1111)
@@ -108,10 +109,10 @@ class PrepaidBoostTests(TestCase):
             assert not self.state()["ranking_boost_active"]
             with pytest.raises(BoostError) as refused:
                 set_boost_intent(
-                    delivery_request_id=self.request.pk, actor_id=self.sender.pk, amount_eur_cents=700,
+                    delivery_request_id=self.request.pk, actor_id=self.sender.pk, sender_cost_eur_cents=875,
                 )
             assert refused.value.code == "checkout_in_progress"
-            assert self.state()["pending_payment"]["boost_eur_cents"] == 500
+            assert self.state()["pending_payment"]["boost_sender_cost_eur_cents"] == 625
             assert reconcile_attempt(
                 attempt_id=attempt.pk, outcome="succeeded",
                 provider_currency="EUR", provider_amount_minor=624,
@@ -120,15 +121,15 @@ class PrepaidBoostTests(TestCase):
             assert not self.state()["ranking_boost_active"]
             with pytest.raises(BoostError) as refused:
                 set_boost_intent(
-                    delivery_request_id=self.request.pk, actor_id=self.sender.pk, amount_eur_cents=700,
+                    delivery_request_id=self.request.pk, actor_id=self.sender.pk, sender_cost_eur_cents=875,
                 )
             assert refused.value.code == "payment_under_review"
-            assert self.state()["pending_payment"]["boost_eur_cents"] == 500
+            assert self.state()["pending_payment"]["boost_sender_cost_eur_cents"] == 625
             signal.assert_not_called()
             assert reconcile_test_capture(attempt) == "applied"
             reconcile_test_capture(attempt)
             signal.assert_called_once()
-        assert self.state()["boost_eur_cents"] == 500
+        assert self.state()["boost_sender_cost_eur_cents"] == 625
         assert self.state()["ranking_boost_active"]
 
     def test_unmatched_auto_refund_returns_every_capture_once_and_closes_pending(self):
@@ -171,7 +172,7 @@ class PrepaidBoostTests(TestCase):
         assert PaymentOrder.objects.filter(purpose="boost").count() == 2
         assert not PaymentRefund.objects.exists()
         assert reconcile_test_capture(attempt) == "unapplied_payment_refunded"
-        assert self.state()["boost_eur_cents"] == 500
+        assert self.state()["boost_sender_cost_eur_cents"] == 625
 
     def test_independent_staff_refund_cannot_strip_paid_reward(self):
         pay_boost(*self.args, 500)
@@ -183,7 +184,7 @@ class PrepaidBoostTests(TestCase):
                 idempotency_key=uuid4(),
             )
         assert not PaymentRefund.objects.exists()
-        assert self.state()["boost_eur_cents"] == 500
+        assert self.state()["boost_sender_cost_eur_cents"] == 625
 
     def test_refund_quote_uses_captured_dinars_less_amounts_already_promised(self):
         from apps.admin_panel.tests.test_l14_exports import export
@@ -255,14 +256,14 @@ class PrepaidBoostTests(TestCase):
         assert options.refusal == "amount_below_provider_minimum"
         request.refresh_from_db()
         state = boost_state(delivery_request=request, viewer_id=world.sender.pk)
-        assert state["boost_eur_cents"] == 501
-        assert state["pending_payment"]["boost_eur_cents"] == 502
+        assert state["boost_sender_cost_eur_cents"] == 627
+        assert state["pending_payment"]["boost_sender_cost_eur_cents"] == 628
         larger = boost_order(request.pk, world.sender.pk, 3000)
         with override_settings(**CHARGILY):
             options = order_payment_options(larger)
         assert options.refusal is None and options.providers
         state = pay_boost(request.pk, world.sender.pk, 3000)
-        assert state["boost_eur_cents"] == 3000
+        assert state["boost_sender_cost_eur_cents"] == 3750
 
     def test_superseded_live_checkout_blocks_new_target_until_final(self):
         from apps.deals.tests.phase4_factories import enable_mock_rail

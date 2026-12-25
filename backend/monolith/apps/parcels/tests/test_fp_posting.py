@@ -26,6 +26,7 @@ from rest_framework.test import APIClient
 
 from apps.accounts.models import User
 from apps.boosts.models import BoostIntentEvent
+from apps.core.party_money import SENDER, seen_by
 from apps.core import channels
 from apps.finance.models import PaymentOrder
 from apps.finance.tests.factories import pay_posting_in_full
@@ -207,16 +208,15 @@ class FixedPricePostingTests(_PostingFixtures, TestCase):
             estimated_arrival_at=draft.ready_window_end,
             policy=Phase2Policy.from_settings(get_active_business_settings()),
         )
-        reward = res.data["traveler_reward_eur_cents"]
-        assert reward == formula.recommended_reward_eur_cents
+        reward = formula.recommended_reward_eur_cents
         assert reward > formula.minimum_reward_eur_cents
-        economics = res.data["economics"]
-        assert economics["traveler_reward_minor"] == reward
-        assert economics["platform_fee_minor"] == -(
-            -reward * economics["commission_rate_bps"] // 10_000
-        )
-        assert economics["sender_total_minor"] == reward + economics["platform_fee_minor"]
+        rate = get_active_business_settings().commission_rate_bps
+        # One figure: what the sender pays, Wassla's fee inside and not named.
+        assert res.data["economics"] == {
+            "sender_total_minor": reward - (-reward * rate // 10_000)
+        }
         for gone in ("minimum_reward_eur_cents", "recommended_reward_eur_cents",
+                     "traveler_reward_eur_cents", "commission_rate_bps",
                      "chosen_reward_eur_cents", "deposit", "boost"):
             assert gone not in res.data
         assert DeliveryRequest.objects.count() == 0
@@ -231,15 +231,17 @@ class FixedPricePostingTests(_PostingFixtures, TestCase):
         assert res.status_code == 201, res.data
         assert res.data["status"] == ParcelRequest.Status.AWAITING_DEPOSIT
         reward = expected["traveler_reward_eur_cents"]
-        assert res.data["traveler_reward_eur_cents"] == reward
-        assert res.data["pricing"]["economics"] == expected["economics"]
+        assert "traveler_reward_eur_cents" not in res.data
+        assert res.data["pricing"]["economics"] == {
+            "sender_total_minor": expected["economics"]["sender_total_minor"]
+        }
         order = PaymentOrder.objects.get(
             delivery_request_id=res.data["id"],
             purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
         )
         assert order.amount_eur_cents == expected["economics"]["sender_total_minor"]
         assert res.data["posting_deposit"]["amount_eur_cents"] == order.amount_eur_cents
-        assert order.terms_snapshot["posting_price"] == res.data["pricing"]
+        assert seen_by(SENDER, order.terms_snapshot["posting_price"]) == res.data["pricing"]
         assert DeliveryRequest.objects.get(pk=res.data["id"]).traveler_reward_eur_cents == reward
 
     def test_a_reward_or_deposit_from_the_client_is_refused(self, _publish):
@@ -320,10 +322,8 @@ class FixedPricePostingTests(_PostingFixtures, TestCase):
         res = self._create()
 
         assert res.status_code == 201, res.data
-        assert res.data["boost_eur_cents"] == 0
-        assert res.data["total_offered_reward_eur_cents"] == (
-            res.data["traveler_reward_eur_cents"]
-        )
+        assert res.data["is_boosted"] is False
+        assert DeliveryRequest.objects.get(pk=res.data["id"]).boost_eur_cents == 0
         assert BoostIntentEvent.objects.count() == 0
 
 

@@ -28,7 +28,8 @@ number is 8 or higher.
 
 `main` is ahead of the live server by #287, #288 and #290 to #297. Server first, then the app: the new app shows the
 notification texts the server writes. App 1.0.6 keeps working on the new server, except that a sender who has it cannot
-confirm a different parcel at pickup.
+confirm a different parcel at pickup or buy a Boost, and that its price pages show €0.00 or nothing on the lines for
+Wassla's fee and the other side's amount, which the server no longer sends.
 
 1. **Server.** Seven migrations: `accounts.0013`, `deals.0014`, `finance.0050`, `handover.0002`, `parcels.0026`,
    `problems.0003`, `trips.0020`. Each only adds, and the live release keeps working on them

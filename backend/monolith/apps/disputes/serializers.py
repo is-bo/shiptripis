@@ -26,6 +26,7 @@ from __future__ import annotations
 
 from rest_framework import serializers
 
+from apps.core.party_money import seen_by, side_of
 from apps.deals.models import Deal
 from apps.parcels import tracking
 
@@ -55,7 +56,6 @@ PARTY_VISIBLE_EVENT_KEYS = frozenset(
         "collected_eur_cents",
         "sender_refund_eur_cents",
         "traveler_payout_eur_cents",
-        "platform_fee_eur_cents",
     }
 )
 
@@ -87,11 +87,7 @@ class DisputeEvidenceSerializer(serializers.ModelSerializer):
 
 
 class DisputeEventSerializer(serializers.ModelSerializer):
-    """One row of the dispute's own timeline, narrowed to its reader.
-
-    Pass `is_staff=True` in the serializer context to return stored payloads
-    unchanged; anything else gets the party allowlist.
-    """
+    """One row of the dispute's own timeline, narrowed to its reader."""
 
     actor_id = serializers.IntegerField(read_only=True)
 
@@ -102,8 +98,6 @@ class DisputeEventSerializer(serializers.ModelSerializer):
 
     def to_representation(self, instance: DisputeEvent) -> dict:
         data = super().to_representation(instance)
-        if self.context.get("is_staff"):
-            return data
         payload = instance.payload or {}
         data["payload"] = {
             key: value
@@ -116,9 +110,9 @@ class DisputeEventSerializer(serializers.ModelSerializer):
 class DisputeSerializer(serializers.ModelSerializer):
     """A party's view of a dispute on their own delivery.
 
-    Carries the resolution and every amount it decided, because a party is
-    entitled to know what happened to their money and why. Carries no
-    `evidence_bundle`.
+    Carries the resolution and the amounts it decided for the viewer, because a
+    party is entitled to know what happened to their money and why: `viewer_id`
+    in the context says whose side is read. Carries no `evidence_bundle`.
     """
 
     deal_id = serializers.IntegerField(read_only=True)
@@ -146,7 +140,6 @@ class DisputeSerializer(serializers.ModelSerializer):
             "resolution",
             "sender_refund_eur_cents",
             "traveler_payout_eur_cents",
-            "platform_fee_eur_cents",
             "collected_total_eur_cents",
             "resolution_note",
             "resolved_at",
@@ -158,6 +151,15 @@ class DisputeSerializer(serializers.ModelSerializer):
         )
         read_only_fields = fields
 
+    def to_representation(self, instance: Dispute) -> dict:
+        deal = instance.deal
+        side = side_of(
+            self.context.get("viewer_id"),
+            sender_id=deal.sender_id,
+            traveler_id=deal.traveler_id,
+        )
+        return seen_by(side, super().to_representation(instance))
+
     def get_tracking_number(self, obj: Dispute) -> str:
         return tracking.for_deal(obj.deal)
 
@@ -165,20 +167,6 @@ class DisputeSerializer(serializers.ModelSerializer):
         return DisputeEventSerializer(
             obj.events.all(), many=True, context=self.context
         ).data
-
-
-class AdminDisputeSerializer(DisputeSerializer):
-    """The operations view: everything a party sees, plus the captured bundle."""
-
-    resolved_by_id = serializers.IntegerField(read_only=True)
-
-    class Meta(DisputeSerializer.Meta):
-        fields = (
-            *DisputeSerializer.Meta.fields,
-            "resolved_by_id",
-            "evidence_bundle",
-        )
-        read_only_fields = fields
 
 
 # --- write contracts ---------------------------------------------------------

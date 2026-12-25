@@ -57,9 +57,6 @@ Map<String, dynamic> _summary({
   'id': 5,
   'title': 'Medicine',
   'category': 'medicine',
-  'chosen_reward_eur_cents': 2750,
-  'boost_eur_cents': 0,
-  'total_offered_reward_eur_cents': 2750,
   'actual_weight_kg': 0.5,
   'chargeable_weight_kg': 0.5,
   'pickup_place': _place(1, pickup, pickupCode),
@@ -321,14 +318,15 @@ Map<String, dynamic> _acceptedMatchJson({required bool sender}) => {
     'proposed_by_id': sender ? 42 : 99,
     'awaiting_party': null,
     'allowed_actions': <String>[],
-    'traveler_reward_eur_cents': 2750,
-    'platform_fee_eur_cents': 605,
-    'sender_total_eur_cents': 3355,
-    'traveler_total_eur_cents': 2750,
-    'sender_total_with_boost_eur_cents': 3355,
-    'boost_eur_cents': 0,
-    'boost_traveler_bonus_eur_cents': 0,
-    'boost_platform_fee_eur_cents': 0,
+    if (sender) ...{
+      'sender_total_minor': 3355,
+      'sender_total_with_boost_minor': 3355,
+    } else ...{
+      'traveler_reward_minor': 2750,
+      'boost_amount_minor': 0,
+      'boost_traveler_bonus_minor': 0,
+      'traveler_total_minor': 2750,
+    },
     'boost_terms_status': 'frozen',
     'created_at': '2026-12-24T10:00:00Z',
     'responded_at': '2026-12-24T10:05:00Z',
@@ -748,6 +746,34 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('A new trip fits your parcel'), findsOneWidget);
+    });
+
+    testWidgets('parcels waiting for a new trip open the parcels that fit it', (
+      tester,
+    ) async {
+      const channel = 'discovery.requests_waiting';
+      final row = {
+        'id': 12,
+        'channel': channel,
+        'title': '3 parcels fit your trip',
+        'payload': {'journey_id': 9, 'count': 3},
+        'created_at': '2026-12-25T12:00:00Z',
+      };
+      expect(
+        NotificationChannel.parse(channel),
+        NotificationChannel.discoveryRequestsWaiting,
+      );
+      final open = AppNotification.fromJson(row).destination;
+      expect((open! as OpenTripRequests).journeyId, 9);
+      expect(
+        pushLocation({'channel': channel, 'journey_id': '9'}),
+        '/journeys/9/requests',
+      );
+      expect(pushLocation({'channel': channel}), '/notifications');
+      expect(
+        resourcesForLiveEvent(channel, {'journey_id': 9}),
+        contains(const LiveResource.notifications()),
+      );
     });
   });
 

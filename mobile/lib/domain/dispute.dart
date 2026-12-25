@@ -249,7 +249,6 @@ class Dispute {
     this.resolution = DisputeResolution.unknown,
     this.senderRefund,
     this.travelerPayout,
-    this.platformFee,
     this.collectedTotal,
     this.resolutionNote,
     this.resolvedAt,
@@ -284,7 +283,6 @@ class Dispute {
     ),
     senderRefund: Money.eurCentsOrNull(json['sender_refund_eur_cents']),
     travelerPayout: Money.eurCentsOrNull(json['traveler_payout_eur_cents']),
-    platformFee: Money.eurCentsOrNull(json['platform_fee_eur_cents']),
     collectedTotal: Money.eurCentsOrNull(json['collected_total_eur_cents']),
     resolutionNote: readString(json['resolution_note']),
     resolvedAt: readDate(json['resolved_at']),
@@ -316,11 +314,10 @@ class Dispute {
 
   final DisputeResolution resolution;
 
-  /// The settlement amounts, once the platform has decided. Displayed
-  /// verbatim; the split is never computed here.
+  /// The settlement amounts for this viewer, once the platform has decided.
+  /// Displayed verbatim; the server sends only this side's figures.
   final Money? senderRefund;
   final Money? travelerPayout;
-  final Money? platformFee;
   final Money? collectedTotal;
 
   final String? resolutionNote;

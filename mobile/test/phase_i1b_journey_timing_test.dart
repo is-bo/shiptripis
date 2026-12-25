@@ -190,12 +190,8 @@ Map<String, dynamic> _i1bDeal({
     },
     'terms': {
       'currency': 'EUR',
-      'traveler_reward_minor': 3500,
-      'platform_fee_minor': 500,
       'sender_total_minor': 4000,
-      'traveler_total_minor': 3500,
       'sender_total_with_boost_minor': 4000,
-      'commission_rate_bps': 1250,
       'is_legacy': false,
     },
     'recipient': {

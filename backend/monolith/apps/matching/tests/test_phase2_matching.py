@@ -592,14 +592,15 @@ class Phase2MatchingApiTests(TestCase):
 
         assert response.status_code == 200, response.data
         pricing = response.data["pricing"]
-        assert pricing["currency"] == "EUR"
-        assert pricing["traveler_reward_eur_cents"] == 2_000
-        assert pricing["economics"] == calculate_offer_economics(
+        # The sender reads what they pay, not the traveler's pay or Wassla's fee.
+        economics = calculate_offer_economics(
             2_000, BusinessSettingsVersion.objects.get(status="active")
         )
+        assert pricing == {
+            "currency": "EUR",
+            "economics": {"sender_total_minor": economics["sender_total_minor"]},
+        }
         # The sender-facing quote is not the admin explain payload.
-        assert "matched_distance_meters" not in pricing
-        assert "detour_adjustment_cents" not in pricing
         compatibility = response.data["compatibility"]
         assert compatibility["compatible"] is True
         assert compatibility["start_leg_id"] == self.leg.pk

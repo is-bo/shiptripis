@@ -807,6 +807,12 @@ String? pushLocation(Map<String, String> data) {
       queryParameters: {'focus': '$requestId', 'journey': '$journeyId'},
     ).toString();
   }
+  if (channel == 'discovery.requests_waiting') {
+    final journeyId = positive('journey_id');
+    return journeyId == null
+        ? '/notifications'
+        : '/journeys/$journeyId/requests';
+  }
   if (channel == 'handover.pickup_difference') {
     final dealId = positive('deal_id');
     if (dealId != null) return '/deals/$dealId/pickup';

@@ -591,19 +591,14 @@ def _negotiations(
         negotiations[offer.match.journey_id] = {
             "match_id": offer.match_id,
             "state": NEGOTIATION_OFFER_SENT,
-            "amount_eur_cents": offer.traveler_reward_minor,
             "can_offer_again": False,
         }
-    declined_amounts = {
-        journey_id: amount for journey_id, amount in declines
-    }
     for journey_id, history in decline_history_rows(declines=declines).items():
         if journey_id in negotiations:
             continue
         negotiations[journey_id] = {
             "match_id": None,
             "state": NEGOTIATION_DECLINED,
-            "amount_eur_cents": declined_amounts.get(journey_id),
             "can_offer_again": not history.closed,
         }
     return negotiations
@@ -822,15 +817,6 @@ def request_block(
             if alerts_enabled
             else None
         ),
-        # The Sender's own posted economics. Present for the propose sheet, not
-        # for the browse row: a Sender already knows what they offered, and
-        # repeating it on every card is the density the owner objected to.
-        "chosen_reward_eur_cents": int(delivery_request.traveler_reward_eur_cents or 0),
-        "boost_eur_cents": int(delivery_request.boost_eur_cents or 0),
-        "total_offered_reward_eur_cents": (
-            int(delivery_request.traveler_reward_eur_cents or 0)
-            + int(delivery_request.boost_eur_cents or 0)
-        ),
     }
 
 
@@ -912,10 +898,7 @@ def find_travelers(
     block = request_block(
         delivery_request,
         pricing=public_pricing_payload(
-            quote.as_dict() if quote else None,
-            # The caller owns the request, so the detour-bearing recommendation
-            # is about their own parcel and may be returned.
-            include_recommendation=True,
+            quote.as_dict() if quote else None
         ),
         alerts_enabled=alerts_enabled,
     )

@@ -293,7 +293,7 @@ class Phase2DiscoveryQueryCountTests(TestCase):
             )
             with CaptureQueriesContext(connection) as small_queries:
                 small_payload = [
-                    row.as_public_dict(include_recommendation=False) for row in small
+                    row.as_public_dict() for row in small
                 ]
             self._create_request_candidates(
                 SMALL_CANDIDATE_COUNT,
@@ -306,7 +306,7 @@ class Phase2DiscoveryQueryCountTests(TestCase):
             )
             with CaptureQueriesContext(connection) as large_queries:
                 large_payload = [
-                    row.as_public_dict(include_recommendation=False) for row in large
+                    row.as_public_dict() for row in large
                 ]
 
         assert len(small_payload) == SMALL_CANDIDATE_COUNT

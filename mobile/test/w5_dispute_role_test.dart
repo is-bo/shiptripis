@@ -31,6 +31,7 @@ Map<String, dynamic> _dispute({
   required String category,
   required String openedByRole,
   required int openedById,
+  required bool viewerIsTraveler,
   String? resolution,
   bool payoutFrozen = true,
 }) => {
@@ -46,10 +47,20 @@ Map<String, dynamic> _dispute({
   'opened_at': '2026-08-29T09:00:00Z',
   'protection_ends_at': '2026-09-01T09:00:00Z',
   'resolution': resolution,
-  'sender_refund_eur_cents': resolution == 'full_sender_refund' ? 3500 : 0,
-  'traveler_payout_eur_cents': resolution == 'full_traveler_payout' ? 3000 : 0,
-  'platform_fee_eur_cents': 500,
-  'collected_total_eur_cents': 3500,
+  if (viewerIsTraveler)
+    'traveler_payout_eur_cents': resolution == 'full_traveler_payout'
+        ? 3000
+        : resolution == 'partial_split'
+        ? 1500
+        : 0
+  else ...{
+    'collected_total_eur_cents': 3500,
+    'sender_refund_eur_cents': resolution == 'full_sender_refund'
+        ? 3500
+        : resolution == 'partial_split'
+        ? 2000
+        : 0,
+  },
   'resolution_note': null,
   'resolved_at': status == 'resolved' ? '2026-08-30T12:00:00Z' : null,
   'closed_at': null,
@@ -157,6 +168,7 @@ void main() {
           category: 'damaged',
           openedByRole: 'sender',
           openedById: traveler ? 99 : _viewerId,
+          viewerIsTraveler: traveler,
         ),
       );
       final l = L.of(tester.element(find.byType(DisputeDetailScreen)));
@@ -220,6 +232,7 @@ void main() {
             category: traveler ? 'not_as_described' : 'no_show',
             openedByRole: 'traveler',
             openedById: traveler ? _viewerId : 99,
+            viewerIsTraveler: traveler,
             resolution: outcome.resolution,
             payoutFrozen: true,
           ),
@@ -234,8 +247,16 @@ void main() {
           find.text(traveler ? outcome.travelerBody(l) : outcome.senderBody(l)),
           findsOneWidget,
         );
+        expect(find.textContaining('Wassla fee'), findsNothing);
         if (traveler) {
+          expect(find.text(l.moneyYouReceive), findsOneWidget);
+          expect(find.text(l.moneyTotalPaid), findsNothing);
+          expect(find.text(l.moneyRefundToYou), findsNothing);
           expect(find.text(l.disputeCategoryNotAsDescribed), findsOneWidget);
+        } else {
+          expect(find.text(l.moneyTotalPaid), findsOneWidget);
+          expect(find.text(l.moneyRefundToYou), findsOneWidget);
+          expect(find.text(l.moneyYouReceive), findsNothing);
         }
       });
     }
@@ -262,6 +283,7 @@ void main() {
             category: 'damaged',
             openedByRole: 'sender',
             openedById: _viewerId,
+            viewerIsTraveler: false,
           ),
           'evidence': [
             item(1, 'photo', file: true),

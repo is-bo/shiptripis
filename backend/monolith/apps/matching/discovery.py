@@ -150,11 +150,10 @@ class CandidateEvaluation:
             "ranking": self.ranking,
         }
 
-    def as_public_dict(self, *, include_recommendation: bool) -> dict:
+    def as_public_dict(self) -> dict:
         """Pre-funding representation for a party.
 
-        `include_recommendation` is set only when the caller owns the delivery
-        request. Ranking is omitted in both directions: its factors are linear
+        Ranking is omitted in both directions: its factors are linear
         in detour, added distance and delivery time, and they carry the ranking
         weights a sender could otherwise game.
         """
@@ -167,8 +166,7 @@ class CandidateEvaluation:
             "compatibility": compatibility,
             "route_difference": public_route_difference(self.compatibility),
             "pricing": public_pricing_payload(
-                self.pricing.as_dict() if self.pricing else None,
-                include_recommendation=include_recommendation,
+                self.pricing.as_dict() if self.pricing else None
             ),
         }
 
@@ -180,8 +178,7 @@ class CandidateEvaluation:
         journey screen) renders this, so every place in it, covered legs
         included, is the card projection
         (`apps.locations.city_names.card_place`), and a preferred map point
-        never stands in for a catalogue place. The recommendation is withheld,
-        as on every traveler-facing list.
+        never stands in for a catalogue place.
         """
 
         compatibility = public_compatibility_payload(self.compatibility.as_dict())
@@ -202,8 +199,7 @@ class CandidateEvaluation:
             "compatibility": compatibility,
             "route_difference": public_route_difference(self.compatibility),
             "pricing": public_pricing_payload(
-                self.pricing.as_dict() if self.pricing else None,
-                include_recommendation=False,
+                self.pricing.as_dict() if self.pricing else None
             ),
         }
 

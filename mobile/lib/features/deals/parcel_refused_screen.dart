@@ -350,16 +350,14 @@ class _TravelerCancelCard extends StatelessWidget {
             child: Text(l.cancelNotAllowedTitle, style: bodyStyle),
           );
         }
-        // Only state a full refund + no pay when the server's quote actually says so.
-        final isFullRefundNoPay =
-            !quote.isMoneyless &&
-            !quote.compensatesTraveler &&
-            quote.collected != null &&
-            quote.senderRefund != null &&
-            quote.senderRefund!.minorUnits == quote.collected!.minorUnits;
+        final locale = Localizations.localeOf(context);
         final textBody = quote.isMoneyless
             ? l.depositRefundNote
-            : isFullRefundNoPay
+            : quote.compensatesTraveler
+            ? l.cancelTravelerCompensation(
+                quote.travelerCompensation!.format(locale),
+              )
+            : quote.isFullRefund
             ? l.refusedTravelerCancelFullRefund(name)
             : l.refusedTravelerCancelGeneric;
         return Padding(
@@ -431,16 +429,10 @@ class _SenderCancelCard extends StatelessWidget {
                   label: l.refusedMoneyYouPaid,
                   amount: quote.collected!,
                 ),
-              if (quote.travelerCompensation != null &&
-                  quote.travelerCompensation!.isPositive)
+              if (quote.notRefunded != null && quote.notRefunded!.isPositive)
                 MoneyLine(
-                  label: l.refusedMoneyToTraveler(name),
-                  amount: quote.travelerCompensation!,
-                ),
-              if (quote.platformFee != null && quote.platformFee!.isPositive)
-                MoneyLine(
-                  label: l.refusedMoneyWasslaFee,
-                  amount: quote.platformFee!,
+                  label: l.moneyNotRefunded,
+                  amount: quote.notRefunded!,
                 ),
               if (quote.senderRefund != null)
                 MoneyLine.total(

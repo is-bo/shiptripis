@@ -194,24 +194,30 @@ void main() {
   });
 
   group('offers', () {
-    Offer offerWith(List<String> actions, {String awaiting = 'traveler'}) =>
-        Offer.fromJson({
-          'id': 501,
-          'match': 1,
-          'proposed_by': 'sender',
-          'proposer_id': 20,
-          'economics_version': 'v1_eur',
-          'currency': 'EUR',
-          'traveler_reward_minor': 2500,
-          'commission_rate_bps': 1000,
-          'platform_fee_minor': 250,
-          'sender_total_minor': 2750,
-          'status': 'pending',
-          'note': '',
-          'awaiting_party': awaiting,
-          'awaiting_user_id': 30,
-          'allowed_actions': actions,
-        });
+    Offer offerWith(
+      List<String> actions, {
+      String awaiting = 'traveler',
+      bool viewerIsSender = false,
+    }) => Offer.fromJson({
+      'id': 501,
+      'match': 1,
+      'proposed_by': 'sender',
+      'proposer_id': 20,
+      'economics_version': 'v1_eur',
+      'currency': 'EUR',
+      if (viewerIsSender) ...{
+        'sender_total_minor': 2750,
+        'sender_total_with_boost_minor': 2750,
+      } else ...{
+        'traveler_reward_minor': 2500,
+        'traveler_total_minor': 2500,
+      },
+      'status': 'pending',
+      'note': '',
+      'awaiting_party': awaiting,
+      'awaiting_user_id': 30,
+      'allowed_actions': actions,
+    });
 
     test('permissions come only from allowed_actions', () {
       final counterparty = offerWith(['accept', 'confirm_total', 'decline']);
@@ -236,13 +242,18 @@ void main() {
       expect(offer.allowedActions, {OfferAction.accept});
     });
 
-    test('the fee is added on top, never taken out', () {
-      final offer = offerWith(['accept']);
-      // Reward + fee = total, all three from the server. The client renders
-      // them; the identity is the API's to guarantee.
-      expect(offer.travelerReward!.minorUnits, 2500);
-      expect(offer.platformFee!.minorUnits, 250);
-      expect(offer.senderTotal!.minorUnits, 2750);
+    test('each side sees only its own money and no fee fields', () {
+      final forTraveler = offerWith(['accept'], viewerIsSender: false);
+      expect(forTraveler.travelerReward!.minorUnits, 2500);
+      expect(forTraveler.travelerTotal!.minorUnits, 2500);
+      expect(forTraveler.senderTotal, isNull);
+      expect(forTraveler.senderTotalWithBoost, isNull);
+
+      final forSender = offerWith(['withdraw'], viewerIsSender: true);
+      expect(forSender.senderTotal!.minorUnits, 2750);
+      expect(forSender.senderTotalWithBoost!.minorUnits, 2750);
+      expect(forSender.travelerReward, isNull);
+      expect(forSender.travelerTotal, isNull);
     });
 
     test('awaiting is answered by user id, not by role guesswork', () {
@@ -582,35 +593,20 @@ void main() {
   });
 
   group('discovery', () {
-    test('a traveller candidate carries no recommendation', () {
-      // The server withholds it from compatible-requests on purpose. A client
-      // that showed one would be inventing a number.
+    test('a traveller candidate reads only its own minimum reward', () {
       final pricing = PricingQuote.maybe(const {
         'currency': 'EUR',
         'minimum_reward_eur_cents': 800,
-        'minimum_economics': {
-          'traveler_reward_minor': 800,
-          'commission_rate_bps': 1000,
-          'platform_fee_minor': 80,
-          'sender_total_minor': 880,
-        },
-        'commission_rate_bps': 1000,
       })!;
 
+      expect(pricing.currency, 'EUR');
       expect(pricing.minimumReward!.minorUnits, 800);
-      expect(pricing.hasRecommendation, isFalse);
-      expect(pricing.recommendedReward, isNull);
     });
 
-    test('a sender candidate carries one', () {
-      final pricing = PricingQuote.maybe(const {
-        'currency': 'EUR',
-        'minimum_reward_eur_cents': 800,
-        'recommended_reward_eur_cents': 1200,
-        'commission_rate_bps': 1000,
-      })!;
-      expect(pricing.hasRecommendation, isTrue);
-      expect(pricing.recommendedReward!.minorUnits, 1200);
+    test('a sender candidate omits the traveler minimum reward', () {
+      final pricing = PricingQuote.maybe(const {'currency': 'EUR'})!;
+      expect(pricing.currency, 'EUR');
+      expect(pricing.minimumReward, isNull);
     });
 
     test('a proposal target requires a server-resolved leg range', () {

@@ -329,9 +329,6 @@ Map<String, dynamic> _match({
     'currency': 'EUR',
     'traveler_reward_minor': travelerTotalMinor,
     'traveler_total_minor': travelerTotalMinor,
-    'sender_total_minor': travelerTotalMinor + 500,
-    'sender_total_with_boost_minor': travelerTotalMinor + 500,
-    'platform_fee_minor': 500,
   },
 };
 

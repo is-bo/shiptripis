@@ -3,8 +3,8 @@
 /// Three things this screen is careful about:
 ///
 /// * **The settlement is the platform's arithmetic, not the client's.** When a
-///   dispute resolves, the server publishes the refund, the payout and the fee.
-///   They are rendered. Nothing here splits, subtracts or reconciles them —
+///   dispute resolves, the server publishes only this viewer's figures. They
+///   are rendered. Nothing here splits, subtracts or reconciles them —
 ///   `Money` has no operators, which makes that structural rather than a
 ///   convention.
 ///
@@ -593,35 +593,27 @@ class _Settlement extends StatelessWidget {
       DisputeResolution.unknown => l.disputeResolutionTitle,
     };
 
+    final lines = <MoneyLine>[
+      if (dispute.collectedTotal != null)
+        MoneyLine(label: l.moneyTotalPaid, amount: dispute.collectedTotal!),
+      if (dispute.travelerPayout != null)
+        MoneyLine.total(
+          label: l.moneyYouReceive,
+          amount: dispute.travelerPayout!,
+        ),
+      if (dispute.senderRefund != null)
+        MoneyLine.total(
+          label: l.moneyRefundToYou,
+          amount: dispute.senderRefund!,
+        ),
+    ];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SectionHeader(title: l.disputeAmountsTitle, subtitle: outcome),
-        MoneyBreakdown(
-          explainer: l.disputeAmountsExplainer,
-          lines: [
-            if (dispute.collectedTotal != null)
-              MoneyLine(
-                label: l.disputeCollectedTotal,
-                amount: dispute.collectedTotal!,
-              ),
-            if (dispute.travelerPayout != null)
-              MoneyLine(
-                label: l.moneyTravelerReceives,
-                amount: dispute.travelerPayout!,
-              ),
-            if (dispute.platformFee != null)
-              MoneyLine(
-                label: l.moneyPlatformFee,
-                amount: dispute.platformFee!,
-              ),
-            if (dispute.senderRefund != null)
-              MoneyLine.total(
-                label: l.moneyRefundToYou,
-                amount: dispute.senderRefund!,
-              ),
-          ],
-        ),
+        if (lines.isNotEmpty)
+          MoneyBreakdown(explainer: l.disputeAmountsExplainer, lines: lines),
         const SizedBox(height: AppSpace.md),
         InfoNotice(
           message: l.disputeDecisionNotReceipt,

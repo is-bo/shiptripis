@@ -66,14 +66,7 @@ Map<String, dynamic> _order({required String state}) => {
 
 Map<String, dynamic> _price() => {
   'currency': 'EUR',
-  'traveler_reward_eur_cents': 3360,
-  'economics': {
-    'traveler_reward_minor': 3360,
-    'commission_rate_bps': 2500,
-    'platform_fee_minor': 840,
-    'sender_total_minor': 4200,
-  },
-  'commission_rate_bps': 2500,
+  'economics': {'sender_total_minor': 4200},
   'pricing_version': 'v1',
   'actual_weight_kg': '2.00',
   'volumetric_weight_kg': '1.00',
@@ -214,8 +207,7 @@ Map<String, dynamic> _request({String status = 'awaiting_deposit'}) => {
   'fragile': false,
   'handling_notes': '',
   'declared_value_eur_cents': 0,
-  'traveler_reward_eur_cents': 3000,
-  'total_offered_reward_eur_cents': 3000,
+  'is_boosted': false,
   'ready_window_start': '2026-10-01T09:00:00Z',
   'ready_window_end': '2026-10-01T11:00:00Z',
   'deadline_at': '2026-10-03T09:00:00Z',
@@ -230,7 +222,7 @@ Map<String, dynamic> _pricing({String status = 'open', bool canPay = false}) =>
       'request_status': status,
       'currency': 'EUR',
       'price': _price(),
-      'boost': {'currency': 'EUR', 'boost_eur_cents': 0},
+      'boost': {'currency': 'EUR', 'boost_sender_cost_eur_cents': 0},
       'chosen_terms': {'terms_status': 'unavailable', 'currency': 'EUR'},
       'payment': {
         'reference': _reference,

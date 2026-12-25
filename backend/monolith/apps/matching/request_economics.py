@@ -11,22 +11,21 @@ up itself.
 
 ## What this publishes
 
-`chosen_terms`: the terms a Deal at the request's chosen reward and current Boost
-would freeze under the active policy -- under the same field names an Offer
-(J6.1) and a Deal's `terms` already use, so one client vocabulary reads all three:
+`chosen_terms`: what the sender would owe at the request's chosen reward and
+current Boost under the active policy, under the same field names an Offer
+(J6.1) and a Deal's `terms` already use:
 
-* `traveler_reward_minor`, `commission_rate_bps`, `platform_fee_minor`,
-  `sender_total_minor` -- the **base** economics, same meaning as everywhere
-* `boost_amount_minor`, `boost_traveler_bonus_minor`, `boost_platform_fee_minor`
-* `traveler_total_minor` -- what the Traveler would be paid, Boost included
-* `sender_total_with_boost_minor` -- what the sender would owe, Boost and its
-  fee included
-* `boost_economics_version`, `terms_status`
+* `sender_total_minor` -- before any Boost, same meaning as everywhere
+* `sender_total_with_boost_minor` -- the Boost included
+* `terms_status`
+
+Only the sender reads this block, so it holds neither the traveler's pay nor
+Wassla's fee (`apps.core.party_money`).
 
 No arithmetic lives here. The base comes from `calculate_offer_economics` (what
 an Offer freezes), the Boost from `resolve_committed_boost` (what acceptance
-commits), the row from `build_terms` (what acceptance saves), and both totals
-from `DealTermsSnapshot`'s own properties.
+commits), the row from `build_terms` (what acceptance saves), and the total
+from `DealTermsSnapshot`'s own property.
 
 ``provisional``
     A draft, or a request whose Boost the sender may still change. The figures
@@ -50,18 +49,7 @@ from .offer_economics import (
     build_terms,
 )
 
-REQUEST_TERMS_MONEY_FIELDS = (
-    "traveler_reward_minor",
-    "commission_rate_bps",
-    "platform_fee_minor",
-    "sender_total_minor",
-    "boost_economics_version",
-    "boost_amount_minor",
-    "boost_traveler_bonus_minor",
-    "boost_platform_fee_minor",
-    "traveler_total_minor",
-    "sender_total_with_boost_minor",
-)
+REQUEST_TERMS_MONEY_FIELDS = ("sender_total_minor", "sender_total_with_boost_minor")
 
 #: Deal states whose terms no longer describe anything the sender owes.
 _DEAD_DEAL_STATUSES = (
@@ -75,16 +63,7 @@ def request_terms_payload(terms: DealTermsSnapshot, *, status: str) -> dict:
     return {
         "terms_status": status,
         "currency": str(terms.currency),
-        "traveler_reward_minor": int(terms.traveler_reward_minor),
-        "commission_rate_bps": int(terms.commission_rate_bps),
-        "platform_fee_minor": int(terms.platform_fee_minor),
         "sender_total_minor": int(terms.sender_total_minor),
-        # A saved row holds a plain string; an unsaved one the choice member.
-        "boost_economics_version": str(terms.boost_economics_version),
-        "boost_amount_minor": int(terms.boost_amount_minor),
-        "boost_traveler_bonus_minor": int(terms.boost_traveler_bonus_minor),
-        "boost_platform_fee_minor": int(terms.boost_platform_fee_minor),
-        "traveler_total_minor": terms.traveler_total_minor,
         "sender_total_with_boost_minor": terms.sender_total_with_boost_minor,
     }
 

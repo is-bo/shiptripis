@@ -267,7 +267,27 @@ class CancellationPolicyTests(TestCase):
         )
         assert response.status_code == 200
         assert response.data["is_late"] is True
-        assert response.data["traveler_compensation_eur_cents"] == 1_500
+        quote = quote_cancellation(
+            deal_id=self.scenario.deal.pk, actor_id=self.scenario.sender.pk
+        )
+        assert quote.traveler_compensation_eur_cents == 1_500
+        # The sender reads one kept amount, not how it is shared.
+        assert response.data["not_refunded_eur_cents"] == (
+            1_500 + quote.platform_fee_eur_cents
+        )
+        assert response.data["sender_refund_eur_cents"] == quote.sender_refund_eur_cents
+        assert "traveler_compensation_eur_cents" not in response.data
+        assert "platform_fee_eur_cents" not in response.data
+        for_traveler = client_for(self.scenario.traveler).get(
+            reverse("deals-cancellation-quote", args=[self.scenario.deal.pk])
+        )
+        assert for_traveler.data["traveler_compensation_eur_cents"] == 0
+        assert for_traveler.data["is_full_refund"] is True
+        for hidden in (
+            "collected_eur_cents", "sender_refund_eur_cents",
+            "not_refunded_eur_cents", "platform_fee_eur_cents",
+        ):
+            assert hidden not in for_traveler.data
         assert self.scenario.deal.status == Deal.Status.PICKUP_READY
 
 

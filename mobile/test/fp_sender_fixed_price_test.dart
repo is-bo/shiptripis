@@ -44,9 +44,7 @@ Map<String, dynamic> _request({
   'fragile': false,
   'handling_notes': '',
   'declared_value_eur_cents': 0,
-  'traveler_reward_eur_cents': 1650,
-  'boost_eur_cents': 0,
-  'total_offered_reward_eur_cents': 1650,
+  'is_boosted': false,
   'ready_window_start': readyStart.toUtc().toIso8601String(),
   'ready_window_end': readyEnd.toUtc().toIso8601String(),
   'deadline_at': deadline.toUtc().toIso8601String(),
@@ -57,14 +55,7 @@ Map<String, dynamic> _request({
 
 Map<String, dynamic> _price() => const {
   'currency': 'EUR',
-  'traveler_reward_eur_cents': 1650,
-  'economics': {
-    'traveler_reward_minor': 1650,
-    'commission_rate_bps': 2500,
-    'platform_fee_minor': 413,
-    'sender_total_minor': 2063,
-  },
-  'commission_rate_bps': 2500,
+  'economics': {'sender_total_minor': 2063},
   'pricing_version': 'v1',
   'actual_weight_kg': '1.00',
   'volumetric_weight_kg': '0.50',
@@ -76,7 +67,7 @@ Map<String, dynamic> _pricing({required DateTime autoRefundAt}) => {
   'request_status': 'open',
   'currency': 'EUR',
   'price': _price(),
-  'boost': {'currency': 'EUR', 'boost_eur_cents': 0},
+  'boost': {'currency': 'EUR', 'boost_sender_cost_eur_cents': 0},
   'chosen_terms': {'terms_status': 'unavailable', 'currency': 'EUR'},
   'payment': {
     'reference': 'pay-42',
@@ -342,8 +333,8 @@ void main() {
         final server = backend();
         final pricing = _pricing(autoRefundAt: autoRefundAt);
         pricing['boost'] = {
-          'boost_eur_cents': 500,
-          'boost_platform_fee_eur_cents': 125,
+          'currency': 'EUR',
+          'boost_sender_cost_eur_cents': 500,
         };
         pricing['payment'] = {
           'paid_eur_cents': 2688,

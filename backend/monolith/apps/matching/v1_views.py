@@ -28,6 +28,7 @@ from apps.finance.services import FundingRefused, PostingPaymentMissing, posting
 from apps.core.business_settings import NoActiveBusinessSettings, get_active_business_settings
 from apps.core.phase4_policy import InvalidPhase4Policy
 from apps.core.marketplace_policy import InvalidMarketplacePolicy, MarketplacePolicy
+from apps.core.party_money import SENDER, seen_by
 from apps.deals.serializers import DealSerializer
 from apps.parcels.models import DeliveryRequest
 from apps.trips.lifecycle import discoverable
@@ -233,7 +234,10 @@ class OfferAcceptV1View(APIView):
         response_status = (
             status.HTTP_201_CREATED if accepted.created else status.HTTP_200_OK
         )
-        return Response(DealSerializer(accepted.deal).data, status=response_status)
+        return Response(
+            DealSerializer(accepted.deal, context={"request": request}).data,
+            status=response_status,
+        )
 
 
 class FindTravelersV1View(APIView):
@@ -394,13 +398,9 @@ class PricingQuoteV1View(APIView):
         # the IsAdminUser explain payload (gate details, ranking weights,
         # per-leg capacity, exact route geometry). The money is the sender's
         # fixed posting payment, identical for every journey.
-        payload = evaluation.as_public_dict(include_recommendation=False)
-        payload["pricing"] = {
-            "currency": "EUR",
-            "traveler_reward_eur_cents": economics["traveler_reward_minor"],
-            "economics": economics,
-        }
-        return Response(payload)
+        payload = evaluation.as_public_dict()
+        payload["pricing"] = {"currency": "EUR", "economics": economics}
+        return Response(seen_by(SENDER, payload))
 
 
 class CandidateExplanationV1View(StaffAPIView):

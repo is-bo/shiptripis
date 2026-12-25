@@ -10,7 +10,9 @@ API, staff through the console, time through `freeze_at`.
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timedelta
+from unittest.mock import patch
 
 import pytest
 
@@ -29,6 +31,8 @@ from apps.finance.jobs import run_due_jobs
 from apps.finance.models import PaymentRefund
 from apps.matching.models import Offer
 from apps.notifications.models import Notification
+from apps.notifications.tests.factories import push_device
+from apps.notifications.tests.test_push import _RedisRecorder
 from apps.problems.models import ShipmentProblem
 
 from .l10_world import DRIVE, FLIGHT, AcceptanceWorld, api, refusal_code
@@ -165,6 +169,93 @@ class MarketplaceAcceptanceTests(AcceptanceWorld, TestCase):
         assert offer["status"] == Offer.Status.PENDING
         deal = self.accept(offer)
         assert deal.status == Deal.Status.FUNDED
+
+    def pop_ups(self, act):
+        """What ``act`` returns, and what then reaches the traveler's phone."""
+
+        recorder = _RedisRecorder()
+        with (
+            patch("apps.core.redis_bus.get_client", return_value=recorder),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            result = act()
+            run_due_jobs(limit=50)
+        pushed = [json.loads(entry[1]["payload"]) for entry in recorder.entries]
+        return result, [push for push in pushed if push["user_id"] == self.traveler.pk]
+
+    @override_settings(FCM_ENABLED=True, FCM_STREAM="notif:fcm")
+    def test_a_trip_that_goes_live_by_itself_tells_of_the_parcels_waiting(self):
+        push_device(self.traveler)
+        depart = self.now + timedelta(hours=8)
+        for _ in range(2):
+            self.open_parcel(depart)
+        run_due_jobs(limit=50)
+        journey = self.post_trip(
+            [self.leg_payload(FLIGHT, self.alg, self.cdg, depart, hours=3)],
+            auto_publish=True,
+        )
+        proof = self.upload_ticket(journey.legs.get())
+
+        _, (live, waiting) = self.pop_ups(lambda: self.approve_ticket(proof))
+
+        journey.refresh_from_db()
+        assert journey.status == journey.Status.ACTIVE
+        assert live["title"].endswith("is live"), live["title"]
+        assert waiting["title"] == "2 parcels fit your trip"
+        assert waiting["body"].endswith("See them and say which ones you can carry.")
+        assert waiting["data"]["journey_id"] == str(journey.pk)
+
+    @override_settings(FCM_ENABLED=True, FCM_STREAM="notif:fcm")
+    def test_a_trip_published_by_hand_tells_of_the_parcel_waiting(self):
+        push_device(self.traveler)
+        depart = self.now + timedelta(hours=8)
+        self.open_parcel(depart)
+        run_due_jobs(limit=50)
+
+        _, pushed = self.pop_ups(lambda: self.flight(depart))
+
+        assert [
+            push["title"]
+            for push in pushed
+            if push["data"]["channel"] == channels.DISCOVERY_REQUESTS_WAITING
+        ] == ["A parcel fits your trip"]
+
+    @override_settings(FCM_ENABLED=True, FCM_STREAM="notif:fcm")
+    def test_a_posted_parcel_pops_up_on_the_phone_of_the_traveler_it_fits(self):
+        push_device(self.traveler)
+        depart = self.now + timedelta(hours=8)
+        journey = self.flight(depart)
+        run_due_jobs(limit=50)
+
+        window = {
+            "ready_from": depart - timedelta(hours=2),
+            "ready_until": depart + timedelta(minutes=30),
+            "deliver_by": depart + timedelta(hours=12),
+        }
+        parcel, pushed = self.pop_ups(
+            lambda: self.post_parcel(self.algiers, self.paris, **window)
+        )
+        assert pushed == [], "nobody hears about a parcel that is not paid"
+
+        _, (push,) = self.pop_ups(lambda: self.pay_deposit(parcel))
+        assert push["data"]["channel"] == channels.DISCOVERY_REQUEST_FITS_TRIP
+        assert push["title"] == "A new parcel fits your trip"
+        assert push["body"].endswith("See it and say you can carry it.")
+        assert push["data"]["request_id"] == str(parcel.pk)
+        assert push["data"]["journey_id"] == str(journey.pk)
+
+        # "Marketplace activity" switched off: the bell only.
+        saved = api(self.traveler).patch(
+            reverse("notification-preferences"),
+            {"marketplace_enabled": False},
+            format="json",
+        )
+        assert saved.status_code == 200, saved.data
+        second, pushed = self.pop_ups(lambda: self.open_parcel(depart))
+        assert pushed == []
+        assert self.notified(
+            self.traveler, channels.DISCOVERY_REQUEST_FITS_TRIP
+        ).filter(payload__request_id=second.pk).exists()
 
     # -- a no-show recorded by staff ----------------------------------------
 

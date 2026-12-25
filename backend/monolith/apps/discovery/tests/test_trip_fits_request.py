@@ -157,6 +157,72 @@ class TripFitsRequestTests(SenderWorld, TestCase):
         )
 
 
+class RequestsWaitingTests(SenderWorld, TestCase):
+    """The trip's own traveler: one notification for every parcel already waiting."""
+
+    def waiting(self) -> list[tuple[int, int, int]]:
+        return [
+            (row.recipient_id, row.payload["journey_id"], row.payload["count"])
+            for row in Notification.objects.filter(
+                channel=channels.DISCOVERY_REQUESTS_WAITING
+            ).order_by("pk")
+        ]
+
+    def test_all_the_fitting_parcels_make_one_notification(self):
+        for index in range(2):
+            self._request(self.paris, self.jijel, title=f"Waiting {index}")
+        # A sender who wants no alert still has a parcel the traveler can carry.
+        self.change(traveler_alerts=False)
+        lyon = self._locality("FR", "Lyon", "45.7640", "4.8357")
+        self._request(lyon, self.jijel, title="Near match")
+
+        self.fan_out()
+        self.fan_out()  # a replayed job
+
+        self.assertEqual(self.waiting(), [(self.traveler.pk, self.journey.pk, 3)])
+        payload = Notification.objects.get(
+            channel=channels.DISCOVERY_REQUESTS_WAITING
+        ).payload
+        self.assertEqual(set(payload), {"event_id", "ts", "targets", "journey_id", "count"})
+
+    def test_a_replay_after_another_parcel_opened_does_not_tell_again(self):
+        self.fan_out()
+        self._request(self.paris, self.jijel, title="Opened later")
+        self.fan_out()
+        self.assertEqual(self.waiting(), [(self.traveler.pk, self.journey.pk, 1)])
+
+    def test_the_count_is_the_direct_fits_the_trip_screen_lists(self):
+        self._request(self.paris, self.jijel, title="Second parcel")
+        self.fan_out()
+        listed = client_for(self.traveler).get(
+            reverse("matches-compatible-requests-v1"), {"journey_id": self.journey.pk}
+        )
+        self.assertEqual(listed.data["count"], 2)
+        self.assertEqual(self.waiting()[0][2], 2)
+
+    def test_nothing_is_said_when_no_parcel_can_be_carried(self):
+        block = UserBlock.objects.create(blocker=self.sender, blocked=self.traveler)
+        self.fan_out()
+        block.delete()
+        self.change(hidden_at=timezone.now(), hidden_by=self.other)
+        self.fan_out()
+        self.change(hidden_at=None, hidden_by=None, status=ParcelRequest.Status.CANCELLED)
+        self.fan_out()
+        self.assertEqual(self.waiting(), [])
+
+    def test_a_trip_that_is_no_longer_live_tells_nobody(self):
+        type(self.journey).objects.filter(pk=self.journey.pk).update(
+            paused_at=timezone.now()
+        )
+        self.assertEqual(self.fan_out(), "not_listed")
+        self.assertEqual(self.waiting(), [])
+
+    def test_with_the_policy_switch_off_nobody_is_told(self):
+        activate_marketplace({"discovery": {"trip_fit_alerts_enabled": False}})
+        self.fan_out()
+        self.assertEqual(self.waiting(), [])
+
+
 class TravelerAlertsSwitchTests(SenderWorld, TestCase):
     def put(self, user, body, status=200):
         response = client_for(user).put(

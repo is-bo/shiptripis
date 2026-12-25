@@ -199,7 +199,13 @@ class AlertFanOutTests(DiscoveryWorld, TestCase):
         self.fan_out(journey_id=self.journey.pk)
         outcome, publish = self.fan_out(journey_id=self.journey.pk)
         self.assertEqual(outcome, "notified:0")
-        publish.assert_not_called()
+        # The traveler's own "parcels are waiting" event may be handed over again:
+        # it keeps its id, so the inbox drops it (test_trip_fits_request).
+        self.assertEqual(
+            {call.args[0] for call in publish.call_args_list}
+            - {channels.DISCOVERY_REQUESTS_WAITING},
+            set(),
+        )
 
     def test_the_owner_of_the_item_is_never_notified(self):
         RouteAlert.objects.filter(pk=self.alert.pk).update(user=self.traveler)

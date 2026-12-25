@@ -347,9 +347,6 @@ void main() {
               '/api/deals/7/payment',
               FakeResponse(200, {
                 'deal_id': 7,
-                'traveler_reward_eur_cents': 3500,
-                'traveler_total_eur_cents': 3500,
-                'platform_fee_eur_cents': 700,
                 'sender_total_with_boost_eur_cents': 4200,
                 'order': order,
               }),

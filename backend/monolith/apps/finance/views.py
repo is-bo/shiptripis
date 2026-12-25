@@ -40,6 +40,7 @@ from apps.admin_panel.staff_api import StaffAPIView
 
 from apps.core.business_settings import NoActiveBusinessSettings
 from apps.core.pagination import paginated_array_response
+from apps.core.party_money import SENDER, seen_by
 from apps.core.throttles import PUBLIC_READ_THROTTLES
 from apps.admin_panel.permissions import CanIssueRefunds, CanSettleManualRefunds
 from apps.admin_panel.services import record_admin_action
@@ -567,7 +568,7 @@ class PostingDepositView(APIView):
             # the payment's result screen states what the server applied (and
             # whether someone else paid it) rather than inferring it.
             payload["order"]["settlement"] = payment_settlement_payload(order)
-            payload["price"] = posting_price_payload(order)
+            payload["price"] = seen_by(SENDER, posting_price_payload(order))
         return Response(payload)
 
 
@@ -597,24 +598,16 @@ class DealPaymentView(APIView):
             "tracking_number": tracking.for_deal(deal),
             "deal_status": deal.status,
             "currency": "EUR",
-            "sender_total_eur_cents": int(terms.sender_total_minor) if terms else None,
-            "traveler_reward_eur_cents": (
-                int(terms.traveler_reward_minor) if terms else None
-            ),
-            "platform_fee_eur_cents": int(terms.platform_fee_minor) if terms else None,
-            "boost_amount_eur_cents": int(terms.boost_amount_minor) if terms else None,
-            "traveler_boost_bonus_eur_cents": (
-                int(terms.boost_traveler_bonus_minor) if terms else None
-            ),
-            "platform_boost_revenue_eur_cents": (
-                int(terms.boost_platform_fee_minor) if terms else None
-            ),
-            "traveler_total_eur_cents": terms.traveler_total_minor if terms else None,
-            "platform_total_eur_cents": terms.platform_total_minor if terms else None,
-            "sender_total_with_boost_eur_cents": (
-                terms.sender_total_with_boost_minor if terms else None
-            ),
         }
+        # Each side reads its own total and nothing of the other's or Wassla's.
+        if request.user.id == deal.traveler_id:
+            payload["traveler_total_eur_cents"] = (
+                terms.traveler_total_minor if terms else None
+            )
+        else:
+            payload["sender_total_with_boost_eur_cents"] = (
+                terms.sender_total_with_boost_minor if terms else None
+            )
         if order is None:
             payload["order"] = None
             return Response(payload)
@@ -622,10 +615,7 @@ class DealPaymentView(APIView):
         # The traveler is a party to the Deal but not to the sender's payment.
         # They learn that it is funded, not how it was paid.
         if request.user.id == deal.traveler_id:
-            payload["order"] = {
-                "status": order.status,
-                "outstanding_eur_cents": order.outstanding_eur_cents,
-            }
+            payload["order"] = {"status": order.status}
             return Response(payload)
 
         payload["order"] = _with_payment_options(

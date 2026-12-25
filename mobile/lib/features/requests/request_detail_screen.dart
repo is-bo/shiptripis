@@ -6,9 +6,9 @@
 /// booked and opens the delivery screen instead of pretending it is still
 /// looking for a traveler.
 ///
-/// The traveler's reward is the fixed price frozen when the request was paid
-/// for and posted. Every action is the server's pricing contract, falling back
-/// to [RequestStatus] only while it loads.
+/// The price is the fixed total frozen when the request was paid for and
+/// posted. Every action is the server's pricing contract, falling back to
+/// [RequestStatus] only while it loads.
 library;
 
 import 'dart:async';
@@ -488,9 +488,16 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
         ? pricing!.payment!.paid
         : null;
     final needsApproval = pricing?.requiresApproval ?? request.requiresApproval;
-    final boost = pricing?.boost.amount ?? request.boostEur;
-    final isBoosted = boost != null && boost.isPositive;
+    final boostCost = pricing?.boost.senderCost;
+    final isBoosted = (boostCost?.isPositive ?? false) || request.isBoosted;
     final canEditBoost = canBoost && (pricing?.actions.canEditBoost ?? false);
+    final boostSubtitle = isBoosted
+        ? [
+            if (boostCost != null && boostCost.isPositive)
+              l.boostCurrentActive(boostCost.format(locale)),
+            if (!canEditBoost) l.boostNotEditable,
+          ].join('\n')
+        : l.boostAddAction;
 
     return [
       TicketCard(
@@ -584,12 +591,7 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
             AppRow(
               icon: Icons.rocket_launch_outlined,
               title: isBoosted ? l.boostSeenFirstNow : l.boostSeenFirst,
-              subtitle: isBoosted
-                  ? [
-                      l.boostCurrentActive(boost.format(locale)),
-                      if (!canEditBoost) l.boostNotEditable,
-                    ].join('\n')
-                  : l.boostAddAction,
+              subtitle: boostSubtitle.isEmpty ? null : boostSubtitle,
               onTap: canEditBoost ? () => context.openBoost(request.id) : null,
             ),
           ],
@@ -690,7 +692,8 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
           icon: Icons.event_repeat_rounded,
         ),
       ],
-      if (pricing != null && pricing.boost.amount.isPositive) ...[
+      if ((pricing?.boost.senderCost.isPositive ?? false) ||
+          request.isBoosted) ...[
         const SizedBox(height: AppSpace.sm),
         HintLine(
           text: l.boostKeptOrRefunded,
@@ -964,60 +967,21 @@ class _PriceSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-    final price = pricing?.price;
-    final boostAmount = pricing?.boost.amount ?? request.boostEur;
-    final isBoosted = boostAmount != null && boostAmount.isPositive;
-    final terms = pricing?.chosenTerms;
-    final reward =
-        terms?.travelerTotal ??
-        pricing?.boost.totalOfferedReward ??
-        request.totalOfferedReward ??
-        request.travelerReward ??
-        price?.travelerReward;
+    final isBoosted =
+        (pricing?.boost.senderCost.isPositive ?? false) || request.isBoosted;
+    final paid = (pricing?.payment?.orderStatus ?? '').toLowerCase() == 'paid';
+    final priceTotal = pricing?.price.senderTotal;
+    final total =
+        (paid ? pricing?.payment?.paid : null) ??
+        pricing?.chosenTerms.senderTotalWithBoost ??
+        (priceTotal != null && priceTotal.isPositive ? priceTotal : null) ??
+        pricing?.payment?.amount;
+    if (total == null) return const SizedBox.shrink();
 
-    final children = <Widget>[];
-    if (reward != null) {
-      children.add(
-        MoneyHero(
-          amount: reward,
-          label: l.requestTravelerReward,
-          caption: isBoosted ? null : l.requestFixedPriceCaption,
-        ),
-      );
-    }
-    if (price != null) {
-      if (children.isNotEmpty) {
-        children.add(const SizedBox(height: AppSpace.md));
-      }
-      children.add(
-        MoneyBreakdown(
-          title: l.moneyBreakdownTitle,
-          lines: [
-            MoneyLine(
-              label: isBoosted ? l.moneyBaseReward : l.moneyTravelerReceives,
-              amount: price.travelerReward,
-            ),
-            if (isBoosted)
-              MoneyLine(label: l.moneyBoostBonus, amount: boostAmount),
-            MoneyLine(label: l.moneyPlatformFee, amount: price.platformFee),
-            if (isBoosted && pricing != null)
-              MoneyLine(
-                label: l.moneyBoostFee,
-                amount: terms?.boostFee ?? pricing!.boost.commissionFee,
-              ),
-            if (isBoosted) ...[
-              if (pricing?.payment?.paid ?? terms?.senderTotalWithBoost
-                  case final total?)
-                MoneyLine.total(label: l.offerYouPaid, amount: total),
-            ] else
-              MoneyLine.total(label: l.moneyYouPay, amount: price.senderTotal),
-          ],
-        ),
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: children,
+    return MoneyHero(
+      amount: total,
+      label: paid ? l.offerYouPaid : l.moneyYouPay,
+      caption: paid && !isBoosted ? l.requestFixedPriceCaption : null,
     );
   }
 }

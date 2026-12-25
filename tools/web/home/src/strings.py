@@ -23,9 +23,9 @@ T = {
     'to': ('Vers', 'To', 'إلى'),
     'lands': ('Pays', 'Country', 'الدولة'),
     'example': (  # shown without a script only
-        '{what}, {kg}, {of_from} à {to}. Vous payez {pay}, le voyageur reçoit {get}.',
-        '{what}, {kg}, from {from} to {to}. You pay {pay}, the traveler receives {get}.',
-        '{what}، {kg}، من {from} إلى {to}. تدفع {pay} ويحصل المسافر على {get}.'),
+        '{what}, {kg}, {of_from} à {to}. Vous payez {pay}.',
+        '{what}, {kg}, from {from} to {to}. You pay {pay}.',
+        '{what}، {kg}، من {from} إلى {to}. تدفع {pay}.'),
     'film': ('Un envoi, étape par étape', 'One delivery, step by step', 'إرسال طرد خطوة بخطوة'),
     'side': ('Vous envoyez ou vous voyagez', 'You send or you travel', 'ترسل أو تسافر'),
     'choose': ('Choisir mon trajet', 'Choose my route', 'اختر مسارك'),
@@ -73,8 +73,8 @@ T = {
     # The end -------------------------------------------------------------------------
     'end_soon': ('Bientôt sur Android, puis~sur~iPhone', 'Coming soon to Android, then~iPhone', 'قريبًا على Android ثم~iPhone'),
     'know': ('Bon à savoir', 'Good to know', 'معلومات مهمة'),
-    'k1': ('Le prix est fixé par Wassla. Les frais s’ajoutent à ce que reçoit le voyageur.', 'Wassla sets the price. The fee is added on top of what the traveler receives.', 'تحدد Wassla السعر. تُضاف الرسوم إلى ما يحصل عليه المسافر.'),
-    'k2': ('Si personne ne prend votre colis à temps, vous prolongez ou tout vous est rendu, frais compris.', 'If nobody takes your parcel in time, you extend the date or get everything back, fee included.', 'إذا لم يأخذ أحد طردك في الوقت المحدد، تمدد المهلة أو تسترد المبلغ كاملًا مع الرسوم.'),
+    'k1': ('Le prix est fixé par Wassla. Vous voyez le total avant de payer.', 'Wassla sets the price. You see the total before you pay.', 'تحدد Wassla السعر. ترى المبلغ الإجمالي قبل الدفع.'),
+    'k2': ('Si personne ne prend votre colis à temps, vous prolongez ou tout vous est rendu.', 'If nobody takes your parcel in time, you extend the date or get everything back.', 'إذا لم يأخذ أحد طردك في الوقت المحدد، تمدد المهلة أو تسترد المبلغ كاملًا.'),
     'k3': ('Un problème signalé dans les 48~h suspend le versement.', 'A problem reported within 48~hours puts the payout on hold.', 'الإبلاغ عن مشكلة خلال 48 ساعة يعلّق الدفع للمسافر.'),
     'k4': ('Une personne contrôle l’identité de chaque voyageur. Chaque vol demande un billet vérifié.', 'A person checks every traveler’s identity. Every flight needs a checked ticket.', 'يراجع شخص هوية كل مسافر. وكل رحلة جوية تتطلب تذكرة موثّقة.'),
     'k5': ('L’expéditeur déclare ce qu’il envoie.', 'The sender declares what they send.', 'المُرسِل مسؤول عن التصريح بما يرسله.'),
@@ -97,7 +97,6 @@ T = {
     'way_only_t': ('{from}{arrow}{to}',) * 3,
     'way_kg_t': ('{from}{arrow}{to} · {kg}',) * 3,
     'pay_t': ('{pay}',) * 3, 'older_t': ('{older}',) * 3,
-    'split_t': ('{get} voyageur + {fee} Wassla', '{get} traveler + {fee} Wassla', '{get} للمسافر + {fee} لـ Wassla'),  # moneySplit
     'story1': ('Vous payez', 'You pay', 'أنت تدفع'),  # payStoryYouPay
     'story2': ('Argent mis de~côté', 'We hold it', 'نحتفظ بالمال'),  # payStoryWeHold
     'story3': ('C’est livré', 'It’s delivered', 'يتم التسليم'),  # payStoryDelivered

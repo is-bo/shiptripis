@@ -128,7 +128,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('the breakdown is not a balance and not the whole reward', (
+    testWidgets('the summary shows only the sender’s Boost cost and no fee', (
       tester,
     ) async {
       await pumpApp(
@@ -140,52 +140,47 @@ void main() {
       final l = L.of(tester.element(find.byType(BoostScreen)));
 
       expect(find.text(l.boostBreakdownTitle), findsOneWidget);
-      expect(find.text(l.boostTravelerBonusLabel), findsOneWidget);
       expect(find.text(l.boostYourCostLabel), findsOneWidget);
+      expect(find.text('€5'), findsWidgets);
 
-      // The card names only the Boost: not the delivery total, the traveler's
-      // base reward, the sender's total or Wassla's commission on the parcel.
+      // No delivery total, no traveler reward/bonus, no Wassla/Boost fee.
       expect(find.text('Your total for this delivery'), findsNothing);
-      expect(find.text(l.moneyTravelerReceives), findsNothing);
+      expect(find.text('Traveler receives'), findsNothing);
+      expect(find.text('Traveler bonus'), findsNothing);
       expect(find.text(l.moneyYouPay), findsNothing);
-      expect(find.text(l.moneyPlatformFee), findsNothing);
+      expect(find.text('Wassla fee'), findsNothing);
+      expect(find.text('Boost fee'), findsNothing);
     });
 
-    testWidgets('base reward plus Boost is stated, not left to be worked out', (
+    testWidgets(
+      'extending the deadline keeps the paid Boost at no extra charge',
+      (tester) async {
+        await pumpApp(
+          tester,
+          const BoostScreen(requestId: 42),
+          container: containerFor(j6BoostBackend()),
+        );
+        await openPaid(tester);
+        final l = L.of(tester.element(find.byType(BoostScreen)));
+        expect(find.text(l.boostAddsOnTop), findsOneWidget);
+      },
+    );
+
+    testWidgets('a saved Boost shows the server’s paid Boost cost verbatim', (
       tester,
     ) async {
       await pumpApp(
         tester,
         const BoostScreen(requestId: 42),
-        container: containerFor(j6BoostBackend()),
-      );
-      await openPaid(tester);
-      final l = L.of(tester.element(find.byType(BoostScreen)));
-      expect(find.text(l.boostAddsOnTop), findsOneWidget);
-    });
-
-    testWidgets('a saved Boost takes the split the server computed', (
-      tester,
-    ) async {
-      // 2500 bps was hard-coded in the client as a fallback rate. Here the
-      // server charges 4000 and the screen has to say EUR 4.00, not EUR 2.50.
-      await pumpApp(
-        tester,
-        const BoostScreen(requestId: 42),
-        container: containerFor(
-          j6BoostBackend(
-            boostCents: 1000,
-            platformFeeCents: 400,
-            senderCostCents: 1400,
-            commissionBps: 4000,
-          ),
-        ),
+        container: containerFor(j6BoostBackend(senderCostCents: 1400)),
       );
       await openPaid(tester);
 
-      expect(find.text('€4'), findsOneWidget);
-      expect(find.text('€14'), findsOneWidget);
+      expect(find.text('€14'), findsWidgets);
+      expect(find.text('€4'), findsNothing);
       expect(find.text('€2.50'), findsNothing);
+      expect(find.textContaining('Wassla fee'), findsNothing);
+      expect(find.textContaining('Boost fee'), findsNothing);
     });
 
     testWidgets('history reads as sentences, not as wire codes', (
@@ -199,14 +194,12 @@ void main() {
             history: [
               {
                 'reason': 'sender_increased',
-                'previous_eur_cents': 0,
-                'amount_eur_cents': 500,
+                'boost_sender_cost_eur_cents': 500,
                 'created_at': '2026-09-14T10:00:00Z',
               },
               {
                 'reason': 'a_code_from_a_later_phase',
-                'previous_eur_cents': 500,
-                'amount_eur_cents': 500,
+                'boost_sender_cost_eur_cents': 500,
                 'created_at': '2026-09-15T10:00:00Z',
               },
             ],
@@ -484,17 +477,17 @@ void main() {
       await tester.pumpAndSettle();
 
       final l = L.of(tester.element(find.byType(DiscoveryScreen)));
-      // The confirmation names the traveler and the fixed amount the server
-      // sent: base reward €30 plus Boost €5.
       expect(find.text(l.discoveryAskToCarry('Karim')), findsOneWidget);
-      expect(find.text(l.discoveryTheyReceive('€35')), findsWidgets);
+      // No traveler pay shown to the sender.
+      expect(find.textContaining('€35'), findsNothing);
+      expect(find.textContaining('€30'), findsNothing);
       // The trip sheet used to stay mounted underneath, so returning from the
       // request screen landed on a live "Request to carry" for a Traveler the
       // sender had already asked.
       expect(find.text(l.findTravelersWhyThisFits), findsNothing);
     });
 
-    testWidgets('the confirmation shows the fixed amounts, no price field', (
+    testWidgets('the confirmation shows no traveler pay and no price field', (
       tester,
     ) async {
       await pumpDiscovery(tester);
@@ -504,9 +497,10 @@ void main() {
       await tester.pumpAndSettle();
 
       final l = L.of(tester.element(find.byType(DiscoveryScreen)));
-      expect(find.text(l.discoveryTheyReceive('€35')), findsWidgets);
-      expect(find.text(l.moneyBaseReward), findsOneWidget);
-      expect(find.text(l.moneyBoostBonus), findsOneWidget);
+      expect(find.text(l.discoveryAskToCarry('Karim')), findsOneWidget);
+      expect(find.textContaining('€35'), findsNothing);
+      expect(find.text(l.moneyBaseReward), findsNothing);
+      expect(find.text(l.moneyBoostBonus), findsNothing);
       expect(find.byType(TextField), findsNothing);
     });
   });
@@ -585,10 +579,7 @@ Iterable<File> dartSourcesUnder(String directory) sync* {
 }
 
 FakeBackend j6BoostBackend({
-  int boostCents = 500,
-  int platformFeeCents = 125,
-  int senderCostCents = 625,
-  int commissionBps = 2500,
+  int senderCostCents = 500,
   bool canEdit = true,
   List<Object>? history,
 }) => FakeBackend()
@@ -599,31 +590,15 @@ FakeBackend j6BoostBackend({
       'delivery_request_id': 42,
       'request_status': 'open',
       'is_owner': true,
-      'ranking_boost_active': boostCents > 0,
-      'ranking_boost_weight': 1,
-      'affects_compatibility': false,
-      'active_count': boostCents > 0 ? 1 : 0,
-      'occupied_slots': 0,
-      'purchases': <Object>[],
-      'boost_eur_cents': boostCents,
+      'ranking_boost_active': senderCostCents > 0,
+      'boost_sender_cost_eur_cents': senderCostCents,
       'can_edit': canEdit,
-      'economics': {
-        'economics_version': 'j2',
-        'currency': 'EUR',
-        'boost_eur_cents': boostCents,
-        'boost_commission_rate_bps': commissionBps,
-        'boost_traveler_bonus_eur_cents': boostCents,
-        'boost_platform_fee_eur_cents': platformFeeCents,
-        'boost_sender_cost_eur_cents': senderCostCents,
-        'rounding_rule': 'ceil',
-      },
       'policy': {
         'currency': 'EUR',
         'enabled': true,
-        'minimum_boost_eur_cents': 500,
-        'maximum_boost_eur_cents': 10000,
-        'boost_commission_rate_bps': commissionBps,
-        'settings_version': 3,
+        'minimum_sender_cost_eur_cents': 500,
+        'maximum_sender_cost_eur_cents': 10000,
+        'settings_version': 'v3',
         'affects_compatibility': false,
         'has_expiry': false,
       },

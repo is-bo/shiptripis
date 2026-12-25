@@ -156,11 +156,13 @@ Map<String, dynamic> _offerMatch({int awaitingUserId = 42}) => {
     'allowed_actions': const ['accept', 'decline'],
     'expires_at': '2026-12-20T10:00:00Z',
     'currency': 'EUR',
-    'traveler_reward_minor': 3000,
-    'traveler_total_minor': 3000,
-    'sender_total_minor': 3500,
-    'sender_total_with_boost_minor': 3500,
-    'platform_fee_minor': 500,
+    if (awaitingUserId == 42) ...{
+      'traveler_reward_minor': 3000,
+      'traveler_total_minor': 3000,
+    } else ...{
+      'sender_total_minor': 3500,
+      'sender_total_with_boost_minor': 3500,
+    },
   },
   'created_at': '2026-12-16T08:00:00Z',
 };

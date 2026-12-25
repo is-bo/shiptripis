@@ -3,9 +3,10 @@
 What is being defended, in the order a Traveler meets it:
 
 **The figure shown is the figure frozen.** A pending offer publishes what
-accepting it right now would commit -- base reward, Boost, the Traveler's total
-and the sender's total -- built through the same functions acceptance uses. An
-accepted offer publishes its Deal's frozen terms and nothing else.
+accepting it right now would commit, built through the same functions acceptance
+uses. An accepted offer publishes its Deal's frozen terms and nothing else. Each
+party reads its own side only: the Traveler what they are paid, the sender what
+they pay, and nobody Wassla's fee (the owner's rule of 2026-12-25).
 
 **A race ends in a refusal, never a silent substitution.** The sender may change
 their Boost while an offer is open. The acceptor echoes the totals they read;
@@ -14,7 +15,8 @@ told. Traveler sees €35 then the Deal freezes €30 is not a reachable state, 
 neither is the reverse.
 
 **The old fields keep their meaning.** `traveler_reward_minor` is still the base
-reward and `sender_total_minor` is still base reward plus base commission.
+reward, read by the Traveler, and `sender_total_minor` is still what the sender
+pays before any Boost, read by the sender.
 
 **Nothing is invented.** An offer that was countered, declined, withdrawn or
 expired never had a Boost recorded on it, so it publishes none.
@@ -49,12 +51,10 @@ from apps.parcels.models import DeliveryRequest, ParcelRequest
 
 pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
-TERMS_FIELDS = (
+TRAVELER_TERMS_FIELDS = (
     "boost_amount_minor",
     "boost_traveler_bonus_minor",
-    "boost_platform_fee_minor",
     "traveler_total_minor",
-    "sender_total_with_boost_minor",
 )
 
 
@@ -100,14 +100,17 @@ def accept(user, offer_id: int, **shown):
 
 
 def projection(offer: dict) -> dict:
-    return {field: offer[field] for field in PROJECTION_FIELDS}
+    """The projected fields this offer's reader was given."""
+
+    return {field: offer[field] for field in PROJECTION_FIELDS if field in offer}
 
 
 def confirmed(offer: dict) -> dict:
-    return {
-        "traveler_total_minor": offer["traveler_total_minor"],
-        "sender_total_with_boost_minor": offer["sender_total_with_boost_minor"],
-    }
+    """The one total the acceptor was shown, echoed back."""
+
+    fields = {"traveler_total_minor", "sender_total_with_boost_minor"} & set(offer)
+    assert len(fields) == 1, fields
+    return {field: offer[field] for field in fields}
 
 
 class OfferProjectionContractTests(TestCase):
@@ -115,55 +118,53 @@ class OfferProjectionContractTests(TestCase):
         scenario = build_scenario(prefix="j61z")
         offer = propose(scenario)
 
-        assert offer["traveler_reward_minor"] == 2_000
-        assert offer["platform_fee_minor"] == 500
         assert offer["sender_total_minor"] == 2_500
         assert projection(offer) == {
             "boost_terms_status": "provisional",
             "boost_economics_version": "additive_commission_v2",
-            "boost_amount_minor": 0,
-            "boost_traveler_bonus_minor": 0,
-            "boost_platform_fee_minor": 0,
-            "traveler_total_minor": 2_000,
             "sender_total_with_boost_minor": 2_500,
         }
+        shown = latest_offer(scenario.traveler, offer["match"])
+        assert shown["traveler_reward_minor"] == 2_000
+        assert projection(shown) == {
+            "boost_terms_status": "provisional",
+            "boost_economics_version": "additive_commission_v2",
+            "boost_amount_minor": 0,
+            "boost_traveler_bonus_minor": 0,
+            "traveler_total_minor": 2_000,
+        }
 
-    def test_a_boost_is_published_identically_to_both_parties_and_no_one_else(self):
+    def test_each_party_reads_its_own_side_of_a_boost_and_no_one_else_reads_any(self):
         scenario = build_scenario(prefix="j61p")
         set_boost(scenario, 800)
-        # What the propose sheet shows before anything is sent: the Find
-        # Travelers envelope's total for the request's own chosen reward.
-        envelope = client_for(scenario.sender).get(
-            reverse("matches-find-travelers-v1"),
-            {"parcel_id": scenario.delivery_request.pk},
-        )
-        assert envelope.status_code == 200, envelope.data
-        sheet = envelope.data["request"]
-        assert sheet["chosen_reward_eur_cents"] == 2_000
-        assert sheet["boost_eur_cents"] == 800
 
         proposed = propose(scenario)
         match_id = proposed["match"]
-        # Proposal screen -> submitted offer: one number.
-        assert proposed["traveler_total_minor"] == sheet["total_offered_reward_eur_cents"]
 
-        expected = {
+        common = {
             "boost_terms_status": "provisional",
             "boost_economics_version": "additive_commission_v2",
-            "boost_amount_minor": 800,
-            "boost_traveler_bonus_minor": 800,
-            "boost_platform_fee_minor": 200,
-            # base 2000 + the whole Boost
-            "traveler_total_minor": 2_800,
-            # base 2000 + base fee 500 + Boost 800 + Boost fee 200
-            "sender_total_with_boost_minor": 3_500,
         }
-        assert projection(proposed) == expected
+        by_party = (
+            # base 2000 + base fee 500 + Boost 800 + Boost fee 200
+            (scenario.sender, {**common, "sender_total_with_boost_minor": 3_500}),
+            (
+                scenario.traveler,
+                {
+                    **common,
+                    "boost_amount_minor": 800,
+                    "boost_traveler_bonus_minor": 800,
+                    # base 2000 + the whole Boost
+                    "traveler_total_minor": 2_800,
+                },
+            ),
+        )
+        assert projection(proposed) == by_party[0][1]
         # The base fields are untouched by the Boost.
-        assert proposed["traveler_reward_minor"] == 2_000
         assert proposed["sender_total_minor"] == 2_500
+        assert latest_offer(scenario.traveler, match_id)["traveler_reward_minor"] == 2_000
 
-        for party in (scenario.sender, scenario.traveler):
+        for party, expected in by_party:
             assert projection(latest_offer(party, match_id)) == expected
             listed = client_for(party).get(reverse("matches-offers", args=[match_id]))
             assert listed.status_code == 200
@@ -198,7 +199,8 @@ class OfferProjectionLifecycleTests(TestCase):
         shown = latest_offer(scenario.traveler, match_id)
         assert shown["boost_terms_status"] == "provisional"
         assert shown["traveler_total_minor"] == 3_000
-        assert shown["sender_total_with_boost_minor"] == 3_750
+        paying = latest_offer(scenario.sender, match_id)
+        assert paying["sender_total_with_boost_minor"] == 3_750
 
         response = accept(scenario.traveler, shown["id"], **confirmed(shown))
         assert response.status_code == 201, response.data
@@ -212,10 +214,11 @@ class OfferProjectionLifecycleTests(TestCase):
         frozen = latest_offer(scenario.traveler, match_id)
         assert frozen["boost_terms_status"] == "frozen"
         # The accepted offer and the Deal it became state one set of numbers.
-        for field in TERMS_FIELDS:
+        for field in TRAVELER_TERMS_FIELDS:
             assert frozen[field] == response.data["terms"][field], field
-        assert projection(frozen) == projection(
-            latest_offer(scenario.sender, match_id)
+        assert (
+            latest_offer(scenario.sender, match_id)["sender_total_with_boost_minor"]
+            == terms.sender_total_with_boost_minor
         )
 
         # Funding clears the request's Boost column. The accepted offer still
@@ -239,7 +242,7 @@ class OfferProjectionLifecycleTests(TestCase):
         refused = accept(scenario.traveler, shown["id"], **confirmed(shown))
         assert refused.status_code == 409, refused.data
         assert refused.data["code"] == "offer_economics_changed"
-        assert refused.data["current_economics"]["traveler_total_minor"] == 3_000
+        assert refused.data["current_economics"] == {"traveler_total_minor": 3_000}
 
         # Nothing committed: no Deal, request still open, Boost still editable.
         assert not Deal.objects.exists()
@@ -267,27 +270,45 @@ class OfferProjectionLifecycleTests(TestCase):
         assert refused.data["code"] == "offer_economics_changed"
         assert not Deal.objects.exists()
 
-    def test_confirmation_rejects_a_repriced_sender_total_after_a_rate_change(self):
+    def test_a_rate_change_never_reprices_a_paid_sender_total(self):
         enable_mock_rail()
         scenario = build_scenario(prefix="j61c")
         set_boost(scenario, 800)
         match_id = propose(scenario)["match"]
         shown = latest_offer(scenario.traveler, match_id)
-        assert shown["sender_total_with_boost_minor"] == 3_500
+        paid = latest_offer(scenario.sender, match_id)
+        assert paid["sender_total_with_boost_minor"] == 3_500
 
         set_boost_commission(1_000)
-        shown["sender_total_with_boost_minor"] = 3_380
-        refused = accept(scenario.traveler, shown["id"], **confirmed(shown))
-        assert refused.status_code == 409
-        assert refused.data["code"] == "offer_economics_changed"
-        assert refused.data["current_economics"]["sender_total_with_boost_minor"] == (
-            3_500
-        )
-
-        reread = latest_offer(scenario.traveler, match_id)
-        response = accept(scenario.traveler, reread["id"], **confirmed(reread))
+        assert latest_offer(scenario.sender, match_id) == paid
+        response = accept(scenario.traveler, shown["id"], **confirmed(shown))
         assert response.status_code == 201, response.data
-        assert response.data["terms"]["sender_total_with_boost_minor"] == 3_500
+        assert Deal.objects.get().terms.sender_total_with_boost_minor == 3_500
+
+    def test_the_other_sides_total_cannot_be_found_by_guessing(self):
+        """A refusal that depended on the sender's total would confirm a guess."""
+
+        enable_mock_rail()
+        scenario = build_scenario(prefix="j61x")
+        set_boost(scenario, 800)
+        match_id = propose(scenario)["match"]
+        shown = latest_offer(scenario.traveler, match_id)
+
+        answers = []
+        for guess in (1, 3_500):
+            refused = accept(
+                scenario.traveler, shown["id"],
+                traveler_total_minor=1, sender_total_with_boost_minor=guess,
+            )
+            assert refused.status_code == 409
+            assert refused.data["current_economics"] == {"traveler_total_minor": 2_800}
+            answers.append(refused.data)
+        assert answers[0] == answers[1]
+        response = accept(
+            scenario.traveler, shown["id"],
+            **confirmed(shown), sender_total_with_boost_minor=1,
+        )
+        assert response.status_code == 201, response.data
 
     def test_an_unconfirmed_accept_works_without_a_boost_but_not_with_one(self):
         enable_mock_rail()
@@ -311,7 +332,7 @@ class OfferProjectionLifecycleTests(TestCase):
         refused = accept(boosted.traveler, boosted_offer["id"])
         assert refused.status_code == 409, refused.data
         assert refused.data["code"] == "offer_economics_confirmation_required"
-        assert refused.data["current_economics"]["traveler_total_minor"] == 2_800
+        assert refused.data["current_economics"] == {"traveler_total_minor": 2_800}
         assert not Deal.objects.filter(delivery_request=boosted.delivery_request)
 
         invalid = accept(boosted.traveler, boosted_offer["id"], traveler_total_minor=-1)
@@ -331,13 +352,16 @@ class HistoricalOfferProjectionTests(TestCase):
         assert declined.data["status"] == "declined"
         assert declined.data["boost_terms_status"] == "unavailable"
         assert all(
-            declined.data[field] is None
-            for field in PROJECTION_FIELDS
+            value is None
+            for field, value in projection(declined.data).items()
             if field != "boost_terms_status"
         )
         # The base economics that were frozen on the row are still there.
         assert declined.data["traveler_reward_minor"] == 2_000
-        assert declined.data["sender_total_minor"] == 2_500
+        closed = latest_offer(scenario.sender, proposed["match"])
+        assert closed["boost_terms_status"] == "unavailable"
+        assert closed["sender_total_with_boost_minor"] is None
+        assert closed["sender_total_minor"] == 2_500
 
     def test_a_legacy_dzd_offer_publishes_no_boost(self):
         scenario = build_scenario(prefix="j61d")
@@ -378,12 +402,10 @@ class OfferProjectionQueryCostTests(TestCase):
         with CaptureQueriesContext(connection) as four:
             listed = client.get(reverse("matches-list")).data
         assert len(listed) == 4
-        assert {row["latest_offer"]["boost_amount_minor"] for row in listed} == {
-            800,
-            500,
-            501,
-            502,
-        }
+        # 2500 for the delivery, plus each Boost and its 25%, rounded up.
+        assert {
+            row["latest_offer"]["sender_total_with_boost_minor"] for row in listed
+        } == {3_500, 3_125, 3_127, 3_128}
         assert len(four) == len(one), [q["sql"] for q in four.captured_queries]
 
 
