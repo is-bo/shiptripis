@@ -1582,7 +1582,7 @@ def _checkout_step(
             != ParcelRequest.Status.AWAITING_DEPOSIT
         ):
             raise OrderNotCollectable(
-                "This parcel no longer takes a deposit.", order_status=order.status
+                "This parcel no longer takes a payment.", order_status=order.status
             )
         if (
             order.purpose == PaymentOrder.Purpose.POSTING_DEPOSIT
@@ -2383,11 +2383,11 @@ def _checkout_description(order: PaymentOrder) -> str:
     """
 
     labels = {
-        PaymentOrder.Purpose.POSTING_DEPOSIT: "Waçla posting deposit",
-        PaymentOrder.Purpose.DEAL_BALANCE: "Waçla delivery payment",
-        PaymentOrder.Purpose.BOOST: "Wassla delivery reward increase",
+        PaymentOrder.Purpose.POSTING_DEPOSIT: "Wassla delivery",
+        PaymentOrder.Purpose.DEAL_BALANCE: "Wassla delivery",
+        PaymentOrder.Purpose.BOOST: "Wassla delivery, extra reward",
     }
-    return labels.get(order.purpose, "Waçla payment")
+    return labels.get(order.purpose, "Wassla payment")
 
 
 # --- provider event reconciliation -------------------------------------------
@@ -4456,7 +4456,7 @@ def guest_payment_view(link: GuestPaymentLink, *, policy: Phase3Policy | None = 
         "amount_eur_cents": order.outstanding_eur_cents,
         "currency": "EUR",
         "purpose": order.purpose,
-        "description": _checkout_description(order).replace("ShipTrip", "Wassla").replace("Waçla", "Wassla"),
+        "description": _checkout_description(order),
         "expires_at": link.expires_at.isoformat(),
         # Whether the payer is asked for an email. It exists for one reason:
         # Waçla's own receipt, failure and refund messages to someone with no

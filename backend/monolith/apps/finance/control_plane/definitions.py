@@ -72,7 +72,7 @@ DEFINITIONS = {
         "Successfully applied canonical funding before refunds.",
         "LedgerEntry: customer_payment/provider_clearing, linked PaymentAttempt",
         "Positive capture leg; succeeded, applied attempt; selected mode.",
-        "Unapplied/failed attempts, deposit credit and Boost allocation transfers.",
+        "Unapplied/failed attempts, posting payment credit and Boost allocation transfers.",
         "PaymentAttempt.succeeded_at",
         "Applied capture records = capture ledger legs.",
     ),
@@ -197,7 +197,7 @@ for key, status in (
     )
 
 DEFINITIONS["deposits_collected"] = Definition(
-    "Deposits Collected",
+    "Posting payments collected",
     "Applied capture component of gross funded volume.",
     "gross_funded filtered by PaymentOrder.purpose",
     "posting_deposit",
@@ -217,44 +217,50 @@ DEFINITIONS["boost_commission"] = Definition(
     "Boost commission can be told from one another.",
 )
 
-for key, basis, description in (
+for key, title, basis, description in (
     (
         "deposits_credited",
-        "Deposit credit ledger posting time",
+        "Posting payments credited",
+        "Posting payment credit ledger posting time",
         "Positive sender_deposit discharge for deposit_credit; no new funding.",
     ),
     (
         "deposits_held",
+        "Posting payments held",
         "Current snapshot",
         "Negative net sender_deposit ledger for applied source orders; includes refunded/credited discharge.",
     ),
     (
         "deposits_refunded",
+        "Posting payments refunded",
         "PaymentRefund.succeeded_at",
-        "Finalized applied refunds on posting-deposit and Boost orders; subset of refunds_applied.",
+        "Finalized applied refunds on posting payment and Boost orders; subset of refunds_applied.",
     ),
     (
         "user_disputed_payouts",
+        "User Disputed Payouts",
         "Current snapshot",
         "Distinct outstanding payouts with an active Wassla user dispute.",
     ),
     (
         "provider_disputed_payouts",
+        "Provider Disputed Payouts",
         "Current snapshot",
         "Distinct outstanding payouts with attributable active/lost provider disputes.",
     ),
     (
         "held_payouts",
+        "Held Payouts",
         "Current snapshot",
         "Distinct outstanding payouts affected by scoped active FinanceHold rows.",
     ),
 ):
     DEFINITIONS[key] = Definition(
-        key.replace("_", " ").title(),
+        title,
         description,
         "Existing ledger/refund/Payout rows; queries.metrics is the executable inclusion contract.",
         "Selected mode and scope.",
-        "Other modes; duplicate join rows; no invented deposit forfeiture state.",
+        "Other modes; duplicate join rows; no invented posting payment forfeiture state.",
         basis,
         "Component/overlap only; never added again to funded or liability totals.",
     )

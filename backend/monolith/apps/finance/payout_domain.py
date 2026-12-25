@@ -503,7 +503,7 @@ def allocate_source(*, payout_id, source_attempt_id, amount_eur_cents, allocatio
             or 0
         )
         if credited_used + amount_eur_cents > balance.credited_eur_cents:
-            raise ValidationError("Allocation exceeds credited deposit share.")
+            raise ValidationError("Allocation exceeds credited posting payment share.")
     return PayoutFundingAllocation.objects.create(
         allocation_key=allocation_key,
         payout=payout,

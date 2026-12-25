@@ -253,7 +253,7 @@ class TestCheckoutAdapterIsolation:
                 success_url="https://s",
                 failure_url="https://f",
                 webhook_url="https://w",
-                description="ShipTrip delivery",
+                description="Wassla delivery",
             )
         )
         data = session.calls[0]["data"]

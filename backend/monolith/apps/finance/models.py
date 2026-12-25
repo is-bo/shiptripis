@@ -156,7 +156,7 @@ class PaymentOrder(models.Model):
     )
     credited_eur_cents = models.PositiveBigIntegerField(
         default=0,
-        help_text="Discharged without new cash, e.g. a posting-deposit credit.",
+        help_text="Discharged without new cash, e.g. a posting payment credit.",
     )
     paid_eur_cents = models.PositiveBigIntegerField(
         default=0,
@@ -428,7 +428,7 @@ class PaymentAttempt(models.Model):
     guest_email = models.EmailField(
         blank=True,
         default="",
-        help_text="Provider-reported guest payer email. Never a ShipTrip identity.",
+        help_text="Provider-reported guest payer email. Never a Wassla identity.",
     )
 
     amount_eur_cents = models.PositiveBigIntegerField(validators=[MinValueValidator(1)])
@@ -950,7 +950,7 @@ class LedgerAccount(models.TextChoices):
     """
 
     PROVIDER_CLEARING = "provider_clearing", "Provider clearing (asset)"
-    SENDER_DEPOSIT = "sender_deposit", "Posting deposit held (liability)"
+    SENDER_DEPOSIT = "sender_deposit", "Posting payment held (liability)"
     DEAL_FUNDS = "deal_funds", "Deal funds held (liability)"
     TRAVELER_PAYABLE = "traveler_payable", "Traveler payable (liability)"
     PLATFORM_COMMISSION = "platform_commission", "Platform commission (revenue)"
@@ -980,7 +980,7 @@ class LedgerTransaction(models.Model):
 
     class Kind(models.TextChoices):
         CUSTOMER_PAYMENT = "customer_payment", "Customer payment"
-        DEPOSIT_CREDIT = "deposit_credit", "Posting-deposit credit"
+        DEPOSIT_CREDIT = "deposit_credit", "Posting payment credit"
         DEAL_FUNDING = "deal_funding", "Deal funding"
         BOOST_ALLOCATION = "boost_allocation", "Boost allocation"
         REFUND = "refund", "Refund"
