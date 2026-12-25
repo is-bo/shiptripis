@@ -12,6 +12,7 @@ import re
 from datetime import timedelta
 
 import pytest
+from django.db import connection
 from django.test import SimpleTestCase, TestCase
 from django.urls import get_resolver, reverse
 from django.utils import timezone
@@ -143,6 +144,12 @@ class SeenByTests(SimpleTestCase):
 @pytest.mark.usefixtures("simulated_stripe")
 class MemberMoneySweepTests(TestCase):
     def setUp(self):
+        # Record ids sit beside the amounts: start them where none can equal one.
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT setval(format('%I.%I', schemaname, sequencename)::regclass, 1000000)"
+                " FROM pg_sequences WHERE schemaname = 'public' AND coalesce(last_value, 0) < 1000000"
+            )
         enable_mock_rail()
         self.scenario = build_scenario(prefix="party-money", reward_eur_cents=REWARD)
         self.request = self.scenario.delivery_request
