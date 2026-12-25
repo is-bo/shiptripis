@@ -1712,7 +1712,7 @@ class LFr extends L {
 
   @override
   String get cancelWithCompensation =>
-      'Comme la remise est proche, le voyageur est indemnisé pour avoir réservé la place.';
+      'Comme la remise est proche, une partie de votre paiement n’est pas remboursée. Elle couvre le temps du voyageur et le service de Wassla.';
 
   @override
   String get cancelNotAllowedTitle => 'Ceci ne peut pas être annulé ici';
@@ -8220,7 +8220,8 @@ class LFr extends L {
       'Une fois payé, il ne peut qu’augmenter. Si personne ne prend le colis, le Boost est remboursé.';
 
   @override
-  String get boostAsSoonAsYouPay => 'Dès votre paiement.';
+  String get boostAsSoonAsYouPay =>
+      'Les voyageurs voient votre colis en premier dès votre paiement.';
 
   @override
   String boostGoesUp(String from, String to) {

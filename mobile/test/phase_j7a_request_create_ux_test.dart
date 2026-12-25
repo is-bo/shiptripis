@@ -769,7 +769,7 @@ void main() {
       expect(find.text('€0.75'), findsNothing);
       expect(find.text('€5.75'), findsNothing);
       expect(find.textContaining('Boost fee'), findsNothing);
-      expect(find.textContaining('Traveler'), findsNothing);
+      expect(find.textContaining('Traveler receives'), findsNothing);
       expect(find.text(l.boostCurrentActive('€5')), findsNothing);
 
       expect(sent, isNotNull);
@@ -827,7 +827,7 @@ void main() {
       expect(find.text('€0.75'), findsNothing);
       expect(find.text('€5.75'), findsNothing);
       expect(find.textContaining('Boost fee'), findsNothing);
-      expect(find.textContaining('Traveler'), findsNothing);
+      expect(find.textContaining('Traveler receives'), findsNothing);
       expect(find.text(l.boostCurrentActive('€5')), findsNothing);
     });
   });

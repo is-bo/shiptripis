@@ -736,7 +736,7 @@
   "cancelConfirmAction": "Cancel delivery",
   "cancelKeepAction": "Keep it",
   "cancelFullRefund": "You'll be refunded in full.",
-  "cancelWithCompensation": "Because it's close to pickup, the traveler is compensated for holding the space.",
+  "cancelWithCompensation": "Because it's close to pickup, part of your payment isn't refunded. It covers the traveler's time and Wassla's service.",
   "cancelNotAllowedTitle": "This can't be cancelled here",
   "cancelAfterPickupBody": "The parcel has already been picked up. If something's wrong, open a dispute instead.",
   "cancelOutcomeTitle": "What happens",
@@ -4391,7 +4391,7 @@
   "boostAddTitle": "Add a Boost?",
   "boostRaiseTitle": "Raise your Boost?",
   "boostOnlyUp": "Once paid, it can only go up. If no one takes your parcel, you get it back.",
-  "boostAsSoonAsYouPay": "As soon as you pay.",
+  "boostAsSoonAsYouPay": "Travelers see your parcel first as soon as you pay.",
   "boostGoesUp": "Your Boost goes from {from} to {to}.",
   "@boostGoesUp": {
     "placeholders": {

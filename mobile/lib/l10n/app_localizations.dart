@@ -3036,7 +3036,7 @@ abstract class L {
   /// No description provided for @cancelWithCompensation.
   ///
   /// In en, this message translates to:
-  /// **'Because it\'s close to pickup, the traveler is compensated for holding the space.'**
+  /// **'Because it\'s close to pickup, part of your payment isn\'t refunded. It covers the traveler\'s time and Wassla\'s service.'**
   String get cancelWithCompensation;
 
   /// No description provided for @cancelNotAllowedTitle.
@@ -13781,7 +13781,7 @@ abstract class L {
   /// No description provided for @boostAsSoonAsYouPay.
   ///
   /// In en, this message translates to:
-  /// **'As soon as you pay.'**
+  /// **'Travelers see your parcel first as soon as you pay.'**
   String get boostAsSoonAsYouPay;
 
   /// No description provided for @boostGoesUp.

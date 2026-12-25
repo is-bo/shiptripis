@@ -1694,7 +1694,7 @@ class LEn extends L {
 
   @override
   String get cancelWithCompensation =>
-      'Because it\'s close to pickup, the traveler is compensated for holding the space.';
+      'Because it\'s close to pickup, part of your payment isn\'t refunded. It covers the traveler\'s time and Wassla\'s service.';
 
   @override
   String get cancelNotAllowedTitle => 'This can\'t be cancelled here';
@@ -8123,7 +8123,8 @@ class LEn extends L {
       'Once paid, it can only go up. If no one takes your parcel, you get it back.';
 
   @override
-  String get boostAsSoonAsYouPay => 'As soon as you pay.';
+  String get boostAsSoonAsYouPay =>
+      'Travelers see your parcel first as soon as you pay.';
 
   @override
   String boostGoesUp(String from, String to) {

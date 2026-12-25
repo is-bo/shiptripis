@@ -1695,7 +1695,7 @@ class LAr extends L {
 
   @override
   String get cancelWithCompensation =>
-      'لأن الوقت اقترب من الاستلام، يُعوَّض المسافر عن حجزه للمساحة.';
+      'لأن الوقت اقترب من الاستلام، لا يُسترد جزء من دفعتك. يغطي هذا الجزء وقت المسافر وخدمة Wassla.';
 
   @override
   String get cancelNotAllowedTitle => 'لا يمكن إلغاء هذا هنا';
@@ -8111,7 +8111,7 @@ class LAr extends L {
       'بعد الدفع يمكن رفع التعزيز، لا خفضه. وإن لم ينقل أحد طردك تسترده.';
 
   @override
-  String get boostAsSoonAsYouPay => 'فور الدفع.';
+  String get boostAsSoonAsYouPay => 'يرى المسافرون طردك أولًا فور الدفع.';
 
   @override
   String boostGoesUp(String from, String to) {

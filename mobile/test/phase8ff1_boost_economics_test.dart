@@ -170,7 +170,7 @@ void main() {
     // No fee or traveler bonus shown to the sender.
     expect(find.textContaining('Wassla fee'), findsNothing);
     expect(find.textContaining('Boost fee'), findsNothing);
-    expect(find.textContaining('Traveler'), findsNothing);
+    expect(find.textContaining('Traveler receives'), findsNothing);
     expect(find.text(l.boostCurrentActive('€10')), findsNothing);
   });
 
