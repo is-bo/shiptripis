@@ -431,6 +431,7 @@ class DealSerializer(serializers.ModelSerializer):
     handover = serializers.SerializerMethodField()
     protection = serializers.SerializerMethodField()
     payout_summary = serializers.SerializerMethodField()
+    card_charge = serializers.SerializerMethodField()
     dispute = serializers.SerializerMethodField()
     ratings = serializers.SerializerMethodField()
     cancellation = serializers.SerializerMethodField()
@@ -509,6 +510,7 @@ class DealSerializer(serializers.ModelSerializer):
             "handover",
             "protection",
             "payout_summary",
+            "card_charge",
             "dispute",
             "ratings",
             "cancellation",
@@ -592,6 +594,15 @@ class DealSerializer(serializers.ModelSerializer):
 
         payout = getattr(deal, "payout", None)
         return payout_status(payout) if payout else None
+
+    def get_card_charge(self, deal: Deal) -> dict | None:
+        if self._viewer_id() != deal.sender_id:
+            return None
+        from apps.finance.local_currency import card_charge
+
+        return card_charge(
+            delivery_request_id=deal.delivery_request_id, sender_id=deal.sender_id
+        )
 
     def get_dispute(self, deal: Deal) -> dict | None:
         from apps.disputes.models import Dispute

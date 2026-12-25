@@ -25,9 +25,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../app/local_currency.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/api/error_codes.dart';
 import '../../core/format/locale_formats.dart';
+import '../../core/money/local_prices.dart';
 import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/forms.dart';
@@ -39,6 +41,7 @@ import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/payment.dart';
 import '../../l10n/app_localizations.dart';
+import '../common/payment_money.dart';
 import '../common/terms_check_tile.dart';
 
 final guestPaymentViewProvider = FutureProvider.autoDispose
@@ -122,6 +125,7 @@ class _GuestPayScreenState extends ConsumerState<GuestPayScreen> {
           .guestCheckout(
             token: token,
             provider: provider,
+            payInEuros: ref.read(currencyProvider) == 'EUR',
             email: wantsEmail ? _email.text.trim() : '',
           );
 
@@ -170,6 +174,13 @@ class _GuestPayScreenState extends ConsumerState<GuestPayScreen> {
     final state = view.value?.checkoutState;
     final picked =
         view.value?.providers.any((p) => p.provider == _selected) ?? false;
+    final byCard = _selected != null
+        ? _selected == PaymentProviderId.stripe
+        : (view.value?.providers.any(
+                (p) => p.provider == PaymentProviderId.stripe,
+              ) ??
+              false);
+    final paymentMoney = PaymentMoney.of(ref, byCard: byCard);
     final waiting = state == GuestCheckoutState.inProgress;
     final canShowFooter =
         waiting ||
@@ -205,17 +216,21 @@ class _GuestPayScreenState extends ConsumerState<GuestPayScreen> {
             GuestCheckoutState.ready =>
               _handedOff
                   ? _AfterHandoff(view: data)
-                  : _PayForm(
-                      formKey: _formKey,
-                      email: _email,
-                      view: data,
-                      selected: _selected,
-                      acceptedTerms: _acceptedTerms,
-                      onRefresh: _checkAgain,
-                      onSelect: (provider) =>
-                          setState(() => _selected = provider),
-                      onTermsChanged: (accepted) =>
-                          setState(() => _acceptedTerms = accepted),
+                  : PaymentMoneyScope(
+                      mode: paymentMoney,
+                      child: _PayForm(
+                        formKey: _formKey,
+                        email: _email,
+                        view: data,
+                        paymentMoney: paymentMoney,
+                        selected: _selected,
+                        acceptedTerms: _acceptedTerms,
+                        onRefresh: _checkAgain,
+                        onSelect: (provider) =>
+                            setState(() => _selected = provider),
+                        onTermsChanged: (accepted) =>
+                            setState(() => _acceptedTerms = accepted),
+                      ),
                     ),
           };
           if (!view.hasError) return content;
@@ -243,12 +258,7 @@ class _GuestPayScreenState extends ConsumerState<GuestPayScreen> {
               onPressed: view.isLoading ? null : _checkAgain,
             )
           : AppButton(
-              // The amount the *selected rail* will take, in the currency it
-              // settles in — not the canonical obligation dressed up as this
-              // rail's charge. Today only Stripe takes a guest payment and the
-              // two are the same euro figure; stating the rail's own amount is
-              // what keeps that a coincidence rather than an assumption.
-              label: _payLabel(context, l, view.value, _selected),
+              label: _payLabel(context, l, view.value, _selected, paymentMoney),
               isLoading: _busy,
               onPressed: _busy || view.isLoading || !picked || !_acceptedTerms
                   ? null
@@ -267,19 +277,17 @@ class _GuestPayScreenState extends ConsumerState<GuestPayScreen> {
   );
 }
 
-/// "Pay X" for the chosen rail.
-///
-/// X is the amount that rail will actually take, in the currency it settles
-/// in. Today only Stripe accepts a guest payment and that happens to equal the
-/// canonical euro obligation — stating the rail's own figure is what keeps
-/// that a coincidence rather than an assumption the next rail would break.
+/// "Pay X" for the chosen rail, or "Pay by card" when Stripe offers the payer's
+/// local currency.
 String _payLabel(
   BuildContext context,
   L l,
   GuestPaymentView? view,
   PaymentProviderId? selected,
+  PaymentMoney paymentMoney,
 ) {
   final locale = Localizations.localeOf(context);
+  if (paymentMoney.isLocal) return l.paymentPayByCard;
   final canonical = view?.amount?.format(locale) ?? '';
   if (view == null || selected == null) return l.paymentPayAction(canonical);
   final rail = view.providers.where((p) => p.provider == selected).firstOrNull;
@@ -293,6 +301,7 @@ class _PayForm extends StatelessWidget {
     required this.formKey,
     required this.email,
     required this.view,
+    required this.paymentMoney,
     required this.selected,
     required this.acceptedTerms,
     required this.onSelect,
@@ -303,6 +312,7 @@ class _PayForm extends StatelessWidget {
   final GlobalKey<FormState> formKey;
   final TextEditingController email;
   final GuestPaymentView view;
+  final PaymentMoney paymentMoney;
   final PaymentProviderId? selected;
   final bool acceptedTerms;
   final ValueChanged<PaymentProviderId> onSelect;
@@ -351,7 +361,7 @@ class _PayForm extends StatelessWidget {
         children: [
           if (amount != null)
             AppCard(
-              child: MoneyHero(
+              child: PaymentAmountHero(
                 amount: amount,
                 label: purpose,
                 caption: view.expiresAt == null
@@ -389,9 +399,16 @@ class _PayForm extends StatelessWidget {
           for (final option in view.providers) ...[
             _ProviderTile(
               option: option,
+              localCard:
+                  option.provider == PaymentProviderId.stripe &&
+                  paymentMoney.isLocal,
               selected: option.provider == selected,
               onTap: () => onSelect(option.provider),
             ),
+            const SizedBox(height: AppSpace.md),
+          ],
+          if (paymentMoney.hasNotice) ...[
+            PaymentMoneyNotice(mode: paymentMoney),
             const SizedBox(height: AppSpace.md),
           ],
 
@@ -441,9 +458,11 @@ class _ProviderTile extends StatelessWidget {
     required this.option,
     required this.selected,
     required this.onTap,
+    this.localCard = false,
   });
 
   final ProviderOption option;
+  final bool localCard;
   final bool selected;
   final VoidCallback onTap;
 
@@ -452,7 +471,6 @@ class _ProviderTile extends StatelessWidget {
     final l = L.of(context);
     final c = context.colors;
 
-    final locale = Localizations.localeOf(context);
     final (label, subtitle, icon) = switch (option.provider) {
       PaymentProviderId.chargily => (
         l.paymentProviderChargily,
@@ -460,7 +478,7 @@ class _ProviderTile extends StatelessWidget {
         Icons.account_balance_rounded,
       ),
       _ => (
-        l.paymentProviderStripe,
+        localCard ? l.paymentProviderCard : l.paymentProviderStripe,
         l.paymentProviderStripeSubtitle,
         Icons.credit_card_rounded,
       ),
@@ -475,7 +493,10 @@ class _ProviderTile extends StatelessWidget {
       selected: selected,
       label: charge == null
           ? label
-          : l.a11yPaymentRailCharge(label, charge.format(locale)),
+          : l.a11yPaymentRailCharge(
+              label,
+              charge.textFor(context, MoneySide.pays),
+            ),
       hint: selected ? l.a11ySelected : l.a11yNotSelected,
       onTap: onTap,
       child: ExcludeSemantics(
@@ -504,6 +525,7 @@ class _ProviderTile extends StatelessWidget {
                           const SizedBox(width: AppSpace.sm),
                           MoneyText(
                             charge,
+                            side: MoneySide.pays,
                             style: Theme.of(context).textTheme.titleSmall
                                 ?.copyWith(fontWeight: FontWeight.w600),
                           ),

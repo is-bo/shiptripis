@@ -15,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/app_state.dart';
 import '../../app/router.dart';
 import '../../core/format/locale_formats.dart';
+import '../../core/money/local_prices.dart';
 import '../../core/money/money.dart';
 import '../../design/components/codes.dart';
 import '../../design/components/money.dart';
@@ -62,9 +63,14 @@ class DealDetailsScreen extends ConsumerWidget {
         onRefresh: () => refreshDeal(ref, dealId),
         child: DealGate(
           dealId: dealId,
-          builder: (context, deal, isSender) => ListView(
-            padding: AppScrollPadding.page(context, top: AppSpace.xs),
-            children: _sections(context, deal, isSender: isSender),
+          builder: (context, deal, isSender) => LocalMoney.paid(
+            rate: isSender ? deal.paidRate : null,
+            child: Builder(
+              builder: (context) => ListView(
+                padding: AppScrollPadding.page(context, top: AppSpace.xs),
+                children: _sections(context, deal, isSender: isSender),
+              ),
+            ),
           ),
         ),
       ),
@@ -664,6 +670,7 @@ class _MoneySection extends StatelessWidget {
       final total = terms.totalFor(MoneyPerspective.sender);
       if (total == null) return const SizedBox.shrink();
       return MoneyBreakdown(
+        side: MoneySide.pays,
         lines: [MoneyLine.total(label: l.moneyYouPay, amount: total)],
       );
     }
@@ -683,7 +690,7 @@ class _MoneySection extends StatelessWidget {
         MoneyLine.total(label: l.moneyTotalYouReceive, amount: total),
     ];
     if (lines.isEmpty) return const SizedBox.shrink();
-    return MoneyBreakdown(lines: lines);
+    return MoneyBreakdown(side: MoneySide.earns, lines: lines);
   }
 }
 
@@ -1118,16 +1125,24 @@ class _PayoutBlock extends StatelessWidget {
             const SizedBox(height: AppSpace.md),
             DetailRow(
               label: l.payoutAmountLabel,
-              value: MoneyText(
-                summary.canonicalEurAmount,
-                semanticPrefix: l.a11yMoneyAmount,
-              ),
+              value: isDzd
+                  ? MoneyText.exact(
+                      summary.canonicalEurAmount,
+                      semanticPrefix: l.a11yMoneyAmount,
+                    )
+                  : MoneyText(
+                      summary.canonicalEurAmount,
+                      side: MoneySide.earns,
+                      showEuros: true,
+                      alignment: CrossAxisAlignment.start,
+                      semanticPrefix: l.a11yMoneyAmount,
+                    ),
             ),
             if (isDzd) ...[
               const SizedBox(height: AppSpace.sm),
               DetailRow(
                 label: l.payoutDzdTitle,
-                value: MoneyText(Money.minor(dzdAmount, 'DZD', 0)),
+                value: MoneyText.exact(Money.minor(dzdAmount, 'DZD', 0)),
               ),
               if (fxRate != null) ...[
                 const SizedBox(height: AppSpace.xs),
@@ -1180,7 +1195,13 @@ class _PayoutBlock extends StatelessWidget {
               const SizedBox(height: AppSpace.md),
               DetailRow(
                 label: l.payoutAmountLabel,
-                value: MoneyText(amount, semanticPrefix: l.a11yMoneyAmount),
+                value: MoneyText(
+                  amount,
+                  side: MoneySide.earns,
+                  showEuros: true,
+                  alignment: CrossAxisAlignment.start,
+                  semanticPrefix: l.a11yMoneyAmount,
+                ),
               ),
             ],
             if (eligibleAt != null) ...[

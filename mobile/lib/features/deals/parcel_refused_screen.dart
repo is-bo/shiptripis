@@ -14,6 +14,7 @@ import '../../app/router.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/format/sentences.dart';
 import '../../core/media/pick_guard.dart';
+import '../../core/money/local_prices.dart';
 import '../../core/session/session.dart';
 import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
@@ -132,39 +133,42 @@ class _ParcelRefusedScreenState extends ConsumerState<ParcelRefusedScreen> {
         ),
     ];
 
-    return AppScaffold(
-      topBar: AppTopBar(
-        title: title,
-        subtitle: subtitle,
-        showBack: true,
-        leading: isSender
+    return LocalMoney.paid(
+      rate: isSender ? currentDeal.paidRate : null,
+      child: AppScaffold(
+        topBar: AppTopBar(
+          title: title,
+          subtitle: subtitle,
+          showBack: true,
+          leading: isSender
+              ? null
+              : AppIconButton(
+                  icon: Icons.close_rounded,
+                  label: MaterialLocalizations.of(context).closeButtonTooltip,
+                  onPressed: () => Navigator.of(context).maybePop(),
+                ),
+          actions: [DeliveryHelpLink(deal: currentDeal)],
+        ),
+        footer: footerButtons.isEmpty
             ? null
-            : AppIconButton(
-                icon: Icons.close_rounded,
-                label: MaterialLocalizations.of(context).closeButtonTooltip,
-                onPressed: () => Navigator.of(context).maybePop(),
-              ),
-        actions: [DeliveryHelpLink(deal: currentDeal)],
-      ),
-      footer: footerButtons.isEmpty
-          ? null
-          : Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final (i, btn) in footerButtons.indexed) ...[
-                  if (i > 0) const SizedBox(height: AppSpace.sm),
-                  btn,
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (i, btn) in footerButtons.indexed) ...[
+                    if (i > 0) const SizedBox(height: AppSpace.sm),
+                    btn,
+                  ],
                 ],
-              ],
-            ),
-      body: ListView(
-        padding: footerButtons.isEmpty
-            ? AppScrollPadding.page(context, top: AppSpace.xs)
-            : AppScrollPadding.pageWithFooter(context, top: AppSpace.xs),
-        children: isSender
-            ? _senderCards(context, name, refusal, quoteAsync)
-            : _travelerCards(context, name, problems, refusal, quoteAsync),
+              ),
+        body: ListView(
+          padding: footerButtons.isEmpty
+              ? AppScrollPadding.page(context, top: AppSpace.xs)
+              : AppScrollPadding.pageWithFooter(context, top: AppSpace.xs),
+          children: isSender
+              ? _senderCards(context, name, refusal, quoteAsync)
+              : _travelerCards(context, name, problems, refusal, quoteAsync),
+        ),
       ),
     );
   }
@@ -178,7 +182,6 @@ class _ParcelRefusedScreenState extends ConsumerState<ParcelRefusedScreen> {
   ) {
     final l = L.of(context);
     final c = context.colors;
-    final locale = Localizations.localeOf(context);
     final comp = problems?.refusalSettlement?.travelerCompensation;
     final showWasslaCard =
         refusal != null &&
@@ -199,7 +202,9 @@ class _ParcelRefusedScreenState extends ConsumerState<ParcelRefusedScreen> {
             icon: Icons.verified_user_outlined,
             iconColor: c.info,
             title: l.refusedTravelerWasslaTitle,
-            body: l.refusedTravelerWasslaBody(comp!.format(locale)),
+            body: l.refusedTravelerWasslaBody(
+              comp!.textFor(context, MoneySide.earns),
+            ),
           )
         else
           _OutcomeCard(
@@ -350,12 +355,11 @@ class _TravelerCancelCard extends StatelessWidget {
             child: Text(l.cancelNotAllowedTitle, style: bodyStyle),
           );
         }
-        final locale = Localizations.localeOf(context);
         final textBody = quote.isMoneyless
             ? l.depositRefundNote
             : quote.compensatesTraveler
             ? l.cancelTravelerCompensation(
-                quote.travelerCompensation!.format(locale),
+                quote.travelerCompensation!.textFor(context, MoneySide.earns),
               )
             : quote.isFullRefund
             ? l.refusedTravelerCancelFullRefund(name)
@@ -423,6 +427,7 @@ class _SenderCancelCard extends StatelessWidget {
         return Padding(
           padding: const EdgeInsets.only(top: AppSpace.sm),
           child: MoneyBreakdown(
+            side: MoneySide.pays,
             lines: [
               if (quote.collected != null)
                 MoneyLine(

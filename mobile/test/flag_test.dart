@@ -6,12 +6,13 @@ import 'package:jovial_svg/jovial_svg.dart';
 import 'package:shiptrip/design/components/flag.dart';
 
 void main() {
+  // The launch countries, and the European Union for the euro.
   const launch = [
-    'AE', 'BE', 'CA', 'CH', 'CN', 'DE', 'DZ', 'ES', 'FR', 'GB', //
+    'AE', 'BE', 'CA', 'CH', 'CN', 'DE', 'DZ', 'ES', 'EU', 'FR', 'GB', //
     'IT', 'MA', 'NL', 'PT', 'QA', 'SA', 'TN', 'TR', 'US',
   ];
 
-  test('every launch country has its flag, and only those', () {
+  test('every launch country and the euro has its flag, and only those', () {
     final drawings = [
       for (final file in Directory('assets/flags').listSync())
         if (file.path.endsWith('.si'))

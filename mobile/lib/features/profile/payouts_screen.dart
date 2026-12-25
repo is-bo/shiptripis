@@ -17,12 +17,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/app_state.dart';
 import '../../app/router.dart';
 import '../../core/format/locale_formats.dart';
+import '../../core/money/local_prices.dart';
 import '../../core/money/money.dart';
 import '../../core/session/session.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/money.dart';
 import '../../design/components/navigation.dart';
 import '../../design/components/primitives.dart';
+import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/deal.dart';
@@ -198,6 +200,53 @@ Money? moneyWaitingForAccount(PayoutHistory? history, String currency) {
       ?.buckets[EarningsBucket.held];
 }
 
+const _payoutCountryCurrency = <String, String>{
+  'AE': 'AED',
+  'CA': 'CAD',
+  'CH': 'CHF',
+  'CN': 'CNY',
+  'GB': 'GBP',
+  'MA': 'MAD',
+  'QA': 'QAR',
+  'SA': 'SAR',
+  'TR': 'TRY',
+  'US': 'USD',
+};
+
+typedef TravelerPayoutCopy = ({
+  String Function(String euros) subline,
+  String noteTitle,
+  String noteBody,
+});
+
+/// How a euro payout reaches a traveler outside the eurozone, or null for euro
+/// accounts, countries without a local currency here (DZ, TN), dinar payouts,
+/// and euro readers.
+TravelerPayoutCopy? travelerPayoutCopy(
+  BuildContext context, {
+  required EurPayoutMethod? eur,
+  required bool isManualRail,
+}) {
+  final rate = LocalMoney.rateOf(context);
+  if (rate == null) return null;
+  final l = L.of(context);
+  final country = (eur?.accountCountry ?? eur?.country)?.toUpperCase();
+  final code = country == null ? null : _payoutCountryCurrency[country];
+  if (code == null || !localCurrencyFlags.containsKey(code)) return null;
+  if (isManualRail || (eur?.isManual ?? false)) {
+    return (
+      subline: l.earningsSentEuros,
+      noteTitle: l.earningsManualNoteTitle,
+      noteBody: l.earningsManualNoteBody(l.currencyWord(code)),
+    );
+  }
+  return (
+    subline: l.earningsFromEuros,
+    noteTitle: l.earningsStripeNoteTitle(l.currencyWord(code)),
+    noteBody: l.earningsStripeNoteBody,
+  );
+}
+
 class PayoutsScreen extends ConsumerWidget {
   const PayoutsScreen({super.key});
 
@@ -206,6 +255,10 @@ class PayoutsScreen extends ConsumerWidget {
     final l = L.of(context);
     final historyAsync = ref.watch(payoutHistoryProvider);
     final accountId = ref.watch(accountProvider)?.id;
+    final hasLocalRate = LocalMoney.rateOf(context) != null;
+    final eurMethod = hasLocalRate
+        ? ref.watch(payoutMethodsProvider).asData?.value.eur
+        : null;
     final deals = accountId == null
         ? const <Deal>[]
         : ref.watch(currentDealsProvider).value ?? const <Deal>[];
@@ -238,6 +291,7 @@ class PayoutsScreen extends ConsumerWidget {
         onRefresh: () async {
           ref.invalidate(payoutHistoryProvider);
           ref.invalidate(currentDealsProvider);
+          if (hasLocalRate) ref.invalidate(payoutMethodsProvider);
         },
         child: AsyncView<PayoutHistory>(
           value: historyAsync,
@@ -252,6 +306,7 @@ class PayoutsScreen extends ConsumerWidget {
             l,
             history: history,
             overview: overview!,
+            eurMethod: eurMethod,
             dealOf: {
               for (final deal in [...past, ...deals]) deal.id: deal,
             },
@@ -267,9 +322,10 @@ class PayoutsScreen extends ConsumerWidget {
     L l, {
     required PayoutHistory history,
     required EarningsOverview overview,
+    required EurPayoutMethod? eurMethod,
     required Map<int, Deal> dealOf,
   }) {
-    final lead = _overview(context, l, overview, history);
+    final lead = _overview(context, l, overview, history, eurMethod);
     final tail = [
       if (history.hasMore)
         Padding(
@@ -379,24 +435,41 @@ class PayoutsScreen extends ConsumerWidget {
     L l,
     EarningsOverview overview,
     PayoutHistory history,
+    EurPayoutMethod? eurMethod,
   ) {
     final locale = Localizations.localeOf(context);
     final coming = [
       for (final totals in overview.currencies)
         if (totals.onTheWay != null) totals,
     ];
+    final hasUnpaidEur = overview.currencies.any(
+      (totals) =>
+          totals.currency == 'EUR' &&
+          totals.buckets.keys.any((b) => b != EarningsBucket.paidOut),
+    );
+    final payoutCopy = hasUnpaidEur
+        ? travelerPayoutCopy(
+            context,
+            eur: eurMethod,
+            isManualRail: history.rows.any(
+              (row) =>
+                  row.mobile?.rail == PayoutRail.manualEur &&
+                  row.mobile?.displayState != PayoutDisplayState.paid,
+            ),
+          )
+        : null;
     String caption(EarningsCurrencyTotals totals) => [
       if (totals.buckets[EarningsBucket.awaitingPayout] case final money?)
-        l.earningsLineComing(money.format(locale)),
+        l.earningsLineComing(money.textFor(context, MoneySide.earns)),
       if (totals.buckets[EarningsBucket.inProtection] case final money?)
-        l.earningsLineProtected(money.format(locale)),
+        l.earningsLineProtected(money.textFor(context, MoneySide.earns)),
     ].join('\n');
 
     final rows = [
       for (final totals in coming.skip(1))
         AppRow(
           icon: Icons.payments_outlined,
-          title: totals.onTheWay!.format(locale),
+          title: totals.onTheWay!.textFor(context, MoneySide.earns),
           subtitle: caption(totals),
           trailing: const SizedBox.shrink(),
         ),
@@ -404,15 +477,34 @@ class PayoutsScreen extends ConsumerWidget {
         if (totals.buckets[EarningsBucket.held] case final money?)
           _heldRow(context, l, totals.currency, money, history),
     ];
+    final first = coming.firstOrNull;
     return [
-      if (coming.firstOrNull case final totals?)
-        MoneyHero(
-          label: l.earningsOnTheWay,
-          amount: totals.onTheWay!,
-          caption: caption(totals),
+      if (first != null)
+        first.currency == 'EUR'
+            ? MoneyHero(
+                label: l.earningsOnTheWay,
+                amount: first.onTheWay!,
+                side: MoneySide.earns,
+                subline: payoutCopy?.subline(first.onTheWay!.format(locale)),
+                caption: caption(first),
+              )
+            : MoneyHero.exact(
+                label: l.earningsOnTheWay,
+                amount: first.onTheWay!,
+                caption: caption(first),
+              ),
+      if (payoutCopy != null) ...[
+        if (first != null) const SizedBox(height: AppSpace.md),
+        InfoNotice(
+          title: payoutCopy.noteTitle,
+          message: payoutCopy.noteBody,
+          tone: StatusTone.progress,
+          icon: Icons.account_balance_outlined,
         ),
+      ],
       if (rows.isNotEmpty) ...[
-        if (coming.isNotEmpty) const SizedBox(height: AppSpace.md),
+        if (first != null || payoutCopy != null)
+          const SizedBox(height: AppSpace.md),
         AppRowCard(children: rows),
       ],
     ];
@@ -436,7 +528,7 @@ class PayoutsScreen extends ConsumerWidget {
     };
     return AppRow(
       icon: Icons.payments_outlined,
-      title: money.format(Localizations.localeOf(context)),
+      title: money.textFor(context, MoneySide.earns),
       subtitle: waiting == money && currency == 'DZD'
           ? l.earningsNeedsCcp
           : reasons.length == 1
@@ -455,30 +547,46 @@ class PayoutsScreen extends ConsumerWidget {
 
   /// What is already paid, and what the parcels carried now will bring.
   List<Widget> _totals(BuildContext context, L l, EarningsOverview overview) {
-    final locale = Localizations.localeOf(context);
-    String? sum(EarningsBucket bucket) {
-      final sums = [
-        for (final totals in overview.currencies)
-          ?totals.buckets[bucket]?.format(locale),
-      ];
-      return sums.isEmpty ? null : sums.join('\n');
-    }
+    List<Money> sums(EarningsBucket bucket) => [
+      for (final totals in overview.currencies) ?totals.buckets[bucket],
+    ];
 
-    final expected = sum(EarningsBucket.expected);
-    final paid = sum(EarningsBucket.paidOut);
-    if (expected == null && paid == null) return const [];
-    Widget row(String title, String amount, {String? note}) {
+    final expected = sums(EarningsBucket.expected);
+    final paid = sums(EarningsBucket.paidOut);
+    if (expected.isEmpty && paid.isEmpty) return const [];
+    Widget row(String title, List<Money> amounts, {String? note}) {
       final beside = hasRoomBeside(context);
-      final words = Text(
-        amount,
-        textAlign: beside ? TextAlign.end : TextAlign.start,
-        style: Theme.of(context).textTheme.titleSmall,
-      );
+      final align = beside ? CrossAxisAlignment.end : CrossAxisAlignment.start;
+      final style = Theme.of(context).textTheme.titleSmall;
+      final value = amounts.length == 1
+          ? MoneyText(
+              amounts.single,
+              side: MoneySide.earns,
+              showEuros: true,
+              alignment: align,
+              style: style,
+              semanticPrefix: title,
+            )
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: align,
+              children: [
+                for (final amount in amounts)
+                  MoneyText(
+                    amount,
+                    side: MoneySide.earns,
+                    showEuros: true,
+                    alignment: align,
+                    style: style,
+                    semanticPrefix: title,
+                  ),
+              ],
+            );
       return AppRow(
         title: title,
         subtitle: note,
-        trailing: beside ? words : null,
-        detail: beside ? null : words,
+        trailing: beside ? value : null,
+        detail: beside ? null : value,
       );
     }
 
@@ -486,9 +594,9 @@ class PayoutsScreen extends ConsumerWidget {
       const SizedBox(height: AppSpace.lg),
       AppRowCard(
         children: [
-          if (expected != null)
+          if (expected.isNotEmpty)
             row(l.earningsExpected, expected, note: l.earningsExpectedNote),
-          if (paid != null) row(l.earningsPaidSoFar, paid),
+          if (paid.isNotEmpty) row(l.earningsPaidSoFar, paid),
         ],
       ),
     ];
@@ -546,7 +654,13 @@ class _PayoutRow extends StatelessWidget {
         : mobile?.canonicalEurAmount ?? item.amountEur;
     final name = deal?.counterparty?.name.trim() ?? '';
     final beside = hasRoomBeside(context);
-    final money = MoneyText(amount, semanticPrefix: l.moneyYourEarnings);
+    final money = MoneyText(
+      amount,
+      side: MoneySide.earns,
+      showEuros: true,
+      alignment: beside ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+      semanticPrefix: l.moneyYourEarnings,
+    );
 
     return AppRow(
       leading: ParcelThumb(

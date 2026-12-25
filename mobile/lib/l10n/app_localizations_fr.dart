@@ -2078,6 +2078,35 @@ class LFr extends L {
       'Nous n’avons pas pu ouvrir cette page. Vérifiez qu’un navigateur est installé.';
 
   @override
+  String get profileCurrency => 'Devise';
+
+  @override
+  String get currencyTitle => 'Votre devise';
+
+  @override
+  String get currencyHelp =>
+      'Les prix s’affichent dans cette devise. Au départ, nous la choisissons d’après votre téléphone.';
+
+  @override
+  String currencyName(String code) {
+    String _temp0 = intl.Intl.selectLogic(code, {
+      'EUR': 'Euro',
+      'AED': 'Dirham des Émirats',
+      'USD': 'Dollar américain',
+      'GBP': 'Livre sterling',
+      'CAD': 'Dollar canadien',
+      'CHF': 'Franc suisse',
+      'MAD': 'Dirham marocain',
+      'SAR': 'Riyal saoudien',
+      'QAR': 'Riyal qatari',
+      'TRY': 'Livre turque',
+      'CNY': 'Yuan chinois',
+      'other': '$code',
+    });
+    return '$_temp0';
+  }
+
+  @override
   String get profileAppearance => 'Clair ou sombre';
 
   @override
@@ -3037,8 +3066,7 @@ class LFr extends L {
   String get disputeAmountsTitle => 'Décision sur les montants';
 
   @override
-  String get disputeAmountsExplainer =>
-      'Ces montants sont décidés par Wassla. Rien ici n’est calculé sur votre téléphone.';
+  String get disputeAmountsExplainer => 'Ces montants sont décidés par Wassla.';
 
   @override
   String get disputeResolutionNoteLabel => 'Note de Wassla';
@@ -10436,4 +10464,98 @@ class LFr extends L {
   @override
   String get offerAcceptSenderBody =>
       'Une fois accepté, vous pourrez discuter pour organiser la remise.';
+
+  @override
+  String currencyWord(String code) {
+    String _temp0 = intl.Intl.selectLogic(code, {
+      'AED': 'dirhams',
+      'CAD': 'dollars canadiens',
+      'CHF': 'francs suisses',
+      'CNY': 'yuans',
+      'GBP': 'livres sterling',
+      'MAD': 'dirhams',
+      'QAR': 'riyals',
+      'SAR': 'riyals',
+      'TRY': 'livres turques',
+      'USD': 'dollars',
+      'other': '$code',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String moneyAbout(String amount) {
+    return 'environ $amount';
+  }
+
+  @override
+  String a11yMoneyEstimate(String local, String euros) {
+    return 'environ $local, $euros';
+  }
+
+  @override
+  String get paymentProviderCard => 'Carte bancaire';
+
+  @override
+  String get paymentPayByCard => 'Payer par carte';
+
+  @override
+  String paymentCardExactAmount(String currency) {
+    return 'La page de carte affiche le montant exact en $currency. Il peut varier un peu. Vous pouvez aussi y choisir l’euro.';
+  }
+
+  @override
+  String paymentPlaceNowTitle(String country) {
+    String _temp0 = intl.Intl.selectLogic(country, {
+      'DZ': 'Vous êtes en Algérie actuellement',
+      'TN': 'Vous êtes en Tunisie actuellement',
+      'other': '',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String paymentPlaceEurosBody(String country) {
+    String _temp0 = intl.Intl.selectLogic(country, {
+      'DZ': 'Les paiements faits depuis l’Algérie sont en euros.',
+      'TN': 'Les paiements faits depuis la Tunisie sont en euros.',
+      'other': '',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get payResultFullRefundTitle => 'En cas de remboursement intégral';
+
+  @override
+  String payResultFullRefundBody(String amount) {
+    return 'Vous récupérez $amount';
+  }
+
+  @override
+  String earningsSentEuros(String amount) {
+    return 'Nous vous envoyons $amount';
+  }
+
+  @override
+  String get earningsManualNoteTitle => 'Nous vous envoyons des euros';
+
+  @override
+  String earningsManualNoteBody(String currency) {
+    return 'Votre banque les convertit en $currency à son propre taux, le montant peut donc varier.';
+  }
+
+  @override
+  String earningsFromEuros(String amount) {
+    return 'Converti depuis $amount';
+  }
+
+  @override
+  String earningsStripeNoteTitle(String currency) {
+    return 'Vous êtes payé en $currency';
+  }
+
+  @override
+  String get earningsStripeNoteBody =>
+      'Stripe convertit les euros le jour du versement, le montant peut donc varier un peu.';
 }

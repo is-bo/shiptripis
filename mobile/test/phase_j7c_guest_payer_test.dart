@@ -823,7 +823,11 @@ void main() {
             ),
           )
           ..handle('POST', '$_orderPath/checkout', (request) {
-            expect(request.body, {'provider': 'stripe'});
+            expect(request.body, {
+              'provider': 'stripe',
+              'time_zone': 'Europe/Paris',
+              'pay_in_euros': true,
+            });
             refused = true;
             return const FakeResponse(409, {
               'code': 'payment_currency_not_accepted',

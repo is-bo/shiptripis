@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/api/api_exception.dart';
 import '../core/media/avatar_cache.dart';
+import '../core/money/local_prices.dart';
 import '../core/session/session_core.dart';
 import '../design/theme.dart';
 import '../features/chat/chat_outbox.dart';
@@ -11,6 +12,7 @@ import '../features/update/app_update_screens.dart';
 import '../core/push/push_coordinator.dart';
 import 'app_state.dart';
 import 'app_settings.dart';
+import 'local_currency.dart';
 import 'router.dart';
 
 /// How a failed read is retried, for the whole app: `main` sets it on the
@@ -167,8 +169,12 @@ class ShipTripApp extends ConsumerWidget {
               maxScaleFactor: 1.6,
             ),
           ),
-          child: ResumeRefresher(
-            child: UpdateGate(child: child ?? const SizedBox.shrink()),
+          child: Consumer(
+            builder: (_, ref, child) =>
+                LocalMoney(rate: ref.watch(localRateProvider), child: child!),
+            child: ResumeRefresher(
+              child: UpdateGate(child: child ?? const SizedBox.shrink()),
+            ),
           ),
         );
       },

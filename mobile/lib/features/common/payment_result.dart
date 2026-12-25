@@ -22,6 +22,7 @@ library;
 import 'package:flutter/material.dart';
 
 import '../../core/money/money.dart';
+import '../../design/components/money.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/status.dart';
 import '../../design/components/route.dart';
@@ -97,6 +98,7 @@ class PaymentResultContent {
     required this.title,
     this.eyebrow,
     this.amount,
+    this.charged,
     this.amountLabel,
     this.lead,
     this.outcome,
@@ -112,8 +114,12 @@ class PaymentResultContent {
   /// What the payment was for, in words.
   final String? eyebrow;
 
-  /// The hero figure: what was just paid.
+  /// The hero figure: what was just paid (canonical EUR).
   final Money? amount;
+
+  /// What the card was actually charged when that was not euros. Never a
+  /// guest's currency and never an estimate.
+  final Money? charged;
 
   /// How a screen reader names [amount] ("Amount paid").
   final String? amountLabel;
@@ -200,6 +206,33 @@ bool lastPaidByGuest(PaymentOrder order) {
   return false;
 }
 
+/// The exact card amount the owner paid in a non-euro currency, or null when
+/// paid in euros, paid in several parts, or paid by a guest.
+Money? chargedPaymentOf(PaymentOrder order) {
+  if (lastPaidByGuest(order)) return null;
+  if (order.settlement case final settlement?) return settlement.charged;
+  final succeeded = [
+    for (final attempt in order.attempts)
+      if (attempt.status == PaymentAttemptStatus.succeeded) attempt,
+  ];
+  if (succeeded.length != 1 || succeeded.first.isGuestPayment) return null;
+  return succeeded.first.charged;
+}
+
+/// The exact card amount being refunded in a non-euro currency when one
+/// active refund covers [PaymentOrder.refunded], else null.
+Money? chargedRefundOf(PaymentOrder order) {
+  final target = order.refunded;
+  if (target == null || !target.isPositive) return null;
+  final active = [
+    for (final refund in order.refunds)
+      if (refund.status != PaymentRefundStatus.failed) refund,
+  ];
+  if (active.length != 1) return null;
+  final refund = active.first;
+  return refund.amount == target ? refund.charged : null;
+}
+
 /// The result for an order the server reports settled.
 ///
 /// [justPaid] distinguishes "Payment received" (the payer watched it settle)
@@ -215,6 +248,7 @@ PaymentResultContent settledPaymentResult({
 }) {
   final settlement = order.settlement;
   final paidNow = lastPaymentOf(order);
+  final charged = chargedPaymentOf(order);
   final guest = lastPaidByGuest(order);
   final remaining = settlement?.remaining ?? order.outstanding;
   final credit = order.depositCredit ?? settlement?.depositCredited;
@@ -235,6 +269,7 @@ PaymentResultContent settledPaymentResult({
       title: justPaid ? l.guestPaidTitle : l.payResultAlreadyCompleteTitle,
       eyebrow: paymentResultPurposeLabel(l, order),
       amount: paidNow,
+      charged: charged,
       amountLabel: l.paymentSuccessAmountPaid,
       lead: lead,
       outcome: requestPublished ? l.payResultRequestPublished : null,
@@ -250,6 +285,7 @@ PaymentResultContent settledPaymentResult({
       title: justPaid ? l.guestPaidTitle : l.payResultAlreadyCompleteTitle,
       eyebrow: l.guestPurposeBoost,
       amount: paidNow,
+      charged: charged,
       amountLabel: l.paymentSuccessAmountPaid,
       lead: lead,
       paidInFull: order.status.isSettled && !hasRemaining,
@@ -290,6 +326,7 @@ PaymentResultContent settledPaymentResult({
     title: justPaid ? l.guestPaidTitle : l.payResultAlreadyCompleteTitle,
     eyebrow: paymentResultPurposeLabel(l, order),
     amount: paidNow,
+    charged: charged,
     amountLabel: l.paymentSuccessAmountPaid,
     lead: lead,
     outcome: order.status.isSettled && !hasRemaining ? l.protectionTitle : null,
@@ -469,30 +506,41 @@ class PaymentResultView extends StatelessWidget {
             ),
             if (amount != null && amount.isPositive) ...[
               const SizedBox(height: AppSpace.sm),
-              Semantics(
-                // Its own node: the figure is read with what it paid for,
-                // not run together with the heading above it.
-                container: true,
-                label: l.a11yPaymentResultAmount(
-                  item.amountLabel ?? '',
-                  amount.format(locale),
-                  item.eyebrow ?? '',
+              if (item.charged case final charged?) ...[
+                MoneyHero.exact(
+                  amount: amount,
+                  charged: charged,
+                  label: l.offerYouPaid,
                 ),
-                excludeSemantics: true,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
+                if (item.paidInFull) ...[
+                  const SizedBox(height: AppSpace.md),
+                  PaidFullRefundCard(charged: charged),
+                ],
+              ] else
+                Semantics(
+                  // Its own node: the figure is read with what it paid for,
+                  // not run together with the heading above it.
+                  container: true,
+                  label: l.a11yPaymentResultAmount(
+                    item.amountLabel ?? '',
                     amount.format(locale),
-                    // "30,00 €", never "€ 30,00", inside an Arabic page.
-                    textDirection: TextDirection.ltr,
-                    maxLines: 1,
-                    style: AppTypography.heroMoney(
-                      context,
-                      color: c.textPrimary,
+                    item.eyebrow ?? '',
+                  ),
+                  excludeSemantics: true,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      amount.format(locale),
+                      // "30,00 €", never "€ 30,00", inside an Arabic page.
+                      textDirection: TextDirection.ltr,
+                      maxLines: 1,
+                      style: AppTypography.heroMoney(
+                        context,
+                        color: c.textPrimary,
+                      ),
                     ),
                   ),
                 ),
-              ),
             ],
             if (routeStops != null && routeStops!.length >= 2) ...[
               const SizedBox(height: AppSpace.xs),
@@ -659,6 +707,28 @@ class _Ledger extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// What a full refund returns when the card was charged in a non-euro currency.
+class PaidFullRefundCard extends StatelessWidget {
+  const PaidFullRefundCard({required this.charged, super.key});
+
+  final Money charged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final locale = Localizations.localeOf(context);
+    return AppRowCard(
+      children: [
+        AppRow(
+          icon: Icons.undo_rounded,
+          title: l.payResultFullRefundTitle,
+          subtitle: l.payResultFullRefundBody(charged.format(locale)),
+        ),
+      ],
     );
   }
 }

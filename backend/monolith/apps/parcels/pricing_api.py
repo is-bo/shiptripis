@@ -27,6 +27,7 @@ from rest_framework.views import APIView
 from apps.core.business_settings import NoActiveBusinessSettings
 from apps.core.party_money import SENDER, seen_by
 from apps.core.phase4_policy import InvalidPhase4Policy
+from apps.finance.local_currency import card_charge
 from apps.finance.models import PaymentAttempt, PaymentOrder, PaymentRefund
 from apps.finance.policy import InvalidPaymentPolicy
 from apps.finance.services import FinanceError, posting_price_payload
@@ -288,6 +289,9 @@ def _payment_block(order: PaymentOrder | None, delivery_request: DeliveryRequest
         "paid_eur_cents": int(order.paid_eur_cents) + boosts,
         "outstanding_eur_cents": order.outstanding_eur_cents,
         "order_status": order.status,
+        "card_charge": card_charge(
+            delivery_request_id=delivery_request.pk, sender_id=delivery_request.sender_id
+        ),
     }
 
 

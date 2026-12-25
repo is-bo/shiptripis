@@ -19,6 +19,7 @@ import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/design/components/route.dart';
 import 'package:shiptrip/design/components/status.dart';
 import 'package:shiptrip/design/tokens.dart';
+import 'package:shiptrip/core/money/local_prices.dart';
 import 'package:shiptrip/core/money/money.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 
@@ -231,7 +232,9 @@ void main() {
     ) async {
       await pumpApp(
         tester,
-        Scaffold(body: MoneyText(Money.eurCentsOrNull(2750)!)),
+        Scaffold(
+          body: MoneyText(Money.eurCentsOrNull(2750)!, side: MoneySide.pays),
+        ),
         locale: const Locale('ar'),
       );
 

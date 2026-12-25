@@ -375,6 +375,8 @@ def _handle_refund_event(payload: dict, event_type: str) -> str:
             currency=str(detail.get("currency") or "").upper(),
             payment_intent=str(detail.get("payment_intent") or ""),
             metadata_key=metadata_key,
+            charged_minor=detail.get("charged_minor"),
+            charged_currency=str(detail.get("charged_currency") or ""),
         )
         from .services import apply_refund_observation
 
@@ -410,6 +412,12 @@ def _handle_dispute_event(payload: dict, event_type: str) -> str:
     charge_id = str(detail.get("charge") or "")
     attempt = _source_attempt_for(charge_id, str(detail.get("payment_intent") or ""))
     status = str(detail.get("status") or "")
+    amount = int(detail.get("amount") or 0)
+    currency = str(detail.get("currency") or "EUR")[:3].upper()
+    if attempt is not None and currency != attempt.payment_currency:
+        # A card charged in the payer's own money can be disputed in it. What is
+        # at stake here is the euros this payment brought in.
+        amount, currency = int(attempt.provider_amount_minor), attempt.payment_currency
     with transaction.atomic():
         dispute, _ = ProviderDispute.objects.get_or_create(
             provider="stripe",
@@ -421,8 +429,8 @@ def _handle_dispute_event(payload: dict, event_type: str) -> str:
             defaults={
                 "source_attempt": attempt,
                 "source_charge_id": charge_id[:255],
-                "amount_minor": int(detail.get("amount") or 0),
-                "currency": str(detail.get("currency") or "EUR")[:3],
+                "amount_minor": amount,
+                "currency": currency,
                 "status": status[:32],
             },
         )
@@ -446,7 +454,7 @@ def _handle_dispute_event(payload: dict, event_type: str) -> str:
             kind="provider_dispute",
             reason="charge_dispute_open",
             reference=f"stripe_dispute:{dispute_id}",
-            amount=int(detail.get("amount") or 0),
+            amount=amount,
         )
         return "provider_dispute_held"
     if event_type == "charge.dispute.closed" and status == "won":

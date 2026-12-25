@@ -1,11 +1,13 @@
-/// Device-level app settings: language and appearance.
+/// Device-level app settings: language, appearance and currency.
 ///
-/// Both are stored and both apply without a restart. The language follows the
+/// All are stored and apply without a restart; the currency has its own file
+/// (`local_currency.dart`). The language follows the
 /// device until the person chooses one; the appearance starts light until
 /// they choose, as [ThemeModeController] explains.
 library;
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/material.dart';
@@ -13,6 +15,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/format/locale_formats.dart';
+import '../core/money/local_prices.dart';
 import '../core/session/session.dart';
 import '../core/session/token_store.dart';
 import '../l10n/app_localizations.dart';
@@ -31,7 +34,7 @@ const appLocalizationsDelegates = <LocalizationsDelegate<Object>>[
   GlobalCupertinoLocalizations.delegate,
 ];
 
-/// The phone's language and appearance. They belong to the device, not to a
+/// The phone's language, appearance and currency. They belong to the device, not to a
 /// member: `main()` creates them once, outside every member's container, so
 /// the screens after a sign-out show the same language and theme.
 class DeviceSettings {
@@ -40,16 +43,22 @@ class DeviceSettings {
 
   /// Light until the person chooses; see [ThemeModeController].
   ThemeMode themeMode = ThemeMode.light;
+
+  /// Null until it is guessed or chosen.
+  String? currency;
+
+  /// The last exchange rates the server served.
+  LocalPrices? localPrices;
 }
 
 /// A keystore that never answers must not hold the first frame.
 const _storedReadBudget = Duration(seconds: 2);
 
-/// Reads the phone's stored language and appearance into [settings], before
-/// the first frame, so a dark screen never starts light.
+/// Reads the phone's stored settings into [settings], before the first frame,
+/// so a dark screen never starts light and a price never starts in euros.
 ///
 /// A missing, unknown or unreadable value means the default: the language
-/// follows the device and the appearance stays light.
+/// follows the device, the appearance stays light and prices are in euros.
 Future<void> loadDeviceSettings(
   DeviceSettings settings,
   TokenStore store,
@@ -64,13 +73,26 @@ Future<void> loadDeviceSettings(
 
   final language = await read(store.readLocale);
   final appearance = await read(store.readThemeMode);
+  final currency = await read(store.readCurrency);
+  final prices = await read(store.readLocalPrices);
   settings
     ..locale = supportedLocales
         .where((locale) => locale.languageCode == language)
         .firstOrNull
     ..themeMode =
         ThemeMode.values.where((mode) => mode.name == appearance).firstOrNull ??
-        ThemeMode.light;
+        ThemeMode.light
+    ..currency = localCurrencyFlags.containsKey(currency) ? currency : null
+    ..localPrices = _storedPrices(prices);
+}
+
+LocalPrices? _storedPrices(String? json) {
+  if (json == null) return null;
+  try {
+    return LocalPrices.fromJson(jsonDecode(json));
+  } on FormatException {
+    return null;
+  }
 }
 
 /// The one [DeviceSettings]. `main()` passes its own into every member's

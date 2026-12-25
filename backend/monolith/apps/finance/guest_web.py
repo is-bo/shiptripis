@@ -24,6 +24,11 @@ browser language when it is one of ours, falls back to the language the owner's
 link was issued in, and always offers a one-tap switch. The switch is a query
 parameter on the same path; the token never moves into a query string.
 
+**Currency.** The page shows the money of where the payer is, not the sender's,
+with the euros under it. The browser's own time zone says where that is: a
+small script puts it on the address once, and a browser without scripts reads
+and pays in euros (`local_currency`).
+
 **The token is the only authority (G1).** The page takes no CSRF token and
 never reads the session; see `guest_payment_page`.
 """
@@ -46,7 +51,17 @@ from django.views.decorators.http import require_http_methods
 
 from apps.accounts.terms import TERMS_URL, accept_for_guest
 from apps.core.business_settings import NoActiveBusinessSettings
+from apps.locations.time_zones import country_of_zone
 
+from .local_currency import (
+    charges_locally,
+    currency_at,
+    format_local,
+    local_rates,
+    pay_estimate,
+)
+from .models import PaymentProvider
+from .money import CANONICAL_CURRENCY
 from .policy import InvalidPaymentPolicy
 from .providers import ProviderError
 from .services import (
@@ -82,6 +97,13 @@ COPY: dict[str, dict[str, str]] = {
         "terms_error": "Tick this box to continue.",
         "pay": "Pay {amount}",
         "pay_generic": "Continue to payment",
+        "pay_card": "Pay by card",
+        "exact_amount": (
+            "The card page shows the exact amount in {currency}. You can choose "
+            "euros there too."
+        ),
+        "euros_DZ": "Payments made from Algeria are in euros.",
+        "euros_TN": "Payments made from Tunisia are in euros.",
         "handoff": "You finish on a secure card page. Wassla never sees your card.",
         "valid_for": "This link works for {duration}.",
         "languages": "Language",
@@ -123,6 +145,13 @@ COPY: dict[str, dict[str, str]] = {
         "terms_error": "Cochez cette case pour continuer.",
         "pay": "Payer {amount}",
         "pay_generic": "Continuer vers le paiement",
+        "pay_card": "Payer par carte",
+        "exact_amount": (
+            "La page de carte affiche le montant exact en {currency}. Vous "
+            "pouvez aussi y choisir l’euro."
+        ),
+        "euros_DZ": "Les paiements faits depuis l’Algérie sont en euros.",
+        "euros_TN": "Les paiements faits depuis la Tunisie sont en euros.",
         "handoff": (
             "Vous terminez sur une page de carte sécurisée. Wassla ne voit jamais "
             "votre carte."
@@ -169,6 +198,13 @@ COPY: dict[str, dict[str, str]] = {
         "terms_error": "حدِّد هذا المربع للمتابعة.",
         "pay": "ادفع {amount}",
         "pay_generic": "المتابعة إلى الدفع",
+        "pay_card": "ادفع بالبطاقة",
+        "exact_amount": (
+            "تعرض صفحة البطاقة المبلغ الدقيق {currency}. يمكنك أيضًا اختيار "
+            "اليورو هناك."
+        ),
+        "euros_DZ": "الدفع من الجزائر باليورو.",
+        "euros_TN": "الدفع من تونس باليورو.",
         "handoff": "تُكمل الدفع على صفحة بطاقات آمنة. لا ترى Wassla بطاقتك أبدًا.",
         "valid_for": "هذا الرابط صالح لمدة {duration}.",
         "languages": "اللغة",
@@ -196,6 +232,46 @@ COPY: dict[str, dict[str, str]] = {
         "rail_chargily_note": "CIB والذهبية",
         "rail_mock": "قناة اختبار",
         "rail_mock_note": "للتطوير فقط",
+    },
+}
+
+#: Each currency as `exact_amount` says it.
+CURRENCY_WORDS: dict[str, dict[str, str]] = {
+    "en": {
+        "AED": "dirhams",
+        "CAD": "Canadian dollars",
+        "CHF": "Swiss francs",
+        "CNY": "yuan",
+        "GBP": "pounds",
+        "MAD": "dirhams",
+        "QAR": "riyals",
+        "SAR": "riyals",
+        "TRY": "lira",
+        "USD": "dollars",
+    },
+    "fr": {
+        "AED": "dirhams",
+        "CAD": "dollars canadiens",
+        "CHF": "francs suisses",
+        "CNY": "yuans",
+        "GBP": "livres sterling",
+        "MAD": "dirhams",
+        "QAR": "riyals",
+        "SAR": "riyals",
+        "TRY": "livres turques",
+        "USD": "dollars",
+    },
+    "ar": {
+        "AED": "بالدرهم",
+        "CAD": "بالدولار الكندي",
+        "CHF": "بالفرنك السويسري",
+        "CNY": "باليوان",
+        "GBP": "بالجنيه الإسترليني",
+        "MAD": "بالدرهم",
+        "QAR": "بالريال",
+        "SAR": "بالريال",
+        "TRY": "بالليرة التركية",
+        "USD": "بالدولار",
     },
 }
 
@@ -233,6 +309,23 @@ def _amount(amount_eur_cents: int, lang: str) -> str:
     # French grouping is a narrow no-break space, as intl renders fr_FR/ar_DZ.
     grouped = f"{euros:,}".replace(",", " ")
     return f"{grouped},{cents:02d} €"
+
+
+def _local_price(amount_eur_cents: int, zone: str, lang: str) -> dict:
+    """What the page says about the payer's own money. Empty for plain euros."""
+
+    rates = local_rates()
+    currency = currency_at(zone, rates)
+    if currency == CANONICAL_CURRENCY:
+        note = COPY[lang].get(f"euros_{country_of_zone(zone)}", "")
+        return {"currency_note": note} if note else {}
+    estimate = pay_estimate(amount_eur_cents, rates[currency])
+    return {
+        "amount_local": format_local(estimate, currency, lang),
+        "currency_note": COPY[lang]["exact_amount"].format(
+            currency=CURRENCY_WORDS[lang][currency]
+        ),
+    }
 
 
 def _plural_ar(count: int, one: str, two: str, few: str, many: str) -> str:
@@ -458,6 +551,7 @@ def guest_payment_page(request: HttpRequest, token: str) -> HttpResponse:
     if not providers:
         return _no_rail(request, lang)
 
+    zone = (request.POST.get("time_zone") or request.GET.get("tz") or "")[:64]
     email_required = payload["receipt_email_required"]
     email = ""
     email_error = ""
@@ -492,6 +586,7 @@ def guest_payment_page(request: HttpRequest, token: str) -> HttpResponse:
                     actor_id=None,
                     guest_link=link,
                     guest_email=email,
+                    local_currency=charges_locally(provider=chosen, time_zone=zone),
                 )
             except (FundingRefused, ProviderError, NoActiveBusinessSettings, InvalidPaymentPolicy):
                 # A valid link can still have no usable rail.
@@ -527,6 +622,18 @@ def guest_payment_page(request: HttpRequest, token: str) -> HttpResponse:
     # and a "Pay €42.50" button in front of it would be the wrong promise.
     euro_only = all(row["currency"] in ("", None, "EUR") for row in providers)
     purpose = t.get(f"purpose_{payload['purpose']}", t["purpose_other"])
+    # Only Stripe takes another currency.
+    by_card = any(row["provider"] == PaymentProvider.STRIPE for row in providers)
+    local = _local_price(payload["amount_eur_cents"], zone, lang) if by_card else {}
+    if not euro_only:
+        pay_label = t["pay_generic"]
+    elif "amount_local" in local:
+        # An estimate is never what a button promises to charge.
+        pay_label = t["pay_card"]
+    else:
+        # The figure is isolated left-to-right inside the sentence so an
+        # Arabic button reads "42,50 €" exactly as the headline does.
+        pay_label = t["pay"].format(amount=f"\u2066{amount}\u2069")
     return _page(
         request,
         lang,
@@ -548,13 +655,10 @@ def guest_payment_page(request: HttpRequest, token: str) -> HttpResponse:
                 ),
             ),
             "terms_error": terms_error,
-            # The figure is isolated left-to-right inside the sentence so an
-            # Arabic button reads "42,50 €" exactly as the headline does.
-            "pay_label": (
-                t["pay"].format(amount=f"⁦{amount}⁩")
-                if euro_only
-                else t["pay_generic"]
-            ),
+            "pay_label": pay_label,
+            **local,
+            "time_zone": zone,
+            "ask_time_zone": request.method == "GET" and "tz" not in request.GET,
             "valid_for": t["valid_for"].format(
                 duration=_duration(link.expires_at, lang)
             ),

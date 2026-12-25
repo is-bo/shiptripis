@@ -18,6 +18,7 @@ import '../../app/app_state.dart';
 import '../../app/router.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/api/error_codes.dart';
+import '../../core/money/local_prices.dart';
 import '../../core/session/session.dart';
 import '../../core/format/locale_formats.dart';
 import '../../data/repositories.dart';
@@ -470,7 +471,7 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
                       case final money?) ...[
                     InfoNotice(
                       title: l.payoutMoneyWaiting(
-                        money.format(Localizations.localeOf(context)),
+                        money.textFor(context, MoneySide.earns),
                       ),
                       message: tip,
                       tone: StatusTone.action,

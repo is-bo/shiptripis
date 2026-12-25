@@ -21,6 +21,7 @@ import '../../app/app_state.dart';
 import '../../app/router.dart';
 import '../../core/format/locale_formats.dart';
 import '../../core/live/live_updates.dart';
+import '../../core/money/local_prices.dart';
 import '../../core/session/session.dart';
 import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
@@ -689,7 +690,7 @@ class _LeadCard extends StatelessWidget {
                       if (earns != null)
                         Text(
                           l.notificationYouEarn(
-                            earns.format(Localizations.localeOf(context)),
+                            earns.textFor(context, MoneySide.earns),
                           ),
                           style: text.titleSmall?.copyWith(color: c.success),
                         ),

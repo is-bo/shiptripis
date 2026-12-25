@@ -10,6 +10,7 @@ import '../../app/app_state.dart';
 import '../../app/router.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/format/locale_formats.dart';
+import '../../core/money/local_prices.dart';
 import '../../core/money/money.dart';
 import '../../core/session/session.dart';
 import '../../data/repositories.dart';
@@ -421,6 +422,9 @@ class _Figures extends StatelessWidget {
                     for (final amount in earnings)
                       MoneyText(
                         amount,
+                        side: MoneySide.earns,
+                        showEuros: true,
+                        alignment: CrossAxisAlignment.start,
                         weight: 700,
                         semanticPrefix: l.tripFigureExpected,
                       ),

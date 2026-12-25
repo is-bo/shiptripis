@@ -15,6 +15,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/app_state.dart';
 import '../../app/router.dart';
+import '../../core/money/local_prices.dart';
 import '../../core/money/money.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/money.dart';
@@ -31,6 +32,7 @@ import '../../l10n/app_localizations.dart';
 import '../common/next_step.dart' show Perspective;
 import '../common/parcel_context.dart';
 import '../common/parcel_moment.dart';
+import '../common/payment_money.dart';
 import '../common/payment_result.dart';
 import '../common/status_copy.dart';
 import '../home/setup_prompt.dart';
@@ -172,6 +174,7 @@ class _PostingPaymentScreenState extends ConsumerState<PostingPaymentScreen> {
                   tone: StatusTone.waiting,
                   icon: Icons.sync_rounded,
                   amount: order.refunded,
+                  charged: chargedRefundOf(order),
                   amountLabel: l.moneyRefundToYou,
                 );
               }
@@ -190,6 +193,7 @@ class _PostingPaymentScreenState extends ConsumerState<PostingPaymentScreen> {
                   tone: copy.tone,
                   icon: copy.icon,
                   amount: order.refunded,
+                  charged: chargedRefundOf(order),
                   amountLabel: l.moneyRefundToYou,
                 );
               }
@@ -242,6 +246,7 @@ class _PostingPaymentScreenState extends ConsumerState<PostingPaymentScreen> {
     required StatusTone tone,
     required IconData icon,
     Money? amount,
+    Money? charged,
     String? amountLabel,
   }) {
     return ListView(
@@ -251,7 +256,11 @@ class _PostingPaymentScreenState extends ConsumerState<PostingPaymentScreen> {
         InfoNotice(title: title, message: message, tone: tone, icon: icon),
         if (amount != null && amount.isPositive) ...[
           const SizedBox(height: AppSpace.lg),
-          MoneyHero(amount: amount, label: amountLabel ?? title),
+          MoneyHero.exact(
+            amount: amount,
+            charged: charged,
+            label: amountLabel ?? title,
+          ),
         ],
       ],
     );
@@ -328,7 +337,7 @@ class _PostingPaymentScreenState extends ConsumerState<PostingPaymentScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (due != null) ...[
-            MoneyHero(
+            PaymentAmountHero(
               amount: due,
               label: partly ? l.moneyRemainingToPay : l.moneyYouPay,
             ),
@@ -338,6 +347,7 @@ class _PostingPaymentScreenState extends ConsumerState<PostingPaymentScreen> {
           // Only an order that already took money has paid vs remaining to show.
           if (partly) ...[
             MoneyBreakdown(
+              side: MoneySide.pays,
               lines: [
                 if (price?.senderTotal ?? order.amount case final total?)
                   MoneyLine(label: l.moneyYouPay, amount: total),
@@ -378,6 +388,7 @@ class _PostingPaymentScreenState extends ConsumerState<PostingPaymentScreen> {
     if (request?.status == RequestStatus.open) {
       return _done(
         context,
+        order,
         request,
         title: l.publishedTitle,
         body: l.publishedBody,
@@ -388,6 +399,7 @@ class _PostingPaymentScreenState extends ConsumerState<PostingPaymentScreen> {
         (order.requiresApproval || (request?.requiresApproval ?? false))) {
       return _done(
         context,
+        order,
         request,
         title: l.guestPaidTitle,
         body: l.parcelApprovalPostPaymentBody,
@@ -428,24 +440,40 @@ class _PostingPaymentScreenState extends ConsumerState<PostingPaymentScreen> {
   /// staff review first. The payment page is gone; this takes its place.
   Widget _done(
     BuildContext context,
+    PaymentOrder order,
     DeliveryRequest? request, {
     required String title,
     required String body,
     Widget? then,
-  }) => ListView(
-    padding: AppScrollPadding.pageWithFooter(context),
-    children: [
-      ParcelMoment(
-        requestId: widget.requestId,
-        request: request,
-        title: title,
-        body: body,
-        isDone: true,
-      ),
-      _header(context, L.of(context), request),
-      ?then,
-    ],
-  );
+  }) {
+    final l = L.of(context);
+    final charged = chargedPaymentOf(order);
+    final paid = lastPaymentOf(order) ?? order.paid ?? order.amount;
+    return ListView(
+      padding: AppScrollPadding.pageWithFooter(context),
+      children: [
+        ParcelMoment(
+          requestId: widget.requestId,
+          request: request,
+          title: title,
+          body: body,
+          isDone: true,
+        ),
+        if (charged != null && paid != null && paid.isPositive) ...[
+          MoneyHero.exact(
+            amount: paid,
+            charged: charged,
+            label: l.offerYouPaid,
+          ),
+          const SizedBox(height: AppSpace.md),
+          PaidFullRefundCard(charged: charged),
+          const SizedBox(height: AppSpace.md),
+        ],
+        _header(context, l, request),
+        ?then,
+      ],
+    );
+  }
 }
 
 /// Where the money is between now and the delivery, in three pictures and two

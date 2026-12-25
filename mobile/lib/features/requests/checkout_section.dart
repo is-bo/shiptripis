@@ -40,8 +40,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/app_state.dart';
+import '../../app/local_currency.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/api/error_codes.dart';
+import '../../core/money/local_prices.dart';
 import '../../core/money/money.dart';
 import '../../core/session/session.dart';
 import '../../data/repositories.dart';
@@ -53,6 +55,7 @@ import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/payment.dart';
 import '../../l10n/app_localizations.dart';
+import '../common/payment_money.dart';
 import '../common/payment_result.dart';
 import '../guest/guest_payment_sheet.dart';
 
@@ -368,7 +371,12 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
       // three and refuses the request outright if the client states them.
       final attempt = await ref
           .read(paymentRepositoryProvider)
-          .checkout(reference: reference, provider: provider, restart: restart);
+          .checkout(
+            reference: reference,
+            provider: provider,
+            payInEuros: ref.read(currencyProvider) == 'EUR',
+            restart: restart,
+          );
       if (!mounted || reference != widget.orderReference) return;
       await _open(attempt.checkoutUrl, reference);
     } on ApiException catch (error) {
@@ -538,6 +546,24 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
     if (current.isLoading) unawaited(_readOrder(fresh: true));
   }
 
+  /// Whether the active or selected rail is a card payment through Stripe.
+  bool _isCardRail(PaymentOrder? order) {
+    if (order == null) return false;
+    if (order.checkoutState == CheckoutState.resumable &&
+        order.resumeProvider != null) {
+      return order.resumeProvider == PaymentProviderId.stripe;
+    }
+    final usable = order.providers
+        .where((p) => p.available && p.provider != PaymentProviderId.unknown)
+        .toList(growable: false);
+    if (usable.isEmpty) return false;
+    final chosen = usable.firstWhere(
+      (p) => p.provider == _selected,
+      orElse: () => usable.first,
+    );
+    return chosen.provider == PaymentProviderId.stripe;
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = paymentOrderProvider(widget.orderReference);
@@ -548,6 +574,7 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
       }
     });
     final order = current.value;
+    final paymentMoney = PaymentMoney.of(ref, byCard: _isCardRail(order));
     final (:body, :action, :choosing) = order == null
         ? (
             body: current.hasError
@@ -559,6 +586,7 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
         : _buildPayment(
             context,
             order,
+            paymentMoney: paymentMoney,
             refreshing: current.isLoading || current.hasError,
           );
     final content = [
@@ -575,41 +603,51 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
     ];
     final summary = widget.summary;
     if (summary == null) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ...content,
-          if (action != null) ...[const SizedBox(height: AppSpace.lg), action],
-        ],
+      return PaymentMoneyScope(
+        mode: paymentMoney,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ...content,
+            if (action != null) ...[
+              const SizedBox(height: AppSpace.lg),
+              action,
+            ],
+          ],
+        ),
       );
     }
-    return Column(
-      children: [
-        Expanded(
-          child: SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: AppScrollPadding.page(context, top: AppSpace.sm),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (choosing) ...[
-                  summary,
-                  const SizedBox(height: AppSpace.md),
-                ] else
-                  ?widget.header,
-                ...content,
-              ],
+    return PaymentMoneyScope(
+      mode: paymentMoney,
+      child: Column(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: AppScrollPadding.page(context, top: AppSpace.sm),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (choosing) ...[
+                    summary,
+                    const SizedBox(height: AppSpace.md),
+                  ] else
+                    ?widget.header,
+                  ...content,
+                ],
+              ),
             ),
           ),
-        ),
-        if (action != null) AppFooterBar(child: action),
-      ],
+          if (action != null) AppFooterBar(child: action),
+        ],
+      ),
     );
   }
 
   ({Widget body, Widget? action, bool choosing}) _buildPayment(
     BuildContext context,
     PaymentOrder order, {
+    required PaymentMoney paymentMoney,
     required bool refreshing,
   }) {
     final l = L.of(context);
@@ -633,6 +671,7 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
       final (:body, :action) = _buildChooser(
         context,
         order,
+        paymentMoney: paymentMoney,
         refreshing: refreshing,
       );
       final edit = widget.editAction;
@@ -681,7 +720,10 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
         ),
         primary: PaymentResultAction(
           label: l.payResultPayRemaining(
-            paymentResultFigure(order.outstanding ?? Money.eurCents(0), locale),
+            (order.outstanding ?? Money.eurCents(0)).textFor(
+              context,
+              MoneySide.pays,
+            ),
           ),
           icon: Icons.lock_rounded,
           onPressed: _backToPayment,
@@ -768,6 +810,7 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
   ({Widget body, Widget? action}) _buildChooser(
     BuildContext context,
     PaymentOrder order, {
+    required PaymentMoney paymentMoney,
     required bool refreshing,
   }) {
     final l = L.of(context);
@@ -920,7 +963,12 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
       );
     }
 
-    return _providerList(context, order, refreshing: refreshing);
+    return _providerList(
+      context,
+      order,
+      paymentMoney: paymentMoney,
+      refreshing: refreshing,
+    );
   }
 
   /// Nothing to do but wait and look again.
@@ -952,6 +1000,7 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
   ({Widget body, Widget? action}) _providerList(
     BuildContext context,
     PaymentOrder order, {
+    required PaymentMoney paymentMoney,
     required bool refreshing,
   }) {
     final l = L.of(context);
@@ -1049,6 +1098,9 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
                   option: option,
                   // Alone, its charge is the sum at the top of the page.
                   showCharge: options.length > 1,
+                  localCard:
+                      option.provider == PaymentProviderId.stripe &&
+                      paymentMoney.isLocal,
                   isSelected: option.provider == selected,
                   onSelect: option.available
                       ? () => setState(() => _selected = option.provider)
@@ -1075,6 +1127,7 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
             footnote: l.moneyChargedInDinars,
           ),
         ],
+        PaymentMoneyNotice(mode: paymentMoney),
         const SizedBox(height: AppSpace.md),
         HintLine(text: l.paymentRedirectNotProof),
       ],
@@ -1083,12 +1136,8 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
       body: body,
       action: AppButton(
         // The amount the chosen rail will actually charge, in the currency it
-        // takes. There is no currency for the payer to pick: Stripe settles in
-        // euros and Chargily in dinars, the server decides both, and the
-        // pairing is not the client's to invent.
-        label: railCharge == null
-            ? l.actionContinue
-            : l.paymentPayAction(railCharge.format(locale)),
+        // takes; or "Pay by card" when Stripe offers the payer's local money.
+        label: paymentMoney.payButtonLabel(l, locale, railCharge),
         icon: Icons.lock_outline_rounded,
         isLoading: _busyProvider != null,
         semanticHint: l.paymentOpeningProvider,
@@ -1179,8 +1228,13 @@ class _CheckoutNotice {
 /// Each is named by the card it takes and the currency it settles in, so
 /// neither can be read as the other: "Card, in euros", "Algerian card, in
 /// dinars".
-String _providerName(L l, PaymentProviderId provider) => switch (provider) {
-  PaymentProviderId.stripe => l.paymentProviderStripe,
+String _providerName(
+  L l,
+  PaymentProviderId provider, {
+  bool localCard = false,
+}) => switch (provider) {
+  PaymentProviderId.stripe =>
+    localCard ? l.paymentProviderCard : l.paymentProviderStripe,
   PaymentProviderId.chargily => l.paymentProviderChargily,
   PaymentProviderId.mock || PaymentProviderId.unknown => l.stateUnexpectedTitle,
 };
@@ -1197,11 +1251,13 @@ class _ProviderTile extends StatelessWidget {
     required this.onSelect,
     this.isSelected,
     this.showCharge = true,
+    this.localCard = false,
   });
 
   final ProviderOption option;
 
   final bool showCharge;
+  final bool localCard;
 
   /// Null where a tap goes straight to paying and there is nothing to select.
   final bool? isSelected;
@@ -1217,16 +1273,22 @@ class _ProviderTile extends StatelessWidget {
     final locale = Localizations.localeOf(context);
     final enabled = onSelect != null;
 
-    final name = _providerName(l, option.provider);
+    final name = _providerName(l, option.provider, localCard: localCard);
     final charge = enabled ? option.settlementAmount : null;
+    final chargeText = charge == null
+        ? null
+        : (localCard
+              ? charge.textFor(context, MoneySide.pays)
+              : charge.format(locale));
 
     // A dinar rail also says the euro obligation it stands for and the rate
     // that produced it.
     final rate = option.eurDzdRate;
     final facts = enabled
         ? [
-            if (charge != null && (showCharge || option.chargesForeignCurrency))
-              charge.format(locale),
+            if (chargeText != null &&
+                (showCharge || option.chargesForeignCurrency))
+              chargeText,
             if (option.showsCanonicalEquivalent)
               l.paymentRailEquivalent(option.canonicalAmount!.format(locale)),
             if (rate != null && rate.isNotEmpty) l.paymentRailRate(rate),
@@ -1238,9 +1300,9 @@ class _ProviderTile extends StatelessWidget {
       button: true,
       enabled: enabled,
       selected: isSelected ?? false,
-      label: charge == null
+      label: chargeText == null
           ? name
-          : l.a11yPaymentRailCharge(name, charge.format(locale)),
+          : l.a11yPaymentRailCharge(name, chargeText),
       hint: facts.join('. '),
       onTap: onSelect,
       child: ExcludeSemantics(

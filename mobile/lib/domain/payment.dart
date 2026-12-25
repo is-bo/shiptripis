@@ -26,6 +26,16 @@ import 'communication_language.dart';
 import 'json.dart';
 import 'pricing.dart';
 
+/// A card's own amount, `{amount_minor, currency}`, or null when it was euros.
+Money? _charged(Object? raw) {
+  final json = readObject(raw);
+  if (json == null) return null;
+  return Money.minorOrNull(
+    json['amount_minor'],
+    currency: readString(json['currency']),
+  );
+}
+
 enum PaymentProviderId {
   stripe,
   chargily,
@@ -248,6 +258,7 @@ class PaymentAttempt {
     this.paymentAmountLabel,
     this.eurDzdRate,
     this.checkoutUrl,
+    this.charged,
     this.expiresAt,
     this.succeededAt,
     this.createdAt,
@@ -281,6 +292,7 @@ class PaymentAttempt {
       eurDzdRate: readString(json['eur_dzd_rate']),
       checkoutUrl: includeCheckoutUrl ? readString(json['checkout_url']) : null,
       failureCode: readText(json['failure_code']),
+      charged: _charged(json['charged']),
       isGuestPayment: readBool(json['is_guest_payment']),
       expiresAt: readDate(json['expires_at']),
       succeededAt: readDate(json['succeeded_at']),
@@ -314,6 +326,10 @@ class PaymentAttempt {
   final String? checkoutUrl;
 
   final String failureCode;
+
+  /// What the card was charged when that was not euros. Never a guest's.
+  final Money? charged;
+
   final bool isGuestPayment;
   final DateTime? expiresAt;
   final DateTime? succeededAt;
@@ -359,6 +375,7 @@ class PaymentRefund {
     required this.status,
     required this.reason,
     this.amount,
+    this.charged,
     this.createdAt,
   });
 
@@ -371,6 +388,7 @@ class PaymentRefund {
     ),
     reason: readText(json['reason']),
     amount: Money.eurCentsOrNull(json['amount_eur_cents']),
+    charged: _charged(json['charged']),
     createdAt: readDate(json['created_at']),
   );
 
@@ -381,6 +399,11 @@ class PaymentRefund {
   final String reason;
 
   final Money? amount;
+
+  /// What went back to the card when that was not euros. Null until the server
+  /// knows it, and always for a guest's payment.
+  final Money? charged;
+
   final DateTime? createdAt;
 }
 
@@ -449,6 +472,7 @@ class PaymentSettlement {
     required this.nextStep,
     this.lastPayment,
     this.lastPaidBy,
+    this.charged,
     this.dealId,
     this.deliveryRequestId,
     this.paidAt,
@@ -475,6 +499,7 @@ class PaymentSettlement {
     nextStep: PaymentSettlementNextStep.parse(readString(json['next_step'])),
     lastPayment: Money.eurCentsOrNull(json['last_payment_eur_cents']),
     lastPaidBy: readString(json['last_paid_by']),
+    charged: _charged(json['charged']),
     dealId: readInt(json['deal_id']),
     deliveryRequestId: readInt(json['delivery_request_id']),
     paidAt: readDate(json['paid_at']),
@@ -497,6 +522,10 @@ class PaymentSettlement {
 
   /// `self` or `guest` for [lastPayment] alone. Never who the guest was.
   final String? lastPaidBy;
+
+  /// What the owner's card was charged when that was not euros and one payment
+  /// settled the order.
+  final Money? charged;
 
   final int? dealId;
   final int? deliveryRequestId;

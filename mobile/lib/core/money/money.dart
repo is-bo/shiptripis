@@ -19,6 +19,9 @@
 /// to report, not a subtraction to write in Dart. Making the operator absent
 /// means the compiler catches the mistake instead of a reviewer having to.
 ///
+/// The one number made here is an estimate of a euro amount in the reader's own
+/// currency, for reading only (`local_prices.dart`).
+///
 /// ## Representation
 ///
 /// Amounts are integer **minor units** with an explicit exponent, matching the
@@ -189,15 +192,24 @@ class Money implements Comparable<Money> {
             decimalDigits: digits,
           )
         : NumberFormat.decimalPatternDigits(locale: tag, decimalDigits: digits);
-    final text = fmt.format(_asDecimal);
+    // CLDR puts a code before the number in English ("AED 135"); the server's
+    // pages and emails write it after, in every language.
+    final text = locale.languageCode == 'en' && _codeAfter
+        ? '${NumberFormat.decimalPatternDigits(locale: tag, decimalDigits: digits).format(_asDecimal)}\u00a0$currency'
+        : fmt.format(_asDecimal);
     if (locale.languageCode != 'ar') return text;
     final cleaned = text.replaceAll('\u200f', '');
     return showCurrency ? '\u2066$cleaned\u2069' : cleaned;
   }
 
+  bool get _codeAfter => currency != 'DZD' && symbolFor(currency) == currency;
+
   static String symbolFor(String currency) => switch (currency.toUpperCase()) {
     'EUR' => '€',
     'DZD' => 'DA',
+    'USD' => r'$',
+    'GBP' => '£',
+    'CAD' => r'CA$',
     _ => currency.toUpperCase(),
   };
 

@@ -136,6 +136,25 @@ def verify_stripe_signature(
             raise ProviderSignatureError("Stripe-Signature timestamp is outside tolerance.")
 
 
+def card_charge(body: dict) -> dict:
+    """What the card was charged or repaid, when it was not our currency."""
+
+    details = body.get("presentment_details")
+    if not isinstance(details, dict):
+        return {}
+    amount = details.get("presentment_amount")
+    currency = str(details.get("presentment_currency") or "").upper()
+    if (
+        not isinstance(amount, int)
+        or isinstance(amount, bool)
+        or amount <= 0
+        or len(currency) != 3
+        or currency == str(body.get("currency") or "").upper()
+    ):
+        return {}
+    return {"charged_minor": amount, "charged_currency": currency}
+
+
 def _refund_result(body: dict) -> RefundResult:
     """One Stripe refund object as the domain's RefundResult."""
 
@@ -163,7 +182,12 @@ def _refund_result(body: dict) -> RefundResult:
         payment_intent=str(payment_intent or ""),
         metadata_key=metadata_key,
         raw=_scrub(body),
+        **card_charge(body),
     )
+
+
+#: Stripe serves FX Quotes only under a preview version.
+FX_QUOTES_API_VERSION = "2026-09-30.preview"
 
 
 class StripeGateway:
@@ -270,14 +294,15 @@ class StripeGateway:
         operation: str = "request",
         data: dict | None = None,
         idempotency_key: str = "",
+        api_version: str = "",
     ) -> dict:
         self._require_configured()
         headers = {
             "Authorization": f"Bearer {self.secret_key}",
             "Content-Type": "application/x-www-form-urlencoded",
         }
-        if self.api_version:
-            headers["Stripe-Version"] = self.api_version
+        if api_version or self.api_version:
+            headers["Stripe-Version"] = api_version or self.api_version
         if idempotency_key:
             headers["Idempotency-Key"] = idempotency_key
         url = f"{self.api_base}{path}"
@@ -358,6 +383,32 @@ class StripeGateway:
                 outcome=outcome,
             )
 
+    # -- exchange rates ---------------------------------------------------
+
+    def euro_rates(self, currencies: list[str]) -> dict[str, dict]:
+        """Stripe's current rates, in euros per unit of each currency.
+
+        `lock_duration=none` reserves nothing and costs nothing.
+        """
+
+        body = self._request(
+            "POST",
+            "/v1/fx_quotes",
+            data={
+                "to_currency": "eur",
+                "from_currencies[]": [code.lower() for code in currencies],
+                "lock_duration": "none",
+            },
+            operation="fx_quote",
+            api_version=FX_QUOTES_API_VERSION,
+        )
+        rates = body.get("rates")
+        if not isinstance(rates, dict):
+            raise ProviderError("Stripe did not return any exchange rate.")
+        return {
+            code: rates[code.lower()] for code in currencies if code.lower() in rates
+        }
+
     # -- checkout ---------------------------------------------------------
 
     def create_checkout(self, request: CheckoutRequest) -> CheckoutResult:
@@ -376,23 +427,12 @@ class StripeGateway:
             "line_items[0][price_data][unit_amount]": request.amount_minor,
             "line_items[0][price_data][product_data][name]": request.description,
             "payment_intent_data[description]": request.description,
-            # Adaptive Pricing off, explicitly, on every session.
-            #
-            # It is a Stripe *Dashboard* setting, and with it on Stripe's hosted
-            # page offers the payer a "Choose currency" control — on this
-            # corridor, DZD beside the EUR price — converted at Stripe's own
-            # rate with a 2-4% fee it charges the customer. Settlement stays
-            # EUR, so no ledger or canonical amount is at risk. What is at risk
-            # is the product rule: DZD is a Chargily/manual settlement
-            # representation at a rate this server controls and snapshots onto
-            # the attempt, and a Stripe-set rate is none of those things. It
-            # also puts two very different dinar prices for one obligation in
-            # front of the same sender.
-            #
-            # Asserted per session rather than left to the Dashboard, because a
-            # product invariant should not depend on a toggle in someone
-            # else's console.
-            "adaptive_pricing[enabled]": "false",
+            # Adaptive Pricing: Stripe shows the payer the total in their own
+            # currency, converts it and bills them its fee, and settles the euro
+            # amount above. Said on every session, because it is also a Dashboard
+            # setting, and Stripe offers dinars to a payer in Algeria, where
+            # Wassla charges euros (`local_currency`).
+            "adaptive_pricing[enabled]": "true" if request.local_currency else "false",
         }
         if request.customer_email:
             data["customer_email"] = request.customer_email
@@ -505,6 +545,7 @@ class StripeGateway:
             amount_minor=body.get("amount_total"),
             currency=(body.get("currency") or "").upper(),
             raw=_scrub(body),
+            **card_charge(body),
         )
 
     # -- refunds ----------------------------------------------------------
@@ -663,6 +704,7 @@ class StripeGateway:
                 ((obj.get("last_payment_error") or {}) or {}).get("code") or ""
             ),
             payload=_scrub(event),
+            **card_charge(obj),
         )
 
 

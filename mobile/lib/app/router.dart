@@ -83,6 +83,7 @@ import '../features/profile/blocked_people_screen.dart';
 import '../features/profile/delete_account_screen.dart';
 import '../features/profile/dzd_setup_screen.dart';
 import '../features/profile/eur_manual_setup_screen.dart';
+import '../features/profile/currency_screen.dart';
 import '../features/profile/language_screen.dart';
 import '../features/profile/notification_settings_screen.dart';
 import '../features/profile/payout_detail_screen.dart';
@@ -166,6 +167,7 @@ abstract final class Routes {
 
   static const profileLanguage = 'profile-language';
   static const profileNotifications = 'profile-notifications';
+  static const profileCurrency = 'profile-currency';
   static const profileAppearance = 'profile-appearance';
   static const profileBlocked = 'profile-blocked';
   static const profileDeleteAccount = 'profile-delete-account';
@@ -193,6 +195,7 @@ const _publicLocations = <String>[
   '/chat',
   '/profile',
   '/profile/language',
+  '/profile/currency',
   '/profile/appearance',
   '/profile/notifications',
   '/how-it-works',
@@ -811,6 +814,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         name: Routes.profileNotifications,
         parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) => const NotificationSettingsScreen(),
+      ),
+      GoRoute(
+        path: '/profile/currency',
+        name: Routes.profileCurrency,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => const CurrencyScreen(),
       ),
       GoRoute(
         path: '/profile/appearance',

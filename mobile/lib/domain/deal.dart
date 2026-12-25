@@ -12,6 +12,7 @@
 /// here.
 library;
 
+import '../core/money/local_prices.dart';
 import '../core/money/money.dart';
 import 'cancellation.dart';
 import 'communication_language.dart';
@@ -750,6 +751,7 @@ class Deal {
     this.attention,
     this.noShow,
     this.payoutSummary,
+    this.paidRate,
     this.activityState = ActivityState.unknown,
     this.fundedScheduledArrivalFloorAt,
     this.route,
@@ -820,6 +822,7 @@ class Deal {
     attention: DealAttentionFlags.maybe(json['attention']),
     noShow: NoShowRecord.maybe(json['no_show']),
     payoutSummary: PayoutMobile.maybe(json['payout_summary']),
+    paidRate: LocalRate.paid(json['card_charge']),
     route: DealRoute.maybe(json['route']),
     availableActions: (json['available_actions'] as List<dynamic>? ?? const [])
         .whereType<String>()
@@ -915,6 +918,10 @@ class Deal {
   final DealAttentionFlags? attention;
   final NoShowRecord? noShow;
   final PayoutMobile? payoutSummary;
+
+  /// What the sender's own card paid per euro, when it did not pay euros.
+  /// Never sent to the traveler.
+  final LocalRate? paidRate;
   final DealRoute? route;
   final List<String> availableActions;
   final DateTime? serverTime;

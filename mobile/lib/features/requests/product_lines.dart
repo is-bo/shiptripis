@@ -84,7 +84,10 @@ class _ProductLine extends StatelessWidget {
             if (value != null)
               DetailRow(
                 label: l.parcelLineValue,
-                value: MoneyText(value, semanticPrefix: l.parcelLineValue),
+                value: MoneyText.exact(
+                  value,
+                  semanticPrefix: l.parcelLineValue,
+                ),
               ),
           ],
         ],

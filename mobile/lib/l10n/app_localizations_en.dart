@@ -2056,6 +2056,35 @@ class LEn extends L {
       'We couldn\'t open that page. Check that you have a browser installed.';
 
   @override
+  String get profileCurrency => 'Currency';
+
+  @override
+  String get currencyTitle => 'Your currency';
+
+  @override
+  String get currencyHelp =>
+      'Prices show in it. At first we pick it from your phone.';
+
+  @override
+  String currencyName(String code) {
+    String _temp0 = intl.Intl.selectLogic(code, {
+      'EUR': 'Euro',
+      'AED': 'UAE dirham',
+      'USD': 'US dollar',
+      'GBP': 'British pound',
+      'CAD': 'Canadian dollar',
+      'CHF': 'Swiss franc',
+      'MAD': 'Moroccan dirham',
+      'SAR': 'Saudi riyal',
+      'QAR': 'Qatari riyal',
+      'TRY': 'Turkish lira',
+      'CNY': 'Chinese yuan',
+      'other': '$code',
+    });
+    return '$_temp0';
+  }
+
+  @override
   String get profileAppearance => 'Light or dark';
 
   @override
@@ -3005,8 +3034,7 @@ class LEn extends L {
   String get disputeAmountsTitle => 'How the money was decided';
 
   @override
-  String get disputeAmountsExplainer =>
-      'These amounts are Wassla\'s decision. Nothing here is worked out on your phone.';
+  String get disputeAmountsExplainer => 'These amounts are Wassla\'s decision.';
 
   @override
   String get disputeResolutionNoteLabel => 'Note from Wassla';
@@ -10322,4 +10350,98 @@ class LEn extends L {
   @override
   String get offerAcceptSenderBody =>
       'Once you accept, you can chat to arrange pickup.';
+
+  @override
+  String currencyWord(String code) {
+    String _temp0 = intl.Intl.selectLogic(code, {
+      'AED': 'dirhams',
+      'CAD': 'Canadian dollars',
+      'CHF': 'Swiss francs',
+      'CNY': 'yuan',
+      'GBP': 'pounds',
+      'MAD': 'dirhams',
+      'QAR': 'riyals',
+      'SAR': 'riyals',
+      'TRY': 'lira',
+      'USD': 'dollars',
+      'other': '$code',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String moneyAbout(String amount) {
+    return 'about $amount';
+  }
+
+  @override
+  String a11yMoneyEstimate(String local, String euros) {
+    return 'about $local, $euros';
+  }
+
+  @override
+  String get paymentProviderCard => 'Card';
+
+  @override
+  String get paymentPayByCard => 'Pay by card';
+
+  @override
+  String paymentCardExactAmount(String currency) {
+    return 'The card page shows the exact amount in $currency. It can differ a little. You can choose euros there too.';
+  }
+
+  @override
+  String paymentPlaceNowTitle(String country) {
+    String _temp0 = intl.Intl.selectLogic(country, {
+      'DZ': 'You\'re in Algeria now',
+      'TN': 'You\'re in Tunisia now',
+      'other': '',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String paymentPlaceEurosBody(String country) {
+    String _temp0 = intl.Intl.selectLogic(country, {
+      'DZ': 'Payments made from Algeria are in euros.',
+      'TN': 'Payments made from Tunisia are in euros.',
+      'other': '',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get payResultFullRefundTitle => 'If you get a full refund';
+
+  @override
+  String payResultFullRefundBody(String amount) {
+    return 'You get $amount back';
+  }
+
+  @override
+  String earningsSentEuros(String amount) {
+    return 'You\'re sent $amount';
+  }
+
+  @override
+  String get earningsManualNoteTitle => 'We send you euros';
+
+  @override
+  String earningsManualNoteBody(String currency) {
+    return 'Your bank changes them to $currency at its own rate, so the amount can differ.';
+  }
+
+  @override
+  String earningsFromEuros(String amount) {
+    return 'From $amount';
+  }
+
+  @override
+  String earningsStripeNoteTitle(String currency) {
+    return 'You\'re paid in $currency';
+  }
+
+  @override
+  String get earningsStripeNoteBody =>
+      'Stripe changes the euros on the day we pay you, so the amount can move a little.';
 }

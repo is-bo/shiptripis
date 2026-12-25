@@ -352,7 +352,12 @@ void main() {
 
         final sent = backend.to('POST', _checkoutPath);
         expect(sent, hasLength(1));
-        expect(sent.single.body, {'provider': 'stripe', 'restart': true});
+        expect(sent.single.body, {
+          'provider': 'stripe',
+          'time_zone': 'Europe/Paris',
+          'pay_in_euros': true,
+          'restart': true,
+        });
         expect(launched.map((call) => call['url']), ['https://pay.test/c/2']);
         expect(find.text(l.payResultCheckingTitle), findsOneWidget);
         await tester.pumpWidget(const SizedBox.shrink());

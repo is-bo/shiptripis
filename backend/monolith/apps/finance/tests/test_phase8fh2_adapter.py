@@ -231,7 +231,7 @@ class TestCheckoutAdapterIsolation:
         for name in ("create_account", "create_account_link", "create_login_link"):
             assert not hasattr(StripeGateway, name)
 
-    def test_a_checkout_session_is_still_eur_with_adaptive_pricing_off(self):
+    def test_a_checkout_session_is_eur_with_adaptive_pricing_off_by_default(self):
         from apps.finance.providers.base import CheckoutRequest
         from apps.finance.providers.stripe import StripeGateway
 

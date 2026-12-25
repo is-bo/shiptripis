@@ -113,6 +113,7 @@ from apps.finance.providers import (
     MODE_UNKNOWN,
     available_providers,
 )
+from apps.finance.local_currency import format_local
 from apps.finance.money import format_rate
 from apps.finance.services import (
     awaiting_approval_refusal,
@@ -3097,6 +3098,10 @@ def _resolution_form(data, attempt, held: bool):
     return form
 
 
+def _card_amount(charge) -> str:
+    return format_local(charge.charged_minor, charge.charged_currency, "en")
+
+
 def _render_payment(request, attempt, *, panel: str = "", form=None):
     """The page of one payment. ``panel`` names the action whose own address was asked for
     (``reconcile`` or ``resolve``); ``form`` is its form, bound after a refusal."""
@@ -3145,7 +3150,9 @@ def _render_payment(request, attempt, *, panel: str = "", form=None):
             linked_row(
                 "refund",
                 f"Refund {refund.pk}",
-                refund.get_status_display(),
+                refund.get_status_display() + (
+                    f", {_card_amount(refund)} to the card" if refund.charged_currency else ""
+                ),
                 admin_url(request, "admin_console:refund-detail",
                           route_kwargs={"pk": refund.pk}, preserve_query=FINANCE_QUEUE_QUERY),
                 end=format_minor_amount(
@@ -3203,6 +3210,8 @@ def _render_payment(request, attempt, *, panel: str = "", form=None):
         ("Order", f"{PURPOSES.get(order.purpose, order.get_purpose_display())}, "
                   f"{order.get_status_display().lower()}"),
     ]
+    if attempt.charged_currency:
+        facts.insert(3, ("Charged to the card", _card_amount(attempt)))
     if dzd and attempt.fx_rate_micros:
         facts.insert(3, ("Rate", f"{format_rate(attempt.fx_rate_micros)} DZD per euro"))
 

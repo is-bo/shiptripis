@@ -893,6 +893,13 @@
   "@profileLinkOpenFailed": {
     "description": "Shown when tapping a legal link like Terms or Privacy cannot open in an external browser."
   },
+  "profileCurrency": "Currency",
+  "currencyTitle": "Your currency",
+  "currencyHelp": "Prices show in it. At first we pick it from your phone.",
+  "currencyName": "{code, select, EUR{Euro} AED{UAE dirham} USD{US dollar} GBP{British pound} CAD{Canadian dollar} CHF{Swiss franc} MAD{Moroccan dirham} SAR{Saudi riyal} QAR{Qatari riyal} TRY{Turkish lira} CNY{Chinese yuan} other{{code}}}",
+  "@currencyName": {
+    "placeholders": { "code": { "type": "String" } }
+  },
   "profileAppearance": "Light or dark",
   "profileAppearanceSystem": "Match device",
   "profileAppearanceLight": "Light",
@@ -1545,7 +1552,7 @@
   "@disputeAmountsTitle": {
     "description": "Title of the settlement breakdown."
   },
-  "disputeAmountsExplainer": "These amounts are Wassla's decision. Nothing here is worked out on your phone.",
+  "disputeAmountsExplainer": "These amounts are Wassla's decision.",
   "@disputeAmountsExplainer": {
     "description": "Explainer under the settlement breakdown."
   },
@@ -6393,5 +6400,127 @@
   "offerAcceptSenderBody": "Once you accept, you can chat to arrange pickup.",
   "@offerAcceptSenderBody": {
     "description": "Confirmation dialog body shown to the sender when accepting an offer."
+  },
+  "currencyWord": "{code, select, AED{dirhams} CAD{Canadian dollars} CHF{Swiss francs} CNY{yuan} GBP{pounds} MAD{dirhams} QAR{riyals} SAR{riyals} TRY{lira} USD{dollars} other{{code}}}",
+  "@currencyWord": {
+    "description": "Plural currency word used inside a sentence.",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "moneyAbout": "about {amount}",
+  "@moneyAbout": {
+    "description": "An approximate local-currency amount.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "a11yMoneyEstimate": "about {local}, {euros}",
+  "@a11yMoneyEstimate": {
+    "description": "Screen reader announcement for an estimated local amount with canonical euros.",
+    "placeholders": {
+      "local": {
+        "type": "String"
+      },
+      "euros": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentProviderCard": "Card",
+  "@paymentProviderCard": {
+    "description": "Card payment rail name when the payer can pay in their own local currency."
+  },
+  "paymentPayByCard": "Pay by card",
+  "@paymentPayByCard": {
+    "description": "Primary pay button label when Stripe takes the payer's local currency."
+  },
+  "paymentCardExactAmount": "The card page shows the exact amount in {currency}. It can differ a little. You can choose euros there too.",
+  "@paymentCardExactAmount": {
+    "description": "Line on the payment page when paying in a local currency.",
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentPlaceNowTitle": "{country, select, DZ{You're in Algeria now} TN{You're in Tunisia now} other{}}",
+  "@paymentPlaceNowTitle": {
+    "description": "Notice title on the payment page when the payer is in Algeria or Tunisia.",
+    "placeholders": {
+      "country": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentPlaceEurosBody": "{country, select, DZ{Payments made from Algeria are in euros.} TN{Payments made from Tunisia are in euros.} other{}}",
+  "@paymentPlaceEurosBody": {
+    "description": "Notice body on the payment page when the payer is in Algeria or Tunisia.",
+    "placeholders": {
+      "country": {
+        "type": "String"
+      }
+    }
+  },
+  "payResultFullRefundTitle": "If you get a full refund",
+  "@payResultFullRefundTitle": {
+    "description": "Row title on a paid result showing the exact refund amount in the charged currency."
+  },
+  "payResultFullRefundBody": "You get {amount} back",
+  "@payResultFullRefundBody": {
+    "description": "Row subtitle on a paid result stating the exact refund amount in the charged currency.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "earningsSentEuros": "You're sent {amount}",
+  "@earningsSentEuros": {
+    "description": "Subline under the local hero amount for a traveler paid manually in euros.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "earningsManualNoteTitle": "We send you euros",
+  "@earningsManualNoteTitle": {
+    "description": "Note title on traveler money screen for manual euro bank transfers."
+  },
+  "earningsManualNoteBody": "Your bank changes them to {currency} at its own rate, so the amount can differ.",
+  "@earningsManualNoteBody": {
+    "description": "Note body on traveler money screen for manual euro bank transfers.",
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "earningsFromEuros": "From {amount}",
+  "@earningsFromEuros": {
+    "description": "Subline under the local hero amount for a traveler paid via Stripe in a non-euro currency.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "earningsStripeNoteTitle": "You're paid in {currency}",
+  "@earningsStripeNoteTitle": {
+    "description": "Note title on traveler money screen for Stripe accounts paid in a non-euro currency.",
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "earningsStripeNoteBody": "Stripe changes the euros on the day we pay you, so the amount can move a little.",
+  "@earningsStripeNoteBody": {
+    "description": "Note body on traveler money screen for Stripe accounts paid in a non-euro currency."
   }
 }

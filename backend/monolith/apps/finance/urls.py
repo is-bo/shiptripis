@@ -12,6 +12,7 @@ from .views import (
     GuestLinkCreateView,
     GuestLinkRevokeView,
     GuestPaymentView,
+    LocalCurrenciesView,
     PaymentCheckoutView,
     PaymentOrderDetailView,
     PaymentOrderListView,
@@ -99,6 +100,11 @@ urlpatterns = [
         "admin/payout-identity-reviews/<uuid:reference>",
         PayoutIdentityReviewView.as_view(),
         name="payout-identity-review",
+    ),
+    path(
+        "payments/currencies",
+        LocalCurrenciesView.as_view(),
+        name="finance-currencies",
     ),
     path(
         "payments/providers",

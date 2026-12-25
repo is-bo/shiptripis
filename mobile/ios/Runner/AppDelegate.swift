@@ -24,6 +24,22 @@ import UserNotifications
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     registerPhotoPrepare(engineBridge.pluginRegistry)
     registerReminderActions(engineBridge.pluginRegistry)
+    registerTimeZone(engineBridge.pluginRegistry)
+  }
+
+  /// `wassla/time_zone`: the zone's IANA name, which the server reads as the
+  /// place of a payment.
+  private func registerTimeZone(_ registry: FlutterPluginRegistry) {
+    guard let registrar = registry.registrar(forPlugin: "WasslaTimeZone") else { return }
+    let channel = FlutterMethodChannel(
+      name: "wassla/time_zone",
+      binaryMessenger: registrar.messenger()
+    )
+    channel.setMethodCallHandler { call, result in
+      result(
+        call.method == "current"
+          ? TimeZone.autoupdatingCurrent.identifier : FlutterMethodNotImplemented)
+    }
   }
 
   /// `wassla/photo_prepare`: `prepare(path)` answers the path of a new upright

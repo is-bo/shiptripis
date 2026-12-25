@@ -140,3 +140,27 @@ def time_zone_for(
             ):
                 return zone
     return _COUNTRY_ZONES.get(country_code)
+
+
+#: The country a device's own zone is in, for the launch countries' zones.
+#: A zone two countries share answers the one named last. The extra names are
+#: links some phones and browsers still answer with.
+_ZONE_COUNTRY = {
+    **{zone: "CA" for zone in _SOURCE_ZONES["CA"] - {"America/Panama"}},
+    **{zone: "US" for zone in _SOURCE_ZONES["US"]},
+    **{zone: country for country, zone in _COUNTRY_ZONES.items()},
+    "America/Puerto_Rico": "US",
+    "America/Indianapolis": "US",
+    "America/Louisville": "US",
+    "America/Montreal": "CA",
+    "America/Thunder_Bay": "CA",
+    "America/Yellowknife": "CA",
+    "Asia/Istanbul": "TR",
+    "Asia/Urumqi": "CN",
+}
+
+
+def country_of_zone(zone: str) -> str | None:
+    """The launch country whose clock this is, or None."""
+
+    return _ZONE_COUNTRY.get(zone)

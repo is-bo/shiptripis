@@ -12,6 +12,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/money/local_prices.dart';
 import '../../core/money/money.dart';
 import '../../core/session/session.dart';
 import '../../design/components/codes.dart';
@@ -288,7 +289,7 @@ class _TripExample extends StatelessWidget {
           alignment: AlignmentDirectional.centerEnd,
           child: StatusPill(
             label: l.benefitsExampleEarn(
-              Money.eurCents(2000).format(Localizations.localeOf(context)),
+              Money.eurCents(2000).textFor(context, MoneySide.earns),
             ),
             tone: StatusTone.good,
             icon: Icons.savings_outlined,

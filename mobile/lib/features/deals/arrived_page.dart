@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/format/sentences.dart';
 import '../../app/router.dart';
 import '../../core/format/locale_formats.dart';
+import '../../core/money/local_prices.dart';
 import '../../core/session/session.dart';
 import '../../design/components/codes.dart';
 import '../../design/components/money.dart';
@@ -219,6 +220,9 @@ class _Earned extends StatelessWidget {
           const SizedBox(height: AppSpace.sm),
           MoneyText(
             amount,
+            side: MoneySide.earns,
+            showEuros: true,
+            alignment: CrossAxisAlignment.center,
             color: c.success,
             size: AppTypography.moment,
             weight: 700,

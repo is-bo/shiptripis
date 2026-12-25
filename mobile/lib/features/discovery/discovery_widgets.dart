@@ -17,6 +17,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/discovery_state.dart' show AccountScopedValue, DiscoveryFeed;
 import '../../core/format/locale_formats.dart';
+import '../../core/money/local_prices.dart';
 import '../../core/session/session.dart' show isGuestProvider;
 import '../../data/repositories.dart' show parcelCategoriesProvider;
 import '../../design/components/feedback.dart';
@@ -368,11 +369,25 @@ class RequestListingCard extends ConsumerWidget {
         ? null
         : MoneyText(
             reward,
+            side: MoneySide.earns,
+            showEuros: true,
+            alignment: beside
+                ? CrossAxisAlignment.end
+                : CrossAxisAlignment.start,
             color: c.success,
             size: AppTypography.section,
             weight: 700,
             semanticPrefix: l.requestOfferedReward,
           );
+    final spokenReward = reward == null
+        ? null
+        : switch (reward.localOf(context, MoneySide.earns)) {
+            final local? => l.a11yMoneyEstimate(
+              local.format(locale),
+              reward.format(locale),
+            ),
+            null => reward.format(locale),
+          };
 
     return AppCard(
       onTap: onTap,
@@ -391,7 +406,7 @@ class RequestListingCard extends ConsumerWidget {
               zone: card.delivery?.timeZone,
             ),
           ),
-        if (reward != null) reward.format(locale),
+        ?spokenReward,
       ]),
       child: Row(
         children: [

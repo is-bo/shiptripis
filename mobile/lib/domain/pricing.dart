@@ -6,6 +6,7 @@
 /// `POST /api/parcels/pricing-quote` and `GET /api/parcels/<id>/pricing`.
 library;
 
+import '../core/money/local_prices.dart';
 import '../core/money/money.dart';
 import 'boost.dart';
 import 'deal.dart';
@@ -163,6 +164,7 @@ class RequestPayment {
     this.paid,
     this.outstanding,
     this.refundable,
+    this.paidRate,
     required this.orderStatus,
   });
 
@@ -180,6 +182,7 @@ class RequestPayment {
         ),
         _ => null,
       },
+      paidRate: LocalRate.paid(json['card_charge']),
       orderStatus: readText(json['order_status']),
     );
   }
@@ -188,6 +191,9 @@ class RequestPayment {
   final Money? paid;
   final Money? outstanding;
   final Money? refundable;
+
+  /// What the sender's own card paid per euro, when it did not pay euros.
+  final LocalRate? paidRate;
   final String orderStatus;
 }
 

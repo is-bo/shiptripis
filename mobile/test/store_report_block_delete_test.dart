@@ -731,6 +731,8 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       expect(find.text(_en.profileDeleteAccount), findsNothing);
+      await tester.ensureVisible(find.text(_en.deleteAccountBeingDeletedTitle));
+      await _settle(tester);
       await tester.tap(find.text(_en.deleteAccountBeingDeletedTitle));
       await _settle(tester);
       expect(find.byType(DeleteAccountScreen), findsOneWidget);
