@@ -518,6 +518,58 @@ void main() {
         _expectNoFeesOrSplit();
       },
     );
+
+    for (final compensated in [true, false]) {
+      testWidgets('a cancelled delivery never promises the traveler the agreed '
+          'pay (${compensated ? 'compensated' : 'nothing due'})', (
+        tester,
+      ) async {
+        final l = lookupL(_en);
+        await pumpApp(
+          tester,
+          const DealDetailsScreen(dealId: 7),
+          container: containerFor(
+            FakeBackend()
+              ..on('GET', '/api/me', FakeResponse(200, meFixture()))
+              ..on(
+                'GET',
+                '/api/deals/7',
+                FakeResponse(200, {
+                  ..._dealJson(
+                    viewerIsSender: false,
+                    status: 'cancelled',
+                    terms: const {
+                      'currency': 'EUR',
+                      'traveler_reward_minor': 3000,
+                      'boost_traveler_bonus_minor': 400,
+                      'traveler_total_minor': 3400,
+                      'is_legacy': false,
+                    },
+                  ),
+                  if (compensated)
+                    'payout_summary': const {
+                      'reference': 'po-7',
+                      'deal_id': 7,
+                      'amount_eur_cents': 1200,
+                      'settlement_currency': 'EUR',
+                      'state': 'ready',
+                      'display_state': 'ready',
+                    },
+                }),
+              ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('€34'), findsNothing);
+        expect(find.textContaining('€4'), findsNothing);
+        expect(find.text('€12'), compensated ? findsOneWidget : findsNothing);
+        expect(
+          find.text(l.dealYouGet),
+          compensated ? findsOneWidget : findsNothing,
+        );
+      });
+    }
   });
 
   group('DealPaymentScreen', () {

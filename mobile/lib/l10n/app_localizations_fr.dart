@@ -380,9 +380,6 @@ class LFr extends L {
   String get moneyRefundToYou => 'Montant remboursé';
 
   @override
-  String get moneyBreakdownTitle => 'Détail du calcul';
-
-  @override
   String get moneyDepositNotExtra =>
       'Ce montant est déduit de votre paiement final. Ce n’est pas un coût supplémentaire.';
 
@@ -683,7 +680,7 @@ class LFr extends L {
   String get journeyPublish => 'Publier le trajet';
 
   @override
-  String get journeyCancel => 'Annuler le trajet';
+  String get journeyCancel => 'Annuler ce trajet';
 
   @override
   String get journeyStatusDraft => 'Brouillon';
@@ -905,10 +902,10 @@ class LFr extends L {
       'Cette partie du trajet ne peut pas se faire en voiture : il n’y a pas de route entre ces deux pays, ce doit être un vol.';
 
   @override
-  String get journeyEditTitle => 'Modifier le trajet';
+  String get tripEditAction => 'Modifier le trajet';
 
   @override
-  String get journeyEditAction => 'Modifier';
+  String get journeyEditTitle => 'Modifier le trajet';
 
   @override
   String get journeySaveChanges => 'Enregistrer';
@@ -1880,17 +1877,6 @@ class LFr extends L {
   String get disputeResolutionTitle => 'Décision';
 
   @override
-  String get disputeResolutionRefunded =>
-      'Remboursement décidé pour l’expéditeur';
-
-  @override
-  String get disputeResolutionTravelerPaid =>
-      'Versement décidé pour le voyageur';
-
-  @override
-  String get disputeResolutionPartial => 'Partagé entre les deux parties';
-
-  @override
   String get disputeWindowClosedTitle => 'La période de litige est terminée';
 
   @override
@@ -1939,9 +1925,6 @@ class LFr extends L {
       'Le colis a déjà été récupéré. En cas de problème, ouvrez plutôt un litige.';
 
   @override
-  String get cancelOutcomeTitle => 'Ce qui se passe';
-
-  @override
   String get cancelCancelledTitle => 'Annulé';
 
   @override
@@ -1970,9 +1953,6 @@ class LFr extends L {
   String ratingScoreLabel(int score) {
     return '$score sur 5';
   }
-
-  @override
-  String get ratingTagsLabel => 'Qu’avez-vous retenu ?';
 
   @override
   String get ratingTagCommunication => 'Bonne communication';
@@ -2540,9 +2520,6 @@ class LFr extends L {
   }
 
   @override
-  String get timelineTitle => 'Progression';
-
-  @override
   String get timelineDone => 'Terminé';
 
   @override
@@ -2881,10 +2858,6 @@ class LFr extends L {
       'Le voyageur peut récupérer le colis pendant ce créneau et partir après, s’il peut le livrer à temps.';
 
   @override
-  String get requestDeadlineHelp =>
-      'Choisissez une date limite de livraison à la fin du créneau de récupération ou après.';
-
-  @override
   String get requestDeadlineSameDay => 'Le jour même';
 
   @override
@@ -3089,9 +3062,6 @@ class LFr extends L {
   String get dealActionCancel => 'Annuler cette livraison';
 
   @override
-  String get dealActionRate => 'Laisser une évaluation';
-
-  @override
   String dealFundingDeadline(String time) {
     return 'Payez avant le $time ou l’espace sera libéré';
   }
@@ -3263,37 +3233,7 @@ class LFr extends L {
       'Le versement avait déjà été effectué avant l’ouverture de ce litige.';
 
   @override
-  String get disputeOutcomeTravelerPaidSender =>
-      'Wassla a décidé en faveur du voyageur : le versement lui revient.';
-
-  @override
-  String get disputeOutcomeTravelerPaidTraveler =>
-      'Wassla a décidé en votre faveur : le versement vous revient.';
-
-  @override
-  String get disputeOutcomeRefundedSender =>
-      'Wassla a décidé en votre faveur : un remboursement vous revient.';
-
-  @override
-  String get disputeOutcomeRefundedTraveler =>
-      'Wassla a décidé en faveur de l’expéditeur : un remboursement lui revient.';
-
-  @override
-  String get disputeOutcomeSplitSender =>
-      'Wassla a décidé un partage : une partie vous est remboursée et une partie revient au voyageur.';
-
-  @override
-  String get disputeOutcomeSplitTraveler =>
-      'Wassla a décidé un partage : une partie vous revient et une partie est remboursée à l’expéditeur.';
-
-  @override
-  String get disputeAmountsTitle => 'Décision sur les montants';
-
-  @override
   String get disputeAmountsExplainer => 'Ces montants sont décidés par Wassla.';
-
-  @override
-  String get disputeResolutionNoteLabel => 'Note de Wassla';
 
   @override
   String get disputeTimelineTitle => 'Ce qui s’est passé';
@@ -3698,9 +3638,6 @@ class LFr extends L {
       'Modifier les coordonnées bancaires';
 
   @override
-  String get payoutEurBankCountryLabel => 'Pays de la banque';
-
-  @override
   String get payoutEurBankCountrySub => 'Pays de votre banque';
 
   @override
@@ -3851,9 +3788,6 @@ class LFr extends L {
   String get dzdRipFieldLabel => 'RIP, 20 chiffres';
 
   @override
-  String get dzdRipHint => '20 chiffres';
-
-  @override
   String get dzdChequeProofLabel => 'Photo du chèque barré complet';
 
   @override
@@ -3947,9 +3881,6 @@ class LFr extends L {
 
   @override
   String get payoutRailUnavailable => 'Non disponible';
-
-  @override
-  String get payoutReferenceLabel => 'Référence du versement';
 
   @override
   String get payoutDeliveryLabel => 'Livraison associée';
@@ -4813,9 +4744,6 @@ class LFr extends L {
   }
 
   @override
-  String get tripSpace => 'Place disponible';
-
-  @override
   String tripSpaceLeft(String kg) {
     return 'Il reste $kg kg';
   }
@@ -5164,7 +5092,7 @@ class LFr extends L {
   String get journeyReviewTitle => 'C’est bien votre trajet ?';
 
   @override
-  String get journeyPauseAction => 'Mettre en pause';
+  String get journeyPauseAction => 'Suspendre les nouvelles demandes';
 
   @override
   String get journeyPauseConfirmTitle => 'Mettre ce trajet en pause ?';
@@ -5219,9 +5147,6 @@ class LFr extends L {
   String journeyHandoverWindow(String from, String to) {
     return 'Entre le $from et le $to';
   }
-
-  @override
-  String get journeyCarryTitle => 'Ce que vous transportez';
 
   @override
   String get journeyCarryAll => 'Accepte tous les types d’objets';
@@ -8054,10 +7979,6 @@ class LFr extends L {
   String get disputeDecidedTitle => 'Décision rendue';
 
   @override
-  String get disputeDecisionNotReceipt =>
-      'Ceci est la décision de Wassla. Elle ne confirme pas que l’argent vous est déjà parvenu ; consultez votre moyen de paiement pour connaître son statut.';
-
-  @override
   String get disputeNotAllowedReportHint =>
       'Vous pouvez toujours signaler un problème à Wassla ou contacter l’assistance.';
 
@@ -9240,11 +9161,6 @@ class LFr extends L {
   }
 
   @override
-  String disputePauses(String name) {
-    return 'Le paiement pour $name sera en pause pendant l’examen. Le remboursement n’est pas garanti.';
-  }
-
-  @override
   String get disputePausesYours =>
       'Votre paiement reste en pause pendant qu’on écoute les deux parties.';
 
@@ -9252,13 +9168,6 @@ class LFr extends L {
   String disputePossibleUntil(String deadline) {
     return 'Possible jusqu’au $deadline';
   }
-
-  @override
-  String get disputeShowTitle => 'Montrez-nous';
-
-  @override
-  String get disputeShowBody =>
-      'Des photos et quelques mots nous aident à décider.';
 
   @override
   String get disputeSent => 'Envoyée';

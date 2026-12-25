@@ -38,6 +38,7 @@ import '../../design/components/primitives.dart';
 import '../../design/components/route.dart';
 import '../../design/components/sheets.dart';
 import '../../design/components/status.dart';
+import '../../design/components/tracking.dart';
 import '../../design/components/trip.dart';
 import '../../design/identity.dart';
 import '../../design/layout/app_scaffold.dart';
@@ -53,7 +54,6 @@ import '../common/details_fold.dart';
 import '../common/formatters.dart';
 import '../common/parcel_moment.dart';
 import '../common/status_copy.dart';
-import '../deals/deal_details_screen.dart' show TrackingNumberRow;
 import '../offers/offer_deadline.dart';
 import 'product_lines.dart';
 import 'request_dates_sheet.dart';
@@ -1021,8 +1021,7 @@ class _ParcelDetailsBody extends StatelessWidget {
           AppRowCard(
             children: [
               if (hasMoney) _PriceRow(request: request, pricing: pricing),
-              if (hasTracking)
-                TrackingNumberRow(number: request.trackingNumber),
+              if (hasTracking) CopyRow.trackingNumber(request.trackingNumber!),
             ],
           ),
         ],

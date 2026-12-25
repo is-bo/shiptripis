@@ -28,13 +28,14 @@ import '../../design/components/primitives.dart';
 import '../../design/components/route.dart';
 import '../../design/components/status.dart';
 import '../../design/components/timeline.dart';
+import '../../design/components/tracking.dart';
 import '../../design/components/trip.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../design/typography.dart';
 import '../../domain/deal.dart';
 import '../../domain/delivery_request.dart' show ItemCategory;
-import '../../domain/dispute.dart' show DisputeSummary;
+import '../../domain/dispute.dart' show DisputeStatus, DisputeSummary;
 import '../../domain/money_perspective.dart';
 import '../../domain/payment.dart' show PayoutStatus;
 import '../../domain/payout.dart';
@@ -136,7 +137,9 @@ class DealDetailsScreen extends ConsumerWidget {
     return [
       if (dispute != null && dispute.isActive) ...[
         InfoNotice(
-          title: disputeStatusCopy(context, dispute.status).label,
+          title: dispute.status == DisputeStatus.awaitingEvidence
+              ? l.disputeWaitingProofTitle
+              : l.disputeCheckingTitle,
           message: l.payoutFrozenBody,
           tone: StatusTone.progress,
           icon: Icons.pause_circle_outline_rounded,
@@ -492,6 +495,13 @@ class _CounterpartyRow extends StatelessWidget {
   }
 }
 
+/// Whether money went back, so the agreed amounts are no longer what is paid.
+bool _endedWithoutDelivery(Deal deal) =>
+    deal.status == DealStatus.cancelled ||
+    deal.status == DealStatus.expired ||
+    deal.status == DealStatus.refunded ||
+    deal.status == DealStatus.partiallyRefunded;
+
 /// Sender's navy card: only what they pay/paid, never fees or traveler pay.
 class _SenderMoneyHero extends StatelessWidget {
   const _SenderMoneyHero({required this.deal});
@@ -506,11 +516,7 @@ class _SenderMoneyHero extends StatelessWidget {
     if (total == null) return const SizedBox.shrink();
 
     final endsAt = deal.protection?.protectionEndsAt ?? deal.protectionEndsAt;
-    final closed =
-        deal.status == DealStatus.cancelled ||
-        deal.status == DealStatus.expired ||
-        deal.status == DealStatus.refunded ||
-        deal.status == DealStatus.partiallyRefunded;
+    final closed = _endedWithoutDelivery(deal);
 
     final dispute = deal.dispute;
     final String? caption;
@@ -552,15 +558,16 @@ class _TravelerMoneyHero extends StatelessWidget {
     final locale = Localizations.localeOf(context);
     final summary = deal.payoutSummary;
     final legacy = deal.protection?.payout;
+    final closed = _endedWithoutDelivery(deal);
     final amount =
-        deal.terms?.totalFor(MoneyPerspective.traveler) ??
+        (closed ? null : deal.terms?.totalFor(MoneyPerspective.traveler)) ??
         summary?.canonicalEurAmount ??
         legacy?.amount;
     if (amount == null) return const SizedBox.shrink();
 
     final dzdAmount = summary?.dzdAmount;
     final isDzd = dzdAmount != null && dzdAmount > 0;
-    final boost = deal.terms?.boostTravelerBonus;
+    final boost = closed ? null : deal.terms?.boostTravelerBonus;
     final frozen =
         deal.hasActiveDispute ||
         legacy?.status == PayoutStatus.frozen ||
@@ -574,7 +581,7 @@ class _TravelerMoneyHero extends StatelessWidget {
     final paidAt = summary?.paidAt ?? legacy?.paidAt;
 
     final String stateLine;
-    if (!deal.isFunded) {
+    if (!deal.isFunded && !closed) {
       stateLine = l.dealTravelerAwaitingPayment;
     } else if (frozen) {
       stateLine = l.payoutFrozenBody;
@@ -693,7 +700,7 @@ class _DetailsCardState extends State<_DetailsCard> {
     final deal = widget.deal;
     final isSender = widget.isSender;
     final route = deal.route;
-    final hasTrackingNumber = (deal.trackingNumber ?? '').trim().isNotEmpty;
+    final trackingNumber = (deal.trackingNumber ?? '').trim();
 
     return AppRowCard(
       children: [
@@ -753,13 +760,12 @@ class _DetailsCardState extends State<_DetailsCard> {
               ),
           ],
         ),
-        if (hasTrackingNumber) TrackingNumberRow(number: deal.trackingNumber),
+        if (trackingNumber.isNotEmpty) CopyRow.trackingNumber(trackingNumber),
       ],
     );
   }
 }
 
-/// Tracking number as a row inside [AppRowCard], sharing the exact clipboard,
 /// haptic, RTL-isolation and screen-reader behaviour of `TrackingNumberView`.
 class TrackingNumberRow extends StatefulWidget {
   const TrackingNumberRow({required this.number, super.key});

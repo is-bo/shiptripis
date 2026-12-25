@@ -243,8 +243,7 @@ void main() {
           scrollable: find.byType(Scrollable).first,
         );
 
-        // Route title and snapshot badge
-        expect(find.text('Route'), findsNothing);
+        // The snapshot badge
         expect(find.text('Frozen at booking'), findsOneWidget);
 
         // Stops

@@ -765,12 +765,6 @@ abstract class L {
   /// **'Refund to you'**
   String get moneyRefundToYou;
 
-  /// No description provided for @moneyBreakdownTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'How this adds up'**
-  String get moneyBreakdownTitle;
-
   /// No description provided for @moneyDepositNotExtra.
   ///
   /// In en, this message translates to:
@@ -1344,7 +1338,7 @@ abstract class L {
   /// No description provided for @journeyCancel.
   ///
   /// In en, this message translates to:
-  /// **'Cancel journey'**
+  /// **'Cancel this trip'**
   String get journeyCancel;
 
   /// No description provided for @journeyStatusDraft.
@@ -1701,17 +1695,17 @@ abstract class L {
   /// **'That part of the route can\'t be driven. There\'s no road between those two countries, so it has to be a flight.'**
   String get routeErrorModeUnavailable;
 
+  /// No description provided for @tripEditAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit the trip'**
+  String get tripEditAction;
+
   /// No description provided for @journeyEditTitle.
   ///
   /// In en, this message translates to:
   /// **'Edit journey'**
   String get journeyEditTitle;
-
-  /// No description provided for @journeyEditAction.
-  ///
-  /// In en, this message translates to:
-  /// **'Edit'**
-  String get journeyEditAction;
 
   /// No description provided for @journeySaveChanges.
   ///
@@ -3291,24 +3285,6 @@ abstract class L {
   /// **'Decision'**
   String get disputeResolutionTitle;
 
-  /// No description provided for @disputeResolutionRefunded.
-  ///
-  /// In en, this message translates to:
-  /// **'Refund decided for the sender'**
-  String get disputeResolutionRefunded;
-
-  /// No description provided for @disputeResolutionTravelerPaid.
-  ///
-  /// In en, this message translates to:
-  /// **'Payout decided for the traveler'**
-  String get disputeResolutionTravelerPaid;
-
-  /// No description provided for @disputeResolutionPartial.
-  ///
-  /// In en, this message translates to:
-  /// **'Shared between both sides'**
-  String get disputeResolutionPartial;
-
   /// No description provided for @disputeWindowClosedTitle.
   ///
   /// In en, this message translates to:
@@ -3387,12 +3363,6 @@ abstract class L {
   /// **'The parcel has already been picked up. If something\'s wrong, open a dispute instead.'**
   String get cancelAfterPickupBody;
 
-  /// No description provided for @cancelOutcomeTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'What happens'**
-  String get cancelOutcomeTitle;
-
   /// No description provided for @cancelCancelledTitle.
   ///
   /// In en, this message translates to:
@@ -3440,12 +3410,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'{score} out of 5'**
   String ratingScoreLabel(int score);
-
-  /// No description provided for @ratingTagsLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'What stood out?'**
-  String get ratingTagsLabel;
 
   /// No description provided for @ratingTagCommunication.
   ///
@@ -4389,12 +4353,6 @@ abstract class L {
   /// **'No airport here matches “{query}”. Try the city name, or the three-letter code.'**
   String locationSearchNoMatchAirports(String query);
 
-  /// No description provided for @timelineTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Progress'**
-  String get timelineTitle;
-
   /// No description provided for @timelineDone.
   ///
   /// In en, this message translates to:
@@ -4947,12 +4905,6 @@ abstract class L {
   /// **'A traveler can pick up during this window and leave after it ends if they can deliver by your deadline.'**
   String get requestReadyWindowHelp;
 
-  /// No description provided for @requestDeadlineHelp.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose the latest delivery time, at or after the end of the pickup window.'**
-  String get requestDeadlineHelp;
-
   /// No description provided for @requestDeadlineSameDay.
   ///
   /// In en, this message translates to:
@@ -5295,12 +5247,6 @@ abstract class L {
   /// **'Cancel this delivery'**
   String get dealActionCancel;
 
-  /// No description provided for @dealActionRate.
-  ///
-  /// In en, this message translates to:
-  /// **'Leave a rating'**
-  String get dealActionRate;
-
   /// No description provided for @dealFundingDeadline.
   ///
   /// In en, this message translates to:
@@ -5577,59 +5523,11 @@ abstract class L {
   /// **'The payout had already gone out before this dispute was opened.'**
   String get disputePayoutSettledBody;
 
-  /// Resolved dispute outcome shown to the sender when the traveler is paid.
-  ///
-  /// In en, this message translates to:
-  /// **'Wassla decided in the traveler\'s favour: the payout goes to the traveler.'**
-  String get disputeOutcomeTravelerPaidSender;
-
-  /// Resolved dispute outcome shown to the traveler when the traveler is paid.
-  ///
-  /// In en, this message translates to:
-  /// **'Wassla decided in your favour: the payout goes to you.'**
-  String get disputeOutcomeTravelerPaidTraveler;
-
-  /// Resolved dispute outcome shown to the sender when the sender is refunded.
-  ///
-  /// In en, this message translates to:
-  /// **'Wassla decided in your favour: a refund goes to you.'**
-  String get disputeOutcomeRefundedSender;
-
-  /// Resolved dispute outcome shown to the traveler when the sender is refunded.
-  ///
-  /// In en, this message translates to:
-  /// **'Wassla decided in the sender\'s favour: a refund goes to the sender.'**
-  String get disputeOutcomeRefundedTraveler;
-
-  /// Resolved dispute outcome shown to the sender for a partial split.
-  ///
-  /// In en, this message translates to:
-  /// **'Wassla decided a split: part is refunded to you and part goes to the traveler.'**
-  String get disputeOutcomeSplitSender;
-
-  /// Resolved dispute outcome shown to the traveler for a partial split.
-  ///
-  /// In en, this message translates to:
-  /// **'Wassla decided a split: part goes to you and part is refunded to the sender.'**
-  String get disputeOutcomeSplitTraveler;
-
-  /// Title of the settlement breakdown.
-  ///
-  /// In en, this message translates to:
-  /// **'How the money was decided'**
-  String get disputeAmountsTitle;
-
   /// Explainer under the settlement breakdown.
   ///
   /// In en, this message translates to:
   /// **'These amounts are Wassla\'s decision.'**
   String get disputeAmountsExplainer;
-
-  /// Row label for the resolution note.
-  ///
-  /// In en, this message translates to:
-  /// **'Note from Wassla'**
-  String get disputeResolutionNoteLabel;
 
   /// Section header for the dispute event log.
   ///
@@ -6303,12 +6201,6 @@ abstract class L {
   /// **'Update bank details'**
   String get payoutActionReplaceEurManual;
 
-  /// No description provided for @payoutEurBankCountryLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Bank country'**
-  String get payoutEurBankCountryLabel;
-
   /// No description provided for @payoutEurBankCountrySub.
   ///
   /// In en, this message translates to:
@@ -6573,12 +6465,6 @@ abstract class L {
   /// **'RIP, 20 digits'**
   String get dzdRipFieldLabel;
 
-  /// No description provided for @dzdRipHint.
-  ///
-  /// In en, this message translates to:
-  /// **'20 digits'**
-  String get dzdRipHint;
-
   /// No description provided for @dzdChequeProofLabel.
   ///
   /// In en, this message translates to:
@@ -6752,12 +6638,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Unavailable'**
   String get payoutRailUnavailable;
-
-  /// No description provided for @payoutReferenceLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Payout reference'**
-  String get payoutReferenceLabel;
 
   /// No description provided for @payoutDeliveryLabel.
   ///
@@ -8247,12 +8127,6 @@ abstract class L {
   /// **'Leaves {date}'**
   String tripLeaves(String date);
 
-  /// No description provided for @tripSpace.
-  ///
-  /// In en, this message translates to:
-  /// **'Space left'**
-  String get tripSpace;
-
   /// No description provided for @tripSpaceLeft.
   ///
   /// In en, this message translates to:
@@ -8831,7 +8705,7 @@ abstract class L {
   /// No description provided for @journeyPauseAction.
   ///
   /// In en, this message translates to:
-  /// **'Pause journey'**
+  /// **'Pause new requests'**
   String get journeyPauseAction;
 
   /// No description provided for @journeyPauseConfirmTitle.
@@ -8911,12 +8785,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Between {from} and {to}'**
   String journeyHandoverWindow(String from, String to);
-
-  /// No description provided for @journeyCarryTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'What you carry'**
-  String get journeyCarryTitle;
 
   /// No description provided for @journeyCarryAll.
   ///
@@ -13466,12 +13334,6 @@ abstract class L {
   /// **'Decision made'**
   String get disputeDecidedTitle;
 
-  /// No description provided for @disputeDecisionNotReceipt.
-  ///
-  /// In en, this message translates to:
-  /// **'This is Wassla\'s decision. It does not confirm that the money has already reached you; check your payment method for its status.'**
-  String get disputeDecisionNotReceipt;
-
   /// No description provided for @disputeNotAllowedReportHint.
   ///
   /// In en, this message translates to:
@@ -15158,12 +15020,6 @@ abstract class L {
   /// **'{parcel}, with {name}'**
   String disputeAbout(String parcel, String name);
 
-  /// No description provided for @disputePauses.
-  ///
-  /// In en, this message translates to:
-  /// **'This pauses {name}’s payment while we check. A refund isn’t guaranteed.'**
-  String disputePauses(String name);
-
   /// No description provided for @disputePausesYours.
   ///
   /// In en, this message translates to:
@@ -15175,18 +15031,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Possible until {deadline}'**
   String disputePossibleUntil(String deadline);
-
-  /// No description provided for @disputeShowTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Show us what happened'**
-  String get disputeShowTitle;
-
-  /// No description provided for @disputeShowBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Photos and a few words help us decide.'**
-  String get disputeShowBody;
 
   /// No description provided for @disputeSent.
   ///

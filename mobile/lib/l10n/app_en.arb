@@ -137,7 +137,6 @@
     }
   },
   "moneyRefundToYou": "Refund to you",
-  "moneyBreakdownTitle": "How this adds up",
   "moneyDepositNotExtra": "This is credited towards your final payment. It isn't an extra charge.",
   "moneyAmountCharged": "You'll be charged",
   "moneyExchangeRate": "Rate: {rate}",
@@ -251,7 +250,7 @@
   "journeyFlightNumber": "Flight number",
   "journeyFlightNumberHint": "e.g. AH1006",
   "journeyPublish": "Publish journey",
-  "journeyCancel": "Cancel journey",
+  "journeyCancel": "Cancel this trip",
   "journeyStatusDraft": "Draft",
   "journeyStatusPendingVerification": "Being checked",
   "journeyStatusActive": "Live",
@@ -338,8 +337,8 @@
   "routeChooseAirportTitle": "Which airport?",
   "routeChangeAirport": "Change",
   "routeErrorModeUnavailable": "That part of the route can't be driven. There's no road between those two countries, so it has to be a flight.",
+  "tripEditAction": "Edit the trip",
   "journeyEditTitle": "Edit journey",
-  "journeyEditAction": "Edit",
   "journeySaveChanges": "Save changes",
   "journeyEditSaved": "Journey updated.",
   "journeyEditSavedProofReset": "{count, plural, =1{Journey updated. One flight proof went back for review because that flight changed.} other{Journey updated. {count} flight proofs went back for review because those flights changed.}}",
@@ -887,9 +886,6 @@
   "disputeFileTypeNotAllowed": "Choose a JPEG, PNG or WebP photo.",
   "disputeEvidenceLimitReached": "You've added the maximum number of items.",
   "disputeResolutionTitle": "Decision",
-  "disputeResolutionRefunded": "Refund decided for the sender",
-  "disputeResolutionTravelerPaid": "Payout decided for the traveler",
-  "disputeResolutionPartial": "Shared between both sides",
   "disputeWindowClosedTitle": "The dispute window has closed",
   "disputeWindowClosedBody": "Disputes can be opened for 48 hours after delivery.",
   "cancelTitle": "Cancel this delivery?",
@@ -924,7 +920,6 @@
   "cancelWithCompensation": "Because it's close to pickup, part of your payment isn't refunded. It covers the traveler's time and Wassla's service.",
   "cancelNotAllowedTitle": "This can't be cancelled here",
   "cancelAfterPickupBody": "The parcel has already been picked up. If something's wrong, open a dispute instead.",
-  "cancelOutcomeTitle": "What happens",
   "cancelCancelledTitle": "Cancelled",
   "cancelRefundOnWay": "Your refund is on the way.",
   "ratingTitle": "How was your experience?",
@@ -954,7 +949,6 @@
       }
     }
   },
-  "ratingTagsLabel": "What stood out?",
   "ratingTagCommunication": "Good communication",
   "ratingTagPunctual": "On time",
   "ratingTagCarefulHandling": "Careful with the parcel",
@@ -1270,7 +1264,6 @@
       }
     }
   },
-  "timelineTitle": "Progress",
   "timelineDone": "Done",
   "a11yStatusPrefix": "Status",
   "a11yMoneyAmount": "Amount",
@@ -1478,7 +1471,6 @@
   "requestPickupChooseDates": "Choose dates",
   "requestReadyWindow": "Pickup window",
   "requestReadyWindowHelp": "A traveler can pick up during this window and leave after it ends if they can deliver by your deadline.",
-  "requestDeadlineHelp": "Choose the latest delivery time, at or after the end of the pickup window.",
   "requestDeadlineSameDay": "Same day",
   "requestDeadlineNextDay": "Next day",
   "requestDeadlineThreeDays": "In 3 days",
@@ -1560,7 +1552,6 @@
   "dealActionDelivery": "Delivery",
   "dealActionDispute": "Open a dispute",
   "dealActionCancel": "Cancel this delivery",
-  "dealActionRate": "Leave a rating",
   "dealFundingDeadline": "Pay before {time} or the space is released",
   "@dealFundingDeadline": {
     "placeholders": {
@@ -1724,41 +1715,9 @@
   "@disputePayoutSettledBody": {
     "description": "Shown when payout_already_settled is true."
   },
-  "disputeOutcomeTravelerPaidSender": "Wassla decided in the traveler's favour: the payout goes to the traveler.",
-  "@disputeOutcomeTravelerPaidSender": {
-    "description": "Resolved dispute outcome shown to the sender when the traveler is paid."
-  },
-  "disputeOutcomeTravelerPaidTraveler": "Wassla decided in your favour: the payout goes to you.",
-  "@disputeOutcomeTravelerPaidTraveler": {
-    "description": "Resolved dispute outcome shown to the traveler when the traveler is paid."
-  },
-  "disputeOutcomeRefundedSender": "Wassla decided in your favour: a refund goes to you.",
-  "@disputeOutcomeRefundedSender": {
-    "description": "Resolved dispute outcome shown to the sender when the sender is refunded."
-  },
-  "disputeOutcomeRefundedTraveler": "Wassla decided in the sender's favour: a refund goes to the sender.",
-  "@disputeOutcomeRefundedTraveler": {
-    "description": "Resolved dispute outcome shown to the traveler when the sender is refunded."
-  },
-  "disputeOutcomeSplitSender": "Wassla decided a split: part is refunded to you and part goes to the traveler.",
-  "@disputeOutcomeSplitSender": {
-    "description": "Resolved dispute outcome shown to the sender for a partial split."
-  },
-  "disputeOutcomeSplitTraveler": "Wassla decided a split: part goes to you and part is refunded to the sender.",
-  "@disputeOutcomeSplitTraveler": {
-    "description": "Resolved dispute outcome shown to the traveler for a partial split."
-  },
-  "disputeAmountsTitle": "How the money was decided",
-  "@disputeAmountsTitle": {
-    "description": "Title of the settlement breakdown."
-  },
   "disputeAmountsExplainer": "These amounts are Wassla's decision.",
   "@disputeAmountsExplainer": {
     "description": "Explainer under the settlement breakdown."
-  },
-  "disputeResolutionNoteLabel": "Note from Wassla",
-  "@disputeResolutionNoteLabel": {
-    "description": "Row label for the resolution note."
   },
   "disputeTimelineTitle": "What's happened",
   "@disputeTimelineTitle": {
@@ -1970,7 +1929,6 @@
   "payoutEurManualInactiveBody": "Manual EUR payouts are currently inactive for your account.",
   "payoutActionSetupEurManual": "Set up EUR bank transfer",
   "payoutActionReplaceEurManual": "Update bank details",
-  "payoutEurBankCountryLabel": "Bank country",
   "payoutEurBankCountrySub": "Country of your bank",
   "payoutEurManualIbanLabel": "IBAN or account number",
   "payoutEurManualIbanHint": "IBAN, or 6 to 34 letters and digits where the country has no IBAN",
@@ -2058,7 +2016,6 @@
   "payoutRailManualDzd": "CCP Transfer (DZD)",
   "payoutRailManualEur": "Manual bank transfer (EUR)",
   "payoutRailUnavailable": "Unavailable",
-  "payoutReferenceLabel": "Payout reference",
   "payoutDeliveryLabel": "Associated delivery",
   "payoutEligibleAtLabel": "Eligible at",
   "payoutSentAtLabel": "Sent at",
@@ -2529,7 +2486,6 @@
       }
     }
   },
-  "tripSpace": "Space left",
   "tripSpaceLeft": "{kg} kg left",
   "@tripSpaceLeft": {
     "placeholders": {
@@ -2734,7 +2690,7 @@
     }
   },
   "journeyReviewTitle": "Is this your trip?",
-  "journeyPauseAction": "Pause journey",
+  "journeyPauseAction": "Pause new requests",
   "journeyPauseConfirmTitle": "Pause this journey?",
   "journeyPauseConfirmBody": "Senders stop finding it and nobody can start a new offer on it. Deliveries already paid for carry on, and an offer already pending can't be accepted until you resume.",
   "journeyPaused": "Journey paused.",
@@ -2766,7 +2722,6 @@
       }
     }
   },
-  "journeyCarryTitle": "What you carry",
   "journeyCarryAll": "Takes every kind of item",
   "journeyCarryRefuses": "Won't take: {items}",
   "@journeyCarryRefuses": {
@@ -4339,7 +4294,6 @@
   "disputeActionAddEvidence": "Add the information Wassla asked for below.",
   "disputeNoActionNeeded": "No action is needed from you right now.",
   "disputeDecidedTitle": "Decision made",
-  "disputeDecisionNotReceipt": "This is Wassla's decision. It does not confirm that the money has already reached you; check your payment method for its status.",
   "disputeNotAllowedReportHint": "You can still report a problem to Wassla or contact support.",
   "disputeExistingBody": "You already have a dispute on this delivery.",
   "parcelProducts": "Products",
@@ -5391,14 +5345,6 @@
       }
     }
   },
-  "disputePauses": "This pauses {name}’s payment while we check. A refund isn’t guaranteed.",
-  "@disputePauses": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "disputePausesYours": "Your payment stays on pause while we check both sides.",
   "disputePossibleUntil": "Possible until {deadline}",
   "@disputePossibleUntil": {
@@ -5408,8 +5354,6 @@
       }
     }
   },
-  "disputeShowTitle": "Show us what happened",
-  "disputeShowBody": "Photos and a few words help us decide.",
   "disputeSent": "Sent",
   "scheduleDeclineConfirmAction": "Say no",
   "routeAddStop": "Add a stop",

@@ -971,11 +971,11 @@ void main() {
       expect(find.text(l.tripYouWillEarn), findsNothing);
       expect(find.text(l.journeyDraftNextSteps), findsOneWidget);
       await tester.scrollUntilVisible(
-        find.text(l.journeyEditTitle),
+        find.text(l.tripEditAction),
         180,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text(l.journeyEditTitle), findsOneWidget);
+      expect(find.text(l.tripEditAction), findsOneWidget);
     });
   });
 

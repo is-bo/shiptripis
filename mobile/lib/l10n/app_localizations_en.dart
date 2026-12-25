@@ -376,9 +376,6 @@ class LEn extends L {
   String get moneyRefundToYou => 'Refund to you';
 
   @override
-  String get moneyBreakdownTitle => 'How this adds up';
-
-  @override
   String get moneyDepositNotExtra =>
       'This is credited towards your final payment. It isn\'t an extra charge.';
 
@@ -677,7 +674,7 @@ class LEn extends L {
   String get journeyPublish => 'Publish journey';
 
   @override
-  String get journeyCancel => 'Cancel journey';
+  String get journeyCancel => 'Cancel this trip';
 
   @override
   String get journeyStatusDraft => 'Draft';
@@ -894,10 +891,10 @@ class LEn extends L {
       'That part of the route can\'t be driven. There\'s no road between those two countries, so it has to be a flight.';
 
   @override
-  String get journeyEditTitle => 'Edit journey';
+  String get tripEditAction => 'Edit the trip';
 
   @override
-  String get journeyEditAction => 'Edit';
+  String get journeyEditTitle => 'Edit journey';
 
   @override
   String get journeySaveChanges => 'Save changes';
@@ -1861,15 +1858,6 @@ class LEn extends L {
   String get disputeResolutionTitle => 'Decision';
 
   @override
-  String get disputeResolutionRefunded => 'Refund decided for the sender';
-
-  @override
-  String get disputeResolutionTravelerPaid => 'Payout decided for the traveler';
-
-  @override
-  String get disputeResolutionPartial => 'Shared between both sides';
-
-  @override
   String get disputeWindowClosedTitle => 'The dispute window has closed';
 
   @override
@@ -1918,9 +1906,6 @@ class LEn extends L {
       'The parcel has already been picked up. If something\'s wrong, open a dispute instead.';
 
   @override
-  String get cancelOutcomeTitle => 'What happens';
-
-  @override
   String get cancelCancelledTitle => 'Cancelled';
 
   @override
@@ -1949,9 +1934,6 @@ class LEn extends L {
   String ratingScoreLabel(int score) {
     return '$score out of 5';
   }
-
-  @override
-  String get ratingTagsLabel => 'What stood out?';
 
   @override
   String get ratingTagCommunication => 'Good communication';
@@ -2515,9 +2497,6 @@ class LEn extends L {
   }
 
   @override
-  String get timelineTitle => 'Progress';
-
-  @override
   String get timelineDone => 'Done';
 
   @override
@@ -2850,10 +2829,6 @@ class LEn extends L {
       'A traveler can pick up during this window and leave after it ends if they can deliver by your deadline.';
 
   @override
-  String get requestDeadlineHelp =>
-      'Choose the latest delivery time, at or after the end of the pickup window.';
-
-  @override
   String get requestDeadlineSameDay => 'Same day';
 
   @override
@@ -3055,9 +3030,6 @@ class LEn extends L {
   String get dealActionCancel => 'Cancel this delivery';
 
   @override
-  String get dealActionRate => 'Leave a rating';
-
-  @override
   String dealFundingDeadline(String time) {
     return 'Pay before $time or the space is released';
   }
@@ -3228,37 +3200,7 @@ class LEn extends L {
       'The payout had already gone out before this dispute was opened.';
 
   @override
-  String get disputeOutcomeTravelerPaidSender =>
-      'Wassla decided in the traveler\'s favour: the payout goes to the traveler.';
-
-  @override
-  String get disputeOutcomeTravelerPaidTraveler =>
-      'Wassla decided in your favour: the payout goes to you.';
-
-  @override
-  String get disputeOutcomeRefundedSender =>
-      'Wassla decided in your favour: a refund goes to you.';
-
-  @override
-  String get disputeOutcomeRefundedTraveler =>
-      'Wassla decided in the sender\'s favour: a refund goes to the sender.';
-
-  @override
-  String get disputeOutcomeSplitSender =>
-      'Wassla decided a split: part is refunded to you and part goes to the traveler.';
-
-  @override
-  String get disputeOutcomeSplitTraveler =>
-      'Wassla decided a split: part goes to you and part is refunded to the sender.';
-
-  @override
-  String get disputeAmountsTitle => 'How the money was decided';
-
-  @override
   String get disputeAmountsExplainer => 'These amounts are Wassla\'s decision.';
-
-  @override
-  String get disputeResolutionNoteLabel => 'Note from Wassla';
 
   @override
   String get disputeTimelineTitle => 'What\'s happened';
@@ -3657,9 +3599,6 @@ class LEn extends L {
   String get payoutActionReplaceEurManual => 'Update bank details';
 
   @override
-  String get payoutEurBankCountryLabel => 'Bank country';
-
-  @override
   String get payoutEurBankCountrySub => 'Country of your bank';
 
   @override
@@ -3807,9 +3746,6 @@ class LEn extends L {
   String get dzdRipFieldLabel => 'RIP, 20 digits';
 
   @override
-  String get dzdRipHint => '20 digits';
-
-  @override
   String get dzdChequeProofLabel => 'Photo of the full crossed cheque';
 
   @override
@@ -3903,9 +3839,6 @@ class LEn extends L {
 
   @override
   String get payoutRailUnavailable => 'Unavailable';
-
-  @override
-  String get payoutReferenceLabel => 'Payout reference';
 
   @override
   String get payoutDeliveryLabel => 'Associated delivery';
@@ -4758,9 +4691,6 @@ class LEn extends L {
   }
 
   @override
-  String get tripSpace => 'Space left';
-
-  @override
   String tripSpaceLeft(String kg) {
     return '$kg kg left';
   }
@@ -5103,7 +5033,7 @@ class LEn extends L {
   String get journeyReviewTitle => 'Is this your trip?';
 
   @override
-  String get journeyPauseAction => 'Pause journey';
+  String get journeyPauseAction => 'Pause new requests';
 
   @override
   String get journeyPauseConfirmTitle => 'Pause this journey?';
@@ -5158,9 +5088,6 @@ class LEn extends L {
   String journeyHandoverWindow(String from, String to) {
     return 'Between $from and $to';
   }
-
-  @override
-  String get journeyCarryTitle => 'What you carry';
 
   @override
   String get journeyCarryAll => 'Takes every kind of item';
@@ -7941,10 +7868,6 @@ class LEn extends L {
   String get disputeDecidedTitle => 'Decision made';
 
   @override
-  String get disputeDecisionNotReceipt =>
-      'This is Wassla\'s decision. It does not confirm that the money has already reached you; check your payment method for its status.';
-
-  @override
   String get disputeNotAllowedReportHint =>
       'You can still report a problem to Wassla or contact support.';
 
@@ -9123,11 +9046,6 @@ class LEn extends L {
   }
 
   @override
-  String disputePauses(String name) {
-    return 'This pauses $name’s payment while we check. A refund isn’t guaranteed.';
-  }
-
-  @override
   String get disputePausesYours =>
       'Your payment stays on pause while we check both sides.';
 
@@ -9135,12 +9053,6 @@ class LEn extends L {
   String disputePossibleUntil(String deadline) {
     return 'Possible until $deadline';
   }
-
-  @override
-  String get disputeShowTitle => 'Show us what happened';
-
-  @override
-  String get disputeShowBody => 'Photos and a few words help us decide.';
 
   @override
   String get disputeSent => 'Sent';

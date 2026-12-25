@@ -336,7 +336,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(_numberText, withNumber ? findsOneWidget : findsNothing);
         expect(
-          find.byType(TrackingNumberRow),
+          find.byType(CopyRow),
           withNumber ? findsOneWidget : findsNothing,
         );
         await _drain(tester);

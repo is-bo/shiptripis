@@ -25,8 +25,10 @@ import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../design/typography.dart';
+import '../../domain/canonical_place.dart';
 import '../../domain/deal.dart';
 import '../../domain/journey.dart';
+import '../../domain/location.dart';
 import '../../domain/money_perspective.dart';
 import '../../domain/money_totals.dart';
 import '../../domain/progress.dart';
@@ -285,12 +287,17 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage>
 
   static String? _headerSubtitle(BuildContext context, Journey journey) {
     final locale = Localizations.localeOf(context);
-    final from = journeyStartLabel(journey);
-    final to = journeyDestinationLabel(journey);
+    final first = journey.legs.firstOrNull;
+    final last = journey.legs.lastOrNull;
     final depart = journey.firstDeparture;
-    final zone = journey.legs.firstOrNull?.originPlace?.timeZone;
+    final zone = first?.originPlace?.timeZone;
     final parts = [
-      if (journey.legs.isNotEmpty) routeWords(locale, from, to),
+      if (first != null && last != null)
+        routeWords(
+          locale,
+          stopCity(first.originPlace, first.origin),
+          stopCity(last.destinationPlace, last.destination),
+        ),
       if (depart != null) LocaleFormats.dayMonth(locale, depart, zone: zone),
     ];
     return parts.isEmpty ? null : parts.join(' · ');
@@ -419,12 +426,10 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  DefaultTextStyle.merge(
+                  CarryRefusalLine(
+                    refusedKeys: journey.refusedCategories,
+                    exceptions: journey.categoryExceptions,
                     style: text.titleSmall,
-                    child: CarryRefusalLine(
-                      refusedKeys: journey.refusedCategories,
-                      exceptions: journey.categoryExceptions,
-                    ),
                   ),
                   if (!journey.acceptsFragile)
                     Text(
@@ -460,7 +465,7 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage>
           icon: journey.canEdit
               ? Icons.edit_outlined
               : Icons.lock_outline_rounded,
-          title: l.journeyEditTitle,
+          title: l.tripEditAction,
           subtitle: journey.editable == false
               ? _editBlockedReason(context, journey)
               : null,
@@ -491,10 +496,11 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage>
           subtitle: l.journeyPausedBannerTitle,
           onTap: busy ? null : resume,
         ),
-      _DangerRow(
+      AppRow(
         key: const ValueKey('trip-cancel-row'),
         icon: Icons.cancel_outlined,
         title: l.journeyCancel,
+        titleColor: context.colors.danger,
         onTap: busy ? null : cancel,
       ),
     ];
@@ -525,27 +531,40 @@ class _EarningsHero extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final quiet = c.onBrand.withValues(alpha: 0.86);
 
-    if (loading) {
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(AppSpace.gutter),
-        decoration: BoxDecoration(
-          color: c.moneyCard,
-          borderRadius: AppRadius.card,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              l.tripYouWillEarn,
-              style: text.bodyLarge?.copyWith(color: quiet),
-            ),
+    Widget card(Widget figure, [String? caption]) => Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpace.gutter),
+      decoration: BoxDecoration(
+        color: c.moneyCard,
+        borderRadius: AppRadius.card,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            l.tripYouWillEarn,
+            style: text.bodyLarge?.copyWith(color: quiet),
+          ),
+          const SizedBox(height: AppSpace.xs),
+          figure,
+          if (caption != null) ...[
             const SizedBox(height: AppSpace.xs),
-            Text(
-              '—',
-              style: AppTypography.heroMoney(context, color: c.onBrand),
-            ),
+            Text(caption, style: text.bodyMedium?.copyWith(color: quiet)),
           ],
+        ],
+      ),
+    );
+    final unknown = Text(
+      '—',
+      style: AppTypography.heroMoney(context, color: c.onBrand),
+    );
+
+    if (loading) return card(unknown);
+    if (parcels.isEmpty) {
+      return card(
+        Text(
+          l.tripParcelsCount(0),
+          style: text.headlineSmall?.copyWith(color: c.onBrand),
         ),
       );
     }
@@ -566,43 +585,12 @@ class _EarningsHero extends StatelessWidget {
         )
         .length;
     final earnings = expectedEarnings(parcels);
-    final countsLine = parcels.isEmpty
-        ? l.tripParcelsCount(0)
-        : [
-            l.tripParcelsCount(parcels.length),
-            '${l.tripCollectedCount(collected)}, ${l.tripDeliveredCount(delivered)}',
-          ].join(' · ');
+    final countsLine = [
+      l.tripParcelsCount(parcels.length),
+      '${l.tripCollectedCount(collected)}, ${l.tripDeliveredCount(delivered)}',
+    ].join(' · ');
 
-    if (earnings.isEmpty) {
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(AppSpace.gutter),
-        decoration: BoxDecoration(
-          color: c.moneyCard,
-          borderRadius: AppRadius.card,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              l.tripYouWillEarn,
-              style: text.bodyLarge?.copyWith(color: quiet),
-            ),
-            const SizedBox(height: AppSpace.xs),
-            Text(
-              parcels.isEmpty ? l.tripParcelsCount(0) : '—',
-              style: parcels.isEmpty
-                  ? text.headlineSmall?.copyWith(color: c.onBrand)
-                  : AppTypography.heroMoney(context, color: c.onBrand),
-            ),
-            if (parcels.isNotEmpty) ...[
-              const SizedBox(height: AppSpace.xs),
-              Text(countsLine, style: text.bodyMedium?.copyWith(color: quiet)),
-            ],
-          ],
-        ),
-      );
-    }
+    if (earnings.isEmpty) return card(unknown, countsLine);
 
     if (earnings.length == 1) {
       return MoneyHero(
@@ -690,7 +678,11 @@ class _LegsCard extends StatelessWidget {
     return AppRow(
       key: leg.proofRequired ? ValueKey('trip-proof-${leg.id}') : null,
       icon: leg.mode.icon,
-      title: _legRoute(locale, legOriginLabel(leg), legDestinationLabel(leg)),
+      title: _legRoute(
+        locale,
+        _cityAndCode(leg.originPlace, leg.origin),
+        _cityAndCode(leg.destinationPlace, leg.destination),
+      ),
       subtitle: subtitleParts.isEmpty ? null : subtitleParts.join(' · '),
       detail: pill != null && !beside
           ? Padding(
@@ -751,6 +743,14 @@ String _capacityLabel(BuildContext context, JourneyLeg leg) {
 
 String _isolateAr(Locale locale, String value) =>
     locale.languageCode == 'ar' ? '\u2066$value\u2069' : value;
+
+/// "Lyon (LYS)": short enough for one row, and still says which airport.
+String _cityAndCode(CanonicalPlace? place, AppLocation? location) {
+  final city = stopCity(place, location);
+  if (city.isEmpty) return endpointLabel(place, location);
+  final code = place?.iataCode ?? '';
+  return code.isEmpty ? city : '$city ($code)';
+}
 
 String _legRoute(Locale locale, String from, String to) =>
     locale.languageCode == 'ar'
@@ -905,65 +905,6 @@ class _TripProgressPage extends StatelessWidget {
 }
 
 /// A destructive row matching [AppRow]'s geometry and tap target.
-class _DangerRow extends StatelessWidget {
-  const _DangerRow({
-    required this.icon,
-    required this.title,
-    required this.onTap,
-    super.key,
-  });
-
-  final IconData icon;
-  final String title;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-    final row = ConstrainedBox(
-      constraints: const BoxConstraints(
-        minHeight: AppSpace.minTapTarget + AppSpace.sm,
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
-        child: Row(
-          children: [
-            ConstrainedBox(
-              constraints: const BoxConstraints(minWidth: 40),
-              child: Center(
-                widthFactor: 1,
-                child: Icon(icon, size: AppIconSize.large, color: c.danger),
-              ),
-            ),
-            const SizedBox(width: AppSpace.md),
-            Expanded(
-              child: Text(
-                title,
-                style: text.titleSmall?.copyWith(color: c.danger),
-              ),
-            ),
-            if (onTap != null) ...[
-              const SizedBox(width: AppSpace.xs),
-              Icon(
-                Icons.chevron_right_rounded,
-                size: AppIconSize.large,
-                color: c.textTertiary,
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-    if (onTap == null) return row;
-    return MergeSemantics(
-      child: Semantics(
-        button: true,
-        child: InkWell(onTap: onTap, borderRadius: AppRadius.rSm, child: row),
-      ),
-    );
-  }
-}
 
 /// The route leg by leg, with each stop's time and each leg's mode, space and
 /// ticket. Kept for the public trip view in `journey_detail_screen.dart`.
