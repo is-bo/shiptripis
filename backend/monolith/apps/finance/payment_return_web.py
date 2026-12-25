@@ -22,9 +22,10 @@ came back through the success door and the webhook has not landed yet"
 (pending). Neither branch ever claims money moved. A forged `result=success` on
 an unpaid order renders the pending state, then the slow state -- never success.
 
-**What the page discloses.** The amount, the purpose in generic words, the
-outcome, and to the Sender that their parcel is posted -- the same class of
-facts the guest page shows to its token holder. Never a party, an email, an address, a route, a parcel, a deal or an order id.
+**What the page discloses.** The amount, in the money the card was charged in,
+the purpose in generic words, the outcome, and to the Sender that their parcel
+is posted -- the same class of facts the guest page shows to its token holder.
+Never a party, an email, an address, a route, a parcel, a deal or an order id.
 The reference is a random UUID the payer's own browser was sent to; the page is
 throttled like the guest page and asks search engines and referrers to keep
 away.
@@ -45,6 +46,7 @@ from apps.parcels.models import DeliveryRequest
 
 from .guest_web import COPY as GUEST_COPY
 from .guest_web import LANGUAGE_NAMES, LANGUAGES, _amount, _language, _throttled
+from .local_currency import charged_fields, format_local
 from .models import (
     HELD_PAYMENT,
     PaymentAttempt,
@@ -80,6 +82,8 @@ RETURN_COPY: dict[str, dict[str, str]] = {
         "receipt_queued": "Your receipt is on its way",
         "receipt_where": "Check your email",
         "charged_dzd": "Charged in dinars: {amount}",
+        "refund_title": "If you get a full refund",
+        "refund_body": "You get {amount} back",
         "paid_title": "This is already paid",
         "paid_body": "Nothing more to do.",
         "unapplied_refund": (
@@ -131,6 +135,8 @@ RETURN_COPY: dict[str, dict[str, str]] = {
         "receipt_queued": "Votre reçu arrive",
         "receipt_where": "Consultez votre boîte e-mail",
         "charged_dzd": "Débité en dinars : {amount}",
+        "refund_title": "En cas de remboursement intégral",
+        "refund_body": "Vous récupérez {amount}",
         "paid_title": "C’est déjà payé",
         "paid_body": "Vous n’avez plus rien à faire.",
         "unapplied_refund": (
@@ -182,6 +188,8 @@ RETURN_COPY: dict[str, dict[str, str]] = {
         "receipt_queued": "الإيصال في طريقه إليك",
         "receipt_where": "تحقّق من بريدك الإلكتروني",
         "charged_dzd": "المبلغ المقتطع بالدينار: {amount}",
+        "refund_title": "عند الاسترداد الكامل",
+        "refund_body": "يعود إليك {amount}",
         "paid_title": "تم الدفع بالفعل",
         "paid_body": "لا حاجة إلى أي إجراء آخر.",
         "unapplied_refund": (
@@ -393,6 +401,14 @@ def payment_return_page(request: HttpRequest, reference) -> HttpResponse:
             )
         context["amount_display"] = _amount(latest.amount_eur_cents, lang)
         context["amount_label"] = t["amount_paid"]
+        if charged := charged_fields(latest):
+            exact = format_local(
+                charged["charged_minor"], charged["charged_currency"], lang
+            )
+            context["charged_display"] = exact
+            context["refund_line"] = t["refund_body"].format(
+                amount=f"\u2066{exact}\u2069"
+            )
         if latest.payment_currency == "DZD" and latest.provider_amount_minor:
             context["charged_line"] = t["charged_dzd"].format(
                 amount=_dinars(

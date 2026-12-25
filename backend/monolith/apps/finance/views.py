@@ -40,12 +40,15 @@ from apps.admin_panel.staff_api import StaffAPIView
 
 from apps.core.business_settings import NoActiveBusinessSettings
 from apps.core.pagination import paginated_array_response
+from apps.core.throttles import PUBLIC_READ_THROTTLES
 from apps.admin_panel.permissions import CanIssueRefunds, CanSettleManualRefunds
 from apps.admin_panel.services import record_admin_action
 from apps.deals.models import Deal
+from apps.locations.time_zones import country_of_zone
 from apps.parcels.models import DeliveryRequest
 from apps.parcels import tracking
 
+from .local_currency import charges_locally, currency_at, local_rates, step_minor
 from .models import (
     PaymentAttempt,
     PaymentOrder,
@@ -191,7 +194,10 @@ def _order_queryset():
             "attempts",
             queryset=checkout_attempt_facts(PaymentAttempt.objects.order_by("-created_at")),
         ),
-        Prefetch("refunds", queryset=PaymentRefund.objects.order_by("-created_at")),
+        Prefetch(
+            "refunds",
+            queryset=PaymentRefund.objects.select_related("attempt").order_by("-created_at"),
+        ),
     )
 
 
@@ -275,6 +281,42 @@ class PaymentOrderDetailView(APIView):
         )
 
 
+def _charges_locally(data: dict) -> bool:
+    return not data["pay_in_euros"] and charges_locally(
+        provider=data["provider"], time_zone=data["time_zone"]
+    )
+
+
+class LocalCurrenciesView(APIView):
+    """What a euro is worth in each currency Wassla shows, and which one is used here.
+
+    Open to visitors, who see prices too. `here` is the money a card payment is
+    taken in at the caller's place, and the first guess of their own currency.
+    """
+
+    permission_classes = (AllowAny,)
+    throttle_classes = PUBLIC_READ_THROTTLES
+
+    def get(self, request: Request) -> Response:
+        time_zone = request.query_params.get("time_zone", "")
+        rates = local_rates()
+        return Response(
+            {
+                "here": currency_at(time_zone, rates),
+                "here_country": country_of_zone(time_zone),
+                "currencies": [
+                    {
+                        "code": code,
+                        "pay_rate_micros": rate.pay_rate_micros,
+                        "earn_rate_micros": rate.earn_rate_micros,
+                        "step_minor": step_minor(code),
+                    }
+                    for code, rate in sorted(rates.items())
+                ],
+            }
+        )
+
+
 class PaymentCheckoutView(APIView):
     """Open a hosted checkout for an obligation the caller owns."""
 
@@ -294,6 +336,7 @@ class PaymentCheckoutView(APIView):
                 provider=serializer.validated_data["provider"],
                 actor_id=request.user.id,
                 restart=serializer.validated_data["restart"],
+                local_currency=_charges_locally(serializer.validated_data),
             )
         except (
             FinanceError,
@@ -457,6 +500,7 @@ class GuestCheckoutView(APIView):
                 actor_id=None,
                 guest_link=link,
                 guest_email=serializer.validated_data["email"],
+                local_currency=_charges_locally(serializer.validated_data),
             )
         except (
             FinanceError,

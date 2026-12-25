@@ -144,19 +144,13 @@ class SettlementCurrencyIsTheRailsTests(PolicyTestCase):
             gateway.create_checkout(request)
         assert caught.exception.provider_code == "unsupported_currency"
 
-    def test_stripe_sessions_switch_off_adaptive_pricing(self):
-        """The literal cause of "Stripe is showing an option to pay in DZD".
+    def test_a_session_says_no_to_adaptive_pricing_unless_asked(self):
+        """Adaptive Pricing is also a Stripe *Dashboard* setting.
 
-        Adaptive Pricing is a Stripe *Dashboard* setting. With it on, Stripe's
-        hosted page shows the payer a "Choose currency" control — on this
-        corridor, DZD beside the EUR price — converted at Stripe's own rate
-        with a 2-4% fee Stripe charges the customer. Settlement stays EUR, so
-        nothing in the ledger moves; what moves is the product rule, because
-        DZD is supposed to be a settlement representation at a rate this server
-        controls and snapshots onto the attempt.
-
-        Asserted per session rather than left to the Dashboard: a product
-        invariant should not depend on a toggle in someone else's console.
+        With it on, Stripe's hosted page offers the payer the money of where
+        they are, dinars in Algeria included, where Wassla charges euros. So
+        every session says it, and only a checkout opened for a payer in a
+        local currency says yes (`test_local_currency`).
         """
 
         captured = {}

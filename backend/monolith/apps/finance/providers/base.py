@@ -100,6 +100,9 @@ class CheckoutRequest:
     description: str
     metadata: dict[str, str] = field(default_factory=dict)
     customer_email: str = ""
+    #: Whether the provider may offer the payer their own currency. The amount
+    #: above stays what we receive.
+    local_currency: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -132,6 +135,9 @@ class RefundResult:
     amount_minor: int | None = None
     currency: str = ""
     payment_intent: str = ""
+    #: What the payer's card got back, when it was not `currency`.
+    charged_minor: int | None = None
+    charged_currency: str = ""
     #: The idempotency key the provider stored on the refund, when it has one.
     metadata_key: str = ""
     raw: dict = field(default_factory=dict)
@@ -158,6 +164,9 @@ class ProviderEvent:
     reference: str = ""
     amount_minor: int | None = None
     currency: str = ""
+    #: What the payer's card was charged, when it was not `currency`.
+    charged_minor: int | None = None
+    charged_currency: str = ""
     guest_email: str = ""
     failure_code: str = ""
     payload: dict = field(default_factory=dict)
@@ -171,6 +180,9 @@ class AttemptSnapshot:
     provider_payment_id: str = ""
     amount_minor: int | None = None
     currency: str = ""
+    #: What the payer's card was charged, when it was not `currency`.
+    charged_minor: int | None = None
+    charged_currency: str = ""
     raw: dict = field(default_factory=dict)
 
 

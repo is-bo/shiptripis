@@ -1386,6 +1386,30 @@ def _purge_expired_media() -> None:
         logger.exception("finance.account_deletion_sweep_failed")
 
 
+#: How often a worker looks whether the exchange rates are due.
+_RATES_CHECK_SECONDS = 300
+_rates_last_check: float | None = None
+
+
+def _refresh_exchange_rates() -> None:
+    """Keep the rates prices are shown at fresh; `ExchangeRate` holds their age."""
+
+    global _rates_last_check
+    started = time.monotonic()
+    if (
+        _rates_last_check is not None
+        and started - _rates_last_check < _RATES_CHECK_SECONDS
+    ):
+        return
+    _rates_last_check = started
+    try:
+        from .local_currency import refresh_exchange_rates
+
+        refresh_exchange_rates()
+    except Exception:  # noqa: BLE001 - a rate must never stop the job loop
+        logger.exception("finance.exchange_rate_refresh_failed")
+
+
 def run_due_jobs(*, limit: int = 50, at: datetime | None = None) -> JobRunReport:
     """Claim and run every due job, up to `limit`."""
 
@@ -1393,6 +1417,7 @@ def run_due_jobs(*, limit: int = 50, at: datetime | None = None) -> JobRunReport
     _sweep_payout_backlog()
     _sweep_outstanding_attempts()
     _purge_expired_media()
+    _refresh_exchange_rates()
     jobs = claim_due_jobs(limit=limit, at=at)
     results = [run_job(job) for job in jobs]
     failed = sum(1 for result in results if result in {"failed", "no_handler"})

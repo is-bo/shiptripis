@@ -4,8 +4,8 @@ a payment provider sends the browser back to (J7D).
 
 It is the app, in a browser: `AppColorScheme` light and dark, Fraunces for the
 heading and the figure, DM Sans for the rest, Noto Sans Arabic in Arabic. The
-faces are the landing site's own subsets under /assets/fonts. No script and no
-external request. The referrer is suppressed so a path carrying a capability
+faces are the landing site's own subsets under /assets/fonts. No external
+request, and one script: the guest page's time zone. The referrer is suppressed so a path carrying a capability
 never travels onward.
 
 Blocks: `title`, `head_extra` (the return page's bounded re-check lives there),
@@ -127,6 +127,7 @@ Blocks: `title`, `head_extra` (the return page's bounded re-check lives there),
     .money { margin-bottom: 1rem; padding: 1rem 1.25rem 1.1rem; border-radius: 1.25rem; background: var(--money); color: #dce6ee; font-weight: 500; text-align: start; }
     .result .money { margin-top: 1.5rem; }
     .money strong { display: block; color: #fff; font: 600 clamp(2.2rem, 12vw, 2.9rem)/1.2 var(--display); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    .money .euros { margin-bottom: .4rem; color: #fff; font-weight: 600; font-size: 1.15rem; }
     .money.unpaid { border: 1px solid var(--hairline); background: var(--surface); color: var(--quiet); }
     .money.unpaid strong { color: var(--ink); font-size: 1.9rem; }
 

@@ -59,6 +59,7 @@ from apps.deals.models import Deal
 from apps.parcels.models import DeliveryRequest, ParcelRequest
 
 from . import ledger
+from .local_currency import LOCAL_CURRENCIES, charged_fields
 from .money import (
     CURRENCY_EXPONENTS,
     convert_eur_cents,
@@ -400,6 +401,7 @@ def _enqueue_guest_payment_receipt(
             "payment_reference": str(order.public_reference),
             "amount_eur_cents": int(attempt.amount_eur_cents),
             "currency": "EUR",
+            **charged_fields(attempt),
             "status": "succeeded",
         },
     )
@@ -426,7 +428,12 @@ def _enqueue_refund_status_email(*, refund: PaymentRefund, status: str) -> None:
         recipient_user_id=order.owner_id,
         deal_id=order.deal_id,
         # The tracking number is the owner's; the guest copy below never has it.
-        context={**context, "tracking_number": order.tracking_number},
+        # The guest's own currency is the guest's: it says where they are.
+        context={
+            **context,
+            **({} if attempt.guest_link_id else charged_fields(refund)),
+            "tracking_number": order.tracking_number,
+        },
     )
     if attempt.guest_link_id and attempt.guest_email:
         enqueue_message(
@@ -434,7 +441,7 @@ def _enqueue_refund_status_email(*, refund: PaymentRefund, status: str) -> None:
             key=f"refund_status:refund:{refund.pk}:{status}:guest",
             to_email=attempt.guest_email,
             language=attempt.guest_link.communication_language,
-            context=context,
+            context={**context, **charged_fields(refund)},
         )
 
 
@@ -1289,6 +1296,7 @@ def start_checkout(
     policy: Phase3Policy | None = None,
     guest_email: str = "",
     restart: bool = False,
+    local_currency: bool = False,
 ) -> CheckoutSession:
     """Open a hosted checkout for an order.
 
@@ -1311,6 +1319,8 @@ def start_checkout(
     be settled now answers `CheckoutInProgress`, and a session is returned
     only with a URL to visit. A `restart` never hands the owner's own open
     checkout back: it is closed and replaced, the same path another rail takes.
+    So is one opened for the other choice of `local_currency`: whether Stripe
+    may offer the payer their own money is fixed when a checkout opens.
     """
 
     policy = policy or phase3_policy()
@@ -1335,6 +1345,7 @@ def start_checkout(
             guest_email=guest_email,
             refused=refused,
             restart=restart,
+            local_currency=local_currency,
         )
         refused = None
         if action == "reuse":
@@ -1525,6 +1536,7 @@ def _checkout_step(
     guest_email: str,
     refused: tuple[int, datetime | None] | None,
     restart: bool,
+    local_currency: bool,
 ) -> tuple[str, PaymentAttempt]:
     """One look at the order's checkouts under the order lock (G1).
 
@@ -1619,6 +1631,9 @@ def _checkout_step(
             fx_source = route.fx_source
             if decision.action == "reuse":
                 resume_allowed = _matches_resume(decision.attempt, mode=mode, route=route)
+        if decision.action == "reuse":
+            opened_locally = decision.attempt.checkout_request.get("local_currency", False)
+            resume_allowed = resume_allowed and opened_locally == local_currency
 
         # The preflight can take time. Check expiry at handoff and date any new claim here.
         now = timezone.now()
@@ -1664,7 +1679,9 @@ def _checkout_step(
             expires_at=now + timedelta(seconds=policy.attempt_ttl_seconds),
             opening_until=now + CHECKOUT_OPENING_WINDOW,
         )
-        attempt.checkout_request = _new_checkout_request(attempt)
+        attempt.checkout_request = _new_checkout_request(
+            attempt, local_currency=local_currency
+        )
         attempt.save(update_fields=["checkout_request"])
         _schedule_attempt_jobs(attempt)
     return "open", attempt
@@ -1887,7 +1904,7 @@ def _settle_before_checkout(attempt: PaymentAttempt) -> None:
         raise CheckoutInProgress("The open checkout is taking a payment.")
 
 
-def _new_checkout_request(attempt: PaymentAttempt) -> dict:
+def _new_checkout_request(attempt: PaymentAttempt, *, local_currency: bool) -> dict:
     """The provider request for a new attempt, as it is frozen on the row (G1)."""
 
     order = attempt.order
@@ -1909,6 +1926,7 @@ def _new_checkout_request(attempt: PaymentAttempt) -> dict:
                 "purpose": order.purpose,
             },
             customer_email=attempt.guest_email,
+            local_currency=local_currency,
         )
     )
 
@@ -2064,6 +2082,8 @@ def settle_checkout(*, attempt_id: int) -> str:
             provider_payment_id=snapshot.provider_payment_id,
             provider_amount_minor=snapshot.amount_minor,
             provider_currency=snapshot.currency,
+            charged_minor=snapshot.charged_minor,
+            charged_currency=snapshot.charged_currency,
         )
         return "payment_held" if _payment_held(attempt_id) else note
     if held:
@@ -2428,6 +2448,16 @@ def _normalized_provider_event(event, attempt: PaymentAttempt | None) -> dict:
         "currency": event.currency,
         "guest_email": event.guest_email if keeps_address else "",
         "failure_code": event.failure_code,
+        # Only when there is one, so an event stored before this existed still
+        # matches its own replay.
+        **(
+            {
+                "charged_minor": event.charged_minor,
+                "charged_currency": event.charged_currency,
+            }
+            if event.charged_currency
+            else {}
+        ),
     }
 
 
@@ -2539,6 +2569,8 @@ def _provider_event_from_record(record: PaymentProviderEvent) -> ProviderEvent:
         reference=str(data.get("reference") or ""),
         amount_minor=data.get("amount_minor"),
         currency=str(data.get("currency") or ""),
+        charged_minor=data.get("charged_minor"),
+        charged_currency=str(data.get("charged_currency") or ""),
         guest_email=str(data.get("guest_email") or ""),
         failure_code=str(data.get("failure_code") or ""),
         payload=dict(record.payload or {}),
@@ -2651,6 +2683,8 @@ def process_provider_event(*, event_id: int) -> str:
         provider_payment_id=durable_event.provider_payment_id,
         provider_amount_minor=durable_event.amount_minor,
         provider_currency=durable_event.currency,
+        charged_minor=durable_event.charged_minor,
+        charged_currency=durable_event.charged_currency,
         guest_email=durable_event.guest_email,
         failure_code=durable_event.failure_code,
     )
@@ -2777,6 +2811,8 @@ def reconcile_attempt(
     provider_payment_id: str = "",
     provider_amount_minor: int | None = None,
     provider_currency: str = "",
+    charged_minor: int | None = None,
+    charged_currency: str = "",
     guest_email: str = "",
     failure_code: str = "",
 ) -> str:
@@ -2945,12 +2981,18 @@ def reconcile_attempt(
     attempt.is_unapplied = not absorbable
     if provider_payment_id:
         attempt.provider_payment_id = provider_payment_id[:255]
+    if charged_currency in LOCAL_CURRENCIES:
+        # The exact figure the payer's bank shows. Euros alone are booked.
+        attempt.charged_minor = charged_minor
+        attempt.charged_currency = charged_currency
     attempt.save(
         update_fields=[
             "status",
             "succeeded_at",
             "is_unapplied",
             "provider_payment_id",
+            "charged_minor",
+            "charged_currency",
             "updated_at",
             *final,
         ]
@@ -3508,6 +3550,9 @@ def apply_refund_observation(*, refund_id: int, result: RefundResult) -> str:
         }
         if result.provider_refund_id and not refund.provider_refund_id:
             fields["provider_refund_id"] = result.provider_refund_id[:255]
+        if result.charged_currency in LOCAL_CURRENCIES:
+            fields["charged_minor"] = result.charged_minor
+            fields["charged_currency"] = result.charged_currency
 
         if status == "succeeded":
             PaymentRefund.objects.filter(pk=refund.pk).update(**fields)

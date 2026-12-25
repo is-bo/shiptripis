@@ -28,7 +28,23 @@ from .models import (
     PaymentRefund,
     Payout,
 )
+from .local_currency import charged_fields
 from .money import format_minor, format_rate
+
+
+def own_charge(charge, *, attempt: PaymentAttempt) -> dict | None:
+    """What the owner's own card was charged or repaid, when it was not euros.
+
+    Never a guest's: their currency says where they are.
+    """
+
+    fields = None if attempt.guest_link_id else charged_fields(charge)
+    if not fields:
+        return None
+    return {
+        "amount_minor": fields["charged_minor"],
+        "currency": fields["charged_currency"],
+    }
 
 
 class PaymentAttemptSerializer(serializers.ModelSerializer):
@@ -43,6 +59,7 @@ class PaymentAttemptSerializer(serializers.ModelSerializer):
     payment_amount = serializers.SerializerMethodField()
     eur_dzd_rate = serializers.SerializerMethodField()
     is_guest_payment = serializers.SerializerMethodField()
+    charged = serializers.SerializerMethodField()
 
     class Meta:
         model = PaymentAttempt
@@ -59,6 +76,7 @@ class PaymentAttemptSerializer(serializers.ModelSerializer):
             "eur_dzd_rate",
             "failure_code",
             "is_guest_payment",
+            "charged",
             "expires_at",
             "succeeded_at",
             "created_at",
@@ -77,6 +95,10 @@ class PaymentAttemptSerializer(serializers.ModelSerializer):
         return obj.guest_link_id is not None
 
 
+    def get_charged(self, obj: PaymentAttempt) -> dict | None:
+        return own_charge(obj, attempt=obj)
+
+
 class CheckoutAttemptSerializer(PaymentAttemptSerializer):
     """The attempt the checkout endpoint just opened or handed back to its payer."""
 
@@ -85,6 +107,8 @@ class CheckoutAttemptSerializer(PaymentAttemptSerializer):
         read_only_fields = fields
 
 class PaymentRefundSerializer(serializers.ModelSerializer):
+    charged = serializers.SerializerMethodField()
+
     class Meta:
         model = PaymentRefund
         fields = (
@@ -94,10 +118,14 @@ class PaymentRefundSerializer(serializers.ModelSerializer):
             "reason",
             "status",
             "failure_code",
+            "charged",
             "succeeded_at",
             "created_at",
         )
         read_only_fields = fields
+
+    def get_charged(self, obj: PaymentRefund) -> dict | None:
+        return own_charge(obj, attempt=obj.attempt)
 
 
 def _posting_request(order: PaymentOrder):
@@ -202,6 +230,9 @@ def payment_settlement_payload(order: PaymentOrder) -> dict:
             if last is not None
             else None
         ),
+        # The one payment that covered this in the owner's own currency. Several
+        # payments have no single figure, so those read in euros.
+        "charged": own_charge(last, attempt=last) if len(applied) == 1 else None,
         "next_step": next_step,
         "paid_at": order.paid_at,
     }
@@ -374,6 +405,13 @@ class CheckoutCreateSerializer(serializers.Serializer):
 
     provider = serializers.ChoiceField(choices=PaymentProvider.choices)
     restart = serializers.BooleanField(required=False, default=False)
+    #: The payer's device zone: where they are decides the money they pay in.
+    #: Without one the payment is in euros.
+    time_zone = serializers.CharField(
+        required=False, allow_blank=True, max_length=64, default=""
+    )
+    #: The payer keeps euros as their currency, so none other is offered.
+    pay_in_euros = serializers.BooleanField(required=False, default=False)
 
     _FORBIDDEN = (
         "amount",

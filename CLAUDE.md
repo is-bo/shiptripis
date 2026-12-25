@@ -139,6 +139,9 @@ Use `/ponytail-review` as a first pass before the gate review; it does not repla
 - EUR integer cents are canonical. Every traveler payout is funded and settled in one currency
   the traveler accepts. Stripe pays a UK, US or Canadian account in its own currency, converted
   from the euro transfer; the ledger stays in euros. DZD collection and manual DZD settlement use the same server-snapshotted rate.
+- People see and pay prices in their own currency, with the euros under it (`apps/finance/local_currency.py`). The payer's
+  place decides the money of a card payment; from Algeria and Tunisia it is euros. Local amounts are shown, never booked,
+  and a guest payer's currency is never told to the owner.
 - A journey is an ordered list of legs: flight, drive, or sea (sea is built and switched off).
   Flight and sea legs need an approved ticket; the one rule lives in `apps/trips/proofs.py`.
 - A traveler passes the ID check before publishing a journey. A sender confirms their email before

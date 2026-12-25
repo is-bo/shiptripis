@@ -426,8 +426,18 @@ def _amount_fact(context: dict) -> tuple[str, str]:
         cents = int(raw)
     except (TypeError, ValueError):
         return ("", "")
+    amount = f"€{cents // 100}.{cents % 100:02d}"
+    if context.get("charged_currency"):
+        from apps.finance.local_currency import format_local
+
+        charged = format_local(
+            context["charged_minor"],
+            context["charged_currency"],
+            translation.get_language() or "en",
+        )
+        amount = f"{charged} ({amount})"
     # LRI/PDI keep the symbol and decimal digits in order in Arabic plain text.
-    return (_("Amount"), f"\u2066€{cents // 100}.{cents % 100:02d}\u2069")
+    return (_("Amount"), f"\u2066{amount}\u2069")
 
 
 def _recipient_delivery_code(context: dict, secret: str) -> EmailDocument:

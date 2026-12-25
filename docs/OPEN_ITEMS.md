@@ -54,7 +54,11 @@ confirm a different parcel at pickup.
    - Account deletion: an account with nothing open, one with a delivery under way, and one that signs in with Apple and
      one with Google. The confirmation email.
    - "How Wassla works" when signed in.
-5. **On the console:** the Accounting page (how fast it opens, the summary), a deleted member who was paid, and their name
+5. **Prices in the payer's own currency** (`finance.0051`, no new setting). In Stripe, open the webhook endpoint and
+   check that its API version is 2025-03-31 or later; before that, a payment in dirhams reads as the wrong amount and is
+   held for review. Then have someone in the Emirates or the United Kingdom pay once: Stripe picks the currency of its card
+   page from where the payer really is, so a phone in Algeria cannot show it. Check "Charged to the card" on the console.
+6. **On the console:** the Accounting page (how fast it opens, the summary), a deleted member who was paid, and their name
    shown to Finance with a reason.
 
 For any deploy:

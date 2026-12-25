@@ -490,6 +490,14 @@ class PaymentAttempt(models.Model):
     )
     failure_code = models.CharField(max_length=64, blank=True, default="")
     failure_message = models.CharField(max_length=255, blank=True, default="")
+    #: What Stripe charged the payer's card when it was not euros, in that
+    #: currency's hundredths. Shown to people, never booked: the obligation, the
+    #: ledger and every refund stay in euros (`local_currency`).
+    charged_minor = models.PositiveBigIntegerField(null=True, blank=True)
+    charged_currency = models.CharField(
+        max_length=3, blank=True, default="", db_default=""
+    )
+
     #: Set when a success arrived that the order could not absorb (order already
     #: covered, or cancelled). The money is real; the order was not funded by it
     #: and an automatic refund is raised instead.
@@ -774,6 +782,11 @@ class PaymentRefund(models.Model):
     amount_eur_cents = models.PositiveBigIntegerField(validators=[MinValueValidator(1)])
     provider_amount_minor = models.PositiveBigIntegerField()
     provider = models.CharField(max_length=16, choices=PaymentProvider.choices)
+    #: What Stripe gave back in the payer's own currency, when it charged one.
+    charged_minor = models.PositiveBigIntegerField(null=True, blank=True)
+    charged_currency = models.CharField(
+        max_length=3, blank=True, default="", db_default=""
+    )
     provider_refund_id = models.CharField(max_length=255, blank=True, default="")
     #: The provider's last authoritative answer: "" (none yet), Stripe's
     #: pending/requires_action/succeeded/failed/canceled, plus rejected (the
@@ -1460,6 +1473,22 @@ class Payout(models.Model):
 
     def __str__(self) -> str:
         return f"Payout#{self.pk} deal={self.deal_id} {self.amount_eur_cents}c ({self.status})"
+
+
+class ExchangeRate(models.Model):
+    """Stripe's latest rate for one local currency, for showing prices.
+
+    Local units per euro x 1_000_000. Never the rate of a payment: Stripe
+    converts each one itself. See `local_currency`.
+    """
+
+    currency = models.CharField(max_length=3, primary_key=True)
+    pay_rate_micros = models.PositiveBigIntegerField()
+    earn_rate_micros = models.PositiveBigIntegerField()
+    quoted_at = models.DateTimeField()
+
+    class Meta:
+        db_table = "finance_exchange_rate"
 
 
 class ScheduledJob(models.Model):

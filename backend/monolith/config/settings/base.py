@@ -586,7 +586,9 @@ PAYMENTS_PROVIDER_READ_TIMEOUT_SECONDS = env.float(
 STRIPE_SECRET_KEY = env.str("STRIPE_SECRET_KEY", default="")
 STRIPE_WEBHOOK_SECRET = env.str("STRIPE_WEBHOOK_SECRET", default="")
 STRIPE_API_BASE = env.str("STRIPE_API_BASE", default="https://api.stripe.com")
-STRIPE_API_VERSION = env.str("STRIPE_API_VERSION", default="")
+# Pinned: from 2025-03-31 on, a payment made in the payer's own currency still
+# reads as euros in `currency` and `amount_total`.
+STRIPE_API_VERSION = env.str("STRIPE_API_VERSION", default="2026-03-25.dahlia")
 STRIPE_WEBHOOK_TOLERANCE_SECONDS = env.int(
     "STRIPE_WEBHOOK_TOLERANCE_SECONDS", default=300
 )

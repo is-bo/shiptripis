@@ -33,7 +33,7 @@ Environment placeholders:
 STRIPE_SECRET_KEY=<secret-manager reference>
 STRIPE_WEBHOOK_SECRET=<secret-manager reference>
 STRIPE_API_BASE=https://api.stripe.com
-STRIPE_API_VERSION=<reviewed pinned version or intentionally blank>
+STRIPE_API_VERSION=<leave out to use the version pinned in the code, 2025-03-31 or later>
 STRIPE_WEBHOOK_TOLERANCE_SECONDS=300
 ```
 
@@ -46,6 +46,9 @@ Configure these webhook events:
 - `checkout.session.async_payment_failed`
 - `checkout.session.expired`
 - `payment_intent.payment_failed`
+
+The endpoint's own API version must be 2025-03-31 or later: before it, a payment made in the payer's own currency reads
+that currency instead of euros, and is held for review.
 
 Activation sequence:
 

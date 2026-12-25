@@ -27,18 +27,31 @@ offered the same choices again (G1); a retry is handed that one checkout.
 
 Its look -- tokens, faces, header and language switch -- is the shared
 `payments/_shell.html`, which the provider-return page uses too (J7D).
+The one script on any public payment page puts the browser's time zone on the
+address, once: it is how the page knows which money the payer uses. Without it
+the page is in euros.
 {% endcomment %}
+{% block head_extra %}{% if payable and ask_time_zone %}
+  <script>
+    (function () {
+      var query = new URLSearchParams(location.search);
+      query.set("tz", Intl.DateTimeFormat().resolvedOptions().timeZone || "");
+      location.replace("?" + query);
+    })();
+  </script>{% endif %}{% endblock %}
 {% block content %}
   {% if payable %}
   <main>
     <div class="money">
       <p>{{ t.asked }}</p>
-      <h1><strong><bdi dir="ltr">{{ amount_display }}</bdi></strong></h1>
+      <h1><strong><bdi dir="ltr">{{ amount_local|default:amount_display }}</bdi></strong></h1>
+      {% if amount_local %}<p class="euros"><bdi dir="ltr">{{ amount_display }}</bdi></p>{% endif %}
       <p>{{ purpose }}</p>
     </div>
 
     <form id="pay" method="post" action="{{ checkout_action }}">
       <input type="hidden" name="lang" value="{{ lang }}">
+      <input type="hidden" name="time_zone" value="{{ time_zone }}">
       {% if providers|length == 1 %}
       {% with option=providers.0 %}
       <input type="hidden" name="provider" value="{{ option.provider }}">
@@ -80,6 +93,10 @@ Its look -- tokens, faces, header and language switch -- is the shared
         </label>
         {% if terms_error %}<p class="error" id="terms-error" role="alert">{{ terms_error }}</p>{% endif %}
       </div>
+      {% if currency_note %}<p class="hint">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.01"/></svg>
+        <span>{{ currency_note }}</span>
+      </p>{% endif %}
       <p class="hint">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
         <span>{{ valid_for }}</span>

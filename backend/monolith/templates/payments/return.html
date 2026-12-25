@@ -7,7 +7,7 @@ signature-verified webhook moves -- never from `?result=`. See
 may disclose.
 
 A pending result re-checks itself a bounded number of times through a plain
-meta refresh (no script, like every public page), then stops and offers a
+meta refresh (no script), then stops and offers a
 manual check. The mark is decorative; the heading carries the outcome and sits
 in a status region so a screen reader hears it.
 {% endcomment %}
@@ -34,7 +34,8 @@ in a status region so a screen reader hears it.
       {% if amount_display %}
       <div class="money{% if state != 'success' %} unpaid{% endif %}">
         <p>{{ amount_label }}</p>
-        <strong><bdi dir="ltr">{{ amount_display }}</bdi></strong>
+        <strong><bdi dir="ltr">{{ charged_display|default:amount_display }}</bdi></strong>
+        {% if charged_display %}<p class="euros"><bdi dir="ltr">{{ amount_display }}</bdi></p>{% endif %}
         {% if purpose %}<p>{{ purpose }}</p>{% endif %}
         {% if charged_line %}<p>{{ charged_line }}</p>{% endif %}
       </div>
@@ -51,6 +52,10 @@ in a status region so a screen reader hears it.
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
         <span><b>{% if is_guest %}{{ t.held_guest }}{% else %}{{ t.held_app }}{% endif %}</b><small>{{ t.held_body }}</small></span>
       </li>
+      {% if refund_line %}<li class="row">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14l-5-5 5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>
+        <span><b>{{ t.refund_title }}</b><small>{{ refund_line }}</small></span>
+      </li>{% endif %}
     </ul>
     {% endif %}
   </main>
