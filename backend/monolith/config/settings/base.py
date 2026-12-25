@@ -583,6 +583,7 @@ PAYMENTS_PROVIDER_READ_TIMEOUT_SECONDS = env.float(
 
 STRIPE_SECRET_KEY = env.str("STRIPE_SECRET_KEY", default="")
 STRIPE_WEBHOOK_SECRET = env.str("STRIPE_WEBHOOK_SECRET", default="")
+STRIPE_PUBLISHABLE_KEY = env.str("STRIPE_PUBLISHABLE_KEY", default="")
 STRIPE_API_BASE = env.str("STRIPE_API_BASE", default="https://api.stripe.com")
 # Pinned: from 2025-03-31 on, a payment made in the payer's own currency still
 # reads as euros in `currency` and `amount_total`.

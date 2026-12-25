@@ -20,7 +20,6 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/local_currency.dart';
 import '../../core/api/api_exception.dart';
@@ -39,6 +38,7 @@ import '../../design/tokens.dart';
 import '../../domain/payment.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/payment_money.dart';
+import '../common/payment_page.dart';
 import '../common/terms_check_tile.dart';
 
 final guestPaymentViewProvider = FutureProvider.autoDispose
@@ -138,12 +138,7 @@ class _GuestPayScreenState extends ConsumerState<GuestPayScreen> {
         throw StateError('unusable checkout url');
       }
 
-      final opened = await launchUrl(
-        uri,
-        // External, never an in-app webview: a card form inside somebody
-        // else's app is the exact thing a payer should be suspicious of.
-        mode: LaunchMode.externalApplication,
-      );
+      final opened = await openPaymentPage(uri);
       if (!mounted || token != widget.token) return;
       if (!opened) {
         AppSnack.info(context, l.paymentProviderUnavailable);

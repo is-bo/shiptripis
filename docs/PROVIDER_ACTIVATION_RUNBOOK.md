@@ -32,12 +32,15 @@ Environment placeholders:
 ```text
 STRIPE_SECRET_KEY=<secret-manager reference>
 STRIPE_WEBHOOK_SECRET=<secret-manager reference>
+STRIPE_PUBLISHABLE_KEY=<pk_test_... in stack.env (public, not a secret)>
 STRIPE_API_BASE=https://api.stripe.com
 STRIPE_API_VERSION=<leave out to use the version pinned in the code, 2025-03-31 or later>
 STRIPE_WEBHOOK_TOLERANCE_SECONDS=300
 ```
 
-The current backend does not consume a Stripe publishable key; checkout is provider-hosted. Do not invent or expose one unless a future client implementation actually uses it. Connected-account IDs are stored per traveler payout method, not as a global environment variable.
+Wassla renders its own card page (`/pay/card/<token>`) mounting Stripe's Checkout Elements SDK with `STRIPE_PUBLISHABLE_KEY`. The publishable key is public by design (it is served in the page), so it belongs in `stack.env` rather than the secret JSON, and its test/live prefix must match `STRIPE_SECRET_KEY` and `PAYMENTS_ENVIRONMENT`. Connected-account IDs are stored per traveler payout method, not as a global environment variable.
+
+Register `wassla.eu` under **Dashboard → Settings → Payment method domains** so Google Pay and Apple Pay are offered on Wassla's card page.
 
 Configure these webhook events:
 
@@ -53,11 +56,11 @@ that currency instead of euros, and is held for review.
 Activation sequence:
 
 1. In Stripe test mode, create an endpoint at the exact URL and store its signing secret in the environment secret store.
-2. Set both Stripe secret variables in one deployment. A half-configured pair is rejected at boot.
+2. Set all three Stripe variables (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` in secrets and `STRIPE_PUBLISHABLE_KEY` in `stack.env`) in one deployment. A partially configured set is rejected at boot.
 3. Keep Stripe disabled in the active business settings. Verify readiness and provider-health reports credentials present but disabled.
 4. Create a draft business-settings version enabling Stripe; record approver, effective time, and rollback version. Activate only after the deployment is healthy.
 5. Run a normal EUR checkout and verify processing then success, one captured attempt, one balanced ledger transaction, funded Deal state, and no duplicate notification.
-6. Run a hosted guest-payer checkout. Confirm the guest sees only amount/currency/generic purpose and gains no Deal/chat/address authority.
+6. Run a guest-payer checkout through Wassla's card page. Confirm the guest sees only amount/currency/generic purpose and gains no Deal/chat/address authority.
 7. Replay the identical signed event at least twice. Verify one provider-event economic identity, a duplicate response, and no second capture/ledger/deal transition.
 8. Exercise a delayed/processing checkout followed by `async_payment_succeeded`; also exercise `async_payment_failed` and expiry.
 9. Issue a partial and full refund through the granular admin route. Verify stable idempotency, provider reconciliation, ledger correction, order totals, audit log, and duplicate retry safety.

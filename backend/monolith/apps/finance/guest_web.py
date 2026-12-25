@@ -279,7 +279,7 @@ CURRENCY_WORDS: dict[str, dict[str, str]] = {
 LANGUAGE_NAMES = {"en": "English", "fr": "Français", "ar": "العربية"}
 
 
-def _language(request: HttpRequest, link=None) -> str:
+def _language(request: HttpRequest, link=None, *, fallback: str = "") -> str:
     """The reader's language: explicit choice, their browser, then the link's."""
 
     chosen = request.POST.get("lang") or request.GET.get("lang")
@@ -290,10 +290,20 @@ def _language(request: HttpRequest, link=None) -> str:
         code = part.split(";")[0].strip().lower()[:2]
         if code in LANGUAGES:
             return code
-    snapshot = getattr(link, "communication_language", "")
+    snapshot = getattr(link, "communication_language", "") or fallback
     if snapshot in LANGUAGES:
         return snapshot
     return "en"
+
+
+def language_for_attempt(request: HttpRequest, attempt=None, *, order=None) -> str:
+    """Language for a payment page tied to an attempt (guest link or order owner)."""
+
+    if attempt is not None and attempt.guest_link_id is not None:
+        return _language(request, attempt.guest_link)
+    target = order if order is not None else getattr(attempt, "order", None)
+    owner = getattr(target, "owner", None)
+    return _language(request, fallback=getattr(owner, "preferred_language", "") or "")
 
 
 def _amount(amount_eur_cents: int, lang: str) -> str:
@@ -456,18 +466,19 @@ def _completed_link(token: str):
     return link
 
 
-#: Where `guest_payment_page` is routed (`config/urls.py`).
+#: Where `guest_payment_page` and `card_payment_page` are routed (`config/urls.py`).
 GUEST_PAGE_PREFIX = "/pay/guest/"
+CARD_PAGE_PREFIX = "/pay/card/"
 
 
 class GuestPagePrivacyMiddleware:
-    """No referrer and no cache on every response under the guest page's path.
+    """Referrer and cache privacy on every response under capability payment paths.
 
-    The path is the capability. `Referrer-Policy` keeps it out of whatever the
-    browser requests next, the provider's page after the redirect included,
-    and `private, no-store` keeps every cache from holding a page or a
-    redirect to a checkout under it. The shell's meta tag covers the rendered
-    document; a redirect has no document, so the header says it for both.
+    The path is the capability. On `/pay/guest/`, `no-referrer` keeps the URL
+    out of whatever the browser requests next. On `/pay/card/`, `strict-origin`
+    sends only the origin (never the path/token) so Stripe's frames can verify
+    the domain. `private, no-store` keeps every cache from holding a page or
+    redirect on either path.
 
     A middleware, first in `MIDDLEWARE`, rather than a view decorator (G1): an
     exception in the view or in a later middleware becomes Django's 500 only
@@ -483,6 +494,9 @@ class GuestPagePrivacyMiddleware:
         response = self.get_response(request)
         if request.path_info.startswith(GUEST_PAGE_PREFIX):
             response.headers["Referrer-Policy"] = "no-referrer"
+            patch_cache_control(response, private=True, no_store=True)
+        elif request.path_info.startswith(CARD_PAGE_PREFIX):
+            response.headers["Referrer-Policy"] = "strict-origin"
             patch_cache_control(response, private=True, no_store=True)
         return response
 

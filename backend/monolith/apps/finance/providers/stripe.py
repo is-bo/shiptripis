@@ -39,6 +39,7 @@ from .base import (
     MODE_TEST,
     MODE_UNKNOWN,
     AttemptSnapshot,
+    CardPageSession,
     CheckoutRequest,
     CheckoutResult,
     ProviderCheckoutRejected,
@@ -202,6 +203,7 @@ class StripeGateway:
         *,
         secret_key: str | None = None,
         webhook_secret: str | None = None,
+        publishable_key: str | None = None,
         api_base: str | None = None,
         api_version: str | None = None,
         timeout_seconds: int | None = None,
@@ -216,6 +218,11 @@ class StripeGateway:
             webhook_secret
             if webhook_secret is not None
             else getattr(settings, "STRIPE_WEBHOOK_SECRET", "")
+        )
+        self.publishable_key = (
+            publishable_key
+            if publishable_key is not None
+            else getattr(settings, "STRIPE_PUBLISHABLE_KEY", "")
         )
         self.api_base = (
             api_base
@@ -264,15 +271,20 @@ class StripeGateway:
 
         if not self.secret_key:
             return ""  # Not configured at all — a different, earlier answer.
-        if self.credential_mode() == MODE_UNKNOWN:
+        mode = self.credential_mode()
+        if mode == MODE_UNKNOWN:
             return "stripe_credential_unidentified"
         from ..mode_safety import require_provider_mode
         from .base import ProviderConfigurationInvalid
 
         try:
-            require_provider_mode(self.credential_mode())
+            require_provider_mode(mode)
         except ProviderConfigurationInvalid:
             return "payment_environment_mismatch"
+        if not self.publishable_key:
+            return "stripe_publishable_key_missing"
+        if not self.publishable_key.startswith(f"pk_{mode}_"):
+            return "stripe_publishable_key_mismatch"
         return ""
 
     def _require_configured(self) -> None:
@@ -412,15 +424,25 @@ class StripeGateway:
     # -- checkout ---------------------------------------------------------
 
     def create_checkout(self, request: CheckoutRequest) -> CheckoutResult:
+        """Open a Checkout Session that Wassla's own card page shows."""
+
         if request.currency.upper() != "EUR":
             raise ProviderError(
                 "Stripe checkout in this deployment is EUR-native only.",
                 provider_code="unsupported_currency",
             )
+        if not self.publishable_key:
+            raise ProviderNotConfigured("STRIPE_PUBLISHABLE_KEY is not configured.")
+        if not request.card_page_url:
+            raise ProviderError("Stripe checkout requires a card page URL.")
         data = {
             "mode": "payment",
-            "success_url": request.success_url,
-            "cancel_url": request.failure_url,
+            "ui_mode": "elements",
+            # Only a bank that takes the payer away sends them back here. The card
+            # page then reads the session again: paid, or still to pay.
+            "return_url": request.card_page_url,
+            # Cards, with Google Pay and Apple Pay. Nothing else is offered.
+            "payment_method_types[0]": "card",
             "client_reference_id": request.reference,
             "line_items[0][quantity]": 1,
             "line_items[0][price_data][currency]": request.currency.lower(),
@@ -448,13 +470,12 @@ class StripeGateway:
             operation="checkout_create",
         )
         session_id = body.get("id", "")
-        checkout_url = body.get("url", "")
-        if not session_id or not checkout_url:
+        if not session_id:
             raise ProviderError("Stripe did not return a usable checkout session.")
         expires_at = body.get("expires_at")
         return CheckoutResult(
             provider_session_id=session_id,
-            checkout_url=checkout_url,
+            checkout_url=request.card_page_url,
             provider_status=body.get("status", "open"),
             # A session stops collecting at its own `expires_at` (a day by
             # default), whatever our attempt's lifetime says (G1).
@@ -465,6 +486,24 @@ class StripeGateway:
             ),
             raw=_scrub(body),
         )
+
+    def card_page_session(self, provider_session_id: str) -> CardPageSession:
+        """The session as it is now, with the secret that lets its payer pay it."""
+
+        if not provider_session_id:
+            raise ProviderError("No Stripe session to load.")
+        body = self._request(
+            "GET",
+            f"/v1/checkout/sessions/{provider_session_id}",
+            operation="checkout_card_page",
+        )
+        session = CardPageSession(
+            status=str(body.get("status") or ""),
+            client_secret=str(body.get("client_secret") or ""),
+        )
+        if not session.status or (session.status == "open" and not session.client_secret):
+            raise ProviderError("Stripe did not return a usable checkout session.")
+        return session
 
     def close_checkout(self, *, provider_session_id: str) -> str:
         """Expire an open Checkout Session, or learn how it ended instead.
@@ -730,8 +769,6 @@ _SENSITIVE_KEYS = frozenset(
         "phone",
         "address",
         "name",
-        # A session's hosted URL lets whoever holds it pay: it is handed to
-        # its payer and never kept anywhere else (G1).
         "url",
     }
 )

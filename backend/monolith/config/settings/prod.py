@@ -268,11 +268,12 @@ if not 0 < PAYMENTS_PROVIDER_READ_TIMEOUT_SECONDS <= 30:  # noqa: F405
     )
 # Credentials are optional at boot: a provider that is not configured is simply
 # reported unavailable and its checkouts are refused. What is forbidden is a
-# half-configured Stripe, where a checkout could be created but its webhook
-# could never be verified.
-if bool(STRIPE_SECRET_KEY) != bool(STRIPE_WEBHOOK_SECRET):  # noqa: F405
+# half-configured Stripe, where a checkout could be created without its card
+# page key or without a secret to verify its webhook.
+if len({bool(STRIPE_SECRET_KEY), bool(STRIPE_WEBHOOK_SECRET), bool(STRIPE_PUBLISHABLE_KEY)}) != 1:  # noqa: F405
     raise RuntimeError(
-        "STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET must be set together."
+        "STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET and STRIPE_PUBLISHABLE_KEY "
+        "must be set together."
     )
 
 # --- V1 payouts: Stripe Connect onboarding (H2) ---

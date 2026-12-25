@@ -1,0 +1,192 @@
+<script nonce="{{ csp_nonce }}" src="https://js.stripe.com/dahlia/stripe.js"></script>
+<script nonce="{{ csp_nonce }}">
+(() => {
+  const data = JSON.parse(document.getElementById("card-data").textContent);
+  const $ = (id) => document.getElementById(id);
+  const amountEl = $("amount"), eurosEl = $("euros"), problemEl = $("problem");
+  const problemTitleEl = $("problem-title"), problemBodyEl = $("problem-body");
+  const expressEl = $("express"), orEl = $("or"), loadingEl = $("loading");
+  const noteEl = $("note"), noteTextEl = $("note-text");
+  const payBtn = $("pay"), payLabelEl = $("pay-label"), captionEl = $("caption");
+  const t = data.texts;
+  const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+
+  let actions = null, paying = false, mustReload = false, payText = "", lastCurrency = "";
+  let ignoreChange = false;
+
+  // Back button out of bfcache: reload so a paid session is never shown as payable.
+  window.addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
+
+  const clearProblem = () => {
+    if (mustReload) return;
+    problemEl.hidden = true;
+    problemTitleEl.textContent = problemBodyEl.textContent = "";
+    if (!paying && payText) payLabelEl.textContent = payText;
+  };
+
+  const showProblem = (title, body, reload) => {
+    mustReload = !!reload;
+    problemTitleEl.textContent = title;
+    problemBodyEl.textContent = body;
+    problemEl.hidden = false;
+    payLabelEl.textContent = t.try_again;
+    payBtn.disabled = false;
+    captionEl.textContent = t.safe;
+  };
+
+  const failFatal = () => {
+    loadingEl.hidden = true;
+    document.body.classList.remove("paying");
+    paying = false;
+    showProblem(t.failed_title, t.failed_body, true);
+  };
+
+  const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const appearance = () => {
+    const dark = darkQuery.matches;
+    const border = cssVar("--hairline-strong") || (dark ? "#3d5a70" : "#c2c8cc");
+    const link = cssVar("--link") || (dark ? "#8fbdf0" : "#2a62a6");
+    const danger = cssVar("--danger") || (dark ? "#ff9b90" : "#b3261e");
+    return {
+      theme: dark ? "night" : "stripe",
+      inputs: "condensed",
+      labels: "floating",
+      variables: {
+        colorPrimary: link,
+        colorBackground: cssVar("--surface") || (dark ? "#142734" : "#ffffff"),
+        colorText: cssVar("--ink") || (dark ? "#f2eee6" : "#0e1f2c"),
+        colorTextSecondary: cssVar("--quiet") || (dark ? "#a9b7c2" : "#4b5b68"),
+        colorTextPlaceholder: cssVar("--quiet") || (dark ? "#a9b7c2" : "#4b5b68"),
+        colorDanger: danger,
+        colorSuccess: cssVar("--success") || (dark ? "#68cdb2" : "#0b5d4b"),
+        fontFamily: cssVar("--words") || (data.locale === "ar" ? '"Noto Sans Arabic", sans-serif' : '"DM Sans", sans-serif'),
+        fontSizeBase: "16px",
+        borderRadius: "14px",
+        spacingUnit: "4px",
+      },
+      rules: {
+        ".Input": { border: "1.4px solid " + border, paddingTop: "14px", paddingBottom: "14px", boxShadow: "none" },
+        ".Input:focus": { borderColor: link, boxShadow: "0 0 0 1px " + link },
+        ".Input--invalid": { borderColor: danger },
+      },
+    };
+  };
+
+  const draw = (session) => {
+    const amt = session.total.total.amount;
+    const cur = (session.currency || "").toLowerCase();
+    const isEur = cur === "eur";
+    amountEl.textContent = amt;
+    eurosEl.textContent = data.euros;
+    eurosEl.hidden = isEur;
+    payText = t.pay.replace("{amount}", "\u2066" + amt + "\u2069");
+    if (!paying && problemEl.hidden) payLabelEl.textContent = payText;
+    let tz = "";
+    try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (_) {}
+    const hasChoice = Array.isArray(session.currencyOptions) && session.currencyOptions.length > 1;
+    const note = isEur && !hasChoice ? (data.notes[tz] || "") : "";
+    noteTextEl.textContent = note;
+    noteEl.hidden = !note;
+    if (lastCurrency && cur && cur !== lastCurrency) clearProblem();
+    lastCurrency = cur;
+  };
+
+  const endPaying = () => {
+    paying = false;
+    document.body.classList.remove("paying");
+    payBtn.disabled = false;
+    captionEl.textContent = t.safe;
+  };
+
+  const submit = async (expressEvent) => {
+    if (mustReload) { location.reload(); return; }
+    if (paying || !actions) return;
+    paying = true;
+    clearProblem();
+    document.body.classList.add("paying");
+    payBtn.disabled = true;
+    payLabelEl.textContent = t.paying;
+    captionEl.textContent = t.keep_open;
+    try {
+      if (!expressEvent) {
+        const check = await actions.validateElements();
+        if (check && check.type === "error") {
+          endPaying();
+          payLabelEl.textContent = payText;
+          return;
+        }
+      }
+      const opts = { redirect: "if_required" };
+      if (expressEvent) opts.expressCheckoutConfirmEvent = expressEvent;
+      const res = await actions.confirm(opts);
+      if (res && res.type === "success") { location.replace(data.done); return; }
+      endPaying();
+      if (res && res.type === "error" && res.error && res.error.code === "paymentFailed") {
+        ignoreChange = true;
+        showProblem(t.refused_title, t.refused_body, false);
+        setTimeout(() => { ignoreChange = false; }, 250);
+      } else {
+        showProblem(t.failed_title, t.failed_body, true);
+      }
+    } catch (_) { failFatal(); }
+  };
+
+  payBtn.addEventListener("click", () => submit(null));
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", () => {
+      if (document.body.classList.contains("typing")) payBtn.scrollIntoView({ block: "nearest" });
+    });
+  }
+  if (typeof window.Stripe !== "function") { failFatal(); return; }
+
+  let checkout;
+  try {
+    const stripe = window.Stripe(data.key, { locale: data.locale });
+    const fonts = (data.fonts || []).filter((f) => typeof f.src === "string" && /^url\(["']?https:\/\//.test(f.src));
+    checkout = stripe.initCheckoutElementsSdk({
+      clientSecret: data.client_secret,
+      adaptivePricing: { allowed: !!data.local },
+      elementsOptions: { appearance: appearance(), ...(fonts.length ? { fonts } : {}) },
+    });
+  } catch (_) { failFatal(); return; }
+
+  darkQuery.addEventListener("change", () => {
+    try { checkout.changeAppearance(appearance()); } catch (_) {}
+  });
+  checkout.on("change", draw);
+  if (data.local) checkout.createCurrencySelectorElement().mount("#currency");
+
+  const express = checkout.createExpressCheckoutElement({
+    buttonHeight: 54,
+    paymentMethods: { googlePay: "auto", applePay: "auto", link: "never", amazonPay: "never", klarna: "never", paypal: "never" },
+  });
+  const syncExpress = (e) => {
+    const m = (e && (e.availablePaymentMethods || e.paymentMethods)) || {};
+    const any = Object.values(m).some((v) => v === true || (v && v.available));
+    expressEl.hidden = orEl.hidden = !any;
+  };
+  express.on("ready", syncExpress);
+  express.on("availablepaymentmethodschange", syncExpress);
+  express.on("confirm", (e) => submit(e));
+  express.mount("#express");
+
+  const payment = checkout.createPaymentElement({
+    wallets: { applePay: "never", googlePay: "never", link: "never" },
+    fields: { billingDetails: { address: "if_required" } },
+  });
+  let ready = false;
+  const reveal = () => { if (ready && actions && !mustReload) { loadingEl.hidden = true; payBtn.disabled = false; } };
+  payment.on("ready", () => { ready = true; reveal(); });
+  payment.on("focus", () => { document.body.classList.add("typing"); });
+  payment.on("change", () => { if (!paying && !ignoreChange) clearProblem(); });
+  payment.on("loaderror", failFatal);
+  payment.mount("#card");
+
+  checkout.loadActions().then((r) => {
+    if (!r || r.type !== "success" || !r.actions) { failFatal(); return; }
+    actions = r.actions;
+    draw(actions.getSession());
+    reveal();
+  }).catch(failFatal);
+})();
+</script>

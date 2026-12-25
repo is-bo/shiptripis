@@ -622,7 +622,7 @@ class BrowserCheckoutTests(_BalanceCase):
         assert handed_off.status_code == 302, handed_off.content
         attempt = self.attempts().get()
         assert handed_off["Location"] == attempt.checkout_url
-        assert attempt.checkout_url.startswith("https://mock.invalid/checkout/")
+        assert "/pay/card/" in attempt.checkout_url
         assert not handed_off.cookies
         # Nothing set a cookie, so the browser never had one to send.
         assert not payer.cookies

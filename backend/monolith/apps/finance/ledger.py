@@ -255,7 +255,7 @@ def record_deposit_credit(
     return post(
         key=f"deposit_credit:order:{balance_order_id}",
         kind=LedgerTransaction.Kind.DEPOSIT_CREDIT,
-        note=f"Deposit #{deposit_order_id} credited to balance #{balance_order_id}",
+        note=f"Posting payment #{deposit_order_id} credited to balance #{balance_order_id}",
         legs=[
             *request_credit_legs(deposit_order_id, boosts, amount_eur_cents, owner_id, deal_id),
             Leg(

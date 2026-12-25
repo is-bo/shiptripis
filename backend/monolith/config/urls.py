@@ -5,6 +5,7 @@ from apps.core.app_version import AppVersionView
 from apps.core.health import healthz, readyz
 from apps.admin_panel import staff_recovery_views
 from apps.admin_panel.invitation_web import invitation_accept_page
+from apps.finance.card_web import card_payment_page
 from apps.finance.guest_web import guest_payment_page
 from apps.finance.payment_return_web import payment_return_page
 from apps.finance.payout_setup_web import payout_setup_page
@@ -64,6 +65,11 @@ urlpatterns = [
         "pay/guest/<str:token>",
         guest_payment_page,
         name="payment-guest-page",
+    ),
+    path(
+        "pay/card/<str:token>",
+        card_payment_page,
+        name="payment-card-page",
     ),
     # Our own payout setup page for Stripe's embedded onboarding form. Opened
     # once with a short-lived signed state that exchanges itself for an

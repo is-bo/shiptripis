@@ -94,6 +94,7 @@ reachability and provider lifecycle policy are V3 verification items.
 | `PAYMENTS_ALLOW_MOCK_PROVIDER` | `false`; production mock remains forbidden. |
 | `PAYMENTS_PUBLIC_BASE_URL` | HTTPS origin of future API domain, matching owner’s actual gateway. |
 | `STRIPE_API_BASE` | Official `https://api.stripe.com`; credential must be TEST if supplied. |
+| `STRIPE_PUBLISHABLE_KEY` | Optional TEST publishable key (`pk_test_...`) embedded in Wassla's card page; public by design so it lives in `stack.env`, not `app.json`. Must be set together with `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`. Never LIVE. |
 | `CHARGILY_API_BASE` | Official `https://pay.chargily.net/test/api/v2`. |
 | `PAYOUT_PROFILES_ENABLED` | Initially `false`; preserve encrypted historical profile keys independently. |
 | `PAYOUT_DZD_EXECUTION_ENABLED` | `false`. |
@@ -146,7 +147,7 @@ payment/payout encryption secrets from Go services and internal gateway children
 | `KYC_S3_ACCESS_KEY`, `KYC_S3_SECRET_KEY` | Separately scoped private KYC credentials. |
 | `PAYOUT_S3_ACCESS_KEY`, `PAYOUT_S3_SECRET_KEY` | Optional payout-evidence credentials, separate scope. |
 | `PAYOUT_DATA_KEYRING`, `PAYOUT_DATA_ACTIVE_KEY_ID`, `PAYOUT_ACCOUNT_FINGERPRINT_KEY` | Required: production refuses to start without them, because staff two-step keys are sealed with them (L14). Existing payout encryption keyring/active key/fingerprint root; preserve all historical keys. Keyring is a JSON string inside the secret JSON. See existing payout runbooks before generating new keys. |
-| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Optional matching TEST platform credential/signing pair; omit while inactive. Never LIVE. |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Optional matching TEST platform credential/signing pair, set together with `STRIPE_PUBLISHABLE_KEY` in `stack.env`; omit while inactive. Never LIVE. |
 | `STRIPE_CONNECT_WEBHOOK_SECRET` | Optional distinct Connect destination signature secret, not platform webhook secret. |
 | `CHARGILY_SECRET_KEY`, `CHARGILY_WEBHOOK_SECRET` | Optional TEST key; webhook override must follow existing signing contract. |
 | `SENDER_NET_API_TOKEN` | Sender.net API token (Sender: Account settings, API access tokens); empty until email activation. Reaches Django and the Go email service only; the launcher withholds it from the other Go services and the gateway. |

@@ -256,7 +256,7 @@ TASKS: tuple[Task, ...] = (
         steps=(
             "Open the request from Operations, then Parcels.",
             "Press Hide this parcel (or Show it again on a parcel staff hid).",
-            "Write the reason: the sender does not see it. The request's status, deposit and payments are not changed, and paid deliveries are not affected.",
+            "Write the reason: the sender does not see it. The request's status and payments are not changed, and paid deliveries are not affected.",
         ),
         permission=("manage_requests",),
         route="admin_console:requests",

@@ -26,6 +26,7 @@ def config(**changes):
         **{
             "PAYMENTS_ENVIRONMENT": "test",
             "STRIPE_SECRET_KEY": "sk_test_synthetic",
+            "STRIPE_PUBLISHABLE_KEY": "pk_test_synthetic",
             "STRIPE_API_BASE": "https://api.stripe.com",
             "STRIPE_WEBHOOK_SECRET": "whsec_platform",
             "CHARGILY_SECRET_KEY": "test_sk_synthetic",
@@ -47,6 +48,7 @@ def config(**changes):
 LIVE = dict(
     PAYMENTS_ENVIRONMENT="live",
     STRIPE_SECRET_KEY="sk_live_synthetic",
+    STRIPE_PUBLISHABLE_KEY="pk_live_synthetic",
     CHARGILY_SECRET_KEY="live_sk_synthetic",
     CHARGILY_API_BASE="https://pay.chargily.net/api/v2",
     STRIPE_CONNECT_EXPECTED_MODE="live",
@@ -81,6 +83,9 @@ def test_funding_sources_include_only_credited_request_payments():
         {"PAYMENTS_ENVIRONMENT": "production"},
         {"STRIPE_SECRET_KEY": "sk_live_synthetic"},
         {"STRIPE_SECRET_KEY": "unclassified"},
+        {"STRIPE_PUBLISHABLE_KEY": "pk_live_synthetic"},
+        {"STRIPE_PUBLISHABLE_KEY": ""},
+        {"STRIPE_PUBLISHABLE_KEY": "unclassified"},
         {"CHARGILY_SECRET_KEY": "live_sk_synthetic"},
         {"CHARGILY_API_BASE": "https://pay.chargily.net/api/v2"},
         {"STRIPE_CONNECT_EXPECTED_MODE": "live"},
@@ -99,6 +104,7 @@ def test_contradictions_refused_without_secret_leak(changes):
     "changes",
     [
         {"STRIPE_SECRET_KEY": "sk_test_synthetic"},
+        {"STRIPE_PUBLISHABLE_KEY": "pk_test_synthetic"},
         {"CHARGILY_SECRET_KEY": "test_sk_synthetic"},
         {"TRANSACTIONAL_EMAIL_ENABLED": False},
         {"PAYOUT_PROFILES_ENABLED": False},
@@ -239,6 +245,7 @@ def test_production_entrypoint_accepts_test_and_refuses_a_key_swap():
         "from config.wsgi import application",
         STRIPE_SECRET_KEY="sk_live_synthetic",
         STRIPE_WEBHOOK_SECRET="whsec_synthetic",
+        STRIPE_PUBLISHABLE_KEY="pk_live_synthetic",
         PAYMENTS_ENVIRONMENT="test",
     )
     assert bad.returncode != 0 and "PAYMENTS_ENVIRONMENT" in bad.stderr

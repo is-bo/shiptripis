@@ -1,0 +1,127 @@
+{% extends "payments/_shell.html" %}
+{% block head_extra %}{% if state == "pay" %}
+  <style>
+    :root { --spin-track: rgba(255, 255, 255, .33); }
+    @media (prefers-color-scheme: dark) { :root { --spin-track: rgba(14, 31, 44, .24); } }
+
+    [hidden] { display: none !important; }
+    .pay-page { display: flex; flex-direction: column; }
+    main .money { margin-bottom: .75rem; }
+    main .money .euros { display: inline-block; margin-bottom: 0; font-size: 1.06rem; direction: ltr; unicode-bidi: isolate; }
+    .purpose, .info-rows { display: none; }
+    .email { overflow-wrap: anywhere; }
+
+    .panel { display: flex; flex-direction: column; flex: 1; }
+    .problem { display: flex; align-items: flex-start; gap: .7rem; margin-bottom: .75rem; padding: .7rem .9rem; border-radius: .9rem; background: var(--danger-soft); color: var(--ink); font-size: .95rem; }
+    .problem svg { width: 1.3rem; height: 1.3rem; margin-top: .1rem; color: var(--danger); }
+    .problem b { display: block; color: var(--danger); font-weight: 600; }
+    .problem small { display: block; font-size: .92rem; }
+
+    .loading { display: flex; flex-direction: column; gap: .75rem; }
+    .skel { height: 3.1rem; border-radius: .9rem; background: var(--sunken); }
+    .skel.tall { height: 6.5rem; }
+
+    #fields { display: flex; flex-direction: column; gap: .75rem; }
+    #currency:empty, #card:empty { display: none; }
+    .or { display: flex; align-items: center; gap: .75rem; color: var(--quiet); font-size: .92rem; }
+    .or::before, .or::after { content: ""; flex: 1; border-top: 1px solid var(--hairline-strong); }
+    .panel .hint { margin-top: .75rem; align-items: flex-start; }
+    .panel .hint svg { margin-top: .1rem; }
+
+    .action { margin-top: auto; padding-top: 1.25rem; }
+    body.typing .action { margin-top: 0; padding-top: .875rem; }
+    #pay:disabled { opacity: .55; cursor: default; filter: none; }
+    body.paying #pay:disabled { opacity: 1; }
+    body.paying #fields { opacity: .45; pointer-events: none; }
+    .spin { display: none; width: 1.25rem; height: 1.25rem; border: .18rem solid var(--spin-track); border-top-color: currentColor; border-radius: 50%; animation: turn .9s linear infinite; }
+    body.paying .spin { display: block; }
+    body.paying .lock { display: none; }
+    @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+
+    @media (min-width: 56rem) and (not ((pointer: coarse) and (max-aspect-ratio: 9/16))) {
+      html body { max-width: 68rem; padding: 1.25rem 3rem 3rem; }
+      html header { margin-bottom: 1.75rem; }
+      html header img { height: 2.1rem; }
+      .pay-page {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-rows: auto 1fr;
+        grid-template-areas: "money panel" "info panel";
+        gap: 1rem clamp(2rem, 4vw, 3.25rem);
+        align-items: start;
+      }
+      main .money { grid-area: money; margin: 0; padding: 1.625rem 1.75rem; }
+      main .money strong { font-size: clamp(2.8rem, 4.8vw, 3.75rem); }
+      .purpose { display: block; margin-top: .35rem; }
+      main .info-rows { display: block; grid-area: info; margin: 0; }
+      .panel { grid-area: panel; padding: 1.625rem; border: 1px solid var(--hairline); border-radius: 1.5rem; background: var(--surface); box-shadow: var(--shadow); }
+      .action { margin-top: 1.25rem; padding-top: 0; }
+    }
+  </style>
+{% endif %}{% endblock %}
+{% block content %}
+  {% if state == "pay" %}
+  <main class="pay-page">
+    <div class="money">
+      <p>{{ t.you_pay }}</p>
+      <h1><strong><bdi id="amount" dir="ltr">{{ amount_display }}</bdi></strong></h1>
+      <p id="euros" class="euros" hidden><bdi dir="ltr">{{ amount_display }}</bdi></p>
+      <p class="purpose">{{ purpose }}</p>
+    </div>
+
+    <ul class="rows info-rows">
+      <li class="row">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
+        <span><b>{{ held_title }}</b><small>{{ held_body }}</small></span>
+      </li>
+      {% if receipt_email %}<li class="row">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 7l8.5 6 8.5-6"/></svg>
+        <span><b>{{ t.receipt_title }}</b><small class="email"><bdi dir="ltr">{{ receipt_email }}</bdi></small></span>
+      </li>{% endif %}
+    </ul>
+
+    <div class="panel">
+      <div id="problem" class="problem" role="alert" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.01"/></svg>
+        <span><b id="problem-title"></b><small id="problem-body"></small></span>
+      </div>
+      <div id="loading" class="loading" role="status" aria-label="{{ t.loading }}">
+        <div class="skel"></div>
+        <div class="skel tall"></div>
+      </div>
+      <div id="fields">
+        <div id="currency"></div>
+        <div id="express" hidden></div>
+        <div id="or" class="or" hidden>{{ t.or_card }}</div>
+        <div id="card"></div>
+      </div>
+      <p id="note" class="hint" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.01"/></svg>
+        <span id="note-text"></span>
+      </p>
+      <noscript><style>#loading,#fields,.action{display:none}</style><p class="problem" role="alert"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.01"/></svg><span>{{ t.noscript }}</span></p></noscript>
+      <div class="action">
+        <button id="pay" type="button" class="button" disabled>
+          <span class="spin" aria-hidden="true"></span>
+          <svg class="lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>
+          <span id="pay-label">{{ t.loading }}</span>
+        </button>
+        <p id="caption" class="caption">{{ t.safe }}</p>
+      </div>
+    </div>
+  </main>
+  {% elif state == "unavailable" %}
+  <main class="result">
+    <div class="mark wait" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 1.5"/></svg></div>
+    <h1 class="title">{{ t.unavailable_title }}</h1>
+    <p class="lead">{{ t.unavailable_body }}</p>
+  </main>
+  {% else %}
+  <main class="result">
+    <div class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 15l6-6"/><path d="M11 6.5l1.2-1.2a4.2 4.2 0 0 1 6 6L17 12.5"/><path d="M13 17.5l-1.2 1.2a4.2 4.2 0 0 1-6-6L7 11.5"/><path d="M4 4l16 16"/></svg></div>
+    <h1 class="title">{{ t.inactive_title }}</h1>
+    <p class="lead">{{ t.inactive_body }}</p>
+  </main>
+  {% endif %}
+{% endblock %}
+{% block foot %}{% if state == "pay" %}{{ page_data|json_script:"card-data" }}{% include "payments/_card_script.html" %}{% elif state == "unavailable" %}<footer><a class="button" href="{{ check_href }}">{{ t.check_again }}</a></footer>{% endif %}{% endblock %}
