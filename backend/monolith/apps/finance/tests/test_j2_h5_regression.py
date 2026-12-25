@@ -191,7 +191,11 @@ def _build_world():
     return scenario, deal, balance, deposit
 
 
-@override_settings(**H3_SETTINGS, STRIPE_WEBHOOK_SECRET="whsec_j2_h5_fixture")
+@override_settings(
+    **H3_SETTINGS,
+    STRIPE_WEBHOOK_SECRET="whsec_j2_h5_fixture",
+    STRIPE_PUBLISHABLE_KEY="pk_test_j2_h5_fixture",
+)
 def test_j2_economics_reconcile_in_the_finance_control_plane():
     scenario, deal, balance, deposit = _build_world()
 
@@ -263,7 +267,11 @@ def test_j2_economics_reconcile_in_the_finance_control_plane():
     assert scenario.sender.email.endswith("@example.com")
 
 
-@override_settings(**H3_SETTINGS, STRIPE_WEBHOOK_SECRET="whsec_j2_h5_fixture")
+@override_settings(
+    **H3_SETTINGS,
+    STRIPE_WEBHOOK_SECRET="whsec_j2_h5_fixture",
+    STRIPE_PUBLISHABLE_KEY="pk_test_j2_h5_fixture",
+)
 def test_control_plane_includes_boost_in_held_credited_and_refunded():
     from apps.parcels.services import cancel_delivery_request
 
