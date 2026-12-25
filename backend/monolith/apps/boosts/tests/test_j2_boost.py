@@ -277,7 +277,7 @@ class BoostIntentEditingTests(TestCase):
                 sender_cost_eur_cents=124,
             )
         assert caught.exception.code == "boost_amount_below_minimum"
-        assert caught.exception.payload["minimum_sender_cost_eur_cents"] == 125
+        assert caught.exception.details()["minimum_sender_cost_eur_cents"] == 125
 
         with self.assertRaises(BoostError) as caught:
             set_boost_intent(
@@ -500,14 +500,12 @@ class BoostLifetimeTests(TestCase):
         ).exists()
 
         # And it is editable again.
-        assert (
-            pay_boost(
-                delivery_request_id=request.pk,
-                actor_id=scenario.sender.pk,
-                amount_eur_cents=1_500,
-            )["boost_eur_cents"]
-            == 1_500
+        pay_boost(
+            delivery_request_id=request.pk,
+            actor_id=scenario.sender.pk,
+            amount_eur_cents=1_500,
         )
+        assert boost_reward(scenario) == 1_500
 
     def test_an_unfunded_deal_cancellation_also_returns_the_boost(self):
         enable_mock_rail()

@@ -212,7 +212,9 @@ class FreshStartTests(RepeatOfferFixture):
         )
 
         self.assertEqual(fresh.status_code, 201, fresh.data)
-        self.assertEqual(fresh.data["traveler_reward_minor"], REWARD_EUR_CENTS)
+        self.assertEqual(
+            Offer.objects.get(pk=fresh.data["id"]).traveler_reward_minor, REWARD_EUR_CENTS
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -261,7 +263,6 @@ class FindTravelersNegotiationTests(RepeatOfferFixture):
             {
                 "match_id": first.data["match"],
                 "state": "offer_sent",
-                "amount_eur_cents": REWARD_EUR_CENTS,
                 "can_offer_again": False,
             },
         )
@@ -285,7 +286,6 @@ class FindTravelersNegotiationTests(RepeatOfferFixture):
             {
                 "match_id": None,
                 "state": "declined",
-                "amount_eur_cents": REWARD_EUR_CENTS,
                 "can_offer_again": False,
             },
         )

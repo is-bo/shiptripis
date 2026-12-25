@@ -143,7 +143,7 @@ class RegionalCanonicalFixture(CanonicalOfferFixture):
 
     def compatible_journeys_payload(self) -> list[dict]:
         return [
-            row.as_public_dict(include_recommendation=True)
+            row.as_public_dict()
             for row in compatible_journeys_for_request(
                 delivery_request=self.request, policy=self.policy
             )

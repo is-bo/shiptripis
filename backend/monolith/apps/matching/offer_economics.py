@@ -20,8 +20,6 @@ renders an Offer and the Deal it becomes with one vocabulary:
 * `traveler_total_minor` — what the Traveler is paid, Boost included
 * `sender_total_with_boost_minor` — what the sender owes, Boost and its
   commission included
-The serializer then gives each party its own side only (`apps.core.party_money`).
-
 * `boost_economics_version`
 * `boost_terms_status` — where those numbers come from:
 
@@ -43,6 +41,8 @@ The serializer then gives each party its own side only (`apps.core.party_money`)
     declined, withdrawn or expired, or it is a legacy DZD offer. The
     Boost at the time was never recorded on it, so no figure is invented. Every
     projected field is null; the base fields remain.
+
+The serializer then gives each party its own side only (`apps.core.party_money`).
 """
 
 from __future__ import annotations

@@ -81,8 +81,7 @@ class FixedPriceOfferTests(TestCase):
         assert quote.status_code == 200, quote.data
         assert quote.data["pricing"] == {
             "currency": "EUR",
-            "traveler_reward_eur_cents": economics["traveler_reward_minor"],
-            "economics": economics,
+            "economics": {"sender_total_minor": economics["sender_total_minor"]},
         }
 
     def test_a_commission_change_after_posting_does_not_change_the_offer_fee(self):

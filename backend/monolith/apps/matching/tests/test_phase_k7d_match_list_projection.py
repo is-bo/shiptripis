@@ -65,7 +65,16 @@ class MatchListProjectionTests(TestCase):
                 assert value == detail[name][field], (name, field)
 
     def test_a_pending_row_keeps_every_field_a_list_reads(self):
-        for user in (self.scenario.sender, self.scenario.traveler):
+        for user, own_money in (
+            (
+                self.scenario.sender,
+                ("sender_total_minor", "sender_total_with_boost_minor"),
+            ),
+            (
+                self.scenario.traveler,
+                ("traveler_reward_minor", "traveler_total_minor"),
+            ),
+        ):
             row, detail = self._pair(user)
             self._assert_projection(row, detail, offers=("latest_offer",))
             assert row["accepted_offer"] is None
@@ -84,10 +93,7 @@ class MatchListProjectionTests(TestCase):
             ):
                 assert field in row
             for field in (
-                "traveler_reward_minor",
-                "sender_total_minor",
-                "traveler_total_minor",
-                "sender_total_with_boost_minor",
+                *own_money,
                 "boost_terms_status",
                 "awaiting_party",
                 "awaiting_user_id",
@@ -112,9 +118,8 @@ class MatchListProjectionTests(TestCase):
         assert "terms_snapshot" in offers.data[0]
 
     def test_an_accepted_row_and_its_size(self):
-        accepted = accept(
-            self.scenario.traveler, self.proposed["id"], **confirmed(self.proposed)
-        )
+        shown = self._pair(self.scenario.traveler)[0]["latest_offer"]
+        accepted = accept(self.scenario.traveler, shown["id"], **confirmed(shown))
         assert accepted.status_code == 201, accepted.data
         row, detail = self._pair(self.scenario.sender)
         self._assert_projection(row, detail, offers=("latest_offer", "accepted_offer"))

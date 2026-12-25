@@ -149,7 +149,7 @@ class OfferEconomicsSignalTests(TestCase):
         # A refused edit writes nothing, so it tells nobody anything.
         before = len(self._signals())
         with self.assertRaises(BoostError):
-            set_boost(scenario, -1)
+            set_boost(scenario, 50_001)
         assert len(self._signals()) == before
 
     def test_only_open_offers_on_this_request_are_signalled(self):
