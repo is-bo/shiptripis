@@ -359,6 +359,7 @@ FIELD_LABELS = {
     "payout_amount_minor": "Frozen settlement",
     "payout_currency": "Settlement currency",
     "payout_amount_exponent": "Settlement exponent",
+    "provider_dispute_amount": "Disputed at provider",
     "fx_rate_micros": "Frozen rate",
     "fx_snapshot_at": "Rate frozen at",
     "provider": "Provider",

@@ -769,3 +769,15 @@ msgstr "Votre compte Wassla a été supprimé. Si vous n'êtes pas à l'origine 
 
 msgid "Reference"
 msgstr "Référence"
+
+msgid "Your bank sent your payout back"
+msgstr "Votre banque a renvoyé votre versement"
+
+msgid "Your bank sent the transfer back. You are still owed this money."
+msgstr "Votre banque a renvoyé le virement. Cet argent vous est toujours dû."
+
+msgid "Your bank sent the transfer back to us. You are still owed this money."
+msgstr "Votre banque nous a renvoyé le virement. Cet argent vous est toujours dû."
+
+msgid "Check your bank details in Wassla so we can send it again."
+msgstr "Vérifiez vos coordonnées bancaires dans Wassla afin que nous puissions le renvoyer."

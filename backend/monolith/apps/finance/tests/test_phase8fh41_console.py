@@ -432,7 +432,8 @@ def test_committed_release_refusal_points_to_cancel_unsent_not_hold(configured_h
     client = Client()
     staff_login(client, s.admin)
     body = client.post(
-        detail_url(payout), {"action": "release", "sequence": 1}
+        detail_url(payout),
+        {"action": "release", "sequence": 1, "reason": "Need to cancel instead."},
     ).content.decode()
     assert "Cancel unsent payout" in body
     assert "opening a hold blocks cancellation" in body

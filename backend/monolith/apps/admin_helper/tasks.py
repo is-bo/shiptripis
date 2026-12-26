@@ -420,9 +420,10 @@ TASKS: tuple[Task, ...] = (
         title="Settle a refund by hand",
         asks=("A refund is stuck. What do I do?",),
         steps=(
-            "Open Finance, then Refunds. The ones a person has to send are marked.",
-            "Open the refund and read why the automatic refund stopped.",
-            "Send the money by the provider's own dashboard, then press Mark refund settled with its reference.",
+            "Open Finance, then Refunds, and open the refund to check its state.",
+            "If it says still waiting for the card company or disputed at the bank, do not send money.",
+            "If the card refund was refused, press I will send it by hand with a reason first to stop automatic retries.",
+            "Only when the page offers Record external payment evidence, send the money outside Wassla and press Mark refund settled with its reference.",
         ),
         permission=("issue_refunds", "settle_manual_refunds"),
         route="admin_console:refunds",

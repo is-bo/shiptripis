@@ -261,16 +261,28 @@ def test_money_the_bank_takes_back_is_not_refunded_by_hand(console_staticfiles, 
         "settled_amount_minor": refund.provider_amount_minor,
         "settlement_reference": "SEPA-1",
     }
+    from apps.finance.services import take_refund_by_hand
+
     with pytest.raises(RefundNotPermitted, match="pay them twice"):
         settle_refund_manually(**settle)
+    with pytest.raises(RefundNotPermitted, match="pay them twice"):
+        take_refund_by_hand(
+            refund_id=refund.pk, admin_actor_id=s.admin.pk, reason="Bank transfer"
+        )
     assign_admin_roles(s.admin, ["finance"])
     client = Client()
     staff_login(client, s.admin)
     url = reverse("admin_console:refund-detail", args=(refund.pk,))
     page = visible_page_text(client.get(url).content.decode())
-    assert "Do not send this money" in page and "Mark refund settled" not in page
+    assert "Do not send this money" in page
+    assert "Mark refund settled" not in page and "I will send it by hand" not in page
 
     deliver_stripe_dispute(Client(), capture, "dp_r", "won", "charge.dispute.closed")
     page = visible_page_text(client.get(url).content.decode())
-    assert "Do not send this money" not in page and "Mark refund settled" in page
+    assert "Do not send this money" not in page and "I will send it by hand" in page
+    take_refund_by_hand(
+        refund_id=refund.pk, admin_actor_id=s.admin.pk, reason="Bank transfer"
+    )
+    page = visible_page_text(client.get(url).content.decode())
+    assert "Mark refund settled" in page
     assert settle_refund_manually(**settle).status == "succeeded"

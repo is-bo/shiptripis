@@ -769,3 +769,15 @@ msgstr "تم حذف حسابك في Wassla. إذا لم تطلب ذلك، فات
 
 msgid "Reference"
 msgstr "المرجع"
+
+msgid "Your bank sent your payout back"
+msgstr "أعاد بنكك تحويل أرباحك إلينا"
+
+msgid "Your bank sent the transfer back. You are still owed this money."
+msgstr "أعاد بنكك التحويل إلينا. ما زال هذا المبلغ مستحقًا لك."
+
+msgid "Your bank sent the transfer back to us. You are still owed this money."
+msgstr "أعاد بنكك التحويل إلينا. ما زال هذا المبلغ مستحقًا لك."
+
+msgid "Check your bank details in Wassla so we can send it again."
+msgstr "راجع بياناتك البنكية في Wassla حتى نتمكن من إرساله مجددًا."

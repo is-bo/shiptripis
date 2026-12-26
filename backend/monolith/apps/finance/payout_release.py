@@ -276,6 +276,10 @@ def evaluate_payout_release(
 
             if active_holds(payout).exists():
                 return "finance_hold_active"
+            from .payout_provider_events import has_unresolved_reversal_event
+
+            if has_unresolved_reversal_event(payout):
+                return "provider_reversal_unresolved"
             if payout.method == "manual" and payout.block_reason in (
                 "",
                 "payout_setup_required",

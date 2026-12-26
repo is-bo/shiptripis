@@ -21,7 +21,7 @@ from .models import (
     PaymentRefund,
     ScheduledJob,
 )
-from .services import refuse_own_payment, schedule_job
+from .services import rearm_early_reversals, refuse_own_payment, schedule_job
 
 
 class FinanceOperationsError(RuntimeError):
@@ -392,6 +392,7 @@ def resolve_payment_attention(
             attempt.operational_return_reference = return_reference
             attempt.operational_returned_amount_minor = returned_amount_minor
             attempt.provider_payment_id = reference
+            rearm_early_reversals(attempt)
     elif resolution in PaymentAttempt.HELD_DISPOSITIONS:
         raise FinanceOperationsError(
             "Only a held payment can be closed this way.", code="payment_not_held"

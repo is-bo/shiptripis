@@ -342,6 +342,9 @@ class StripeGateway:
             except ValueError as exc:
                 outcome = "invalid_response"
                 raise ProviderUnavailable("Stripe returned a non-JSON response.") from exc
+            if not isinstance(body, dict):
+                outcome = "invalid_response"
+                raise ProviderUnavailable("Stripe returned a non-object response.")
 
             if response.status_code >= 500:
                 outcome = "provider_unavailable"
@@ -354,7 +357,8 @@ class StripeGateway:
                 raise ProviderUnavailable(
                     "Stripe rate limited the request.", provider_code="429"
                 )
-            error = body.get("error", {}) if isinstance(body, dict) else {}
+            raw_error = body.get("error")
+            error = raw_error if isinstance(raw_error, dict) else {}
             if (
                 response.status_code == 409
                 or error.get("code") == "idempotency_key_in_use"
@@ -380,13 +384,19 @@ class StripeGateway:
                     provider_code=str(response.status_code),
                 )
             if response.status_code >= 400:
+                if not isinstance(raw_error, dict):
+                    outcome = "invalid_response"
+                    raise ProviderUnavailable(
+                        "Stripe returned an unreadable error response.",
+                        provider_code=str(response.status_code),
+                    )
                 outcome = "rejected"
                 raise ProviderCheckoutRejected(
                     error.get("message", "Stripe rejected the request."),
                     provider_code=error.get("code", str(response.status_code)),
                 )
             outcome = "success"
-            return body if isinstance(body, dict) else {}
+            return body
         finally:
             log_provider_timing(
                 provider="stripe",
@@ -471,7 +481,7 @@ class StripeGateway:
         )
         session_id = body.get("id", "")
         if not session_id:
-            raise ProviderError("Stripe did not return a usable checkout session.")
+            raise ProviderUnavailable("Stripe did not return a usable checkout session.")
         expires_at = body.get("expires_at")
         return CheckoutResult(
             provider_session_id=session_id,
@@ -608,7 +618,7 @@ class StripeGateway:
         )
         result = _refund_result(body)
         if not result.provider_refund_id:
-            raise ProviderError("Stripe did not return a refund id.")
+            raise ProviderUnavailable("Stripe did not return a refund id.")
         return result
 
     def retrieve_refund(self, provider_refund_id: str) -> RefundResult:

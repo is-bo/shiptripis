@@ -165,18 +165,20 @@ def sum_subquery(queryset, group, field="amount_eur_cents"):
 
 
 def exclude_manual_cancellations(rows):
-    """Drop payout legs proven reversed by an unsent manual cancellation.
+    """Drop payout legs proven reversed by a manual cancellation or bank return.
 
     Only the exact pair written by `payout_manual._reverse_paid_settlement`
     qualifies: the original `manual_transfer_settled` event, a linked
     correction in the same provider mode carrying the opposite traveler
-    payable leg on that same manual payout, and its cancellation event.
+    payable leg on that same manual payout, and its cancellation or
+    evidenced bank-return event.
     """
     cancellation = PayoutEvent.objects.filter(
+        Q(reason_code="manual_transfer_cancelled")
+        | Q(reason_code="manual_transfer_returned", evidence__isnull=False),
         payout_id=OuterRef("payout_id"),
         payout__method="manual",
         payout__provider_mode=OuterRef("transaction__provider_mode"),
-        reason_code="manual_transfer_cancelled",
         previous_state="paid",
         new_state="failed",
         ledger_transaction__reverses_id=OuterRef("transaction_id"),

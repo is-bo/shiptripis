@@ -45,10 +45,23 @@ CREATE FUNCTION public.finance_manual_receipt_guard() RETURNS trigger
             THEN RAISE EXCEPTION 'Manual settlement requires committed receipt evidence'; END IF;
         END IF;
       ELSIF TG_TABLE_NAME = 'finance_payout_attempt' THEN
-        IF OLD.rail='manual' AND ROW(NEW.operator_id, NEW.committed_at)
-          IS DISTINCT FROM ROW(OLD.operator_id, OLD.committed_at)
-          AND (NEW.operator_id IS DISTINCT FROM OLD.operator_id OR OLD.committed_at IS NOT NULL)
+        IF OLD.rail='manual' AND OLD.committed_at IS NOT NULL
+          AND NEW.committed_at IS DISTINCT FROM OLD.committed_at
           THEN RAISE EXCEPTION 'Manual operator commitment is immutable'; END IF;
+        IF OLD.rail='manual' AND NEW.operator_id IS DISTINCT FROM OLD.operator_id THEN
+          IF OLD.status NOT IN ('prepared','dispatch_committed','sent')
+            OR NEW.status <> OLD.status
+            OR NEW.operator_id IS NULL
+            OR NOT EXISTS (
+              SELECT 1 FROM finance_payout p JOIN finance_payout_event e
+                ON e.payout_id=p.id AND e.sequence=p.state_version
+                WHERE p.id=NEW.payout_id
+                AND e.reason_code='manual_attempt_handed_over'
+                AND e.actor_id=NEW.operator_id
+                AND e.previous_state=p.status
+                AND e.new_state=p.status)
+            THEN RAISE EXCEPTION 'Manual operator commitment is immutable'; END IF;
+        END IF;
       END IF;
       RETURN NEW;
     END; $$;
@@ -1923,9 +1936,12 @@ CREATE TABLE public.finance_hold (
     payout_id bigint,
     source_attempt_id bigint,
     account_id bigint,
+    provider_amount_minor bigint,
+    provider_currency character varying(3),
     CONSTRAINT fin_hold_exactly_one_scope CHECK ((((account_id IS NULL) AND (deal_id IS NOT NULL) AND (payout_id IS NULL) AND (source_attempt_id IS NULL)) OR ((account_id IS NULL) AND (deal_id IS NULL) AND (payout_id IS NOT NULL) AND (source_attempt_id IS NULL)) OR ((account_id IS NOT NULL) AND (deal_id IS NULL) AND (payout_id IS NULL) AND (source_attempt_id IS NULL)) OR ((account_id IS NULL) AND (deal_id IS NULL) AND (payout_id IS NULL) AND (source_attempt_id IS NOT NULL)))),
     CONSTRAINT finance_hold_amount_exposure_eur_cents_check CHECK ((amount_exposure_eur_cents >= 0)),
-    CONSTRAINT finance_hold_generation_check CHECK ((generation >= 0))
+    CONSTRAINT finance_hold_generation_check CHECK ((generation >= 0)),
+    CONSTRAINT finance_hold_provider_amount_minor_check CHECK ((provider_amount_minor >= 0))
 );
 
 

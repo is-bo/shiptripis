@@ -1176,6 +1176,23 @@ def _build_document(message: OutboundMessage) -> EmailDocument:
             ),
         )
     if kind == OutboundMessage.Kind.PAYOUT_STATUS:
+        if context.get("payout_event") == "returned":
+            return EmailDocument(
+                subject=_("Your bank sent your payout back"),
+                preheader=_(
+                    "Your bank sent the transfer back. You are still owed this money."
+                ),
+                eyebrow=_("Payout"),
+                heading=_("Your bank sent your payout back"),
+                paragraphs=(
+                    _(
+                        "Your bank sent the transfer back to us. You are still owed "
+                        "this money."
+                    ),
+                    _("Check your bank details in Wassla so we can send it again."),
+                ),
+                facts=_facts(context),
+            )
         payout_labels = {
             "eligible": _("eligible"),
             "scheduled": _("scheduled"),

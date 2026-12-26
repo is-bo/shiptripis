@@ -476,8 +476,14 @@ def record_refund_reversal(
     )
 
 
-def _proven_manual_cancellation(payout_id, original, reversals):
-    """True when `original` was reversed by an attested unsent manual cancel."""
+_MANUAL_REVERSAL_EVENTS = {
+    "cancelled": "manual_transfer_cancelled",
+    "returned": "manual_transfer_returned",
+}
+
+
+def _proven_manual_reversal(payout_id, original, reversals):
+    """True when `original` was reversed by an attested manual cancel or bank return."""
 
     from .models import PayoutAttempt, PayoutEvent
 
@@ -492,14 +498,15 @@ def _proven_manual_cancellation(payout_id, original, reversals):
         or not reversal.key.startswith(prefix)
         or not reversal.key[len(prefix) :].isascii()
         or not reversal.key[len(prefix) :].isdigit()
-        or PayoutAttempt.objects.filter(
-            pk=int(reversal.key[len(prefix) :]),
-            payout_id=payout_id,
-            rail="manual",
-            status="cancelled",
-        ).first()
-        is None
     ):
+        return False
+    attempt = PayoutAttempt.objects.filter(
+        pk=int(reversal.key[len(prefix) :]),
+        payout_id=payout_id,
+        rail="manual",
+        status__in=tuple(_MANUAL_REVERSAL_EVENTS),
+    ).first()
+    if attempt is None:
         return False
 
     def shape(entry):
@@ -523,6 +530,17 @@ def _proven_manual_cancellation(payout_id, original, reversals):
         )
     ) != sorted(shape(entry) for entry in reversal_entries):
         return False
+    reversal_events = PayoutEvent.objects.filter(
+        payout_id=payout_id,
+        payout__method="manual",
+        payout__provider_mode=original.provider_mode,
+        reason_code=_MANUAL_REVERSAL_EVENTS[attempt.status],
+        previous_state="paid",
+        new_state="failed",
+        ledger_transaction_id=reversal.pk,
+    )
+    if attempt.status == "returned":
+        reversal_events = reversal_events.filter(evidence__isnull=False)
     return (
         PayoutEvent.objects.filter(
             payout_id=payout_id,
@@ -533,15 +551,7 @@ def _proven_manual_cancellation(payout_id, original, reversals):
             new_state="paid",
             ledger_transaction_id=original.pk,
         ).exists()
-        and PayoutEvent.objects.filter(
-            payout_id=payout_id,
-            payout__method="manual",
-            payout__provider_mode=original.provider_mode,
-            reason_code="manual_transfer_cancelled",
-            previous_state="paid",
-            new_state="failed",
-            ledger_transaction_id=reversal.pk,
-        ).exists()
+        and reversal_events.exists()
     )
 
 
@@ -555,7 +565,7 @@ def record_payout(
     """Traveler earnings actually sent. Phase 4 owns when this may happen.
 
     An existing unreversed settlement is returned. A later key is posted only
-    after a proven manual cancellation reversal and a fresh committed
+    after a proven manual cancellation or return reversal and a fresh committed
     settlement; any other reversal keeps the ordinary `payout:{id}` key.
     """
 
@@ -606,7 +616,7 @@ def record_payout(
     if unreversed:
         return PostResult(transaction_id=unreversed[0].pk, created=False)
     if not all(
-        _proven_manual_cancellation(payout_id, row, reversed_by[row.pk])
+        _proven_manual_reversal(payout_id, row, reversed_by[row.pk])
         for row in prior
     ):
         return write(f"payout:{payout_id}")

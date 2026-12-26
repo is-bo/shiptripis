@@ -603,8 +603,8 @@ class RefundTests(_PostingCase):
         attempt = self.paid()
         refund = self.refund(attempt, 100)
         assert self.charged(refund) is None
-        self.observe(refund, charged_minor=407, charged_currency="AED")
-        assert self.charged(refund) == {"amount_minor": 407, "currency": "AED"}
+        self.observe(refund, charged_minor=546, charged_currency="AED")
+        assert self.charged(refund) == {"amount_minor": 546, "currency": "AED"}
         assert refund.amount_eur_cents == 100
 
     def provider_event(self, kind, body):
@@ -638,14 +638,14 @@ class RefundTests(_PostingCase):
                 "currency": "eur",
                 "status": "succeeded",
                 "presentment_details": {
-                    "presentment_amount": 407,
+                    "presentment_amount": 546,
                     "presentment_currency": "aed",
                 },
             },
         )
         refund.refresh_from_db()
         assert refund.status == PaymentRefund.Status.SUCCEEDED
-        assert self.charged(refund) == {"amount_minor": 407, "currency": "AED"}
+        assert self.charged(refund) == {"amount_minor": 546, "currency": "AED"}
 
     def test_a_bank_dispute_in_dirhams_holds_the_euros(self):
         attempt = self.paid()
@@ -667,11 +667,406 @@ class RefundTests(_PostingCase):
                     },
                 )
                 dispute = ProviderDispute.objects.get(provider_object_id=f"dp_{number}")
-                assert (dispute.amount_minor, dispute.currency) == (held, "EUR")
+                assert (
+                    dispute.amount_minor,
+                    dispute.currency,
+                    dispute.canonical_amount_eur_cents,
+                ) == (amount, currency.upper(), held)
                 hold = FinanceHold.objects.get(
                     source_reference=f"stripe_dispute:dp_{number}"
                 )
                 assert hold.amount_exposure_eur_cents == held
+
+    @override_settings(TRANSACTIONAL_EMAIL_ENABLED=True)
+    def test_manual_or_waiting_refund_shows_euros_only_everywhere(self):
+        from apps.admin_panel.permissions import assign_admin_roles
+        from apps.admin_panel.tests.two_step_helpers import staff_login
+        from apps.finance.local_currency import charged_fields
+        from apps.finance.services import settle_refund_manually
+        from apps.notifications.outbox import render
+        from django.urls import reverse
+
+        attempt = self.paid()
+        refund = self.refund(attempt, attempt.amount_eur_cents)
+        # Even if an earlier provider observation recorded a card amount,
+        # waiting for staff or settling by hand must never quote it.
+        PaymentRefund.objects.filter(pk=refund.pk).update(
+            charged_minor=13_641,
+            charged_currency="AED",
+            provider_status="failed",
+            requires_manual_action=True,
+        )
+        refund.refresh_from_db()
+        assert charged_fields(refund) == {}
+        assert self.charged(refund) is None
+
+        settled = settle_refund_manually(
+            refund_id=refund.pk,
+            admin_actor_id=self.scenario.admin.pk,
+            settled_amount_minor=refund.provider_amount_minor,
+            settlement_reference="MANUAL-EUR-7",
+        )
+        settled.refresh_from_db()
+        assert settled.settled_by_id == self.scenario.admin.pk
+        assert charged_fields(settled) == {}
+        assert self.charged(settled) is None
+
+        msg = OutboundMessage.objects.get(
+            key=f"refund_status:refund:{refund.pk}:succeeded:owner"
+        )
+        assert "charged_currency" not in msg.context
+        assert "charged_minor" not in msg.context
+        _, text_body = render(msg)
+        assert "€25.00" in text_body and "AED" not in text_body
+
+        assign_admin_roles(self.scenario.admin, ["finance"])
+        client = Client()
+        staff_login(client, self.scenario.admin)
+        with override_settings(
+            STORAGES={
+                "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+                "staticfiles": {
+                    "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"
+                },
+            }
+        ):
+            payment_html = visible_page_text(
+                client.get(
+                    reverse("admin_console:payment-detail", args=[attempt.pk])
+                ).content.decode()
+            )
+        refund_section = payment_html.split("Refund history", 1)[1]
+        assert "AED" not in refund_section and "to the card" not in refund_section
+
+    def test_partial_dispute_keeps_stripe_amount_and_canonical_euros(self):
+        from apps.admin_panel.finance_dashboard import _provider_dispute_amount
+        from apps.finance.control_plane.filters import Scope
+        from apps.finance.control_plane.queries import Queries
+        from django.utils import timezone
+
+        # €25.00 payment charged $27.82 (2782 cents).
+        attempt = open_mock_checkout(self.order, local_currency=True)
+        self.pay(attempt, charged_minor=2_782, charged_currency="USD")
+        attempt.refresh_from_db()
+
+        # 40% partial dispute: $11.13 -> ceil(2500 * 1113 / 2782) = 1001 EUR cents.
+        self.provider_event(
+            "charge.dispute.created",
+            {
+                "id": "dp_part_usd",
+                "payment_intent": attempt.provider_payment_id,
+                "amount": 1_113,
+                "currency": "usd",
+                "status": "needs_response",
+            },
+        )
+        dispute = ProviderDispute.objects.get(provider_object_id="dp_part_usd")
+        assert (
+            dispute.amount_minor,
+            dispute.currency,
+            dispute.canonical_amount_eur_cents,
+        ) == (1_113, "USD", 1_001)
+        hold = FinanceHold.objects.get(source_reference="stripe_dispute:dp_part_usd")
+        assert hold.amount_exposure_eur_cents == 1_001
+
+        # Later update adjusts amount and caps at the attempt's euros.
+        self.provider_event(
+            "charge.dispute.updated",
+            {
+                "id": "dp_part_usd",
+                "payment_intent": attempt.provider_payment_id,
+                "amount": 3_000,
+                "currency": "usd",
+                "status": "under_review",
+            },
+        )
+        dispute.refresh_from_db()
+        hold.refresh_from_db()
+        assert (dispute.amount_minor, dispute.canonical_amount_eur_cents) == (
+            3_000,
+            2_500,
+        )
+        assert hold.amount_exposure_eur_cents == 2_500
+
+        # Restore partial amount to check accounting & staff dashboard display.
+        self.provider_event(
+            "charge.dispute.updated",
+            {
+                "id": "dp_part_usd",
+                "payment_intent": attempt.provider_payment_id,
+                "amount": 1_113,
+                "currency": "usd",
+                "status": "needs_response",
+            },
+        )
+        dispute.refresh_from_db()
+        # Different currency than charged_currency falls back to full attempt euros.
+        self.provider_event(
+            "charge.dispute.created",
+            {
+                "id": "dp_other_ccy",
+                "payment_intent": attempt.provider_payment_id,
+                "amount": 500,
+                "currency": "gbp",
+                "status": "needs_response",
+            },
+        )
+        other = ProviderDispute.objects.get(provider_object_id="dp_other_ccy")
+        assert (other.amount_minor, other.currency, other.canonical_amount_eur_cents) == (
+            500,
+            "GBP",
+            2_500,
+        )
+
+        # Accounting totals sum canonical_amount_eur_cents cleanly.
+        scope = Scope.parse({"mode": "test"})
+        summary = (
+            Queries(scope, as_of=timezone.now())
+            .figures["provider_disputes"]
+            .aggregate()
+        )
+        assert summary["status"] == "available"
+        assert summary["amount_eur_cents"] == 3_501
+        assert (
+            _provider_dispute_amount(
+                {"amount_minor": dispute.amount_minor, "currency": dispute.currency}
+            )
+            == "11.13 USD"
+        )
+
+    def test_refund_observation_checks_payers_currency_and_bounds(self):
+        # €25.00 payment charged $27.82 (2782 minor units).
+        attempt = open_mock_checkout(self.order, local_currency=True)
+        self.pay(attempt, charged_minor=2_782, charged_currency="USD")
+        attempt.refresh_from_db()
+
+        # Wrong currency (£0.01 on a USD charge) is refused and never stored.
+        full = self.refund(attempt, 2_500)
+        res = apply_refund_observation(
+            refund_id=full.pk,
+            result=RefundResult(
+                provider_refund_id="re_bad_ccy",
+                succeeded=True,
+                status="succeeded",
+                amount_minor=2_500,
+                currency="EUR",
+                payment_intent=attempt.provider_payment_id,
+                charged_minor=1,
+                charged_currency="GBP",
+            ),
+        )
+        assert res == "provider_refund_mismatch"
+        full.refresh_from_db()
+        assert full.status == PaymentRefund.Status.PENDING
+        assert full.failure_code == "provider_refund_mismatch"
+        assert full.charged_minor is None and full.charged_currency == ""
+
+        # Full refund with wrong USD amount is refused and not stored.
+        res = apply_refund_observation(
+            refund_id=full.pk,
+            result=RefundResult(
+                provider_refund_id="re_bad_full",
+                succeeded=True,
+                status="succeeded",
+                amount_minor=2_500,
+                currency="EUR",
+                payment_intent=attempt.provider_payment_id,
+                charged_minor=2_781,
+                charged_currency="USD",
+            ),
+        )
+        assert res == "provider_refund_mismatch"
+        full.refresh_from_db()
+        assert full.charged_minor is None
+
+        # Exact USD amount succeeds.
+        res = apply_refund_observation(
+            refund_id=full.pk,
+            result=RefundResult(
+                provider_refund_id="re_ok_full",
+                succeeded=True,
+                status="succeeded",
+                amount_minor=2_500,
+                currency="EUR",
+                payment_intent=attempt.provider_payment_id,
+                charged_minor=2_782,
+                charged_currency="USD",
+            ),
+        )
+        assert res == "succeeded"
+        full.refresh_from_db()
+        assert (full.charged_minor, full.charged_currency) == (2_782, "USD")
+
+        # Partial refunds: proportional tolerance and cumulative cap.
+        order2 = posting_order_for(build_scenario(prefix="loccur-p9", open_request=False).delivery_request)
+        attempt2 = open_mock_checkout(order2, local_currency=True)
+        self.pay(attempt2, charged_minor=2_782, charged_currency="USD")
+        attempt2.refresh_from_db()
+
+        p1 = request_refund(
+            order_id=order2.pk,
+            attempt_id=attempt2.pk,
+            amount_eur_cents=1_000,
+            reason=PaymentRefund.Reason.ADMIN,
+            requested_by_id=self.scenario.admin.pk,
+            idempotency_key="p9-part-1",
+        )
+        # Share = 2782 * 1000 / 2500 = 1112.8; tolerance = max(5, 11.128) = 11.128.
+        # 1050 is well outside tolerance -> mismatch.
+        assert (
+            apply_refund_observation(
+                refund_id=p1.pk,
+                result=RefundResult(
+                    provider_refund_id="re_p1",
+                    succeeded=True,
+                    status="succeeded",
+                    amount_minor=1_000,
+                    currency="EUR",
+                    payment_intent=attempt2.provider_payment_id,
+                    charged_minor=1_050,
+                    charged_currency="USD",
+                ),
+            )
+            == "provider_refund_mismatch"
+        )
+        p1.refresh_from_db()
+        assert p1.charged_minor is None
+
+        # 1113 is within tolerance -> succeeds.
+        assert (
+            apply_refund_observation(
+                refund_id=p1.pk,
+                result=RefundResult(
+                    provider_refund_id="re_p1",
+                    succeeded=True,
+                    status="succeeded",
+                    amount_minor=1_000,
+                    currency="EUR",
+                    payment_intent=attempt2.provider_payment_id,
+                    charged_minor=1_113,
+                    charged_currency="USD",
+                ),
+            )
+            == "succeeded"
+        )
+        # Second part of €15.00: share = 1669.2, tolerance = 16.692.
+        # 1670 is within tolerance individually, BUT 1113 + 1670 = 2783 > 2782 -> mismatch!
+        p2 = request_refund(
+            order_id=order2.pk,
+            attempt_id=attempt2.pk,
+            amount_eur_cents=1_500,
+            reason=PaymentRefund.Reason.ADMIN,
+            requested_by_id=self.scenario.admin.pk,
+            idempotency_key="p9-part-2",
+        )
+        assert (
+            apply_refund_observation(
+                refund_id=p2.pk,
+                result=RefundResult(
+                    provider_refund_id="re_p2",
+                    succeeded=True,
+                    status="succeeded",
+                    amount_minor=1_500,
+                    currency="EUR",
+                    payment_intent=attempt2.provider_payment_id,
+                    charged_minor=1_670,
+                    charged_currency="USD",
+                ),
+            )
+            == "provider_refund_mismatch"
+        )
+        p2.refresh_from_db()
+        assert p2.charged_minor is None
+        # 1669 brings cumulative total to exactly 2782 -> succeeds.
+        assert (
+            apply_refund_observation(
+                refund_id=p2.pk,
+                result=RefundResult(
+                    provider_refund_id="re_p2",
+                    succeeded=True,
+                    status="succeeded",
+                    amount_minor=1_500,
+                    currency="EUR",
+                    payment_intent=attempt2.provider_payment_id,
+                    charged_minor=1_669,
+                    charged_currency="USD",
+                ),
+            )
+            == "succeeded"
+        )
+
+    def test_later_confirmation_fills_missing_card_amount_once(self):
+        attempt = open_mock_checkout(self.order, local_currency=True)
+        # First confirmation arrives without local card amount.
+        assert self.pay(attempt) == "applied"
+        attempt.refresh_from_db()
+        assert (attempt.charged_minor, attempt.charged_currency) == (None, "")
+        ledger_before = LedgerEntry.objects.filter(attempt=attempt).count()
+        self.order.refresh_from_db()
+        paid_before = self.order.paid_eur_cents
+
+        # Wrong payment_intent or unverified amount does not fill it.
+        assert (
+            reconcile_attempt(
+                attempt_id=attempt.pk,
+                outcome="succeeded",
+                provider_payment_id="pi_different",
+                provider_amount_minor=attempt.provider_amount_minor,
+                provider_currency="EUR",
+                charged_minor=2_782,
+                charged_currency="USD",
+            )
+            == "already_succeeded"
+        )
+        assert (
+            reconcile_attempt(
+                attempt_id=attempt.pk,
+                outcome="succeeded",
+                provider_payment_id=attempt.provider_payment_id,
+                provider_amount_minor=attempt.provider_amount_minor - 1,
+                provider_currency="EUR",
+                charged_minor=2_782,
+                charged_currency="USD",
+            )
+            == "already_succeeded"
+        )
+        attempt.refresh_from_db()
+        assert (attempt.charged_minor, attempt.charged_currency) == (None, "")
+
+        # Verified confirmation for the same payment fills it without recounting.
+        assert (
+            reconcile_attempt(
+                attempt_id=attempt.pk,
+                outcome="succeeded",
+                provider_payment_id=attempt.provider_payment_id,
+                provider_amount_minor=attempt.provider_amount_minor,
+                provider_currency="EUR",
+                charged_minor=2_782,
+                charged_currency="USD",
+            )
+            == "already_succeeded"
+        )
+        attempt.refresh_from_db()
+        self.order.refresh_from_db()
+        assert (attempt.charged_minor, attempt.charged_currency) == (2_782, "USD")
+        assert LedgerEntry.objects.filter(attempt=attempt).count() == ledger_before
+        assert self.order.paid_eur_cents == paid_before
+
+        # An amount already stored is never replaced.
+        assert (
+            reconcile_attempt(
+                attempt_id=attempt.pk,
+                outcome="succeeded",
+                provider_payment_id=attempt.provider_payment_id,
+                provider_amount_minor=attempt.provider_amount_minor,
+                provider_currency="EUR",
+                charged_minor=9_999,
+                charged_currency="GBP",
+            )
+            == "already_succeeded"
+        )
+        attempt.refresh_from_db()
+        assert (attempt.charged_minor, attempt.charged_currency) == (2_782, "USD")
 
     @override_settings(TRANSACTIONAL_EMAIL_ENABLED=True)
     def test_the_guest_and_not_the_owner_reads_the_guests_refund(self):

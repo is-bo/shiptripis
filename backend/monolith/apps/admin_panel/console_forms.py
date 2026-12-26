@@ -793,3 +793,18 @@ class ManualRefundForm(ConsoleForm):
     confirm = forms.BooleanField(
         label="I confirm the refund was sent outside Wassla and the reference is correct."
     )
+
+
+class TakeRefundByHandForm(ConsoleForm):
+    reason = forms.CharField(
+        max_length=500,
+        label="Why you will send it by hand",
+        widget=forms.Textarea(attrs={"rows": 3}),
+        help_text="Saved in the audit log.",
+    )
+
+    def clean_reason(self):
+        reason = self.cleaned_data["reason"].strip()
+        if not reason:
+            raise forms.ValidationError("Enter a reason.")
+        return reason

@@ -129,6 +129,132 @@ def closed_dispute_hold(closed_by=None) -> Q:
     )
 
 
+#: Notes left when a dispute or outside refund arrived before we stored the
+#: payment's id. Once the payment is stored these events are re-driven.
+UNKNOWN_SOURCE_NOTES = ("unknown_refund_source", "unknown_dispute_source")
+
+#: Processing states that mean an inbound reversal event has not finished yet.
+UNFINISHED_EVENT_RESULTS = (
+    PaymentProviderEvent.ProcessingResult.RECEIVED,
+    PaymentProviderEvent.ProcessingResult.PROCESSING,
+    PaymentProviderEvent.ProcessingResult.RETRYABLE,
+    PaymentProviderEvent.ProcessingResult.FAILED,
+)
+
+
+def _object_id(value: object) -> str:
+    if isinstance(value, dict):
+        return str(value.get("id") or "")
+    return str(value or "")
+
+
+def _event_payment_ids(payload: dict) -> tuple[str, str]:
+    obj = _event_object(payload)
+    return _object_id(obj.get("payment_intent")), _object_id(obj.get("charge"))
+
+
+def _reversal_events_qs():
+    return PaymentProviderEvent.objects.filter(
+        provider="stripe",
+        endpoint_scope="platform",
+        signature_verified=True,
+    ).filter(
+        Q(event_type__startswith="charge.dispute.")
+        | Q(event_type__startswith="refund.")
+    )
+
+
+def _dispute_canonical_eur_cents(
+    attempt: PaymentAttempt | None, *, amount_minor: int, currency: str
+) -> int | None:
+    """Euros at stake for a Stripe dispute, or None while unlinked in local currency."""
+
+    if currency == "EUR":
+        return amount_minor
+    if attempt is None:
+        return None
+    if attempt.charged_currency == currency and attempt.charged_minor:
+        scaled = -(
+            -(int(attempt.amount_eur_cents) * amount_minor)
+            // int(attempt.charged_minor)
+        )
+        return min(int(attempt.amount_eur_cents), scaled)
+    return int(attempt.amount_eur_cents)
+
+
+def _event_source(payload: dict) -> PaymentAttempt | None:
+    """The stored payment a signed dispute or refund event is about."""
+
+    payment_id, charge_id = _event_payment_ids(payload)
+    if not charge_id:
+        charge_id = (
+            ProviderDispute.objects.filter(
+                provider="stripe", provider_object_id=_object_id(_event_object(payload))
+            )
+            .values_list("source_charge_id", flat=True)
+            .first()
+            or ""
+        )
+    return _source_attempt_for(charge_id, payment_id)
+
+
+def rearm_unlinked_reversal_events(
+    *, payment_id: str = "", event_id: int | None = None, limit: int | None = None
+) -> int:
+    """Process again the early events whose payment is stored by now. Idempotent.
+
+    Called when a payment's id is stored, when an event ends unlinked, and by
+    the payout sweep: whichever of the two commits last finds the other.
+    """
+
+    from .services import rearm_event_processing
+
+    events = _reversal_events_qs().filter(
+        processing_result=PaymentProviderEvent.ProcessingResult.IGNORED,
+        processing_note__in=UNKNOWN_SOURCE_NOTES,
+    )
+    if payment_id:
+        events = events.filter(payload__data__object__payment_intent=payment_id)
+    if event_id is not None:
+        events = events.filter(pk=event_id)
+    rearmed = 0
+    for event in events.order_by("pk").iterator(chunk_size=100):
+        if rearmed == limit:
+            break
+        if _event_source(event.payload) is None:
+            continue
+        with transaction.atomic():
+            if events.filter(pk=event.pk).update(
+                processing_result=PaymentProviderEvent.ProcessingResult.RECEIVED,
+                processing_note="",
+                next_retry_at=None,
+                processed_at=None,
+            ):
+                rearm_event_processing(event.pk)
+                rearmed += 1
+    return rearmed
+
+
+def has_unresolved_reversal_event(payout) -> bool:
+    """Whether a signed Stripe dispute or refund notice about this payout's
+    payments is still unfinished or unlinked."""
+
+    from .payout_domain import payout_source_attempts
+
+    events = _reversal_events_qs().filter(
+        Q(processing_result__in=UNFINISHED_EVENT_RESULTS)
+        | Q(
+            processing_result=PaymentProviderEvent.ProcessingResult.IGNORED,
+            processing_note__in=UNKNOWN_SOURCE_NOTES,
+        )
+    )
+    sources = set()
+    for event in events.iterator(chunk_size=100):
+        source = _event_source(event.payload)
+        sources.update(pk for pk in (event.attempt_id, source and source.pk) if pk)
+    return bool(sources) and payout_source_attempts(payout).filter(pk__in=sources).exists()
+
+
 def _event_object(payload: dict) -> dict:
     data = payload.get("data") if isinstance(payload, dict) else None
     obj = data.get("object") if isinstance(data, dict) else None
@@ -333,6 +459,11 @@ def _open_source_hold(attempt, *, kind: str, reason: str, reference: str, amount
         **lookup,
         defaults={"amount_exposure_eur_cents": amount},
     )
+    if not created and amount is not None and hold.amount_exposure_eur_cents != amount:
+        FinanceHold.objects.filter(pk=hold.pk).update(
+            amount_exposure_eur_cents=amount
+        )
+        hold.amount_exposure_eur_cents = amount
     if created:
         logger.warning(
             "finance.provider_hold_opened kind=%s reason=%s reference=%s",
@@ -383,7 +514,7 @@ def _handle_refund_event(payload: dict, event_type: str) -> str:
         return f"own_refund_{apply_refund_observation(refund_id=known.pk, result=result)}"[:64]
     attempt = _source_attempt_for(
         str(detail.get("charge") or ""), str(detail.get("payment_intent") or "")
-    )
+    ) or _event_source(payload)
     if attempt is None:
         return "unknown_refund_source"
     if str(detail.get("status") or "") in ("failed", "canceled"):
@@ -410,14 +541,15 @@ def _handle_dispute_event(payload: dict, event_type: str) -> str:
     except ProviderError:
         return "dispute_retrieve_refused"
     charge_id = str(detail.get("charge") or "")
-    attempt = _source_attempt_for(charge_id, str(detail.get("payment_intent") or ""))
+    attempt = _source_attempt_for(
+        charge_id, str(detail.get("payment_intent") or "")
+    ) or _event_source(payload)
     status = str(detail.get("status") or "")
     amount = int(detail.get("amount") or 0)
     currency = str(detail.get("currency") or "EUR")[:3].upper()
-    if attempt is not None and currency != attempt.payment_currency:
-        # A card charged in the payer's own money can be disputed in it. What is
-        # at stake here is the euros this payment brought in.
-        amount, currency = int(attempt.provider_amount_minor), attempt.payment_currency
+    canonical_eur = _dispute_canonical_eur_cents(
+        attempt, amount_minor=amount, currency=currency
+    )
     with transaction.atomic():
         dispute, _ = ProviderDispute.objects.get_or_create(
             provider="stripe",
@@ -431,18 +563,28 @@ def _handle_dispute_event(payload: dict, event_type: str) -> str:
                 "source_charge_id": charge_id[:255],
                 "amount_minor": amount,
                 "currency": currency,
+                "canonical_amount_eur_cents": canonical_eur,
                 "status": status[:32],
             },
         )
-        updates = {"status": status[:32]}
+        updates = {
+            "status": status[:32],
+            "amount_minor": amount,
+            "currency": currency,
+            "canonical_amount_eur_cents": canonical_eur,
+        }
         if event_type == "charge.dispute.funds_withdrawn":
             updates["funds_withdrawn_reference"] = dispute_id[:255]
         if event_type == "charge.dispute.funds_reinstated":
             updates["funds_reinstated_reference"] = dispute_id[:255]
         if attempt is not None and dispute.source_attempt_id is None:
             updates["source_attempt"] = attempt
+        if charge_id and not dispute.source_charge_id:
             updates["source_charge_id"] = charge_id[:255]
         ProviderDispute.objects.filter(pk=dispute.pk).update(**updates)
+
+    if attempt is None:
+        return "unknown_dispute_source"
 
     # An event handled late does not hold money the bank already gave back.
     if status in DISPUTE_OPEN_STATUSES or (
@@ -454,7 +596,7 @@ def _handle_dispute_event(payload: dict, event_type: str) -> str:
             kind="provider_dispute",
             reason="charge_dispute_open",
             reference=f"stripe_dispute:{dispute_id}",
-            amount=amount,
+            amount=canonical_eur,
         )
         return "provider_dispute_held"
     if event_type == "charge.dispute.closed" and status == "won":
@@ -577,6 +719,8 @@ def handle_connect_payout_event(payload: dict, account_id: str) -> str:
             reason = "unexpected_automatic_payout"
         else:
             reason = "unexpected_dashboard_payout"
+        payout_currency_code = str(snapshot.currency or "").upper()[:3]
+        payout_amount_minor = int(snapshot.amount_minor)
         FinanceHold.objects.get_or_create(
             account=account,
             kind="compliance",
@@ -584,7 +728,11 @@ def handle_connect_payout_event(payload: dict, account_id: str) -> str:
             cleared_at=None,
             defaults={
                 "source_reference": f"stripe_payout:{provider_payout_id}"[:160],
-                "amount_exposure_eur_cents": int(snapshot.amount_minor),
+                "amount_exposure_eur_cents": (
+                    payout_amount_minor if payout_currency_code == "EUR" else None
+                ),
+                "provider_amount_minor": payout_amount_minor,
+                "provider_currency": payout_currency_code or None,
             },
         )
         logger.error(

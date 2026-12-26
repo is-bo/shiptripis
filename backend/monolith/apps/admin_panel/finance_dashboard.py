@@ -438,6 +438,8 @@ def _technical(raw, *, with_bucket):
             "payout_amount_minor",
             "payout_amount_exponent",
             "payout_currency",
+            "amount_minor",
+            "currency",
             "has_hold",
             "has_user_dispute",
             "has_provider_dispute",
@@ -447,6 +449,8 @@ def _technical(raw, *, with_bucket):
     words_of = {}
     if derived["payout_currency"] or derived["payout_amount_minor"] is not None:
         words_of["settlement"] = _settlement_cell(derived)
+    if derived["amount_minor"] is not None and derived["currency"]:
+        words_of["provider_dispute_amount"] = _provider_dispute_amount(derived)
     if "fx_rate_micros" in row:
         words_of["fx_rate_micros"] = _rate_cell({**derived, **raw})
     if any(key in raw for key in ("has_hold", "has_user_dispute")):
@@ -663,12 +667,20 @@ def _allocation_table(rows, *, user):
     return ("Payout", "Amount", "Paid through", "For", "Source order"), built
 
 
+def _provider_dispute_amount(raw) -> str:
+    minor = raw.get("amount_minor")
+    currency = str(raw.get("currency") or "").upper()
+    if minor is None or not currency:
+        return ""
+    return format_minor_amount(minor, 2, currency)
+
+
 def _provider_dispute_table(rows, *, user):
     built = [
         {
             "cells": (
                 text_cell(str(raw.get("source_attempt_order_reference") or "")[:8], kind="lead"),
-                _money(raw["amount_eur_cents"]),
+                _money(raw["amount_eur_cents"], _provider_dispute_amount(raw)),
                 text_cell(words.provider_word(raw.get("provider"))),
                 status_cell(raw["status"], words.humanise(raw["status"])),
             )

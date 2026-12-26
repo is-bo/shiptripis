@@ -371,6 +371,35 @@ class StripeCheckoutTests(TestCase):
 
         assert result.succeeded is False
 
+    def test_ambiguous_refund_answers_are_unavailable_not_refusals(self):
+        request = RefundRequest(
+            provider_payment_id="pi_1",
+            provider_session_id="cs_1",
+            amount_minor=100,
+            currency="EUR",
+            idempotency_key="k-ambiguous",
+        )
+        # 2xx missing refund id, non-object JSON body, and 4xx without an error object.
+        for response in (
+            _FakeResponse(200, {"status": "succeeded"}),
+            _FakeResponse(200, ["unexpected"]),
+            _FakeResponse(400, {"message": "proxy_error_without_error_dict"}),
+        ):
+            with self.subTest(status=response.status_code, body=response._body):
+                gateway = _gateway([response])
+                with self.assertRaises(ProviderUnavailable):
+                    gateway.refund(request)
+
+    def test_checkout_create_missing_id_or_non_object_body_is_unavailable(self):
+        for response in (
+            _FakeResponse(200, {"status": "open"}),
+            _FakeResponse(200, ["unexpected"]),
+        ):
+            with self.subTest(body=response._body):
+                gateway = _gateway([response])
+                with self.assertRaises(ProviderUnavailable):
+                    gateway.create_checkout(self._request())
+
 
 class StripeCloseCheckoutTests(TestCase):
     """G1: a session is reported closed only once Stripe says it is."""

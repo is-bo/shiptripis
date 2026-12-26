@@ -42,6 +42,11 @@ BANK_DOCUMENT_LABELS = {
     "ar": "وثيقة الحساب البنكي",
     "en": "Bank account document",
 }
+RETURN_EVIDENCE_LABELS = {
+    "fr": "Justificatif de retour bancaire",
+    "ar": "وثيقة إرجاع التحويل البنكي",
+    "en": "Bank return document",
+}
 FORMATS = {
     "JPEG": ("image/jpeg", {".jpg", ".jpeg"}),
     "PNG": ("image/png", {".png"}),
@@ -105,6 +110,15 @@ def upload_evidence(*, actor, upload, purpose="account_document"):
             actor, "view_payout_sensitive", "view_payout_evidence", "retry_payouts"
         )
         prefix = "payout/transfer-receipts"
+    elif purpose == "return_evidence":
+        require_capabilities(
+            actor,
+            "view_payout_sensitive",
+            "view_payout_evidence",
+            "retry_payouts",
+            "cancel_manual_payouts",
+        )
+        prefix = "payout/return-evidence"
     else:
         raise ValidationError("Invalid evidence purpose.")
     body = upload.read(MAX_BYTES + 1)
@@ -112,7 +126,7 @@ def upload_evidence(*, actor, upload, purpose="account_document"):
         raise PayoutDocumentRefused()
     if len(body) > MAX_BYTES:
         raise PayoutDocumentTooLarge()
-    if purpose == "account_document" and _is_pdf_upload(body, upload):
+    if purpose in ("account_document", "return_evidence") and _is_pdf_upload(body, upload):
         try:
             validate_pdf(body, strict=False)
         except Exception:

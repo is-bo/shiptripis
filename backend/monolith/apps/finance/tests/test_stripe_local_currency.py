@@ -197,5 +197,76 @@ class TestPoundPayout:
         assert (disbursement.currency, disbursement.amount_minor) == ("CHF", 5700)
 
 
+class TestUnexpectedNonEuroBankPayoutHold:
+    def test_unexpected_gbp_payout_is_stored_in_gbp_not_eur_and_shown_to_staff(
+        self, h3, monkeypatch
+    ):
+        from django.test import Client
+        from django.urls import reverse
+
+        import apps.finance.payout_provider_events as provider_events
+        from apps.admin_panel.permissions import assign_admin_roles
+        from apps.admin_panel.tests.two_step_helpers import staff_login
+        from apps.finance.payout_provider_events import handle_connect_payout_event
+        from .factories import visible_page_text
+
+        scenario, payout, account, _ = build_stripe_payout(
+            prefix="lc-gbp-hold", country="GB"
+        )
+        gateway = FakeConnect(currency="GBP", arrival_rate=0.85, balance_available=10_000)
+        gateway.payouts["outside"] = gateway._payout_snapshot("po_outside_gbp", 9999)
+        monkeypatch.setattr(provider_events, "get_connect_gateway", lambda: gateway)
+
+        note = handle_connect_payout_event(
+            {"data": {"object": {"id": "po_outside_gbp", "object": "payout"}}},
+            CONNECTED,
+        )
+        assert note == "unexpected_dashboard_payout"
+        hold = FinanceHold.objects.get(account=account, cleared_at__isnull=True)
+        assert hold.amount_exposure_eur_cents is None
+        assert (hold.provider_amount_minor, hold.provider_currency) == (9999, "GBP")
+
+        assign_admin_roles(scenario.admin, ["finance"])
+        client = Client()
+        staff_login(client, scenario.admin)
+        with override_settings(
+            STORAGES={
+                "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+                "staticfiles": {
+                    "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"
+                },
+            }
+        ):
+            for url in (
+                reverse("admin_console:payout-accounts"),
+                reverse("admin_console:payout-detail", args=[payout.pk]),
+                reverse("admin_console:user-detail", args=[payout.traveler_id])
+                + "?tab=payouts",
+            ):
+                text = visible_page_text(client.get(url).content.decode())
+                assert "99.99 GBP" in text, url
+                assert "€99.99" not in text, url
+
+    def test_unexpected_eur_payout_keeps_eur_exposure_and_provider_amount(
+        self, h3, monkeypatch
+    ):
+        import apps.finance.payout_provider_events as provider_events
+        from apps.finance.payout_provider_events import handle_connect_payout_event
+
+        _, _, account, _ = build_stripe_payout(prefix="lc-eur-hold", country="FR")
+        gateway = FakeConnect(currency="EUR")
+        gateway.payouts["outside"] = gateway._payout_snapshot("po_outside_eur", 9999)
+        monkeypatch.setattr(provider_events, "get_connect_gateway", lambda: gateway)
+
+        note = handle_connect_payout_event(
+            {"data": {"object": {"id": "po_outside_eur", "object": "payout"}}},
+            CONNECTED,
+        )
+        assert note == "unexpected_dashboard_payout"
+        hold = FinanceHold.objects.get(account=account, cleared_at__isnull=True)
+        assert hold.amount_exposure_eur_cents == 9999
+        assert (hold.provider_amount_minor, hold.provider_currency) == (9999, "EUR")
+
+
 def _fields(snapshot):
     return {name: getattr(snapshot, name) for name in snapshot.__slots__}

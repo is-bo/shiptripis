@@ -17,7 +17,7 @@ There is no “Mark paid” on the Stripe rail: the provider says paid or nobody
 
 {% if holds or destination %}
 <section><div class="sec-h"><h2>What is stopping it</h2></div><div class="card"><ul class="rows">
-{% for hold in holds %}<li{% if hold.releasable %} class="fin-form"{% endif %}>{% tile "pause" %}<div class="t"><b>{{ hold.title }}</b><p>{{ hold.why }}. Placed by {{ hold.opened_by|default:"Wassla" }}, {{ hold.opened_at|when }}</p>
+{% for hold in holds %}<li{% if hold.releasable %} class="fin-form"{% endif %}>{% tile "pause" %}<div class="t"><b>{{ hold.title }}</b><p>{{ hold.why }}{% if hold.amount %} ({{ hold.amount }}){% endif %}. Placed by {{ hold.opened_by|default:"Wassla" }}, {{ hold.opened_at|when }}</p>
 {% if hold.releasable %}<form method="post">{% csrf_token %}
 <input type="hidden" name="action" value="clear_hold">
 <input type="hidden" name="hold_id" value="{{ hold.id }}">

@@ -218,7 +218,10 @@ def sweep_accounts(*, limit: int = SWEEP_PAGE) -> int:
 def sweep_payouts(*, limit: int = SWEEP_PAGE) -> dict:
     """One bounded pass. Safe to call as often as the worker loop turns."""
 
+    from .payout_provider_events import rearm_unlinked_reversal_events
+
     return {
+        "events": rearm_unlinked_reversal_events(limit=limit),
         "reconcile": sweep_reconciliation(limit=limit),
         "execute": sweep_execution(limit=limit),
         "accounts": sweep_accounts(limit=limit),

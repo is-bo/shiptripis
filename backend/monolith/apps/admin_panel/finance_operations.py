@@ -281,6 +281,8 @@ ACTIVITY = {
     "payout.manual_transfer_sent": "Marked as sent",
     "payout.manual_transfer_settled": "Marked as paid",
     "payout.manual_transfer_cancelled": "Transfer cancelled",
+    "payout.manual_transfer_returned": "Transfer returned by bank",
+    "payout.manual_attempt_handed_over": "Claim handed over",
     "payout_evidence.uploaded": "Payout receipt uploaded",
     "payout_profile.reviewed": "Payout method reviewed",
     "refund.requested": "Refund asked for",

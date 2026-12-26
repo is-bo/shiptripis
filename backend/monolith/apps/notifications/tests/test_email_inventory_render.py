@@ -54,6 +54,7 @@ BRANCHES = (
     {"mode": "SEA", "outcome": "resubmission_requested"},
     {"status": "succeeded"},
     {"status": "failed"},
+    {"payout_event": "returned"},
     {"event": "password_reset_completed"},
     {"event": "account_deleted", "reference": "DEL-TEST1234"},
     {"summary": True},

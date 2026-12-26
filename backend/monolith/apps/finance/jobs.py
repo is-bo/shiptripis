@@ -641,7 +641,11 @@ def handle_protection_expiry(payload: dict) -> str:
     result = evaluate_payout_release(
         deal_id=deal_id, reason="protection_window_expired"
     )
-    if result in {"finance_hold_active", "financial_state_refund_in_flight"}:
+    if result in {
+        "finance_hold_active",
+        "financial_state_refund_in_flight",
+        "provider_reversal_unresolved",
+    }:
         raise JobDeferred(
             "The payout is temporarily held or awaiting a refund.",
             code=result,
@@ -832,8 +836,8 @@ def handle_payout_sweep(payload: dict) -> str:
 
     report = sweep_payouts()
     return (
-        f"execute={report['execute']} reconcile={report['reconcile']} "
-        f"accounts={report['accounts']}"
+        f"events={report['events']} execute={report['execute']} "
+        f"reconcile={report['reconcile']} accounts={report['accounts']}"
     )[:255]
 
 

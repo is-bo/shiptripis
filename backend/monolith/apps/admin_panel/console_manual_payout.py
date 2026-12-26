@@ -27,7 +27,7 @@ from .console_manual_presenter import checks_of, manual_payout_for_view, manual_
 from .console_presenters import request_route_nodes
 from .console_records import next_step, person_item, record_item
 from .console_two_step import fresh_code_url, require_fresh_two_step, take_kept_form
-from .permissions import has_admin_permission
+from .permissions import has_all_admin_permissions
 from .two_step import fresh_two_step
 from .utils import admin_redirect, admin_url, bounded_query_text, positive_page
 
@@ -41,6 +41,9 @@ ACTION_FRAGMENTS = {
     "hold": "st-holds-head",
     "clear_hold": "st-holds-head",
     "cancel_unsent": "st-timeline-head",
+    "record_returned": "st-timeline-head",
+    "take_over": "st-transfer-head",
+    "use_new_details": "st-transfer-head",
 }
 
 ACTION_SUCCESS = {
@@ -55,6 +58,17 @@ ACTION_SUCCESS = {
         "Unsent payout cancelled. The attempt was cancelled and the funding "
         "released. The payout is back in the queue. The traveler is still owed "
         "this money, and paying it later needs a new instruction."
+    ),
+    "record_returned": (
+        "Bank return recorded. The attempt ended, the funding was released, and "
+        "the payout is back in the queue. The traveler has been told to check "
+        "their bank details and is still owed this money."
+    ),
+    "take_over": (
+        "You took over this payout. You are now the operator of this instruction."
+    ),
+    "use_new_details": (
+        "This payout now goes to the new bank details. Claim it to send the money."
     ),
 }
 
@@ -104,13 +118,13 @@ def _queue_return(request):
     }
 
 
-def _cancel_section_url(request, payout):
+def _section_url(request, payout, fragment):
     return admin_url(
         request,
         "admin_console:payout-detail",
         route_kwargs={"pk": payout.pk},
         preserve_query=_return_rules(),
-        fragment="st-cancel-head",
+        fragment=fragment,
     )
 
 
@@ -128,6 +142,9 @@ ACTION_LABELS = {
     "hold": "Opening a hold",
     "clear_hold": "Releasing the hold",
     "cancel_unsent": "Cancelling the unsent payout",
+    "record_returned": "Recording the bank return",
+    "take_over": "Taking over this payout",
+    "use_new_details": "Using the new bank details",
 }
 
 #: The console never renders a raw exception. Where a refusal is one of these
@@ -220,11 +237,67 @@ REFUSALS = {
     ),
     "Payout settlement ledger is missing or inconsistent.": (
         "The recorded settlement ledger does not match this payout, so it cannot "
-        "be cancelled safely. Nothing was changed."
+        "be reversed safely. Nothing was changed."
     ),
     "A versioned manual payout in this payment environment is required.": (
         "This payout does not belong to the active payment environment. Nothing "
         "was changed."
+    ),
+    "Enter a reason of 1 to 500 characters for releasing this claim.": (
+        "Enter a reason of 1 to 500 characters before giving this payout back."
+    ),
+    "Explicit attestation that the full amount is back in Wassla's bank account is required.": (
+        "Tick the attestation that the full amount is back in Wassla’s bank "
+        "account. If less came back, put a hold on this payout instead."
+    ),
+    "A bank return document is required.": (
+        "Attach the bank document showing the money came back."
+    ),
+    "Stored bank return document is required.": (
+        "Attach a bank return document uploaded by you before recording the return."
+    ),
+    "Bank return document has already been used.": (
+        "That bank return document was already used. Upload a new document for "
+        "this return."
+    ),
+    "A finance hold prevents recording a bank return.": (
+        "A Finance hold is stopping this payout. Release the hold before "
+        "recording a bank return."
+    ),
+    "A dispute or hold prevents recording a bank return.": (
+        "An active dispute is stopping this payout. It cannot record a bank "
+        "return until the dispute is resolved."
+    ),
+    "Payout state prevents recording a bank return.": (
+        "A bank return can only be recorded after the transfer was marked sent "
+        "or paid. Reload the page to see its state."
+    ),
+    "Return replay conflicts with the recorded reason.": (
+        "This return was already recorded with a different reason. Nothing was "
+        "changed."
+    ),
+    "Return replay conflicts with the recorded evidence.": (
+        "This return was already recorded with a different bank document. Nothing "
+        "was changed."
+    ),
+    "Explicit attestation that you checked Wassla's bank account is required.": (
+        "Tick the attestation that you checked Wassla’s bank account to see if "
+        "this transfer was already sent."
+    ),
+    "You already own this instruction.": (
+        "You are already the operator of this payout."
+    ),
+    "Corrected bank details must be used first.": (
+        "The bank sent this payout back and the traveler has given new bank "
+        "details since. Use the new details before you claim it."
+    ),
+    "Payout state prevents handover.": (
+        "This payout does not have a live claim to take over. Reload the page to "
+        "see its state."
+    ),
+    "Handover replay conflicts with the recorded reason.": (
+        "You already took over this payout with a different reason. Nothing was "
+        "changed."
     ),
 }
 
@@ -268,14 +341,14 @@ def _evidence_response(body, mime):
 def _scoped_evidence(payout, reference):
     """Resolve one evidence reference *belonging to this payout*, or nothing.
 
-    The console never reads an arbitrary reference. A payout may show exactly
-    two kinds of document: the crossed cheque frozen into its own instruction
-    version, and a transfer receipt recorded against one of its own attempts.
-    Anything else is somebody else's evidence and is a 404 here regardless of
-    the operator's capabilities.
+    The console never reads an arbitrary reference. A payout may show its own
+    bank document / crossed cheque, a transfer receipt recorded against one of
+    its own attempts, or a bank return document attached to one of its own
+    return events. Anything else is somebody else's evidence and is a 404 here
+    regardless of the operator's capabilities.
     """
 
-    from apps.finance.models import ManualPayoutReceipt
+    from apps.finance.models import ManualPayoutReceipt, PayoutEvent
 
     version = (
         payout.active_instruction_version
@@ -296,7 +369,18 @@ def _scoped_evidence(payout, reference):
         .select_related("evidence")
         .first()
     )
-    return receipt.evidence if receipt else None
+    if receipt:
+        return receipt.evidence
+    event = (
+        PayoutEvent.objects.filter(
+            payout=payout,
+            evidence__public_reference=reference,
+            evidence__purpose="return_evidence",
+        )
+        .select_related("evidence")
+        .first()
+    )
+    return event.evidence if event else None
 
 
 @sensitive_variables()
@@ -362,14 +446,19 @@ def manual_detail(request, payout):
     action = ""
     if request.method == "POST":
         action = request.POST.get("action")
-        if action == "cancel_unsent":
-            if not has_admin_permission(request.user, "cancel_manual_payouts"):
+        if action in ("cancel_unsent", "record_returned", "take_over"):
+            if not has_all_admin_permissions(
+                request.user, "retry_payouts", "cancel_manual_payouts"
+            ):
                 raise PermissionDenied("Payout capability required.")
-            back = _cancel_section_url(request, payout)
-            # Only the reason: the attestation has to be ticked again.
-            if (
-                refused := require_fresh_two_step(request, back, keep=("reason",))
-            ) is not None:
+            section, keep = {
+                "cancel_unsent": ("st-cancel-head", ("reason",)),
+                "record_returned": ("st-return-head", ("action", "reason")),
+                "take_over": ("st-handover-head", ("action", "reason")),
+            }[action]
+            back = _section_url(request, payout, section)
+            # Only the reason (and action for non-cancel forms): ticks and files are never kept.
+            if (refused := require_fresh_two_step(request, back, keep=keep)) is not None:
                 return refused
         try:
             if action == "reveal" and profile:
@@ -407,11 +496,24 @@ def manual_detail(request, payout):
                     payout_id=payout.pk,
                     expected_state_version=int(request.POST.get("state_version", "-1")),
                 )
-            elif action in ("begin", "release"):
-                getattr(payout_manual, action)(
+            elif action == "use_new_details":
+                payout_manual.use_new_details(
+                    actor=request.user,
+                    payout_id=payout.pk,
+                    expected_state_version=int(request.POST.get("state_version", "-1")),
+                )
+            elif action == "begin":
+                payout_manual.begin(
                     actor=request.user,
                     payout_id=payout.pk,
                     sequence=int(request.POST.get("sequence", "-1")),
+                )
+            elif action == "release":
+                payout_manual.release(
+                    actor=request.user,
+                    payout_id=payout.pk,
+                    sequence=int(request.POST.get("sequence", "-1")),
+                    reason=request.POST.get("reason", ""),
                 )
             elif action == "receipt":
                 if (
@@ -455,6 +557,41 @@ def manual_detail(request, payout):
                     reason=request.POST.get("reason", ""),
                     unsent=request.POST.get("unsent") == "on",
                 )
+            elif action == "record_returned":
+                reason = request.POST.get("reason", "")
+                if request.POST.get("returned") != "on":
+                    raise ValidationError(
+                        "Explicit attestation that the full amount is back in Wassla's bank account is required."
+                    )
+                if not 1 <= len(reason.strip()) <= 500:
+                    raise ValidationError(
+                        "Enter a reason of 1 to 500 characters for recording this bank return."
+                    )
+                if "return_evidence" not in request.FILES:
+                    raise ValidationError("A bank return document is required.")
+                evidence = upload_evidence(
+                    actor=request.user,
+                    upload=request.FILES["return_evidence"],
+                    purpose="return_evidence",
+                )
+                payout_manual.record_returned(
+                    request=request,
+                    payout_id=payout.pk,
+                    expected_state_version=int(request.POST.get("state_version", "-1")),
+                    sequence=int(request.POST.get("sequence", "-1")),
+                    reason=reason,
+                    evidence_reference=evidence.public_reference,
+                    returned=True,
+                )
+            elif action == "take_over":
+                payout_manual.take_over(
+                    request=request,
+                    payout_id=payout.pk,
+                    sequence=int(request.POST.get("sequence", "-1")),
+                    expected_state_version=int(request.POST.get("state_version", "-1")),
+                    reason=request.POST.get("reason", ""),
+                    checked=request.POST.get("checked") == "on",
+                )
             else:
                 raise ValidationError("Unknown manual payout action.")
             if action != "reveal":
@@ -489,15 +626,37 @@ def manual_detail(request, payout):
     if read_only:
         view["may"] = {key: False for key in view["may"]}
         view["cancel"]["may"] = False
+        view["returned"]["may"] = False
+        view["handover"]["may"] = False
         for hold in view["holds"]:
             hold["releasable"] = False
-    cancel_code_url = cancel_kept = None
-    if view["cancel"]["may"]:
-        # Reading the page never asks for a code; only the cancel form needs one.
+    cancel_code_url = return_code_url = handover_code_url = None
+    cancel_kept = return_kept = handover_kept = None
+    if view["cancel"]["may"] or view["returned"]["may"] or view["handover"]["may"]:
+        # Reading the page never asks for a code; only privileged forms need one.
         if fresh_two_step(request):
-            cancel_kept = take_kept_form(request)
+            kept = take_kept_form(request)
+            if kept is not None:
+                kept_action = kept.get("action", "cancel_unsent")
+                if kept_action == "record_returned" and view["returned"]["may"]:
+                    return_kept = kept
+                elif kept_action == "take_over" and view["handover"]["may"]:
+                    handover_kept = kept
+                elif kept_action == "cancel_unsent" and view["cancel"]["may"]:
+                    cancel_kept = kept
         else:
-            cancel_code_url = fresh_code_url(_cancel_section_url(request, payout))
+            if view["cancel"]["may"]:
+                cancel_code_url = fresh_code_url(
+                    _section_url(request, payout, "st-cancel-head")
+                )
+            if view["returned"]["may"]:
+                return_code_url = fresh_code_url(
+                    _section_url(request, payout, "st-return-head")
+                )
+            if view["handover"]["may"]:
+                handover_code_url = fresh_code_url(
+                    _section_url(request, payout, "st-handover-head")
+                )
     view["progress"] = progress_of(view)
     view["checks"] = checks_of(view) if payout.status not in ("paid", "cancelled") else []
     view["all_passed"] = not view["blockers"] and all(row["ok"] for row in view["checks"])
@@ -511,15 +670,21 @@ def manual_detail(request, payout):
         route_kwargs={"pk": payout.pk},
         preserve_query=_return_rules(),
     )
-    ask_url = f"{detail_url}{'&' if '?' in detail_url else '?'}ask=cancel"
+    sep = "&" if "?" in detail_url else "?"
+    cancel_ask_url = f"{detail_url}{sep}ask=cancel"
+    return_ask_url = f"{detail_url}{sep}ask=return"
+    handover_ask_url = f"{detail_url}{sep}ask=handover"
     ask = None
+    ask_kind = ""
+    asked = request.GET.get("ask")
     # The question opens by its link, after a refused answer, and on the way back
     # from the two-step code (what was typed is read once, so it must show).
     if (
         view["cancel"]["may"]
         and not cancel_code_url
-        and (action == "cancel_unsent" or cancel_kept or request.GET.get("ask") == "cancel")
+        and (action == "cancel_unsent" or cancel_kept or asked == "cancel")
     ):
+        ask_kind = "cancel"
         ask = {
             "title": "Cancel this unsent payout?",
             "text": f"Only if the money never left the bank. {first} is still owed it.",
@@ -527,7 +692,43 @@ def manual_detail(request, payout):
             "submit": "Cancel unsent payout",
             "danger": True,
             "once": True,
-            "cancel_url": _cancel_section_url(request, payout),
+            "cancel_url": _section_url(request, payout, "st-cancel-head"),
+        }
+    elif (
+        view["returned"]["may"]
+        and not return_code_url
+        and (action == "record_returned" or return_kept or asked == "return")
+    ):
+        ask_kind = "return"
+        ask = {
+            "title": "Record that the bank sent the money back?",
+            "text": (
+                f"Only if the full {view['amounts']['send_text']} came back to "
+                f"Wassla’s bank account. {first} is still owed it."
+            ),
+            "body": "admin/console/_payout_return.html",
+            "submit": "Record bank return",
+            "danger": True,
+            "multipart": True,
+            "once": True,
+            "cancel_url": _section_url(request, payout, "st-return-head"),
+        }
+    elif (
+        view["handover"]["may"]
+        and not handover_code_url
+        and (action == "take_over" or handover_kept or asked == "handover")
+    ):
+        ask_kind = "handover"
+        ask = {
+            "title": "Take over this payout?",
+            "text": (
+                f"You will become the operator of instruction "
+                f"#{view['handover']['sequence']} instead of {view['claim']['operator']}."
+            ),
+            "body": "admin/console/_payout_handover.html",
+            "submit": "Take over this payout",
+            "once": True,
+            "cancel_url": _section_url(request, payout, "st-handover-head"),
         }
     response = _render(
         request,
@@ -546,7 +747,14 @@ def manual_detail(request, payout):
             "queue": queue,
             "cancel_code_url": cancel_code_url,
             "cancel_kept": cancel_kept,
-            "cancel_ask_url": ask_url,
+            "cancel_ask_url": cancel_ask_url,
+            "return_code_url": return_code_url,
+            "return_kept": return_kept,
+            "return_ask_url": return_ask_url,
+            "handover_code_url": handover_code_url,
+            "handover_kept": handover_kept,
+            "handover_ask_url": handover_ask_url,
+            "ask_kind": ask_kind,
             "ask": ask,
         },
     )
