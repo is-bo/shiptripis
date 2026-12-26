@@ -6,11 +6,11 @@ this file replaces are in git: `git show b27245ef:docs/<file>`.
 
 Every server or build step below needs Ismail's explicit approval.
 
-## After the release of 25 December 2026
+## After the release of 26 December 2026
 
-The live server runs release `caa571f8` (#309), with app 1.0.7 (build 8, Android; the iPhone build was never made). For
-the next one, follow the [deployment runbook](DEPLOYMENT_RUNBOOK.md) and the
-[server instructions](../infra/vps/README.md). App 1.0.8 (build 9) goes with it; app 1.0.7 keeps working on the new server.
+The live server runs release `562c14d1` (#316), with app 1.0.8 (build 9, Android; the iPhone build was never made); app
+1.0.7 keeps working on it. For the next one, follow the [deployment runbook](DEPLOYMENT_RUNBOOK.md) and the
+[server instructions](../infra/vps/README.md). The next Android build number is 10 or higher.
 
 With app 1.0.6 a sender cannot confirm a different parcel at pickup or buy a Boost, and its price pages show €0.00 or
 nothing on the lines for Wassla's fee and the other side's amount.
@@ -20,8 +20,8 @@ nothing on the lines for Wassla's fee and the other side's amount.
    the app and make one test onboarding per country, Switzerland with an account in francs.
 2. Once testers have the new app, staff switch on **Requires staff approval** for Medicine: Business settings, Parcel
    catalogue, Edit. Chargily stays off and manual euro payouts stay on.
-3. The minimum app version is 7, which stops nobody: 1.0.6 is build 7 and builds 1 to 6 do not have this check. Raise it to
-   8 only once Google Play serves 1.0.7 to everyone. Too high a number locks every member out.
+3. The minimum app version is 8 (read on the live server on 26 December), so 1.0.6 and older must update. Raise it to 9 only
+   once Google Play serves 1.0.8 to everyone. Too high a number locks every member out.
 4. **On a real phone, with two accounts:**
    - A photo upload, the live chat for more than 5 minutes, a push, a paid Boost, a parcel approval.
    - Home: swipe between several trips and parcels; it stays smooth.
@@ -39,18 +39,16 @@ nothing on the lines for Wassla's fee and the other side's amount.
    - Account deletion: an account with nothing open, one with a delivery under way, and one that signs in with Apple and
      one with Google. The confirmation email.
    - "How Wassla works" when signed in.
-5. **Wassla's own card page (`/pay/card/…`), before and after the deploy that carries it:**
-   - Before: put Stripe's publishable test key in the server's `stack.env` as `STRIPE_PUBLISHABLE_KEY`. The deploy refuses
-     to start with only some of the three Stripe keys.
-   - Before: in the Stripe Dashboard, test mode, add `wassla.eu` under Settings, Payment method domains, or Google Pay
-     and Apple Pay do not show. Live mode needs it again.
-   - In the Stripe Dashboard, Settings, Business: the public name, the statement descriptor and the branding must say
-     Wassla. Stripe shows them on receipts, bank statements and the bank's confirmation screen.
-   - After, on a real phone: the page opens over the app, Google Pay shows, a card the bank must confirm
+5. **Wassla's own card page (`/pay/card/…`), live since 26 December in test mode:**
+   - For live mode: the live publishable key in `stack.env`, `wassla.eu` under Settings, Payment method domains (without it
+     Google Pay and Apple Pay do not show), and Wassla as public name and branding under Settings, Business. The test account
+     still has another business name; Ismail leaves it so until live mode. Stripe shows the name on receipts and on the bank's
+     confirmation screen.
+   - On a real phone: the page opens over the app, Google Pay shows, a card the bank must confirm
      (`4000 0027 6000 3184`), "Back to Wassla", and the card fields in Arabic.
    - The ten currencies were paid and refunded on the live server on 25 December, on Stripe's page. Still to try: a refund
      in part, and a dispute with Stripe's test card for disputes; the console must show the euros of each.
-6. **Wassla's own payout setup page (`/payouts/stripe/setup`), after the deploy, in test mode:**
+6. **Wassla's own payout setup page (`/payouts/stripe/setup`), live since 26 December in test mode:**
    - Stripe's real form has never been seen in the page: open it, finish one account, leave another half way, and come
      back to a third where Stripe asks for something more. Then check the French and English form and the dark colors.
    - On a real Android phone (it opens over the app) and a real iPhone (it opens in Safari): Stripe's sign-in window opens
@@ -64,7 +62,7 @@ nothing on the lines for Wassla's fee and the other side's amount.
 
 For any deploy:
 - The site stays up: `vps deploy IMAGE SHA`, no flag. When `--maintenance` is needed the command says so; on 25 December
-  that stop took 2 minutes. A rollback to `22974394` needs it too.
+  that stop took 2 minutes. A rollback to `caa571f8` does not need it.
 - A changed place list takes about 17 minutes to import on the server (6 in a cloud session), with the site up.
 - The monitor runs every minute: stop `wacla-monitor.timer` before a deploy with `--maintenance` and start it again
   afterwards, or an alert email goes out.
