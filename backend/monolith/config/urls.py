@@ -5,6 +5,7 @@ from apps.core.app_version import AppVersionView
 from apps.core.health import healthz, readyz
 from apps.admin_panel import staff_recovery_views
 from apps.admin_panel.invitation_web import invitation_accept_page
+from apps.finance.card_web import card_payment_page
 from apps.finance.guest_web import guest_payment_page
 from apps.finance.payment_return_web import payment_return_page
 from apps.finance.payout_account_api import (
@@ -70,6 +71,11 @@ urlpatterns = [
         "pay/guest/<str:token>",
         guest_payment_page,
         name="payment-guest-page",
+    ),
+    path(
+        "pay/card/<str:token>",
+        card_payment_page,
+        name="payment-card-page",
     ),
     # Where Stripe sends the Traveler's browser back from hosted Connect
     # onboarding. Server-owned URLs, allowlisted in settings and bound to a

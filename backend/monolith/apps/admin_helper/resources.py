@@ -287,7 +287,7 @@ def _request_fields(item, ctx: Context) -> dict:
 
 def _request_next(item) -> str:
     return {
-        "awaiting_deposit": "The sender has not paid the posting deposit yet. Nothing to do.",
+        "awaiting_deposit": "The sender has not paid the posting payment yet. Nothing to do.",
         "pending_approval": "It is paid and waiting for staff approval before travelers can see it.",
         "open": "It is waiting for a traveler. Nothing to do unless the sender asks for help.",
         "matched": "A traveler took it. Follow the delivery from its deal.",

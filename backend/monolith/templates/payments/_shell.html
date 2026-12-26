@@ -16,7 +16,7 @@ Blocks: `title`, `head_extra` (the return page's bounded re-check lives there),
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <meta name="referrer" content="no-referrer">
+  <meta name="referrer" content="{{ referrer_policy|default:'no-referrer' }}">
   <meta name="color-scheme" content="light dark">
   <title>{% block title %}{{ t.title }}{% endblock %}</title>
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">

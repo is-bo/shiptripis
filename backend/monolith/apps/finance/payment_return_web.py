@@ -1,11 +1,13 @@
-"""The page a payment provider sends the payer's browser back to (J7D).
+"""The page a payment sends the payer's browser back to (J7D).
 
-Stripe and Chargily both finish a hosted checkout by sending the browser to
-`/pay/<reference>/return?result=success|failure`. Until J7D that page said the
-same thing whatever happened, because the redirect is not evidence. It still is
-not: **the query string never decides what this page says.** What changed is
-that the page now reads the one thing that is evidence -- the order's own state,
-moved only by a signature-verified webhook -- and says what that state is:
+Wassla's card page sends the browser to `/pay/<reference>/return?result=success`
+once Stripe confirms, and Chargily finishes a hosted checkout by sending the
+browser to `/pay/<reference>/return?result=success|failure`. Until J7D that page
+said the same thing whatever happened, because the redirect is not evidence. It
+still is not: **the query string never decides what this page says.** What
+changed is that the page now reads the one thing that is evidence -- the
+order's own state, moved only by a signature-verified webhook -- and says what
+that state is:
 
 * paid, by the payment that just returned        -> *Payment complete*
 * paid, by another payment                       -> *already completed*
@@ -17,10 +19,10 @@ moved only by a signature-verified webhook -- and says what that state is:
 * order closed, or no such reference             -> *This link is no longer active*
 
 `result` is used for one thing only: telling "the payer came back through the
-failure door with nothing settled" (cancelled, not completed) from "the payer
-came back through the success door and the webhook has not landed yet"
-(pending). Neither branch ever claims money moved. A forged `result=success` on
-an unpaid order renders the pending state, then the slow state -- never success.
+failure door with nothing settled" (not completed) from "the payer came back
+through the success door and the webhook has not landed yet" (pending). Neither
+branch ever claims money moved. A forged `result=success` on an unpaid order
+renders the pending state, then the slow state -- never success.
 
 **What the page discloses.** The amount, in the money the card was charged in
 (a guest's only to the browser that comes back from paying, `guest_return_proof`),
@@ -49,13 +51,19 @@ from django.views.decorators.http import require_GET
 from apps.parcels.models import DeliveryRequest
 
 from .guest_web import COPY as GUEST_COPY
-from .guest_web import LANGUAGE_NAMES, LANGUAGES, _amount, _language, _throttled
+from .guest_web import (
+    LANGUAGE_NAMES,
+    LANGUAGES,
+    _amount,
+    _language,
+    _throttled,
+    language_for_attempt,
+)
 from .local_currency import charged_fields, format_local
 from .models import (
     HELD_PAYMENT,
     PaymentAttempt,
     PaymentOrder,
-    PaymentProvider,
     PaymentRefund,
 )
 from .services import guest_receipt_email_required, guest_return_proof
@@ -336,14 +344,9 @@ def _state(order: PaymentOrder | None, latest, result: str) -> str:
         return "cancelled"
     if latest.status in _IN_FLIGHT:
         if result == "failure":
-            # Stripe only uses the failure door for "I left the checkout";
-            # Chargily uses it for a declined or abandoned payment and has not
-            # said which yet. Neither is a failure we can vouch for.
-            return (
-                "cancelled"
-                if latest.provider == PaymentProvider.STRIPE
-                else "not_completed"
-            )
+            # Chargily sends the payer to the failure door for a declined or
+            # abandoned payment and has not said which yet.
+            return "not_completed"
         return "pending"
     return "not_completed"
 
@@ -378,15 +381,7 @@ def payment_return_page(request: HttpRequest, reference) -> HttpResponse:
             .first()
         )
     is_guest = latest is not None and latest.guest_link_id is not None
-
-    class _LanguageHint:
-        communication_language = (
-            latest.guest_link.communication_language
-            if is_guest
-            else getattr(getattr(order, "owner", None), "preferred_language", "")
-        )
-
-    lang = _language(request, _LanguageHint)
+    lang = language_for_attempt(request, latest, order=order)
     state = _state(order, latest, result)
     if state == "pending" and check >= len(RECHECK_DELAYS):
         state = "slow"

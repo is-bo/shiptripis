@@ -688,6 +688,15 @@ def _erase(user, *, notify_completion: bool = False) -> None:
     OutboundMessage.objects.filter(recipient_user=user).update(
         to_email=f"deleted-{user.pk}@{DELETED_EMAIL_DOMAIN}"
     )
+    # An open checkout blocks deletion, so none is left with the email in it.
+    from apps.finance.models import PaymentAttempt
+    from apps.finance.services import forget_checkout_email
+
+    forget_checkout_email(
+        PaymentAttempt.objects.filter(
+            Q(order__owner=user, guest_link__isnull=True) | Q(payer=user)
+        )
+    )
     _hide_member(user, now=now)
     # A pending ID check ends with the account; the media retention purge
     # deletes a deleted account's ID photos, selfie and ticket photos at its

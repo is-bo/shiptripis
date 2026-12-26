@@ -514,6 +514,36 @@ class SimulatedStripe(MockGateway):
     """The stateful test gateway answers on the Stripe/EUR adapter boundary."""
 
     name = "stripe"
+    publishable_key = "pk_test_simulated"
+
+    def create_checkout(self, request):
+        from apps.finance.providers.base import CheckoutResult
+
+        result = super().create_checkout(request)
+        if request.card_page_url and result.checkout_url != request.card_page_url:
+            result = CheckoutResult(
+                provider_session_id=result.provider_session_id,
+                checkout_url=request.card_page_url,
+                provider_status=result.provider_status,
+                expires_at=result.expires_at,
+                raw=result.raw,
+            )
+            self._checkouts[request.idempotency_key] = result
+        return result
+
+    def card_page_session(self, provider_session_id: str):
+        from apps.finance.providers.base import CardPageSession
+
+        if provider_session_id in self._closed:
+            return CardPageSession(status="expired")
+        outcome = self._outcomes.get(provider_session_id)
+        if outcome == "succeeded":
+            return CardPageSession(status="complete")
+        if outcome == "expired":
+            return CardPageSession(status="expired")
+        return CardPageSession(
+            status="open", client_secret=f"{provider_session_id}_secret_sim"
+        )
 
 
 @contextmanager

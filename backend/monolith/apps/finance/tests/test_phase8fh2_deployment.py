@@ -186,6 +186,7 @@ class TestProductionBoot:
             STRIPE_CONNECT_PLATFORM_ACCOUNT_ID="acct_1TESTplatform",
             STRIPE_SECRET_KEY="sk_test_x",
             STRIPE_WEBHOOK_SECRET="whsec_x",
+            STRIPE_PUBLISHABLE_KEY="pk_test_x",
         )
         assert result.returncode != 0
         assert "STRIPE_CONNECT_WEBHOOK_SECRET" in result.stderr
@@ -201,6 +202,7 @@ class TestProductionBoot:
             STRIPE_CONNECT_ONBOARDING_REFRESH_URL=f"{BASE}/payouts/stripe/refresh",
             STRIPE_SECRET_KEY="sk_live_x",
             STRIPE_WEBHOOK_SECRET="whsec_x",
+            STRIPE_PUBLISHABLE_KEY="pk_live_x",
         )
         assert result.returncode != 0
         assert "STRIPE_CONNECT_EXPECTED_MODE" in result.stderr
@@ -225,6 +227,7 @@ class TestProductionBoot:
             STRIPE_CONNECT_ONBOARDING_REFRESH_URL=f"{BASE}/payouts/stripe/refresh",
             STRIPE_SECRET_KEY="sk_live_x",
             STRIPE_WEBHOOK_SECRET="whsec_x",
+            STRIPE_PUBLISHABLE_KEY="pk_live_x",
         )
         assert result.returncode != 0
         assert "PAYMENTS_ENVIRONMENT" in result.stderr
@@ -241,6 +244,7 @@ class TestProductionBoot:
             STRIPE_CONNECT_ONBOARDING_REFRESH_URL=f"{BASE}/payouts/stripe/refresh",
             STRIPE_SECRET_KEY="sk_test_x",
             STRIPE_WEBHOOK_SECRET="whsec_x",
+            STRIPE_PUBLISHABLE_KEY="pk_test_x",
         )
         assert result.returncode == 0, result.stderr
 

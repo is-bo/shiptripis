@@ -2,8 +2,8 @@
 ///
 /// Extracted rather than repeated because every paying surface in the product
 /// — the posting payment, a boost, the deal balance — is the same three
-/// moments: choose a rail, leave for a hosted page, and then *wait to be told*
-/// what happened. The screens around it differ; this part must not.
+/// moments: choose a rail, enter the card on a page over the app, and then
+/// *wait to be told* what happened. The screens around it differ; this part must not.
 ///
 /// The one rule that shapes the whole file: **coming back from a provider is
 /// not a payment.** The redirect carries no proof, the query string is not
@@ -37,7 +37,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/app_state.dart';
 import '../../app/local_currency.dart';
@@ -56,6 +55,7 @@ import '../../design/tokens.dart';
 import '../../domain/payment.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/payment_money.dart';
+import '../common/payment_page.dart';
 import '../common/payment_result.dart';
 import '../guest/guest_payment_sheet.dart';
 
@@ -303,6 +303,7 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
       if (_phase == CheckoutPhase.settled) return;
       _stopPolling();
       _setPhase(CheckoutPhase.settled);
+      unawaited(closePaymentPage());
       widget.onSettled();
       return;
     }
@@ -402,7 +403,7 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
       return;
     }
 
-    final opened = await _launch(uri);
+    final opened = await openPaymentPage(uri);
     if (!mounted || reference != widget.orderReference) return;
 
     if (!opened) {
@@ -417,22 +418,6 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
       _failedOpenUrl = null;
     });
     _startConfirming();
-  }
-
-  /// The provider's own page in a browser: the external app first, then a
-  /// browser tab inside Wassla — never a payment form embedded in the app.
-  Future<bool> _launch(Uri uri) async {
-    for (final mode in const [
-      LaunchMode.externalApplication,
-      LaunchMode.inAppBrowserView,
-    ]) {
-      try {
-        if (await launchUrl(uri, mode: mode)) return true;
-      } on Object {
-        // Try the next mode; the last one's failure is reported by _open.
-      }
-    }
-    return false;
   }
 
   Future<void> _copyPaymentLink() async {

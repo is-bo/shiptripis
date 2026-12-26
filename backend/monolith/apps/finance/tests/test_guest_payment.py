@@ -2281,6 +2281,7 @@ class TechnicalRecordsTests(GuestPaymentTestCase):
         # The page is this attempt's, with its diagnostics.
         assert attempt.provider_session_id in body
         assert attempt.idempotency_key in body
-        assert "mock.invalid/checkout" not in body
+        assert attempt.checkout_url not in body
+        assert "/pay/card/" not in body
         assert "/return?result=" not in body
 

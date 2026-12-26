@@ -122,7 +122,7 @@ COLUMNS: dict[str, tuple[str, ...]] = {
 }
 
 PURPOSE_LABELS = {
-    PaymentOrder.Purpose.POSTING_DEPOSIT: "deposit",
+    PaymentOrder.Purpose.POSTING_DEPOSIT: "posting payment",
     PaymentOrder.Purpose.DEAL_BALANCE: "delivery",
     PaymentOrder.Purpose.BOOST: "boost",
 }

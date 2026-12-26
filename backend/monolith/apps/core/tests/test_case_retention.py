@@ -190,6 +190,7 @@ class CaseRetentionTests(TestCase):
         receipt.refresh_from_db()
         link.refresh_from_db()
         assert not attempt.guest_email and not link.label and not link.token_seed
+        assert address not in str(attempt.checkout_request)
         assert not TermsAcceptance.objects.get(guest_link=link).guest_email
         assert not messages.exists() and address not in str(receipt.normalized_event)
         assert deliver_mock_webhook(self.client, body).status_code == 200

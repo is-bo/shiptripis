@@ -639,7 +639,7 @@ def _release_deposit_credit_share(
     suffix = "" if order_id == money.deposit_order_id else f":boost:{order_id}"
     posted = ledger.record_correction(
         key=f"settlement_deposit_release:{settlement_key}{suffix}",
-        note=f"Deposit credit released for settlement of deal #{money.deal_id}",
+        note=f"Posting payment credit released for settlement of deal #{money.deal_id}",
         legs=[
             ledger.Leg(
                 account=LedgerAccount.DEAL_FUNDS,
@@ -647,7 +647,7 @@ def _release_deposit_credit_share(
                 order_id=money.balance_order_id,
                 deal_id=money.deal_id,
                 user_id=order.owner_id,
-                note="Deal funds released for deposit refund",
+                note="Deal funds released for posting payment refund",
             ),
             ledger.Leg(
                 account=LedgerAccount.SENDER_DEPOSIT,
@@ -655,7 +655,7 @@ def _release_deposit_credit_share(
                 order_id=order_id,
                 deal_id=money.deal_id,
                 user_id=order.owner_id,
-                note="Deposit liability restored",
+                note="Posting payment liability restored",
             ),
         ],
     )
