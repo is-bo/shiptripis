@@ -74,9 +74,12 @@ Blocks: `title`, `head_extra` (the return page's bounded re-check lives there),
     html { -webkit-text-size-adjust: 100%; }
     /* A phone whose browser asks for the desktop site ignores the viewport
        and draws the page about 980 px wide, too small to read. Every size here
-       is in rem, so the page grows back to the phone's own width. */
+       is in rem, so the page grows back to the phone's own width. Stripe's
+       frames are in px and grow by the same factor, 24rem of 16px; the fixed
+       number is for a browser that cannot divide two lengths. */
     @media (pointer: coarse) and (min-width: 800px) and (max-aspect-ratio: 9/16) {
       html { font-size: calc(100vw / 24); }
+      .stripe, body > iframe { zoom: 2.55; zoom: calc(100vw / 384px); }
     }
     body {
       display: flex;
