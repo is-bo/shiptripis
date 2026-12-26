@@ -9,11 +9,11 @@ class LFr extends L {
   LFr([String locale = 'fr']) : super(locale);
 
   @override
-  String get payoutLegalCountryTitle => 'Pays du compte de versement';
+  String get payoutLegalCountryTitle => 'Où est votre compte bancaire ?';
 
   @override
   String get payoutLegalCountryBody =>
-      'Sélectionnez le pays dans lequel votre compte Stripe est légalement établi.';
+      'Choisissez le pays de votre compte bancaire. Vous ne pourrez plus le changer une fois la configuration commencée.';
 
   @override
   String get appName => 'Wassla';
@@ -3561,7 +3561,7 @@ class LFr extends L {
 
   @override
   String get payoutEurNotConfiguredBody =>
-      'Connectez votre compte bancaire avec Stripe pour être payé.';
+      'Choisissez le pays de votre compte bancaire, puis ajoutez-le pour être payé.';
 
   @override
   String get payoutEurSetupRequiredBody =>
@@ -3580,7 +3580,7 @@ class LFr extends L {
       'Votre compte Stripe nécessite une action avant de pouvoir effectuer des versements.';
 
   @override
-  String get payoutActionSetupEur => 'Configurer mon compte bancaire';
+  String get payoutActionSetupEur => 'Ajouter mon compte';
 
   @override
   String get payoutActionResumeEur => 'Reprendre la configuration';
@@ -3699,10 +3699,6 @@ class LFr extends L {
 
   @override
   String get payoutEurManualLastFourLabel => 'Compte';
-
-  @override
-  String get payoutLegalCountryManualHint =>
-      'Les pays sans versements Stripe utilisent le virement bancaire manuel en euros.';
 
   @override
   String get validationEurManualAccount =>

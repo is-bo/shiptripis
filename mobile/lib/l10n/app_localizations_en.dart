@@ -9,11 +9,11 @@ class LEn extends L {
   LEn([String locale = 'en']) : super(locale);
 
   @override
-  String get payoutLegalCountryTitle => 'Payout account country';
+  String get payoutLegalCountryTitle => 'Where is your bank account?';
 
   @override
   String get payoutLegalCountryBody =>
-      'Select the country where your Stripe account is legally based.';
+      'Choose the country of your bank account. You can\'t change it once setup has started.';
 
   @override
   String get appName => 'Wassla';
@@ -3524,7 +3524,7 @@ class LEn extends L {
 
   @override
   String get payoutEurNotConfiguredBody =>
-      'Connect your bank account with Stripe to get paid.';
+      'Choose the country of your bank account, then add it to get paid.';
 
   @override
   String get payoutEurSetupRequiredBody =>
@@ -3659,10 +3659,6 @@ class LEn extends L {
 
   @override
   String get payoutEurManualLastFourLabel => 'Account';
-
-  @override
-  String get payoutLegalCountryManualHint =>
-      'Countries without Stripe payouts use manual bank transfer in euros.';
 
   @override
   String get validationEurManualAccount =>

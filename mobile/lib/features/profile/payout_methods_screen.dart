@@ -104,15 +104,20 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
         !eur.supportedCountries.contains(country);
   }
 
+  /// The saved country while it is open, else the one the traveler picks.
   Future<String?> _legalCountry(EurPayoutMethod? eur) async {
-    final countries = _eurCountries(eur);
-    if (eur == null || countries.isEmpty) return null;
-    final existing = eur.country;
+    final existing = eur?.country;
     if (existing != null &&
-        eur.countrySupported == true &&
-        countries.contains(existing)) {
+        eur!.countrySupported == true &&
+        _eurCountries(eur).contains(existing)) {
       return existing;
     }
+    return _askCountry(eur);
+  }
+
+  Future<String?> _askCountry(EurPayoutMethod? eur) async {
+    final countries = _eurCountries(eur);
+    if (countries.isEmpty) return null;
     final l = L.of(context);
     return showDialog<String>(
       context: context,
@@ -121,12 +126,7 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
         children: [
           Padding(
             padding: const EdgeInsets.all(AppSpace.md),
-            child: Text(
-              eur.manualCountries.isEmpty
-                  ? l.payoutLegalCountryBody
-                  : '${l.payoutLegalCountryBody}\n\n'
-                        '${l.payoutLegalCountryManualHint}',
-            ),
+            child: Text(l.payoutLegalCountryBody),
           ),
           for (final country in countries)
             SimpleDialogOption(
@@ -219,48 +219,52 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
     country: country,
   );
 
-  Future<void> _handleEurAction(PayoutMethodsSummary shown, String action) =>
-      _run(action, (repo, session) async {
-        final eur = shown.eur;
-        if (!shown.setupAvailable || eur == null || !eur.can(action)) return;
-        switch (action) {
-          case 'configure_eur':
-            final choice = _eurChoice(shown);
-            final needsPreference =
-                shown.preference != choice || eur.countrySupported != true;
-            if (needsPreference && !shown.canChoose(choice)) return;
-            final country = await _legalCountry(eur);
-            if (!mounted || !_ownsSession(session) || country == null) return;
-            if (needsPreference) {
-              await _savePreference(repo, shown, choice, country);
-              if (!mounted || !_ownsSession(session)) return;
-              ref.invalidate(payoutMethodsProvider);
-            }
-            if (_isManualCountry(eur, country)) {
-              await context.pushNamed(Routes.eurManualProfileSetup);
-              return;
-            }
-            final result = await repo.startStripeOnboarding(country: country);
-            if (mounted && _ownsSession(session)) {
-              await _openStripe(result.onboardingUrl, session, setup: true);
-            }
-          case 'configure_eur_manual':
-          case 'replace_eur_manual_profile':
-            await context.pushNamed(Routes.eurManualProfileSetup);
-          case 'resume_eur_setup':
-            final result = await repo.startStripeOnboarding();
-            if (mounted && _ownsSession(session)) {
-              await _openStripe(result.onboardingUrl, session, setup: true);
-            }
-          case 'manage_eur':
-            final url = await repo.openStripeDashboard();
-            if (mounted && _ownsSession(session)) {
-              await _openStripe(url, session);
-            }
-          case 'refresh':
-            await _refreshFromStripe(session);
+  Future<void> _handleEurAction(
+    PayoutMethodsSummary shown,
+    String action,
+  ) => _run(action, (repo, session) async {
+    final eur = shown.eur;
+    if (!shown.setupAvailable || eur == null || !eur.can(action)) return;
+    switch (action) {
+      // No account exists yet, so the country is asked each time: it decides
+      // between Stripe on the web and the bank form in the app.
+      case 'configure_eur':
+      case 'configure_eur_manual':
+        final choice = _eurChoice(shown);
+        final country = await _askCountry(eur);
+        if (!mounted || !_ownsSession(session) || country == null) return;
+        if (shown.preference != choice ||
+            eur.countrySupported != true ||
+            eur.country != country) {
+          if (!shown.canChoose(choice)) return;
+          await _savePreference(repo, shown, choice, country);
+          if (!mounted || !_ownsSession(session)) return;
+          ref.invalidate(payoutMethodsProvider);
         }
-      });
+        if (_isManualCountry(eur, country)) {
+          await context.pushNamed(Routes.eurManualProfileSetup);
+          return;
+        }
+        final result = await repo.startStripeOnboarding(country: country);
+        if (mounted && _ownsSession(session)) {
+          await _openStripe(result.onboardingUrl, session, setup: true);
+        }
+      case 'replace_eur_manual_profile':
+        await context.pushNamed(Routes.eurManualProfileSetup);
+      case 'resume_eur_setup':
+        final result = await repo.startStripeOnboarding();
+        if (mounted && _ownsSession(session)) {
+          await _openStripe(result.onboardingUrl, session, setup: true);
+        }
+      case 'manage_eur':
+        final url = await repo.openStripeDashboard();
+        if (mounted && _ownsSession(session)) {
+          await _openStripe(url, session);
+        }
+      case 'refresh':
+        await _refreshFromStripe(session);
+    }
+  });
 
   Future<void> _openStripe(
     String url,
@@ -528,7 +532,8 @@ bool _mustChooseEur(PayoutMethodsSummary summary) =>
     summary.preference != PayoutPreference.eurOnly &&
     summary.preference != PayoutPreference.both &&
     summary.canChoose(PayoutPreference.eurOnly) &&
-    summary.eur?.can('configure_eur') != true;
+    summary.eur?.can('configure_eur') != true &&
+    summary.eur?.can('configure_eur_manual') != true;
 
 bool _hasEurAccount(EurPayoutMethod eur) =>
     eur.accountCountry != null || eur.profile != null;
@@ -705,7 +710,7 @@ class _EurCard extends StatelessWidget {
         title: onlyAccount ? l.payoutAccountTitle : l.payoutCurrencyEur,
         // The account's legal country, not a role.
         subtitle: country == null
-            ? way
+            ? null
             : onlyAccount && eur.isManual
             ? countryDisplayName(l, country)
             : l.payoutAccountIn(way, countryDisplayName(l, country)),
@@ -749,21 +754,14 @@ class _EurCard extends StatelessWidget {
 
         if (setupAvailable && eur.availableActions.isNotEmpty) ...[
           const SizedBox(height: AppSpace.lg),
-          for (final action
-              in [
-                'configure_eur',
-                'configure_eur_manual',
-                'resume_eur_setup',
-                'manage_eur',
-                'replace_eur_manual_profile',
-                'refresh',
-              ].where(
-                // Choosing euros opens the bank form by itself.
-                (action) =>
-                    eur.can(action) &&
-                    !(footerAction == _chooseEur &&
-                        action == 'configure_eur_manual'),
-              )) ...[
+          for (final action in [
+            'configure_eur',
+            'configure_eur_manual',
+            'resume_eur_setup',
+            'manage_eur',
+            'replace_eur_manual_profile',
+            'refresh',
+          ].where(eur.can)) ...[
             if ((action == 'configure_eur' ||
                     action == 'configure_eur_manual') &&
                 !canConfigure)
@@ -835,7 +833,7 @@ class _MethodHeader extends StatelessWidget {
 
   final String? sign;
   final String title;
-  final String subtitle;
+  final String? subtitle;
   final StatusCopy state;
 
   @override
@@ -843,7 +841,7 @@ class _MethodHeader extends StatelessWidget {
     final c = context.colors;
     final text = Theme.of(context).textTheme;
     // "Ready" stands beside the name; a longer state goes under it.
-    final roomy = hasRoomBeside(context) && state.label.length <= 12;
+    final roomy = hasRoomBeside(context) && state.label.length <= 11;
     final pill = StatusPill(
       label: state.label,
       tone: state.tone,
@@ -874,10 +872,11 @@ class _MethodHeader extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(title, style: text.titleSmall),
-              Text(
-                subtitle,
-                style: text.bodyMedium?.copyWith(color: c.textSecondary),
-              ),
+              if (subtitle case final subtitle?)
+                Text(
+                  subtitle,
+                  style: text.bodyMedium?.copyWith(color: c.textSecondary),
+                ),
               if (!roomy) ...[const SizedBox(height: AppSpace.xs), pill],
             ],
           ),

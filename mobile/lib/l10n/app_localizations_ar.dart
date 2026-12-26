@@ -9,11 +9,11 @@ class LAr extends L {
   LAr([String locale = 'ar']) : super(locale);
 
   @override
-  String get payoutLegalCountryTitle => 'بلد حساب تحويل الأرباح';
+  String get payoutLegalCountryTitle => 'أين حسابك البنكي؟';
 
   @override
   String get payoutLegalCountryBody =>
-      'اختر البلد المسجّل فيه حسابك لدى Stripe قانونيًا.';
+      'اختر بلد حسابك البنكي. لا يمكنك تغييره بعد بدء الإعداد.';
 
   @override
   String get appName => 'Wassla';
@@ -3543,7 +3543,7 @@ class LAr extends L {
 
   @override
   String get payoutEurNotConfiguredBody =>
-      'اربط حسابك البنكي عبر Stripe لتستلم أموالك.';
+      'اختر بلد حسابك البنكي، ثم أضفه لتستلم أموالك.';
 
   @override
   String get payoutEurSetupRequiredBody =>
@@ -3678,10 +3678,6 @@ class LAr extends L {
 
   @override
   String get payoutEurManualLastFourLabel => 'الحساب';
-
-  @override
-  String get payoutLegalCountryManualHint =>
-      'البلدان التي لا تدعمها Stripe تستخدم التحويل البنكي اليدوي باليورو.';
 
   @override
   String get validationEurManualAccount =>

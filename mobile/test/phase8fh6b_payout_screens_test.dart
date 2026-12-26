@@ -722,7 +722,7 @@ void main() {
         await tester.tap(find.text('Set up my bank account'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
-        expect(find.text('Payout account country'), findsOneWidget);
+        expect(find.text('Where is your bank account?'), findsOneWidget);
         expect(find.text('France'), findsOneWidget);
         expect(find.text('Germany'), findsNothing);
         await tester.tap(find.text('France'));

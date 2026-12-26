@@ -102,13 +102,13 @@ abstract class L {
   /// No description provided for @payoutLegalCountryTitle.
   ///
   /// In en, this message translates to:
-  /// **'Payout account country'**
+  /// **'Where is your bank account?'**
   String get payoutLegalCountryTitle;
 
   /// No description provided for @payoutLegalCountryBody.
   ///
   /// In en, this message translates to:
-  /// **'Select the country where your Stripe account is legally based.'**
+  /// **'Choose the country of your bank account. You can\'t change it once setup has started.'**
   String get payoutLegalCountryBody;
 
   /// No description provided for @appName.
@@ -6078,7 +6078,7 @@ abstract class L {
   /// No description provided for @payoutEurNotConfiguredBody.
   ///
   /// In en, this message translates to:
-  /// **'Connect your bank account with Stripe to get paid.'**
+  /// **'Choose the country of your bank account, then add it to get paid.'**
   String get payoutEurNotConfiguredBody;
 
   /// No description provided for @payoutEurSetupRequiredBody.
@@ -6314,12 +6314,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Account'**
   String get payoutEurManualLastFourLabel;
-
-  /// No description provided for @payoutLegalCountryManualHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Countries without Stripe payouts use manual bank transfer in euros.'**
-  String get payoutLegalCountryManualHint;
 
   /// No description provided for @validationEurManualAccount.
   ///
