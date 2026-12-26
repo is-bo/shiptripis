@@ -423,6 +423,22 @@ class OperationsConsoleRecoveryTests(TestCase):
         message.refresh_from_db()
         self.assertEqual(message.status, OutboundMessage.Status.CANCELLED)
 
+    def test_dismissing_a_job_closes_its_failed_email(self):
+        message = OutboundMessage.objects.create(
+            key="dismiss-failed-message",
+            kind=OutboundMessage.Kind.KYC_STATUS,
+            to_email="qa@shiptrip-test.invalid",
+            status=OutboundMessage.Status.FAILED,
+        )
+        resolve_failed_job(
+            job_id=self.job(suffix="failed-mail", message_id=message.pk).pk,
+            actor_id=self.ops.pk,
+            resolution=ScheduledJob.Resolution.DISMISSED,
+            reason="Address does not exist",
+        )
+        message.refresh_from_db()
+        self.assertEqual(message.status, OutboundMessage.Status.CANCELLED)
+
     def test_overview_and_default_failed_queue_ignore_resolved_history(self):
         active = self.job(suffix="active")
         resolved = self.job(suffix="resolved")

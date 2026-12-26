@@ -8,6 +8,7 @@ from django.utils import timezone
 
 from apps.core import ops_snapshot
 from apps.finance.models import ScheduledJob
+from apps.notifications.models import OutboundMessage
 
 
 def _stream_client(*, decode: bool, oldest_ms: int, pending: int = 2):
@@ -94,6 +95,29 @@ class OpsSnapshotTests(TestCase):
         for value in snapshot.values():
             assert value is None or isinstance(value, (int, str))
         client.close.assert_called_once()
+
+    def test_a_refused_email_alerts_for_an_hour_and_other_failures_until_closed(self):
+        now = timezone.now()
+        for error, age, counted in (
+            ("provider_permanent", timedelta(minutes=5), 1),
+            ("provider_permanent", timedelta(hours=2), 0),
+            ("provider_transient", timedelta(hours=2), 1),
+            ("Email delivery receipt was not confirmed.", timedelta(days=3), 1),
+        ):
+            with self.subTest(error=error, age=str(age)):
+                OutboundMessage.objects.all().delete()
+                email = OutboundMessage.objects.create(
+                    key="ops-snapshot-failed",
+                    kind=OutboundMessage.Kind.REFUND_STATUS,
+                    to_email="nobody@example.com",
+                    status=OutboundMessage.Status.FAILED,
+                    last_error=error,
+                )
+                OutboundMessage.objects.filter(pk=email.pk).update(updated_at=now - age)
+                with patch.object(
+                    ops_snapshot.redis.Redis, "from_url", side_effect=redis.ConnectionError("down")
+                ):
+                    assert ops_snapshot.build_ops_snapshot()["outbound_failed"] == counted
 
     def test_redis_outage_still_reports_database_backlog(self):
         with patch.object(

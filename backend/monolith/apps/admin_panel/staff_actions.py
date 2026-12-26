@@ -35,6 +35,8 @@ from apps.deals.models import Deal
 from apps.disputes.models import Dispute
 from apps.finance.models import ScheduledJob
 from apps.finance.payout_domain import hold_payouts_of_banned, release_ban_holds
+from apps.notifications.backlog import resend_refusal
+from apps.notifications.models import OutboundMessage
 
 from .models import AdminNote
 from .people_links import PROFILE_CAPABILITIES
@@ -281,6 +283,60 @@ def resolve_job(*, actor, job_id: int, resolution: str, reason: str) -> Schedule
             reason=reason,
         )
     return resolved
+
+
+#: Who may retry or close a failed email: the same staff as for its job.
+EMAIL_DECIDERS = ("reconcile_finance", "manage_lifecycle")
+#: `last_error` of an email staff closed. A provider error left there would
+#: count as a send of this minute.
+EMAIL_CLOSED = "closed_by_staff"
+
+
+def decide_failed_emails(*, actor, message_ids: list[int], retry: bool, reason: str) -> int:
+    """Send failed emails again, or close them so they leave the failed list.
+
+    All or nothing: one that changed, or can no longer be sent, refuses the
+    whole set, so staff decide on what they saw. The email sweep sends a
+    retried one, and its stopped job is then archived by itself.
+    """
+
+    from apps.finance.operations import rearm_failed_email
+
+    _require(actor, *EMAIL_DECIDERS)
+    reason = _reason(reason)
+    with transaction.atomic():
+        emails = list(
+            OutboundMessage.objects.select_for_update(no_key=True)
+            .filter(pk__in=message_ids, status=OutboundMessage.Status.FAILED)
+            .order_by("pk")
+        )
+        if not emails or len(emails) != len(set(message_ids)):
+            raise StaffActionError("emails_changed", "These emails changed. Look at the list again.")
+        for email in emails:
+            before = {"status": email.status, "error": email.last_error}
+            if retry:
+                if refusal := resend_refusal(email):
+                    raise StaffActionError(
+                        "email_not_resendable",
+                        f"Nothing changed. Message {email.pk}: {refusal} Close it instead.",
+                    )
+                email = rearm_failed_email(email.pk)
+            else:
+                email.status = OutboundMessage.Status.CANCELLED
+                email.next_attempt_at = None
+                email.last_error = EMAIL_CLOSED
+                email.save(
+                    update_fields=("status", "next_attempt_at", "last_error", "updated_at")
+                )
+            record_admin_action(
+                actor=actor,
+                action="outbound_message.retry_queued" if retry else "outbound_message.closed",
+                target=email,
+                before=before,
+                after={"status": email.status},
+                reason=reason,
+            )
+    return len(emails)
 
 
 # --- internal notes (new in L16) -----------------------------------------------------

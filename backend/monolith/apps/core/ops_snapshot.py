@@ -111,6 +111,7 @@ def build_ops_snapshot() -> dict:
     """One flat-ish dict of backlog, saturation and headroom numbers."""
 
     from apps.finance.models import ScheduledJob
+    from apps.notifications.delivery_policy import PROVIDER_PERMANENT
     from apps.notifications.models import OutboundMessage
 
     now = timezone.now()
@@ -144,8 +145,12 @@ def build_ops_snapshot() -> dict:
         "outbound_oldest_overdue_seconds": (
             int((now - oldest_message).total_seconds()) if oldest_message else None
         ),
+        # A refused address never heals by itself: the server alert names it for
+        # an hour, then only the console's failed list does, until staff close it.
         "outbound_failed": OutboundMessage.objects.filter(
             status=OutboundMessage.Status.FAILED
+        ).exclude(
+            last_error=PROVIDER_PERMANENT, updated_at__lt=now - timedelta(hours=1)
         ).count(),
         "email_enabled": settings.TRANSACTIONAL_EMAIL_ENABLED,
         "outbound_retrying": OutboundMessage.objects.filter(status="pending", attempts__gt=0).count(),

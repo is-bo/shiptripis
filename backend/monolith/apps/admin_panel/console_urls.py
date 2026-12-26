@@ -20,6 +20,7 @@ from .console_account import (
 )
 from .console_catalogue import catalogue, catalogue_edit, catalogue_new
 from .console_discovery import profile_visibility
+from .console_emails import email_decide, email_detail, email_queue
 from .console_exports import finance_exports
 from .console_identity_checks import identity_check_detail, identity_checks
 from .console_journey_pause import journey_pause_action
@@ -455,7 +456,9 @@ urlpatterns = [
         views.background_job_resolve,
         name="job-resolve",
     ),
-    path("system/email/", views.email_queue, name="email"),
+    path("system/email/", email_queue, name="email"),
+    path("system/email/decide/", email_decide, name="email-decide"),
+    path("system/email/<int:pk>/", email_detail, name="email-detail"),
     path("system/geography/", views.geography, name="geography"),
     # L3B. Guarded by the permission the domain commands check, so the page
     # and the command behind it cannot disagree about who may act.

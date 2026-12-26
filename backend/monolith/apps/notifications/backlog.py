@@ -147,8 +147,11 @@ def fingerprint(message):
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
 
 
-def finance_state(message):
-    """Read coarse owning state without exposing financial references or PII."""
+def finance_record(message):
+    """The refund, payment or payout an email is about: its label and a queryset.
+
+    An email about none has no label; a malformed reference has no queryset.
+    """
     from apps.finance.models import PaymentAttempt, PaymentRefund, Payout
 
     parts = message.key.split(":")
@@ -170,13 +173,8 @@ def finance_state(message):
     if model:
         identity = parts[position]
         if not identity.isascii() or not identity.isdigit() or len(identity) > 18:
-            return f"{label}:invalid_reference"
-        state = (
-            model.objects.filter(pk=int(identity))
-            .values_list("status", flat=True)
-            .first()
-        )
-        return f"{label}:{state or 'missing'}"
+            return label, None
+        return label, model.objects.filter(pk=int(identity))
     if (
         message.kind == "payout_status"
         and len(parts) > 1
@@ -187,14 +185,19 @@ def finance_state(message):
         try:
             reference = uuid.UUID(parts[1])
         except ValueError:
-            return "payout:invalid_reference"
-        state = (
-            Payout.objects.filter(public_reference=reference)
-            .values_list("status", flat=True)
-            .first()
-        )
-        return f"payout:{state or 'missing'}"
-    return ""
+            return "payout", None
+        return "payout", Payout.objects.filter(public_reference=reference)
+    return "", None
+
+
+def finance_state(message):
+    """Read coarse owning state without exposing financial references or PII."""
+    label, records = finance_record(message)
+    if not label:
+        return ""
+    if records is None:
+        return f"{label}:invalid_reference"
+    return f"{label}:{records.values_list('status', flat=True).first() or 'missing'}"
 
 
 def classify(message):

@@ -5651,65 +5651,6 @@ def background_job_bulk(request):
     return redirect(f'{reverse("admin_console:jobs")}?attention=1')
 
 
-#: A message state as staff say it: tabs and rows.
-_EMAIL_STATES = {
-    OutboundMessage.Status.PENDING: ("Waiting", "on"),
-    OutboundMessage.Status.DISPATCHED: ("Sent", "ok"),
-    OutboundMessage.Status.FAILED: ("Failed", "bad"),
-    OutboundMessage.Status.CANCELLED: ("Cancelled", ""),
-}
-
-
-@capability_required("view_provider_health")
-def email_queue(request):
-    queryset = _filter_choice(OutboundMessage.objects.order_by("-created_at"), request)
-    query = request.GET.get("q", "").strip()[:200]
-    if query:
-        condition = Q(key__icontains=query) | Q(kind__icontains=query)
-        if (message_id := parse_positive_id(query)) is not None:
-            condition |= Q(pk=message_id)
-        queryset = queryset.filter(condition)
-    page_obj = _page(request, queryset)
-    counts = dict(
-        OutboundMessage.objects.values_list("status").annotate(total=Count("pk"))
-    )
-    return _table(
-        request,
-        title="Email queue",
-        description="Every email Wassla must send. The words inside are never shown.",
-        columns=("Email", "State", "Tries", "Next try", "Asked for"),
-        rows=[
-            {
-                "cells": (
-                    lead_cell(
-                        message.get_kind_display(), f"Message {message.pk}", href="", icon="mail"
-                    ),
-                    state_cell(*_EMAIL_STATES[message.status]),
-                    {**text_cell(f"{message.attempts} of {message.max_attempts}"), "css": "k"},
-                    {
-                        **datetime_cell(message.next_attempt_at),
-                        "css": "k" if message.next_attempt_at else "x",
-                    },
-                    {**datetime_cell(message.created_at), "css": "k"},
-                )
-            }
-            for message in page_obj.object_list
-        ],
-        page_obj=page_obj,
-        tabs=_choice_tabs(request, "status", [
-            ("", "All", sum(counts.values())),
-            *(
-                (state, label, counts.get(state, 0))
-                for state, (label, _tone) in _EMAIL_STATES.items()
-            ),
-        ]),
-        kept=("status",),
-        empty_title="No email in this state",
-        empty_text="No email obligations match this tab or search.",
-        search_placeholder="Message number or kind of email",
-    )
-
-
 @capability_required("view_operational_incidents", "view_journeys")
 def geography(request):
     return _geography_page(request)

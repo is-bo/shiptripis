@@ -179,7 +179,7 @@ ADMINISTRATION: tuple[tuple[str, tuple[Line, ...]], ...] = (
             "job-detail", "job-bulk", "job-retry", "job-resolve",
             query="attention=1",
         ),
-        _line("Email queue", "mail", "email", ("view_provider_health",)),
+        _line("Email queue", "mail", "email", ("view_provider_health",), "email-detail", "email-decide"),
         _line(
             "Places and routes", "place", "geography",
             ("view_operational_incidents", "view_journeys"),
