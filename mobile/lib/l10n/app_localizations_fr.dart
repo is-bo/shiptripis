@@ -324,7 +324,7 @@ class LFr extends L {
 
   @override
   String get stalePayoutSetupInProgress =>
-      'Votre compte Stripe pour les paiements en EUR est en cours de création. Poursuivez d’abord la configuration ; vous pourrez changer de pays ou désactiver les paiements en EUR une fois celle-ci terminée.';
+      'Votre compte de versement en EUR est en cours de création. Poursuivez d’abord la configuration ; vous pourrez changer de pays ou désactiver les paiements en EUR une fois celle-ci terminée.';
 
   @override
   String get stalePayoutEvidenceUnavailable =>
@@ -3565,7 +3565,7 @@ class LFr extends L {
 
   @override
   String get payoutEurSetupRequiredBody =>
-      'Terminez la configuration de votre compte sur Stripe pour être payé.';
+      'Terminez la configuration de votre compte de versement pour être payé.';
 
   @override
   String get payoutEurPendingVerificationBody =>
@@ -3577,7 +3577,7 @@ class LFr extends L {
 
   @override
   String get payoutEurNeedsAttentionBody =>
-      'Votre compte Stripe nécessite une action avant de pouvoir effectuer des versements.';
+      'Votre compte de versement nécessite une action avant que les versements puissent reprendre.';
 
   @override
   String get payoutActionSetupEur => 'Ajouter mon compte';
@@ -3586,7 +3586,7 @@ class LFr extends L {
   String get payoutActionResumeEur => 'Reprendre la configuration';
 
   @override
-  String get payoutActionManageEur => 'Gérer sur Stripe';
+  String get payoutActionManageEur => 'Gérer le compte de versement';
 
   @override
   String get payoutActionRefresh => 'Actualiser le statut';
@@ -3901,7 +3901,7 @@ class LFr extends L {
 
   @override
   String get payoutOpenStripeError =>
-      'Impossible d’ouvrir le lien Stripe. Veuillez réessayer.';
+      'Impossible d’ouvrir la page de configuration du versement. Veuillez réessayer.';
 
   @override
   String get payoutStatusAwaitingDelivery => 'En attente de livraison';
@@ -6900,19 +6900,19 @@ class LFr extends L {
 
   @override
   String get payoutEurConnectOff =>
-      'La configuration Stripe est actuellement indisponible.';
+      'La configuration des versements en euros est actuellement indisponible.';
 
   @override
   String get payoutEurNoCountries =>
-      'La configuration Stripe est indisponible, car aucun pays de compte n’est ouvert.';
+      'La configuration des versements en euros est indisponible, car aucun pays n’est ouvert.';
 
   @override
   String get payoutEurCountryMismatch =>
-      'Votre compte Stripe est enregistré dans un autre pays.';
+      'Votre compte de versement est enregistré dans un autre pays.';
 
   @override
   String get payoutEurSetupInProgress =>
-      'La configuration de votre compte Stripe a commencé. Poursuivez sur Stripe pour la terminer.';
+      'La configuration de votre compte de versement a commencé. Poursuivez-la pour la terminer.';
 
   @override
   String get payoutDzdChoiceOff =>
@@ -6928,7 +6928,7 @@ class LFr extends L {
 
   @override
   String get payoutEurChooseBeforeSetup =>
-      'Pour configurer Stripe, choisissez d’abord une préférence de versement qui inclut l’euro.';
+      'Pour configurer votre compte de versement, choisissez d’abord une préférence qui inclut l’euro.';
 
   @override
   String get payoutDzdConsentAction =>
@@ -10895,4 +10895,83 @@ class LFr extends L {
   @override
   String get earningsStripeNoteBody =>
       'Stripe convertit les euros le jour du versement, le montant peut donc varier un peu.';
+
+  @override
+  String get payoutActionAddMissingInfo =>
+      'Ajouter les informations manquantes';
+
+  @override
+  String get payoutReqTitle => 'Stripe a besoin d’informations supplémentaires';
+
+  @override
+  String get payoutReqPausedNotice =>
+      'Vos versements sont suspendus tant que ce n’est pas fait';
+
+  @override
+  String payoutReqBeforeDeadline(String date) {
+    return 'Avant le $date';
+  }
+
+  @override
+  String payoutReqItemWithProblem(String item, String problem) {
+    return '$item : $problem';
+  }
+
+  @override
+  String get payoutReqItemName => 'Votre nom';
+
+  @override
+  String get payoutReqItemBirthDate => 'Votre date de naissance';
+
+  @override
+  String get payoutReqItemAddress => 'Votre adresse';
+
+  @override
+  String get payoutReqItemPhone => 'Votre numéro de téléphone';
+
+  @override
+  String get payoutReqItemEmail => 'Votre adresse e-mail';
+
+  @override
+  String get payoutReqItemIdNumber => 'Votre numéro d’identité ou fiscal';
+
+  @override
+  String get payoutReqItemIdDocument => 'Photo de votre pièce d’identité';
+
+  @override
+  String get payoutReqItemAddressDocument => 'Un justificatif de domicile';
+
+  @override
+  String get payoutReqItemSelfieCheck => 'Une vérification par selfie';
+
+  @override
+  String get payoutReqItemBankAccount => 'Votre compte bancaire';
+
+  @override
+  String get payoutReqItemAgreement => 'L’accord Stripe';
+
+  @override
+  String get payoutReqItemBusinessDetails => 'Les détails de votre activité';
+
+  @override
+  String get payoutReqItemOther => 'Une autre information';
+
+  @override
+  String get payoutReqProblemUnreadable => 'illisible';
+
+  @override
+  String get payoutReqProblemExpired => 'document expiré';
+
+  @override
+  String get payoutReqProblemDoesNotMatch =>
+      'ne correspond pas à vos informations';
+
+  @override
+  String get payoutReqProblemMissing => 'à compléter';
+
+  @override
+  String get payoutReqProblemNotAccepted => 'refusé par Stripe';
+
+  @override
+  String get payoutReqProblemOther => 'à mettre à jour';
 }

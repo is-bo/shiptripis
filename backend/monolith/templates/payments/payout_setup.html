@@ -1,23 +1,50 @@
 {% extends "payments/_shell.html" %}{% comment %}
-Start and result screens for Stripe embedded payout setup.
+Start, management, email-code and result screens for Stripe embedded payout setup.
 
-The state is chosen strictly from the server's `StripePayoutAccount` row by
-`apps.finance.payout_setup_web.setup_state`. No account data enters this page,
-and Stripe's embedded onboarding script mounts inside `#payout-form` on `start`
-and `missing` only.
+The state is chosen strictly from the server's own rows by
+`apps.finance.payout_setup_web`. The only account data allowed on this page is
+the masked email address on `confirm_code`. Stripe's embedded script mounts
+inside `#payout-form` on `start`, `missing` and `manage` only.
 {% endcomment %}
 {% block head_extra %}
   <style>
-    .note { display: flex; align-items: flex-start; gap: .75rem; margin: 0 0 1rem; padding: .85rem 1rem; border-radius: 1rem; background: var(--attention-soft); color: var(--attention); text-align: start; }
-    .note svg { width: 1.35rem; height: 1.35rem; margin-top: .1rem; }
-    .note .title { margin: 0; color: var(--attention); font: 600 1rem/1.3 var(--words); letter-spacing: 0; }
-    .note .lead { margin-top: .15rem; color: var(--ink); font-size: .92rem; line-height: 1.4; }
-    .intro { margin-bottom: 1rem; }
+    header { flex-wrap: wrap; gap: .25rem .75rem; }
+    header img { max-width: 100%; }
+    .langs { max-width: 100%; }
+    .langs summary { max-width: 100%; }
+    .langs nav { max-width: calc(100vw - 2.5rem); }
+    h1[tabindex="-1"] { overflow-wrap: break-word; }
+    h1[tabindex="-1"]:focus, h1[tabindex="-1"]:focus-visible { outline: none; }
+    .note { margin: 0 0 1rem; padding: .9rem 1rem; border-radius: 1rem; background: var(--attention-soft); color: var(--attention); text-align: start; }
+    .note.paused { background: var(--danger-soft); color: var(--danger); }
+    .note-head { display: flex; align-items: flex-start; gap: .75rem; }
+    .note-head > div { flex: 1; min-width: 0; }
+    .note-head svg { width: 1.35rem; height: 1.35rem; margin-top: .15rem; }
+    .note .title { margin: 0; color: var(--attention); font: 600 1.05rem/1.3 var(--words); letter-spacing: 0; overflow-wrap: anywhere; }
+    .note.paused .title { color: var(--danger); }
+    .note .lead { margin-top: .2rem; color: var(--ink); font-size: .94rem; line-height: 1.4; overflow-wrap: anywhere; }
+    .note-meta { display: flex; flex-direction: column; gap: .4rem; margin-top: .7rem; padding-top: .7rem; border-top: 1px solid rgba(155, 67, 24, .18); }
+    .note.paused .note-meta { border-top-color: rgba(179, 38, 30, .2); }
+    @media (prefers-color-scheme: dark) {
+      .note-meta { border-top-color: rgba(245, 160, 110, .25); }
+      .note.paused .note-meta { border-top-color: rgba(255, 155, 144, .25); }
+    }
+    .meta-line { display: flex; align-items: flex-start; gap: .55rem; color: var(--ink); font-size: .92rem; line-height: 1.38; text-align: start; }
+    .meta-line > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .meta-line svg { width: 1.1rem; height: 1.1rem; margin-top: .14rem; color: var(--attention); }
+    .meta-line.paused { color: var(--danger); font-weight: 600; }
+    .meta-line.paused svg { color: var(--danger); }
+    .meta-line.ok svg { color: var(--success); }
+    .meta-line.deadline { font-weight: 600; }
+    .meta-line.deadline svg { color: var(--attention); }
+    .note.paused .meta-line.deadline svg { color: var(--danger); }
+    .intro { margin-bottom: .85rem; }
+    .intro.code-intro { margin-bottom: .5rem; }
     .form-lang { margin: 1rem 0; }
-    .form-lang-options { display: grid; grid-template-columns: 1fr 1fr; padding: .2rem; border: 1px solid var(--hairline-strong); border-radius: 99rem; background: var(--surface); }
-    .form-lang-options label { position: relative; display: block; cursor: pointer; }
+    .form-lang-options { display: flex; flex-wrap: wrap; gap: .15rem; padding: .2rem; border: 1px solid var(--hairline-strong); border-radius: 1.6rem; background: var(--surface); }
+    .form-lang-options label { position: relative; display: block; flex: 1 1 7rem; min-width: 0; cursor: pointer; }
     .form-lang-options input { position: absolute; inline-size: 1px; block-size: 1px; opacity: 0; overflow: hidden; }
-    .form-lang-options span { display: flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: .4rem .75rem; border-radius: 99rem; color: var(--ink); font-weight: 600; font-size: .95rem; text-align: center; }
+    .form-lang-options span { display: flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: .4rem .6rem; border-radius: 99rem; color: var(--ink); font-weight: 600; font-size: .95rem; text-align: center; }
     .form-lang-options input:checked + span { background: var(--button); color: var(--on-button); }
     .form-lang-options input:focus-visible + span { outline: .16rem solid var(--link); outline-offset: .15rem; }
     .glossary { margin: 1rem 0 0; border: 1px solid var(--hairline); border-radius: 1rem; background: var(--surface); overflow: hidden; }
@@ -36,7 +63,44 @@ and `missing` only.
     .glossary-list span { color: var(--quiet); }
     .result .rows { margin-top: 1.25rem; }
     .button.secondary { background: var(--sunken); color: var(--ink); }
+    .button:disabled { opacity: .65; cursor: default; }
     .button + .button { margin-top: .75rem; }
+    .quiet-link-wrap { margin-top: 1rem; text-align: center; }
+    .quiet-link { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: .35rem .5rem; border: 0; background: transparent; color: var(--link); font: 600 .95rem/1.35 var(--words); text-align: center; text-decoration: underline; text-underline-offset: .2rem; cursor: pointer; }
+    .quiet-link:disabled { color: var(--quiet); text-decoration: none; cursor: default; }
+    .agreement { margin: 1.1rem 0 .65rem; color: var(--quiet); font-size: .9rem; line-height: 1.45; text-align: center; text-wrap: balance; }
+    .agreement a { color: var(--link); text-decoration: underline; text-underline-offset: .15rem; }
+    .reason-note { display: flex; align-items: flex-start; gap: .65rem; margin: 0 0 .85rem; padding: .7rem .9rem; border-radius: .95rem; background: var(--attention-soft); color: var(--ink); font-size: .92rem; line-height: 1.4; text-align: start; }
+    .reason-note svg { width: 1.2rem; height: 1.2rem; margin-top: .12rem; color: var(--attention); }
+    .email-chip { display: flex; align-items: center; gap: .65rem; margin: .6rem 0 .9rem; padding: .65rem .9rem; border: 1px solid var(--hairline); border-radius: .95rem; background: var(--surface); box-shadow: var(--shadow); font-weight: 600; font-size: .96rem; text-align: start; }
+    .email-chip svg { width: 1.2rem; height: 1.2rem; color: var(--quiet); }
+    .email-chip bdi { min-width: 0; overflow-wrap: anywhere; }
+    .code-box { display: flex; flex-direction: column; gap: .7rem; }
+    .code-entry { display: flex; flex-direction: column; gap: .65rem; }
+    .code-form { display: flex; flex-direction: column; gap: .55rem; }
+    .code-box label { font-weight: 600; font-size: .95rem; }
+    .code-box input { width: 100%; min-width: 0; min-height: 3.3rem; padding: .5rem .6rem; border: 1.4px solid var(--hairline-strong); border-radius: .9rem; background: var(--surface); color: var(--ink); font: 600 clamp(1.05rem, 6vw, 1.35rem)/1.2 var(--words); font-variant-numeric: tabular-nums; letter-spacing: .14em; text-align: center; }
+    .code-box input::placeholder { color: var(--hairline-strong); letter-spacing: .14em; }
+    .code-box input[aria-invalid="true"] { border-color: var(--danger); }
+    .code-box input[aria-invalid="true"]:focus-visible { outline-color: var(--danger); }
+    .code-feedback { margin: 0; font-size: .92rem; line-height: 1.38; color: var(--ink); }
+    .code-feedback.ok { color: var(--success); font-weight: 500; }
+    .code-feedback.error { padding: .65rem .85rem; border-radius: .85rem; background: var(--danger-soft); color: var(--danger); font-weight: 600; }
+    .resend-wrap { text-align: center; }
+    @media (max-height: 500px) {
+      header { min-height: 2.6rem; }
+      .code-main .title { font-size: 1.55rem; margin-bottom: .2rem; }
+      .code-main .lead { font-size: .92rem; line-height: 1.3; }
+      .code-main .intro.code-intro { margin-bottom: .35rem; }
+      .code-main .email-chip { margin: .4rem 0 .5rem; padding: .45rem .75rem; font-size: .9rem; }
+      .code-main .code-box { gap: .4rem; }
+      .code-main .code-entry { gap: .45rem; }
+      .code-main .code-form { gap: .4rem; }
+      .code-main .code-feedback { font-size: .86rem; line-height: 1.3; }
+      .code-main .code-box input { min-height: 2.85rem; }
+      .code-main .button { min-height: 2.9rem; }
+    }
+    .manage-link { margin-top: 1.25rem; text-align: center; }
     [hidden] { display: none !important; }
     .loading { display: flex; flex-direction: column; gap: .75rem; margin-top: 1rem; }
     .skel { height: 3.1rem; border-radius: .9rem; background: var(--sunken); }
@@ -45,22 +109,64 @@ and `missing` only.
     .problem svg { width: 1.3rem; height: 1.3rem; margin-top: .1rem; color: var(--danger); }
     #payout-form { margin-top: 1rem; }
     #payout-form:empty { margin-top: 0; }
+    .req-row { gap: .7rem; min-height: 3.35rem; }
+    .req-row > span { overflow-wrap: anywhere; }
+    .req-row svg { width: 1.2rem; height: 1.2rem; color: var(--attention); }
+    .req-row.paused svg { color: var(--danger); }
   </style>
 {% endblock %}
 {% block content %}
-  {% if state == "start" or state == "missing" %}
+  {% if state == "start" or state == "missing" or state == "manage" %}
   <main>
     {% if state == "missing" %}
-    <div class="note">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v4.5M12 16v.01"/></svg>
-      <div role="status">
-        <h1 class="title">{{ heading }}</h1>
-        <p class="lead">{{ body }}</p>
+    <div class="note{% if payouts_paused %} paused{% endif %}">
+      <div class="note-head">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v4.5M12 16v.01"/></svg>
+        <div role="status">
+          <h1 id="page-heading" class="title" tabindex="-1">{{ heading }}</h1>
+          <p class="lead">{{ body }}</p>
+        </div>
       </div>
+      {% if deadline_text or payout_status_text %}
+      <div class="note-meta">
+        {% if deadline_text %}
+        <p class="meta-line deadline">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 1.5"/></svg>
+          <span>{{ deadline_text }}</span>
+        </p>
+        {% endif %}
+        {% if payouts_paused %}
+        <p class="meta-line paused" role="status">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 7v10M14.5 7v10"/></svg>
+          <span>{{ payout_status_text }}</span>
+        </p>
+        {% elif payout_status_text %}
+        <p class="meta-line ok" role="status">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+          <span>{{ payout_status_text }}</span>
+        </p>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+    {% if requirement_items %}
+    <ul class="rows">
+      {% for item in requirement_items %}
+      <li class="row req-row{% if payouts_paused %} paused{% endif %}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8.5v4M12 15.5v.01"/></svg>
+        <span><b>{{ item.label }}</b>{% if item.problem_label %}<small>{{ item.problem_label }}</small>{% endif %}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% elif state == "manage" %}
+    <div class="intro" role="status">
+      <h1 id="page-heading" class="title" tabindex="-1">{{ heading }}</h1>
+      <p class="lead">{{ body }}</p>
     </div>
     {% else %}
     <div class="intro" role="status">
-      <h1 class="title">{{ heading }}</h1>
+      <h1 id="page-heading" class="title" tabindex="-1">{{ heading }}</h1>
       <p class="lead">{{ body }}</p>
     </div>
 
@@ -72,10 +178,6 @@ and `missing` only.
       <li class="row">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10l9-6 9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 18h18"/></svg>
         <span><b>{{ t.need_iban_title }}</b><small>{{ t.need_iban_body }}</small></span>
-      </li>
-      <li class="row">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 17.5h2"/></svg>
-        <span><b>{{ t.need_phone_title }}</b><small>{{ t.need_phone_body }}</small></span>
       </li>
     </ul>
 
@@ -114,18 +216,64 @@ and `missing` only.
     {% endif %}
 
     {% csrf_token %}
-    <div id="loading" class="loading" role="status" aria-label="{{ t.loading }}">
+    {% if needs_account %}
+    <div id="agreement-step">
+      <p class="agreement">{{ t.agreement_prefix }} <a href="{{ agreement_url }}" target="_blank" rel="noopener noreferrer">{{ t.agreement_link }}</a>.</p>
+      <button id="start-create-btn" type="button" class="button">{{ t.start_continue }}</button>
+    </div>
+    {% endif %}
+    <div id="loading" class="loading" role="status" aria-label="{{ t.loading }}"{% if needs_account %} hidden{% endif %}>
       <div class="skel"></div>
       <div class="skel tall"></div>
     </div>
-    <noscript><style>#loading{display:none}</style><p class="problem" role="alert"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.01"/></svg><span>{{ t.noscript }}</span></p></noscript>
+    <noscript><style>#loading,#agreement-step{display:none}</style><p class="problem" role="alert"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.01"/></svg><span>{{ t.noscript }}</span></p></noscript>
     <div id="payout-form" class="stripe" dir="ltr"></div>
+    {% if can_manage %}
+    <div class="manage-link">
+      <a class="quiet-link" href="{{ manage_href }}">{{ t.change_details }}</a>
+    </div>
+    {% endif %}
+  </main>
+  {% elif state == "confirm_code" %}
+  <main class="code-main">
+    {% if code_reason_text %}
+    <p class="reason-note" role="status">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 1.5"/></svg>
+      <span>{{ code_reason_text }}</span>
+    </p>
+    {% endif %}
+    <div class="intro code-intro" role="status">
+      <h1 id="page-heading" class="title" tabindex="-1">{{ heading }}</h1>
+      <p class="lead">{{ body }}</p>
+    </div>
+    {% if masked_email %}
+    <p class="email-chip">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M4 7l8 6 8-6"/></svg>
+      <bdi dir="ltr">{{ masked_email }}</bdi>
+    </p>
+    {% endif %}
+    {% csrf_token %}
+    <div id="code-step" class="code-box">
+      <button id="send-code-btn" type="button" class="button">{{ t.send_code }}</button>
+      <p id="code-feedback" class="code-feedback" role="status" aria-live="polite" hidden></p>
+      <div id="code-entry" class="code-entry" hidden>
+        <form id="code-form" class="code-form" novalidate>
+          <label for="payout-code-input">{{ t.code_label }}</label>
+          <input id="payout-code-input" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="16" placeholder="000000" dir="ltr" aria-describedby="code-feedback">
+          <button id="confirm-code-btn" type="submit" class="button">{{ t.code_submit }}</button>
+        </form>
+        <div class="resend-wrap">
+          <button id="resend-code-btn" type="button" class="quiet-link" disabled>{{ t.resend_code }}</button>
+        </div>
+      </div>
+    </div>
+    <noscript><style>#code-step{display:none}</style><p class="problem" role="alert"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.01"/></svg><span>{{ t.noscript }}</span></p></noscript>
   </main>
   {% elif state == "unfinished" %}
   <main class="result">
     <div class="mark wait" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 7v10M14.5 7v10"/></svg></div>
     <div role="status">
-      <h1 class="title">{{ heading }}</h1>
+      <h1 id="page-heading" class="title" tabindex="-1">{{ heading }}</h1>
       <p class="lead">{{ body }}</p>
     </div>
     <ul class="rows">
@@ -139,7 +287,7 @@ and `missing` only.
   <main class="result">
     <div class="mark wait" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 1.5"/></svg></div>
     <div role="status">
-      <h1 class="title">{{ heading }}</h1>
+      <h1 id="page-heading" class="title" tabindex="-1">{{ heading }}</h1>
       <p class="lead">{{ body }}</p>
     </div>
     <ul class="rows">
@@ -153,7 +301,7 @@ and `missing` only.
   <main class="result">
     <div class="mark good" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
     <div role="status">
-      <h1 class="title">{{ heading }}</h1>
+      <h1 id="page-heading" class="title" tabindex="-1">{{ heading }}</h1>
       <p class="lead">{{ body }}</p>
     </div>
     <ul class="rows">
@@ -167,7 +315,7 @@ and `missing` only.
   <main class="result">
     <div class="mark bad" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v4.5M12 16v.01"/></svg></div>
     <div role="status">
-      <h1 class="title">{{ heading }}</h1>
+      <h1 id="page-heading" class="title" tabindex="-1">{{ heading }}</h1>
       <p class="lead">{{ body }}</p>
     </div>
   </main>
@@ -175,7 +323,7 @@ and `missing` only.
   <main class="result">
     <div class="mark wait" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M7 18h10a4 4 0 0 0 1-7.87M14.5 7.2A5 5 0 0 0 6.7 10.6M6.5 11.2A3.5 3.5 0 0 0 7 18"/></svg></div>
     <div role="status">
-      <h1 class="title">{{ heading }}</h1>
+      <h1 id="page-heading" class="title" tabindex="-1">{{ heading }}</h1>
       <p class="lead">{{ body }}</p>
     </div>
   </main>
@@ -183,19 +331,31 @@ and `missing` only.
   <main class="result">
     <div class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 15l6-6"/><path d="M11 6.5l1.2-1.2a4.2 4.2 0 0 1 6 6L17 12.5"/><path d="M13 17.5l-1.2 1.2a4.2 4.2 0 0 1-6-6L7 11.5"/><path d="M4 4l16 16"/></svg></div>
     <div role="status">
-      <h1 class="title">{{ heading }}</h1>
+      <h1 id="page-heading" class="title" tabindex="-1">{{ heading }}</h1>
       <p class="lead">{{ body }}</p>
     </div>
   </main>
   {% endif %}
 {% endblock %}
 {% block foot %}
-  {% if state == "start" or state == "missing" %}{{ page_data|json_script:"setup-data" }}{% include "payments/_payout_setup_script.html" %}
+  {% if state == "start" or state == "missing" or state == "manage" %}{{ page_data|json_script:"setup-data" }}{% include "payments/_payout_setup_script.html" %}
+  {% if state == "manage" %}<footer>
+    <a class="button secondary" href="{{ app_link }}">{{ t.back_to_app }}</a>
+  </footer>{% endif %}
+  {% elif state == "confirm_code" %}{{ page_data|json_script:"setup-data" }}{% include "payments/_payout_setup_script.html" %}
+  <footer>
+    <a class="button secondary" href="{{ app_link }}">{{ t.back_to_app }}</a>
+  </footer>
   {% elif state == "unfinished" %}<footer>
     <a class="button" href="?lang={{ lang }}">{{ t.continue_setup }}</a>
     <a class="button secondary" href="{{ app_link }}">{{ t.later }}</a>
   </footer>
-  {% elif state == "checking" or state == "ready" %}<footer>
+  {% elif state == "ready" %}<footer>
+    <a class="button" href="{{ app_link }}">{{ t.back_to_app }}</a>
+    <p class="caption">{{ t.back_caption }}</p>
+    {% if can_manage %}<div class="quiet-link-wrap"><a class="quiet-link" href="{{ manage_href }}">{{ t.change_details }}</a></div>{% endif %}
+  </footer>
+  {% elif state == "checking" %}<footer>
     <a class="button" href="{{ app_link }}">{{ t.back_to_app }}</a>
     <p class="caption">{{ t.back_caption }}</p>
   </footer>

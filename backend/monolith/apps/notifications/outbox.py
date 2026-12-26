@@ -617,9 +617,28 @@ def _build_document(message: OutboundMessage) -> EmailDocument:
     kind = message.kind
 
     if kind == OutboundMessage.Kind.EMAIL_VERIFICATION and context.get("challenge"):
+        challenge = context["challenge"]
+        if challenge == "payout":
+            return EmailDocument(
+                subject=_("Confirm your payout account change"),
+                preheader=_("Use this code on the Wassla payout page."),
+                eyebrow=_("Account security"),
+                heading=_("Confirm your payout account change"),
+                paragraphs=(
+                    _(
+                        "Enter this code on the Wassla payout page to change "
+                        "your bank account or details."
+                    ),
+                ),
+                highlight=(_("Your verification code"), resolve_secret(message)),
+                callout=_(
+                    "Never share this code. If you did not request it, secure "
+                    "your account and contact Wassla support."
+                ),
+            )
         heading = (
             _("Confirm your password reset")
-            if context["challenge"] == "reset" else _("Confirm your sign-in")
+            if challenge == "reset" else _("Confirm your sign-in")
         )
         return EmailDocument(
             subject=heading,
@@ -989,6 +1008,22 @@ def _build_document(message: OutboundMessage) -> EmailDocument:
                     "If you did not make this change, contact Wassla support immediately."
                 ),
             )
+        if context.get("event") == "payout_bank_changed":
+            return EmailDocument(
+                subject=_("Your payout bank account was changed"),
+                preheader=_("If it was not you, contact us now."),
+                eyebrow=_("Account security"),
+                heading=_("Your payout bank account was changed"),
+                paragraphs=(
+                    _(
+                        "The bank account for your payouts was changed. "
+                        "If it was not you, contact us now."
+                    ),
+                ),
+                callout=_(
+                    "Contact Wassla support right away if you did not make this change."
+                ),
+            )
         if context.get("event") == "account_deleted":
             return EmailDocument(
                 subject=_("Your Wassla account is deleted"),
@@ -1176,7 +1211,83 @@ def _build_document(message: OutboundMessage) -> EmailDocument:
             ),
         )
     if kind == OutboundMessage.Kind.PAYOUT_STATUS:
-        if context.get("payout_event") == "returned":
+        payout_event = context.get("payout_event")
+        if payout_event == "requirements_needed":
+            return EmailDocument(
+                subject=_("Information needed for your Wassla payouts"),
+                preheader=_("Open Wassla to add what Stripe asks for."),
+                eyebrow=_("Payout"),
+                heading=_("Stripe needs more information for your payouts"),
+                paragraphs=(
+                    _("Stripe asked for new information on your payout account."),
+                    _("Open Wassla to add what is missing."),
+                ),
+                facts=_facts(
+                    {},
+                    (_("Deadline"), _moment(context.get("deadline"))),
+                ),
+            )
+        if payout_event == "requirements_deadline_7d":
+            return EmailDocument(
+                subject=_("7 days left to update your Wassla payout account"),
+                preheader=_(
+                    "Add the missing information in Wassla before payouts are paused."
+                ),
+                eyebrow=_("Payout"),
+                heading=_("7 days left to update your payout account"),
+                paragraphs=(
+                    _(
+                        "Stripe needs information on your payout account before "
+                        "the deadline."
+                    ),
+                    _(
+                        "Open Wassla to add what is missing so your payouts stay active."
+                    ),
+                ),
+                facts=_facts(
+                    {},
+                    (_("Deadline"), _moment(context.get("deadline"))),
+                ),
+            )
+        if payout_event == "requirements_deadline_1d":
+            return EmailDocument(
+                subject=_("1 day left to update your Wassla payout account"),
+                preheader=_(
+                    "Add the missing information in Wassla today so payouts stay active."
+                ),
+                eyebrow=_("Payout"),
+                heading=_("1 day left to update your payout account"),
+                paragraphs=(
+                    _("Only 1 day is left to give Stripe what it asked for."),
+                    _(
+                        "Open Wassla today to update your payout account so your "
+                        "payouts are not paused."
+                    ),
+                ),
+                facts=_facts(
+                    {},
+                    (_("Deadline"), _moment(context.get("deadline"))),
+                ),
+            )
+        if payout_event == "payouts_paused":
+            return EmailDocument(
+                subject=_("Your Wassla payouts are paused"),
+                preheader=_("Stripe needs information before sending payouts."),
+                eyebrow=_("Payout"),
+                heading=_("Your payouts are paused"),
+                paragraphs=(
+                    _(
+                        "Your payouts are paused because Stripe needs information "
+                        "on your payout account."
+                    ),
+                    _("Open Wassla to add what is missing and resume payouts."),
+                ),
+                facts=_facts(
+                    {},
+                    (_("Deadline"), _moment(context.get("deadline"))),
+                ),
+            )
+        if payout_event == "returned":
             return EmailDocument(
                 subject=_("Your bank sent your payout back"),
                 preheader=_(

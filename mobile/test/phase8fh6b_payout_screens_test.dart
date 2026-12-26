@@ -97,6 +97,7 @@ Map<String, dynamic> payoutMethodsFixture({
   bool hasProfile = true,
   String reviewState = 'approved',
   int dzdRevision = 1,
+  Map<String, dynamic>? requirements,
 }) => {
   'contract_version': 'f1.v1',
   'preference': preference,
@@ -119,6 +120,7 @@ Map<String, dynamic> payoutMethodsFixture({
     'unavailable_reason': eurReason,
     'available_actions': eurActions,
     'supported_countries': countries,
+    'requirements': ?requirements,
   },
   'dzd': {
     'state': dzdState,
@@ -364,7 +366,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(
-          find.text('Stripe setup is currently unavailable.'),
+          find.text('EUR payout setup is currently unavailable.'),
           findsOneWidget,
         );
         expect(find.text('CCP, for an account in Algeria'), findsNothing);
@@ -615,8 +617,22 @@ void main() {
         PreferredLaunchMode.externalApplication,
       ),
       (
-        'the Stripe dashboard opens in the browser on Android',
+        'manage payout account opens over the app on Android',
         TargetPlatform.android,
+        true,
+        'manage_eur',
+        PreferredLaunchMode.inAppBrowserView,
+      ),
+      (
+        'manage payout account opens in the browser on Android without tabs',
+        TargetPlatform.android,
+        false,
+        'manage_eur',
+        PreferredLaunchMode.externalApplication,
+      ),
+      (
+        'manage payout account opens in Safari on iPhone',
+        TargetPlatform.iOS,
         true,
         'manage_eur',
         PreferredLaunchMode.externalApplication,
@@ -640,13 +656,6 @@ void main() {
             (_) => const FakeResponse(201, {
               'onboarding_url': 'https://wassla.eu/fixture',
             }),
-          )
-          ..handle(
-            'POST',
-            '$_methodsPath/stripe/dashboard',
-            (_) => const FakeResponse(200, {
-              'dashboard_url': 'https://wassla.eu/fixture',
-            }),
           );
         await pumpRouted(
           tester,
@@ -663,6 +672,10 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        expect(
+          backend.to('POST', '$_methodsPath/stripe/onboarding'),
+          hasLength(1),
+        );
         expect(browser.opened, [('https://wassla.eu/fixture', mode)]);
       }, variant: TargetPlatformVariant.only(platform));
     }
@@ -831,11 +844,11 @@ void main() {
       expect(find.text('Stripe, account in France'), findsOneWidget);
       expect(find.text('CCP, for an account in Algeria'), findsOneWidget);
       expect(find.text('Ready'), findsNWidgets(2));
-      expect(find.text('Manage with Stripe'), findsNothing);
+      expect(find.text('Manage payout account'), findsNothing);
       expect(find.text('•••• 1234'), findsNothing);
 
       await openPayoutAccount(tester, 'Euros');
-      expect(find.text('Manage with Stripe'), findsOneWidget);
+      expect(find.text('Manage payout account'), findsOneWidget);
 
       await openPayoutAccount(tester, 'Dinars');
       expect(find.text('•••• 1234'), findsOneWidget);
@@ -1685,7 +1698,15 @@ void main() {
     });
 
     test('profile notification destinations map to payout methods', () {
-      for (final profileEvent in ['profile_ready', 'profile_needs_attention']) {
+      for (final profileEvent in [
+        'profile_ready',
+        'profile_needs_attention',
+        'bank_changed',
+        'requirements_needed',
+        'requirements_deadline_7d',
+        'requirements_deadline_1d',
+        'payouts_paused',
+      ]) {
         final notif = AppNotification.fromJson({
           'id': 2,
           'channel': 'payout.status_changed',
@@ -1737,21 +1758,22 @@ void main() {
         '/payouts/po-ref-detail',
       );
 
-      // Profile events deep-link to payout methods
-      expect(
-        pushLocation({
-          'channel': 'payout.status_changed',
-          'event': 'profile_ready',
-        }),
-        '/profile/payout-methods',
-      );
-      expect(
-        pushLocation({
-          'channel': 'payout.status_changed',
-          'event': 'profile_needs_attention',
-        }),
-        '/profile/payout-methods',
-      );
+      // Payout account events deep-link to payout methods
+      for (final event in [
+        'profile_ready',
+        'profile_needs_attention',
+        'bank_changed',
+        'requirements_needed',
+        'requirements_deadline_7d',
+        'requirements_deadline_1d',
+        'payouts_paused',
+      ]) {
+        expect(
+          pushLocation({'channel': 'payout.status_changed', 'event': event}),
+          '/profile/payout-methods',
+          reason: event,
+        );
+      }
 
       // Deal fallback deep-link works when no payout_reference is present
       expect(

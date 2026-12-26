@@ -1674,7 +1674,7 @@ class PaymentRepository {
     ),
   );
 
-  /// Stripe Connect onboarding / resume link.
+  /// Stripe Connect onboarding, missing-information, or account management URL.
   Future<({String onboardingUrl, DateTime? expiresAt, EurPayoutMethod? method})>
   startStripeOnboarding({String? country}) async {
     final body = await _api.postObject(
@@ -1686,15 +1686,6 @@ class PaymentRepository {
       expiresAt: readDate(body['expires_at']),
       method: EurPayoutMethod.maybe(readObject(body['method'])?['mobile']),
     );
-  }
-
-  /// Stripe Express Dashboard single-use access.
-  Future<String> openStripeDashboard() async {
-    final body = await _api.postObject(
-      '/api/payouts/methods/stripe/dashboard',
-      body: const {},
-    );
-    return readText(body['dashboard_url']);
   }
 
   /// Re-reads authoritative account state from Stripe.

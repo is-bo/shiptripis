@@ -320,7 +320,7 @@ class LEn extends L {
 
   @override
   String get stalePayoutSetupInProgress =>
-      'Your Stripe payout account is being created. Continue the setup first; you can change the country or turn off EUR payouts once it is done.';
+      'Your EUR payout account is being created. Continue setup first; you can change the country or turn off EUR payouts once it is done.';
 
   @override
   String get stalePayoutEvidenceUnavailable =>
@@ -3528,7 +3528,7 @@ class LEn extends L {
 
   @override
   String get payoutEurSetupRequiredBody =>
-      'Finish your account setup with Stripe to get paid.';
+      'Finish setting up your payout account to get paid.';
 
   @override
   String get payoutEurPendingVerificationBody =>
@@ -3540,7 +3540,7 @@ class LEn extends L {
 
   @override
   String get payoutEurNeedsAttentionBody =>
-      'Your Stripe account requires attention before payouts can proceed.';
+      'Your payout account needs attention before payouts can continue.';
 
   @override
   String get payoutActionSetupEur => 'Set up my bank account';
@@ -3549,7 +3549,7 @@ class LEn extends L {
   String get payoutActionResumeEur => 'Resume setup';
 
   @override
-  String get payoutActionManageEur => 'Manage with Stripe';
+  String get payoutActionManageEur => 'Manage payout account';
 
   @override
   String get payoutActionRefresh => 'Refresh status';
@@ -3859,7 +3859,7 @@ class LEn extends L {
 
   @override
   String get payoutOpenStripeError =>
-      'Could not open Stripe setup link. Please try again.';
+      'Could not open the payout setup page. Please try again.';
 
   @override
   String get payoutStatusAwaitingDelivery => 'Awaiting delivery';
@@ -6815,19 +6815,20 @@ class LEn extends L {
   String get payoutSetupVerifyEmail => 'Confirm email';
 
   @override
-  String get payoutEurConnectOff => 'Stripe setup is currently unavailable.';
+  String get payoutEurConnectOff =>
+      'EUR payout setup is currently unavailable.';
 
   @override
   String get payoutEurNoCountries =>
-      'Stripe setup is unavailable because no account country is open.';
+      'EUR payout setup is unavailable because no account country is open.';
 
   @override
   String get payoutEurCountryMismatch =>
-      'Your Stripe account is registered in a different country.';
+      'Your payout account is registered in a different country.';
 
   @override
   String get payoutEurSetupInProgress =>
-      'Your Stripe account setup has started. Continue with Stripe to finish it.';
+      'Your payout account setup has started. Continue setup to finish it.';
 
   @override
   String get payoutDzdChoiceOff =>
@@ -6843,7 +6844,7 @@ class LEn extends L {
 
   @override
   String get payoutEurChooseBeforeSetup =>
-      'To start Stripe setup, first choose a payout preference that includes EUR.';
+      'To set up your payout account, first choose a payout preference that includes EUR.';
 
   @override
   String get payoutDzdConsentAction => 'Accept DZD for future payments';
@@ -10764,4 +10765,81 @@ class LEn extends L {
   @override
   String get earningsStripeNoteBody =>
       'Stripe changes the euros on the day we pay you, so the amount can move a little.';
+
+  @override
+  String get payoutActionAddMissingInfo => 'Add the missing information';
+
+  @override
+  String get payoutReqTitle => 'Stripe needs more information';
+
+  @override
+  String get payoutReqPausedNotice =>
+      'Your payouts are paused until this is done';
+
+  @override
+  String payoutReqBeforeDeadline(String date) {
+    return 'Before $date';
+  }
+
+  @override
+  String payoutReqItemWithProblem(String item, String problem) {
+    return '$item: $problem';
+  }
+
+  @override
+  String get payoutReqItemName => 'Your name';
+
+  @override
+  String get payoutReqItemBirthDate => 'Your date of birth';
+
+  @override
+  String get payoutReqItemAddress => 'Your address';
+
+  @override
+  String get payoutReqItemPhone => 'Your phone number';
+
+  @override
+  String get payoutReqItemEmail => 'Your email address';
+
+  @override
+  String get payoutReqItemIdNumber => 'Your ID or tax number';
+
+  @override
+  String get payoutReqItemIdDocument => 'Photo of your ID';
+
+  @override
+  String get payoutReqItemAddressDocument => 'Proof of address';
+
+  @override
+  String get payoutReqItemSelfieCheck => 'A quick selfie check';
+
+  @override
+  String get payoutReqItemBankAccount => 'Your bank account';
+
+  @override
+  String get payoutReqItemAgreement => 'Stripe\'s agreement';
+
+  @override
+  String get payoutReqItemBusinessDetails => 'Your activity details';
+
+  @override
+  String get payoutReqItemOther => 'More information';
+
+  @override
+  String get payoutReqProblemUnreadable => 'it can\'t be read';
+
+  @override
+  String get payoutReqProblemExpired => 'expired';
+
+  @override
+  String get payoutReqProblemDoesNotMatch => 'does not match your details';
+
+  @override
+  String get payoutReqProblemMissing => 'incomplete or missing';
+
+  @override
+  String get payoutReqProblemNotAccepted => 'not accepted';
+
+  @override
+  String get payoutReqProblemOther => 'needs to be updated';
 }

@@ -829,6 +829,51 @@ def handle_payout_account_refresh(payload: dict) -> str:
     return "refreshed" if applied else "superseded_by_newer_observation"
 
 
+def handle_payout_requirements_reminder(payload: dict) -> str:
+    """Re-read a connected account from Stripe, then advance due reminders."""
+
+    from .models import StripePayoutAccount
+    from .payout_accounts import (
+        advance_requirements_reminder,
+        in_this_environment,
+        refresh_account,
+    )
+    from .providers.base import ProviderError, ProviderUnavailable
+
+    account_id = payload.get("account_id")
+    if type(account_id) is not int or account_id <= 0:
+        raise PermanentJobError(
+            "payout_requirements_reminder needs an integer account_id.",
+            code="invalid_payload",
+        )
+    account = StripePayoutAccount.objects.filter(pk=account_id).first()
+    if account is None:
+        return "account_missing"
+    if not account.active or not in_this_environment(account):
+        return "account_inactive"
+
+    try:
+        account, _ = refresh_account(account)
+    except ProviderUnavailable as exc:
+        raise RetryableJobError(
+            "Stripe readiness is temporarily unavailable.", code=exc.code
+        ) from exc
+    except ProviderError as exc:
+        raise PermanentJobError(
+            "Stripe refused the readiness refresh.", code=exc.code
+        ) from exc
+
+    now = timezone.now()
+    outcome = advance_requirements_reminder(account.pk, now=now)
+    if outcome.next_reminder_at is not None:
+        raise JobDeferred(
+            "Next payout requirements reminder scheduled.",
+            code=outcome.defer_code or "reminder_pending",
+            delay=max(outcome.next_reminder_at - now, timedelta(seconds=30)),
+        )
+    return outcome.result
+
+
 def handle_payout_sweep(payload: dict) -> str:
     """Bounded recovery pass over stranded payout work."""
 
@@ -954,6 +999,7 @@ HANDLERS = {
     ScheduledJob.Kind.PAYOUT_EXECUTE: handle_payout_execute,
     ScheduledJob.Kind.PAYOUT_RECONCILE: handle_payout_reconcile,
     ScheduledJob.Kind.PAYOUT_ACCOUNT_REFRESH: handle_payout_account_refresh,
+    ScheduledJob.Kind.PAYOUT_REQUIREMENTS_REMINDER: handle_payout_requirements_reminder,
     ScheduledJob.Kind.PAYOUT_SWEEP: handle_payout_sweep,
     ScheduledJob.Kind.DISCOVERY_ROUTE_ALERTS: handle_discovery_route_alerts,
     ScheduledJob.Kind.LEG_REMINDER: handle_leg_reminder,

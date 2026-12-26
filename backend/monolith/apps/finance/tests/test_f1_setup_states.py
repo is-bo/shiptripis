@@ -39,6 +39,7 @@ from .test_phase8fh6a_mobile import (  # noqa: F401
     SecondPlatform,
     client_for,
     connect_gateway,
+    create_via_setup_page,
     preference,
     setup,
     summary,
@@ -51,9 +52,10 @@ STATES = ("no_intent", "committed_unsent", "in_flight", "unclear_inside", "uncle
 WRITERS = ("patch_country", "patch_euros_off", "patch_unchanged", "dzd_change", "post_country",
            "onboarding", "second_device", "ban", "role", "email")
 
-OK, MADE, DONE = (200, None), (201, None), ("done", None)
+OK, MADE, CREATED, DONE = (200, None), (201, None), (200, None), ("done", None)
 FROZEN = (409, "payout_setup_in_progress")
 MISMATCH = (409, "stripe_account_country_mismatch")
+PAGE_REFUSED = (400, "setup_link_expired")
 BOUND = {"bound": PLATFORM, "ops": ["accepted"], "accounts": 1}
 RESTARTED = {"bound": PLATFORM, "ops": ["failed", "accepted"], "accounts": 1}
 SECOND = "acct_platform_two"
@@ -72,7 +74,7 @@ def frozen(onboarded):
     return {"patch_country": (FROZEN, {}), "patch_euros_off": (FROZEN, {}),
             "patch_unchanged": (OK, {}), "dzd_change": (OK, {"dzd": True}),
             "post_country": (FROZEN, {}),
-            "onboarding": (MADE, onboarded), "second_device": (MADE, onboarded), **staff()}
+            "onboarding": (CREATED, onboarded), "second_device": (CREATED, onboarded), **staff()}
 
 
 def free(*, country_change, euros_off, onboarded):
@@ -87,13 +89,13 @@ def free(*, country_change, euros_off, onboarded):
 #: "in_flight", also the first call's answer.
 TABLE = {
     "no_intent": free(country_change={"eur": (True, "DE")},
-                      euros_off={"eur": (False, "FR"), "dzd": True}, onboarded=(MADE, BOUND)),
+                      euros_off={"eur": (False, "FR"), "dzd": True}, onboarded=(CREATED, BOUND)),
     "committed_unsent": frozen(BOUND),
     "unclear_inside": frozen(BOUND),
     # Past the window a complete listing holds no account: a fresh attempt.
     "unclear_past": frozen(RESTARTED),
     "refused": free(country_change={"eur": (True, "DE")},
-                    euros_off={"eur": (False, "FR"), "dzd": True}, onboarded=(MADE, RESTARTED)),
+                    euros_off={"eur": (False, "FR"), "dzd": True}, onboarded=(CREATED, RESTARTED)),
     "bound": free(country_change={"eur": (True, "DE"), "bound": None},
                   euros_off={"eur": (False, "FR"), "dzd": True}, onboarded=(MADE, {})),
     # DE declared over the FR account: the account never serves DE.
@@ -103,17 +105,16 @@ TABLE = {
     # The account of the first platform is history in the second.
     "other_platform": free(country_change={"eur": (True, "DE"), "bound": None},
                            euros_off={"eur": (False, "FR"), "dzd": True},
-                           onboarded=(MADE, {"bound": SECOND, "ops": ["accepted", "accepted"],
-                                             "accounts": 2})),
+                           onboarded=(CREATED, {"bound": SECOND, "ops": ["accepted", "accepted"],
+                                                "accounts": 2})),
 }
 KEPT = {"ops": ["accepted"], "accounts": 1}
 TABLE["in_flight"] = {
-    **{writer: (answer, MADE, {**BOUND, **changes})
+    **{writer: (answer, CREATED, {**BOUND, **changes})
        for writer, (answer, changes) in frozen(BOUND).items() if writer not in ("ban", "role", "email")},
-    "ban": (DONE, (403, "payout_traveler_required"), {**KEPT, "member": "payout_traveler_required"}),
-    "role": (DONE, (403, "payout_traveler_required"), {**KEPT, "member": "payout_traveler_required"}),
-    "email": (DONE, (403, "email_verification_required"),
-              {**KEPT, "member": "email_verification_required"}),
+    "ban": (DONE, PAGE_REFUSED, {**KEPT, "member": "payout_traveler_required"}),
+    "role": (DONE, PAGE_REFUSED, {**KEPT, "member": "payout_traveler_required"}),
+    "email": (DONE, PAGE_REFUSED, {**KEPT, "member": "email_verification_required"}),
 }
 
 
@@ -149,19 +150,22 @@ def arrange(state, user, client, monkeypatch):
     assert preference(client, "eur_only", country="FR").status_code == 200
     if state == "committed_unsent":
         with pytest.raises(RuntimeError):
-            ensure_account(actor=user, gateway=Crash())
+            ensure_account(actor=user, account_token="ct_f1tablecrash", gateway=Crash())
     elif state in ("unclear_inside", "unclear_past"):
         connect_gateway(monkeypatch, FakeGateway(create=ProviderUnavailable("timeout")))
-        assert client.post(ONBOARDING, {}, format="json").status_code == 502
+        assert create_via_setup_page(client, account_token="ct_f1tableunclear").status_code == 502
         if state == "unclear_past":
             PayoutProviderOperation.objects.update(first_request_at=timezone.now() - timedelta(days=2))
     elif state == "refused":
         with pytest.raises(ProviderCheckoutRejected):
-            ensure_account(actor=user, gateway=FakeGateway(
-                create=ProviderCheckoutRejected("Connect signup required")))
+            ensure_account(
+                actor=user,
+                account_token="ct_f1tablerefused",
+                gateway=FakeGateway(create=ProviderCheckoutRejected("Connect signup required")),
+            )
     elif state in ("bound", "bound_changed", "other_platform"):
         connect_gateway(monkeypatch, FakeGateway(create=opened(user)))
-        assert client.post(ONBOARDING, {}, format="json").status_code == 201
+        assert create_via_setup_page(client, account_token="ct_f1tablebound").status_code == 200
         if state == "bound_changed":
             revisions = summary(client)["revisions"]
             assert preference(client, "eur_only", eur=revisions["EUR"], dzd=revisions["DZD"],
@@ -172,6 +176,12 @@ def arrange(state, user, client, monkeypatch):
     return nullcontext(), FakeGateway(create=opened(user))
 
 
+def _code_of(response):
+    if hasattr(response, "data"):
+        return response.data.get("code")
+    return response.json().get("code")
+
+
 def write(writer, user, client):
     """Run one writer as the phone or staff would; answer (status, code)."""
     if writer in ("ban", "role", "email"):
@@ -179,7 +189,14 @@ def write(writer, user, client):
         return DONE
     if writer in ("onboarding", "second_device"):
         device = client if writer == "onboarding" else client_for(user)
-        answered = device.post(ONBOARDING, {}, format="json")
+        from apps.finance.payout_accounts import standing_accounts
+
+        if standing_accounts(user.pk).exists():
+            answered = device.post(ONBOARDING, {}, format="json")
+        else:
+            answered = create_via_setup_page(
+                device, account_token=f"ct_f1w{writer.replace('_', '')}"
+            )
     else:
         read = summary(client)
         revisions, saved = read["revisions"], read["eur"]["country"]
@@ -196,7 +213,7 @@ def write(writer, user, client):
                               "dzd_change": ("both", saved)}[writer]
             answered = preference(client, value, eur=revisions["EUR"], dzd=revisions["DZD"],
                                   country=country)
-    return answered.status_code, answered.data.get("code")
+    return answered.status_code, _code_of(answered)
 
 
 @override_settings(**BOTH_COUNTRIES)
@@ -213,9 +230,9 @@ def test_every_writer_in_every_setup_state(monkeypatch, state, writer):
             connect_gateway(monkeypatch, HookedGateway(
                 during="create_account", hook=lambda: answers.append(write(writer, user, client)),
                 create=opened(user)))
-            first = client.post(ONBOARDING, {}, format="json")
+            first = create_via_setup_page(client, account_token="ct_f1inflightfirst")
             expected, expected_first, changes = TABLE[state][writer]
-            assert (first.status_code, first.data.get("code")) == expected_first, first.data
+            assert (first.status_code, _code_of(first)) == expected_first
             answer = answers[0]
         else:
             connect_gateway(monkeypatch, gateway)
@@ -229,7 +246,7 @@ def test_every_writer_in_every_setup_state(monkeypatch, state, writer):
 ACTION_WRITES = {"configure_eur": "/api/payouts/methods/stripe/onboarding",
                  "resume_eur_setup": "/api/payouts/methods/stripe/onboarding",
                  "refresh": "/api/payouts/methods/stripe/refresh",
-                 "manage_eur": "/api/payouts/methods/stripe/dashboard"}
+                 "manage_eur": "/api/payouts/methods/stripe/onboarding"}
 
 
 def offered(read):
@@ -264,7 +281,7 @@ def test_whatever_the_read_offers_its_write_accepts(monkeypatch, state):
             connect_gateway(monkeypatch, HookedGateway(
                 during="create_account", hook=lambda: answers.append(then(client)),
                 create=opened(user)))
-            assert client.post(ONBOARDING, {}, format="json").status_code == 201
+            assert create_via_setup_page(client, account_token="ct_f1offerin").status_code == 200
             return answers[0]
 
     items = offers_in(state, "read", lambda client: offered(summary(client)))

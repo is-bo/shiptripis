@@ -206,11 +206,26 @@ def resolved_notifications(user, *, at=None):
         setup_pending = [str(p.public_reference) for p in payouts if
                          payout_attention(p, context=context)["block_reason"] in
                          ("payout_setup_required", "payout_profile_needs_attention")]
+        eur_reqs = summary["eur"].get("requirements") or {}
+        eur_requirements_clear = bool(
+            summary["eur"]["ready"]
+            and not eur_reqs.get("items")
+            and not eur_reqs.get("payouts_paused")
+        )
         whens += [
             When(channel="payout.status_changed", payload__event="setup_required",
                  then=~Q(payload__payout_reference__in=setup_pending) if setup_pending else Value(True)),
             When(channel="payout.status_changed", payload__event="profile_needs_attention", payload__currency="EUR",
                  then=Value(summary["eur"]["ready"])),
+            When(channel="payout.status_changed",
+                 payload__event__in=(
+                     "requirements_needed",
+                     "requirements_deadline_7d",
+                     "requirements_deadline_1d",
+                     "payouts_paused",
+                 ),
+                 payload__currency="EUR",
+                 then=Value(eur_requirements_clear)),
             When(channel="payout.status_changed", payload__event="profile_needs_attention", payload__currency="DZD",
                  then=Value(summary["dzd"]["ready"])),
         ]

@@ -54,7 +54,14 @@ def projection(payout, reason, owner=None, attention=True):
     ({"details_submitted": False}, "payout_setup_required", "traveler"),
     ({"transfers_status": "pending"}, "payout_profile_under_review", "provider"),
     ({"disabled_reason": "rejected.fraud"}, "payout_profile_needs_attention", None),
-    ({"requirement_codes": ["private-marker"]}, "payout_setup_required", "traveler"),
+    (
+        {
+            "requirement_codes": ["private-marker"],
+            "requirements_deadline": timezone.now() - timedelta(hours=1),
+        },
+        "payout_setup_required",
+        "traveler",
+    ),
 ])
 def test_stripe_blocker_projection(change, reason, owner):
     with override_settings(**H3_SETTINGS):

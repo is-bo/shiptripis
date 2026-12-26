@@ -1300,39 +1300,9 @@ def build_payouts(request, person, caps, header, source, tab_keys):
             "review": header["payout_review"],
             "may_review": caps("review_payout_profiles"),
         }
-    stripe = None
-    if caps("view_finance_summary", "view_payouts"):
-        account = (
-            StripePayoutAccount.objects.filter(traveler=person, active=True, provider_mode=default_mode())
-            .order_by("-created_at").first()
-        )
-        if account is not None:
-            from .console_manual_presenter import HOLD_REASONS, _humanize, hold_amount_text
+    from .console_payout_account import build_stripe_panel
 
-            account_holds = list(
-                FinanceHold.objects.filter(account=account, cleared_at__isnull=True)
-                .order_by("pk")
-            )
-            stripe = {
-                "status": account.status.replace("_", " ").capitalize(),
-                "payouts_enabled": account.payouts_enabled,
-                "bank": account.eur_bank_present,
-                "checked_at": account.readiness_checked_at,
-                "country": account.verified_country or account.declared_country,
-                "mode": account.provider_mode,
-                "holds": [
-                    {
-                        "reason": HOLD_REASONS.get(
-                            hold.reason_code, _humanize(hold.reason_code)
-                        ),
-                        "amount": hold_amount_text(hold),
-                        "opened_at": hold.opened_at,
-                    }
-                    for hold in account_holds
-                ],
-                "retire_url": reverse("admin_console:payout-account-retire", args=(account.pk,))
-                if caps("retry_payouts") else None,
-            }
+    stripe = build_stripe_panel(request, person, caps, mode=default_mode())
 
     history = None
     if caps("view_payouts"):

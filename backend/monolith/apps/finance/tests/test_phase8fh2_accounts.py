@@ -38,20 +38,26 @@ from apps.finance import payout_accounts as accounts
 from apps.finance.payout_accounts import (
     STATE_OPEN,
     STATE_PAGE,
+    ChangeConfirmationRequired,
     ConnectUnavailable,
     CountryUnsupported,
     SetupInProgress,
     ensure_account,
     evaluate_readiness,
-    open_dashboard,
     read_onboarding_state,
     refresh_account,
-    resolve_state_account,
-    setup_form_secret,
+    resolve_state,
+    setup_form_session,
     sign_onboarding_state,
     start_onboarding,
     state_ttl,
     stripe_setup_projection,
+)
+from apps.finance.payout_requirements import (
+    account_requirements,
+    guide_lines,
+    payouts_paused_for_requirements,
+    staff_requirements_summary,
 )
 from apps.finance.payout_profiles import set_preference
 from apps.finance.providers.base import ProviderCheckoutRejected, ProviderError, ProviderUnavailable
@@ -91,8 +97,8 @@ def snapshot(**overrides) -> ConnectedAccountSnapshot:
         charges_enabled=False,
         transfers_capability="pending",
         controller={
-            "stripe_dashboard.type": "express",
-            "requirement_collection": "stripe",
+            "stripe_dashboard.type": "none",
+            "requirement_collection": "application",
             "fees.payer": "application",
             "losses.payments": "application",
             "is_controller": True,
@@ -102,6 +108,9 @@ def snapshot(**overrides) -> ConnectedAccountSnapshot:
         past_due_codes=[],
         pending_verification_codes=[],
         current_deadline=None,
+        requirement_errors=(),
+        future_requirement_codes=(),
+        future_current_deadline=None,
         payout_schedule_interval="manual",
         eur_bank_account_id="",
         eur_bank_present=False,
@@ -176,17 +185,22 @@ class FakeGateway:
         self.calls.append(("set_payout_schedule", (account_id, interval)))
         return self._create
 
-    def create_setup_form_session(self, *, account_id):
+    def create_setup_form_session(
+        self, *, account_id, component="account_onboarding", collect_external_account=True
+    ):
         from apps.finance.providers.stripe_connect import SetupFormSession
 
-        self.calls.append(("create_setup_form_session", account_id))
+        self.calls.append(
+            (
+                "create_setup_form_session",
+                {
+                    "account_id": account_id,
+                    "component": component,
+                    "collect_external_account": collect_external_account,
+                },
+            )
+        )
         return SetupFormSession(client_secret="accs_secret_x")
-
-    def create_login_link(self, *, account_id):
-        from apps.finance.providers.stripe_connect import HostedLink
-
-        self.calls.append(("create_login_link", account_id))
-        return HostedLink(url="https://connect.stripe.test/express/x")
 
 
 @pytest.fixture
@@ -230,14 +244,20 @@ def make_account(user, **overrides):
         payout_schedule_interval="manual",
         readiness_checked_at=timezone.now(),
         controller_summary={
-            "stripe_dashboard.type": "express",
-            "requirement_collection": "stripe",
+            "stripe_dashboard.type": "none",
+            "requirement_collection": "application",
             "fees.payer": "application",
             "losses.payments": "application",
             "is_controller": True,
         },
     )
     fields.update(overrides)
+    if "setup_completed_at" not in overrides:
+        fields["setup_completed_at"] = (
+            fields["readiness_checked_at"] or timezone.now()
+            if fields["status"] == "ready" and fields["details_submitted"]
+            else None
+        )
     return StripePayoutAccount.objects.create(**fields)
 
 
@@ -359,12 +379,262 @@ class TestReadiness:
         assert verdict.ready is False
         assert verdict.status == "pending_review"
 
-    def test_outstanding_requirements_are_pending_or_setup_never_ready(
+    @pytest.mark.parametrize(
+        ("overrides", "expected_status", "expected_reason", "expected_ready", "expected_paused"),
+        [
+            (
+                {"requirement_codes": ["individual.id_number"], "requirements_deadline": None},
+                "ready",
+                "",
+                True,
+                False,
+            ),
+            (
+                {"requirement_codes": ["individual.id_number"], "requirements_deadline": "future"},
+                "ready",
+                "",
+                True,
+                False,
+            ),
+            (
+                {"requirement_codes": ["individual.id_number"], "requirements_deadline": "past"},
+                "setup_required",
+                "requirements_due",
+                False,
+                True,
+            ),
+            (
+                {"past_due_codes": ["individual.id_number"]},
+                "setup_required",
+                "requirements_past_due",
+                False,
+                True,
+            ),
+            (
+                {
+                    "payouts_enabled": False,
+                    "requirement_codes": ["individual.id_number"],
+                    "requirements_deadline": "future",
+                },
+                "setup_required",
+                "requirements_due",
+                False,
+                True,
+            ),
+            (
+                {"payouts_enabled": False, "requirement_codes": []},
+                "pending_review",
+                "payouts_not_enabled",
+                False,
+                False,
+            ),
+            (
+                {"transfers_status": "inactive", "requirement_codes": ["individual.id_number"]},
+                "setup_required",
+                "transfers_inactive",
+                False,
+                True,
+            ),
+            (
+                {"transfers_status": "inactive", "requirement_codes": []},
+                "needs_attention",
+                "transfers_inactive",
+                False,
+                False,
+            ),
+            (
+                {"requirement_codes": ["external_account"], "requirements_deadline": None},
+                "setup_required",
+                "eur_bank_required",
+                False,
+                True,
+            ),
+            (
+                {"requirement_codes": ["external_account"], "requirements_deadline": "future"},
+                "setup_required",
+                "eur_bank_required",
+                False,
+                True,
+            ),
+            (
+                {
+                    "requirement_codes": [],
+                    "future_requirement_codes": ["individual.id_number"],
+                    "future_requirements_deadline": "future",
+                },
+                "ready",
+                "",
+                True,
+                False,
+            ),
+            (
+                {
+                    "requirement_codes": [],
+                    "future_requirement_codes": ["individual.id_number"],
+                    "future_requirements_deadline": "past",
+                },
+                "ready",
+                "",
+                True,
+                False,
+            ),
+            (
+                {"disabled_reason": "rejected.fraud", "past_due_codes": ["individual.id_number"]},
+                "needs_attention",
+                "account_disabled",
+                False,
+                False,
+            ),
+            (
+                {"disabled_reason": "under_review", "requirement_codes": ["individual.id_number"]},
+                "pending_review",
+                "provider_review",
+                False,
+                False,
+            ),
+            (
+                {"pending_verification_codes": ["individual.verification.document"]},
+                "ready",
+                "",
+                True,
+                False,
+            ),
+            (
+                {
+                    "payouts_enabled": False,
+                    "pending_verification_codes": ["individual.verification.document"],
+                },
+                "pending_review",
+                "provider_review",
+                False,
+                False,
+            ),
+            (
+                {
+                    "pending_verification_codes": ["individual.verification.document"],
+                    "requirement_codes": ["individual.id_number"],
+                    "requirements_deadline": "past",
+                },
+                "setup_required",
+                "requirements_due",
+                False,
+                True,
+            ),
+            (
+                {
+                    "setup_completed_at": None,
+                    "payouts_enabled": False,
+                    "requirement_codes": ["individual.id_number"],
+                    "requirements_deadline": "future",
+                },
+                "setup_required",
+                "requirements_due",
+                False,
+                False,
+            ),
+        ],
+        ids=[
+            "due_without_deadline",
+            "due_before_deadline",
+            "due_after_deadline",
+            "past_due",
+            "payouts_disabled_with_due",
+            "payouts_disabled_nothing_due",
+            "transfers_inactive_with_due",
+            "transfers_inactive_nothing_due",
+            "bank_due_without_deadline",
+            "bank_due_before_deadline",
+            "future_only",
+            "future_only_past_future_deadline",
+            "terminal_disabled_with_past_due",
+            "under_review_with_due",
+            "pending_with_payouts_enabled",
+            "pending_with_payouts_off",
+            "pending_with_due_after_deadline",
+            "due_before_setup_completed",
+        ],
+    )
+    def test_requirements_readiness_and_paused_table(
+        self,
+        db,
+        h2,
+        traveler,
+        overrides,
+        expected_status,
+        expected_reason,
+        expected_ready,
+        expected_paused,
+    ):
+        now = timezone.now()
+        resolved = {}
+        for key, value in overrides.items():
+            if value == "future":
+                resolved[key] = now + timedelta(days=5)
+            elif value == "past":
+                resolved[key] = now - timedelta(minutes=1)
+            else:
+                resolved[key] = value
+        account = make_account(traveler, **resolved)
+        verdict = evaluate_readiness(account)
+        assert (verdict.status, verdict.reason, verdict.ready) == (
+            expected_status,
+            expected_reason,
+            expected_ready,
+        )
+        assert payouts_paused_for_requirements(account) is expected_paused
+        assert payouts_paused_for_requirements(account, verdict=verdict) is expected_paused
+
+    def test_account_requirements_visibility_depends_on_submission_and_completion(
         self, db, h2, traveler
     ):
-        account = make_account(traveler, requirement_codes=["individual.id_number"])
-        verdict = evaluate_readiness(account)
-        assert (verdict.status, verdict.reason) == ("setup_required", "requirements_due")
+        deadline = timezone.now() + timedelta(days=5)
+
+        unsubmitted = make_account(
+            traveler,
+            provider_account_id="acct_1TESTvis1",
+            details_submitted=False,
+            setup_completed_at=None,
+            payouts_enabled=False,
+            requirement_codes=["individual.verification.document"],
+            requirements_deadline=deadline,
+        )
+        assert account_requirements(unsubmitted) == {
+            "items": [],
+            "deadline": None,
+            "payouts_paused": False,
+        }
+        assert guide_lines(unsubmitted) == []
+        assert staff_requirements_summary(unsubmitted) == []
+        assert payouts_paused_for_requirements(unsubmitted) is False
+
+        first_submission = make_account(
+            traveler,
+            provider_account_id="acct_1TESTvis2",
+            active=False,
+            details_submitted=True,
+            setup_completed_at=None,
+            payouts_enabled=False,
+            requirement_codes=["individual.verification.document"],
+            requirements_deadline=deadline,
+        )
+        StripePayoutAccount.objects.filter(pk=unsubmitted.pk).update(active=False)
+        StripePayoutAccount.objects.filter(pk=first_submission.pk).update(active=True)
+        first_submission.refresh_from_db()
+        assert account_requirements(first_submission) == {
+            "items": [{"code": "id_document", "problem": None}],
+            "deadline": deadline,
+            "payouts_paused": False,
+        }
+        assert payouts_paused_for_requirements(first_submission) is False
+
+        first_submission.setup_completed_at = timezone.now() - timedelta(days=2)
+        first_submission.save(update_fields=["setup_completed_at"])
+        assert account_requirements(first_submission) == {
+            "items": [{"code": "id_document", "problem": None}],
+            "deadline": deadline,
+            "payouts_paused": True,
+        }
+        assert payouts_paused_for_requirements(first_submission) is True
 
     def test_past_due_requirements_outrank_currently_due(self, db, h2, traveler):
         account = make_account(traveler, past_due_codes=["external_account"])
@@ -406,18 +676,30 @@ class TestReadiness:
             "payout_schedule_unexpected",
         )
 
-    def test_an_unexpected_controller_needs_attention(self, db, h2, traveler):
-        account = make_account(
-            traveler,
-            controller_summary={
+    @pytest.mark.parametrize(
+        "controller_summary",
+        [
+            {
                 "stripe_dashboard.type": "express",
                 "requirement_collection": "stripe",
-                # The value Stripe assigns to a legacy `type=express` account.
+                "fees.payer": "application",
+                "losses.payments": "application",
+            },
+            {
+                "stripe_dashboard.type": "express",
+                "requirement_collection": "stripe",
                 "fees.payer": "application_express",
                 "losses.payments": "application",
             },
-        )
-        assert evaluate_readiness(account).reason == "controller_unexpected"
+        ],
+        ids=["old_express_stripe", "legacy_type_express"],
+    )
+    def test_an_unexpected_controller_needs_attention(
+        self, db, h2, traveler, controller_summary
+    ):
+        account = make_account(traveler, controller_summary=controller_summary)
+        verdict = evaluate_readiness(account)
+        assert (verdict.status, verdict.reason) == ("needs_attention", "controller_unexpected")
 
     def test_a_local_compliance_hold_outranks_a_happy_provider(self, db, h2, traveler):
         account = make_account(traveler)
@@ -575,7 +857,7 @@ class TestOwnershipAndMode:
         from apps.finance.providers.stripe_connect import ConnectPlatformMismatch
 
         with pytest.raises(ConnectPlatformMismatch):
-            ensure_account(actor=traveler, gateway=gateway)
+            ensure_account(actor=traveler, account_token="ct_1TESTplat", gateway=gateway)
         assert StripePayoutAccount.objects.count() == 0
         assert [name for name, _ in gateway.calls] == ["platform_identity"]
 
@@ -583,21 +865,22 @@ class TestOwnershipAndMode:
         self, db, h2, traveler
     ):
         gateway = FakeGateway()
-        ensure_account(actor=traveler, gateway=gateway)
+        ensure_account(actor=traveler, account_token="ct_1TESTintent", gateway=gateway)
         operation = PayoutProviderOperation.objects.get(kind="account_create")
         assert operation.method_id == method_of(traveler).pk
         assert operation.account_scope == PLATFORM
         assert operation.provider_mode == "test"
         assert operation.status == "accepted"
         assert operation.provider_object_id == "acct_1TESTconnected"
+        assert operation.account_token == ""
         assert operation.idempotency_key.startswith(f"acct_create:{PLATFORM}:test:")
 
     def test_a_second_call_reuses_the_account_and_creates_no_second_one(
         self, db, h2, traveler
     ):
         gateway = FakeGateway()
-        first = ensure_account(actor=traveler, gateway=gateway)
-        second = ensure_account(actor=traveler, gateway=gateway)
+        first = ensure_account(actor=traveler, account_token="ct_1TESTreuse1", gateway=gateway)
+        second = ensure_account(actor=traveler, account_token="ct_1TESTreuse2", gateway=gateway)
         assert first.pk == second.pk
         assert [name for name, _ in gateway.calls].count("create_account") == 1
 
@@ -606,9 +889,10 @@ class TestOwnershipAndMode:
     ):
         gateway = FakeGateway(create=ProviderUnavailable("timeout"))
         with pytest.raises(ProviderUnavailable):
-            ensure_account(actor=traveler, gateway=gateway)
+            ensure_account(actor=traveler, account_token="ct_1TESTtimeout", gateway=gateway)
         operation = PayoutProviderOperation.objects.get(kind="account_create")
         assert operation.status == "unknown"
+        assert operation.account_token == "ct_1TESTtimeout"
         assert StripePayoutAccount.objects.count() == 0
 
     def test_a_cached_rejection_gets_a_new_durable_identity_after_repair(
@@ -631,16 +915,17 @@ class TestOwnershipAndMode:
 
         gateway = CachingGateway()
         with pytest.raises(ProviderCheckoutRejected):
-            ensure_account(actor=traveler, gateway=gateway)
+            ensure_account(actor=traveler, account_token="ct_1TESTfail", gateway=gateway)
         failed = PayoutProviderOperation.objects.get(kind="account_create")
         gateway.activated = True
-        first = ensure_account(actor=traveler, gateway=gateway)
-        second = ensure_account(actor=traveler, gateway=gateway)
+        first = ensure_account(actor=traveler, account_token="ct_1TESTgood1", gateway=gateway)
+        second = ensure_account(actor=traveler, account_token="ct_1TESTgood2", gateway=gateway)
         failed.refresh_from_db()
         accepted = PayoutProviderOperation.objects.get(status="accepted")
-        assert failed.status == "failed" and failed.provider_object_id == ""
+        assert failed.status == "failed" and failed.provider_object_id == "" and failed.account_token == ""
         assert accepted.idempotency_key != failed.idempotency_key
         assert accepted.provider_object_id == first.provider_account_id
+        assert accepted.account_token == ""
         assert first.pk == second.pk
         assert StripePayoutAccount.objects.count() == 1
         assert PayoutProviderOperation.objects.count() == 2
@@ -650,13 +935,14 @@ class TestOwnershipAndMode:
     ):
         gateway = FakeGateway(create=ProviderError("Malformed success response"))
         with pytest.raises(ProviderError):
-            ensure_account(actor=traveler, gateway=gateway)
+            ensure_account(actor=traveler, account_token="ct_1TESTunclass", gateway=gateway)
         operation = PayoutProviderOperation.objects.get(kind="account_create")
         assert operation.status == "unknown"
         recovering = FakeGateway()
-        ensure_account(actor=traveler, gateway=recovering)
+        ensure_account(actor=traveler, account_token="ct_1TESTnewer", gateway=recovering)
         replay = [kw for name, kw in recovering.calls if name == "create_account"]
         assert replay[0]["idempotency_key"] == operation.idempotency_key
+        assert replay[0]["account_token"] == "ct_1TESTunclass"
         assert PayoutProviderOperation.objects.count() == 1
 
     def test_an_unknown_creation_replays_the_same_key_inside_the_window(
@@ -664,13 +950,14 @@ class TestOwnershipAndMode:
     ):
         gateway = FakeGateway(create=ProviderUnavailable("timeout"))
         with pytest.raises(ProviderUnavailable):
-            ensure_account(actor=traveler, gateway=gateway)
+            ensure_account(actor=traveler, account_token="ct_1TESTorig", gateway=gateway)
         key = PayoutProviderOperation.objects.get(kind="account_create").idempotency_key
 
         recovering = FakeGateway(create=snapshot())
-        account = ensure_account(actor=traveler, gateway=recovering)
+        account = ensure_account(actor=traveler, account_token="ct_1TESTfresh", gateway=recovering)
         replay = [kw for name, kw in recovering.calls if name == "create_account"]
         assert replay and replay[0]["idempotency_key"] == key
+        assert replay[0]["account_token"] == "ct_1TESTorig"
         assert account.provider_account_id == "acct_1TESTconnected"
         assert StripePayoutAccount.objects.count() == 1
 
@@ -680,16 +967,16 @@ class TestOwnershipAndMode:
         """F1 F-C3, rewritten from "an unresolvable creation blocks": Stripe's
         list calls have no search delay, so a complete listing of the window
         with no match proves the expired creation made no account. It is
-        marked failed and the call starts again with a fresh key."""
+        marked failed and the call starts again with a fresh key and token."""
         gateway = FakeGateway(create=ProviderUnavailable("timeout"))
         with pytest.raises(ProviderUnavailable):
-            ensure_account(actor=traveler, gateway=gateway)
+            ensure_account(actor=traveler, account_token="ct_1TESTold", gateway=gateway)
         operation = PayoutProviderOperation.objects.get(kind="account_create")
         first = timezone.now() - timedelta(days=2)
         PayoutProviderOperation.objects.filter(pk=operation.pk).update(first_request_at=first)
         recovering = FakeGateway()
         recovering._found = []
-        account = ensure_account(actor=traveler, gateway=recovering)
+        account = ensure_account(actor=traveler, account_token="ct_1TESTnew", gateway=recovering)
         names = [name for name, _ in recovering.calls]
         assert names[:3] == ["platform_identity", "find_account_by_metadata", "platform_identity"]
         searched = dict(recovering.calls)["find_account_by_metadata"]
@@ -697,8 +984,9 @@ class TestOwnershipAndMode:
         assert searched["created_lte"] == int(first.timestamp()) + 25 * 3600
         creates = [kw for name, kw in recovering.calls if name == "create_account"]
         assert len(creates) == 1 and creates[0]["idempotency_key"] != operation.idempotency_key
+        assert creates[0]["account_token"] == "ct_1TESTnew"
         operation.refresh_from_db()
-        assert operation.status == "failed" and operation.provider_object_id == ""
+        assert operation.status == "failed" and operation.provider_object_id == "" and operation.account_token == ""
         fresh = PayoutProviderOperation.objects.get(status="accepted")
         assert fresh.provider_object_id == account.provider_account_id
         assert method_of(traveler).current_version.stripe_account_id == account.pk
@@ -707,13 +995,16 @@ class TestOwnershipAndMode:
     def test_past_the_replay_window_an_unsettled_listing_keeps_the_setup_in_progress(
         self, db, h2, traveler, monkeypatch, caplog, found
     ):
-        """F1 F-C3, rewritten from "normal onboarding refuses to repost": a
-        listing that is not complete, or that names two accounts, settles
-        nothing. The creation stays unknown, nothing is posted, the read says
-        the setup is in progress and offers to continue it, and the call
-        answers the same code."""
+        """F1 F-C3: a listing that is not complete, or that names two accounts,
+        settles nothing. The creation stays unknown, nothing is posted, the
+        read says the setup is in progress and offers to continue it, and
+        retrying account creation on the setup page answers setup_in_progress."""
         with pytest.raises(ProviderUnavailable):
-            start_onboarding(actor=traveler, gateway=FakeGateway(create=ProviderUnavailable("timeout")))
+            ensure_account(
+                actor=traveler,
+                account_token="ct_1TESTstuck",
+                gateway=FakeGateway(create=ProviderUnavailable("timeout")),
+            )
         operation = PayoutProviderOperation.objects.get(kind="account_create")
         PayoutProviderOperation.objects.filter(pk=operation.pk).update(
             first_request_at=timezone.now() - timedelta(days=2)
@@ -722,7 +1013,7 @@ class TestOwnershipAndMode:
         gateway._found = None if found is None else [
             snapshot(account_id="acct_1TESTa"), snapshot(account_id="acct_1TESTb")]
         with caplog.at_level("WARNING"), pytest.raises(SetupInProgress):
-            start_onboarding(actor=traveler, gateway=gateway)
+            ensure_account(actor=traveler, account_token="ct_1TESTretry", gateway=gateway)
         event = ("finance.account_creation_listing_incomplete" if found is None
                  else "finance.account_creation_ambiguous")
         assert event in caplog.text
@@ -735,10 +1026,20 @@ class TestOwnershipAndMode:
         eur = client.get(reverse("payout-methods")).json()["eur"]
         assert eur["unavailable_reason"] == SetupInProgress.code
         assert eur["available_actions"] == ["resume_eur_setup"]
-        monkeypatch.setattr(accounts, "get_connect_gateway", lambda: gateway)
-        refused = client.post(reverse("payout-stripe-onboarding"), {}, format="json")
+        monkeypatch.setattr(accounts, "get_connect_gateway", lambda **kw: gateway)
+        linked = client.post(reverse("payout-stripe-onboarding"), {}, format="json")
+        assert linked.status_code == 201
+        from django.test import Client as DjangoClient
+        browser = DjangoClient()
+        opened = browser.get(linked.data["onboarding_url"])
+        assert opened.status_code == 302
+        refused = browser.post(
+            reverse("payout-stripe-setup"),
+            json.dumps({"action": "create_account", "account_token": "ct_1TESTretry2"}),
+            content_type="application/json",
+        )
         assert refused.status_code == 409
-        assert refused.json()["code"] == SetupInProgress.code
+        assert refused.json() == {"code": "setup_in_progress"}
         assert "create_account" not in [name for name, _ in gateway.calls]
         assert StripePayoutAccount.objects.count() == 0
 
@@ -749,13 +1050,13 @@ class TestOwnershipAndMode:
         make_account(other)
         gateway = FakeGateway()
         with pytest.raises(ValidationError):
-            ensure_account(actor=traveler, gateway=gateway)
+            ensure_account(actor=traveler, account_token="ct_1TESTadopt", gateway=gateway)
 
     def test_creation_provisions_the_manual_schedule_when_stripe_defaults_otherwise(
         self, db, h2, traveler
     ):
         gateway = FakeGateway(create=snapshot(payout_schedule_interval="daily"))
-        ensure_account(actor=traveler, gateway=gateway)
+        ensure_account(actor=traveler, account_token="ct_1TESTsched", gateway=gateway)
         assert ("set_payout_schedule", ("acct_1TESTconnected", "manual")) in gateway.calls
         # And verified by re-reading, not by assuming the write took.
         assert [name for name, _ in gateway.calls].count("retrieve_account") >= 1
@@ -801,9 +1102,11 @@ class TestOnboardingSecurity:
         response = APIClient().post(reverse("payout-stripe-onboarding"), {}, format="json")
         assert response.status_code in (401, 403)
 
-    def test_the_dashboard_link_is_refused_without_authentication(self, db, h2):
-        response = APIClient().post(reverse("payout-stripe-dashboard"), {}, format="json")
-        assert response.status_code in (401, 403)
+    def test_the_dashboard_route_is_gone(self, db, h2, traveler):
+        assert APIClient().post("/api/payouts/methods/stripe/dashboard", {}, format="json").status_code == 404
+        client = APIClient()
+        client.force_authenticate(traveler)
+        assert client.post("/api/payouts/methods/stripe/dashboard", {}, format="json").status_code == 404
 
     def test_a_link_is_returned_to_the_owner_and_never_persisted(
         self, db, h2, traveler, caplog
@@ -839,8 +1142,10 @@ class TestOnboardingSecurity:
             purpose=STATE_PAGE,
         )
         assert payload["u"] == traveler.pk
+        assert payload["v"] == str(method.current_version.public_reference)
         assert payload["a"] == str(account.public_reference)
         assert payload["d"] == "test"
+        assert payload["cc"] == ""
 
     def test_an_expired_state_is_refused(self, db, h2, traveler):
         account = make_account(traveler)
@@ -865,9 +1170,11 @@ class TestOnboardingSecurity:
 
         signer = TimestampSigner(salt=STATE_PAGE)
         for broken in (
-            {"u": "not-an-int", "m": "m", "a": "a", "p": PLATFORM, "d": "test", "n": "n"},
-            {"u": traveler.pk, "m": "", "a": "a", "p": PLATFORM, "d": "test", "n": "n"},
-            {"u": traveler.pk, "m": "m", "a": 7, "p": PLATFORM, "d": "test", "n": "n"},
+            {"u": "not-an-int", "m": "m", "v": "v", "a": "a", "p": PLATFORM, "d": "test", "n": "n", "cc": ""},
+            {"u": traveler.pk, "m": "", "v": "v", "a": "a", "p": PLATFORM, "d": "test", "n": "n", "cc": ""},
+            {"u": traveler.pk, "m": "m", "v": "v", "a": 7, "p": PLATFORM, "d": "test", "n": "n", "cc": ""},
+            {"u": traveler.pk, "m": "m", "v": "", "a": "a", "p": PLATFORM, "d": "test", "n": "n", "cc": ""},
+            {"u": traveler.pk, "m": "m", "v": "v", "a": "a", "p": PLATFORM, "d": "test", "n": "n", "cc": 9},
         ):
             with pytest.raises(ValidationError):
                 read_onboarding_state(
@@ -878,14 +1185,16 @@ class TestOnboardingSecurity:
         self, db, h2, traveler
     ):
         with pytest.raises(ValidationError):
-            resolve_state_account(
+            resolve_state(
                 {
                     "u": traveler.pk,
                     "m": "m",
+                    "v": "v",
                     "a": "not-a-uuid",
                     "p": PLATFORM,
                     "d": "test",
                     "n": "n",
+                    "cc": "",
                 }
             )
 
@@ -910,7 +1219,7 @@ class TestOnboardingSecurity:
         )
         payload["u"] = make_user("h2-elsewhere@example.com").pk
         with pytest.raises(ValidationError):
-            resolve_state_account(payload)
+            resolve_state(payload)
 
     def test_a_state_naming_another_account_resolves_to_nothing(self, db, h2, traveler):
         account = make_account(traveler)
@@ -923,7 +1232,7 @@ class TestOnboardingSecurity:
         )
         payload["a"] = "00000000-0000-0000-0000-000000000000"
         with pytest.raises(ValidationError):
-            resolve_state_account(payload)
+            resolve_state(payload)
 
     def test_a_state_minted_in_another_mode_is_refused(self, db, h2, traveler):
         account = make_account(traveler)
@@ -936,7 +1245,7 @@ class TestOnboardingSecurity:
         )
         with override_settings(**{**H2, "STRIPE_CONNECT_EXPECTED_MODE": "live"}):
             with pytest.raises(ValidationError):
-                resolve_state_account(payload)
+                resolve_state(payload)
 
     def test_the_setup_link_uses_the_configured_public_base_url_and_requires_it(
         self, db, h2, traveler
@@ -1001,13 +1310,23 @@ class TestOnboardingSecurity:
         assert first["url"] != second["url"]
         assert isinstance(second["expires_at"], int)
         assert second["expires_at"] == int(later) + state_ttl(STATE_OPEN)
-        assert StripePayoutAccount.objects.count() == 1
+        # Issuing the setup link never creates a Stripe account before agreement acceptance.
+        assert gateway.calls == []
+        assert StripePayoutAccount.objects.count() == 0
 
 
 class TestSetupForm:
     @pytest.fixture
     def account(self, traveler):
-        return make_account(traveler)
+        return make_account(
+            traveler,
+            status="setup_required",
+            transfers_status="pending",
+            payouts_enabled=False,
+            details_submitted=False,
+            eur_bank_present=False,
+            external_account_id="",
+        )
 
     @pytest.fixture
     def page_state(self, traveler, account):
@@ -1056,14 +1375,38 @@ class TestSetupForm:
         gateway = FakeGateway()
         with caplog.at_level("INFO"):
             for _ in range(2):
-                assert setup_form_secret(page_state, gateway=gateway) == "accs_secret_x"
+                secret, _ = setup_form_session(page_state, gateway=gateway)
+                assert secret == "accs_secret_x"
         assert gateway.calls == [
-            ("create_setup_form_session", account.provider_account_id)
+            (
+                "create_setup_form_session",
+                {
+                    "account_id": account.provider_account_id,
+                    "component": "account_onboarding",
+                    "collect_external_account": True,
+                },
+            )
         ] * 2
         rows = AdminAuditLog.objects.filter(action="payout_account.setup_form_opened")
         assert [row.actor_id for row in rows] == [traveler.pk] * 2
         assert "accs_secret_x" not in json.dumps(list(rows.values()), default=str)
         assert "accs_secret_x" not in caplog.text
+
+    def test_a_ready_account_requires_email_confirmation_before_opening_management(
+        self, traveler
+    ):
+        ready = make_account(traveler)
+        method = bind_version(traveler, ready)
+        state = read_onboarding_state(
+            sign_onboarding_state(
+                user=traveler, method=method, account=ready, purpose=STATE_PAGE
+            ),
+            purpose=STATE_PAGE,
+        )
+        gateway = FakeGateway()
+        with pytest.raises(ChangeConfirmationRequired):
+            setup_form_session(state, gateway=gateway)
+        assert gateway.calls == []
 
     @pytest.mark.parametrize(
         "change", [{"is_banned": True}, {"is_active": False}, {"is_email_verified": False}]
@@ -1074,7 +1417,7 @@ class TestSetupForm:
         type(traveler).objects.filter(pk=traveler.pk).update(**change)
         gateway = FakeGateway()
         with pytest.raises(ValidationError):
-            setup_form_secret(page_state, gateway=gateway)
+            setup_form_session(page_state, gateway=gateway)
         assert gateway.calls == []
 
     @pytest.mark.parametrize("change", ["turned_off", "country_closed"])
@@ -1088,7 +1431,7 @@ class TestSetupForm:
             settings = {"STRIPE_CONNECT_ALLOWED_COUNTRIES": ["DE"]}
         gateway = FakeGateway()
         with override_settings(**{**H2, **settings}), pytest.raises(ValidationError):
-            setup_form_secret(page_state, gateway=gateway)
+            setup_form_session(page_state, gateway=gateway)
         assert gateway.calls == []
 
     def test_two_links_made_in_the_same_second_are_two_links(
@@ -1111,7 +1454,7 @@ class TestSetupForm:
         bind_version(traveler, newer)
         gateway = FakeGateway()
         with pytest.raises(ValidationError):
-            setup_form_secret(page_state, gateway=gateway)
+            setup_form_session(page_state, gateway=gateway)
         assert gateway.calls == []
 
     @pytest.mark.parametrize("change", ["ban", "turn_off", "new_declaration", "retire"])
@@ -1121,7 +1464,9 @@ class TestSetupForm:
         from apps.admin_panel.models import AdminAuditLog
 
         class Slow(FakeGateway):
-            def create_setup_form_session(self, *, account_id):
+            def create_setup_form_session(
+                self, *, account_id, component="account_onboarding", collect_external_account=True
+            ):
                 if change == "ban":
                     type(traveler).objects.filter(pk=traveler.pk).update(is_banned=True)
                 elif change == "turn_off":
@@ -1130,10 +1475,14 @@ class TestSetupForm:
                     StripePayoutAccount.objects.filter(pk=account.pk).update(active=False)
                 else:
                     bind_version(traveler, account)
-                return super().create_setup_form_session(account_id=account_id)
+                return super().create_setup_form_session(
+                    account_id=account_id,
+                    component=component,
+                    collect_external_account=collect_external_account,
+                )
 
         with pytest.raises(Exception) as refused:
-            setup_form_secret(page_state, gateway=Slow())
+            setup_form_session(page_state, gateway=Slow())
         assert refused.type.__name__ in ("TravelerRequired", "PreferenceChanged")
         assert not AdminAuditLog.objects.filter(
             action="payout_account.setup_form_opened"
@@ -1143,41 +1492,31 @@ class TestSetupForm:
         gateway = FakeGateway()
         with override_settings(**{**H2, "STRIPE_CONNECT_ENABLED": False}):
             with pytest.raises(ConnectUnavailable):
-                setup_form_secret(page_state, gateway=gateway)
+                setup_form_session(page_state, gateway=gateway)
         assert gateway.calls == []
 
     def test_a_provider_failure_is_reported_as_one(self, page_state):
         class Down(FakeGateway):
-            def create_setup_form_session(self, *, account_id):
+            def create_setup_form_session(
+                self, *, account_id, component="account_onboarding", collect_external_account=True
+            ):
                 raise ProviderUnavailable("down")
 
         with pytest.raises(ProviderUnavailable):
-            setup_form_secret(page_state, gateway=Down())
+            setup_form_session(page_state, gateway=Down())
 
 
-class TestDashboardLink:
-    def test_the_owner_gets_a_single_use_url_that_is_never_stored(
-        self, db, h2, traveler, caplog
-    ):
-        account = make_account(traveler)
-        bind_version(traveler, account)
-        with caplog.at_level("INFO"):
-            url = open_dashboard(actor=traveler, gateway=FakeGateway())
-        assert url == "https://connect.stripe.test/express/x"
-        assert "express/x" not in caplog.text
-        from apps.admin_panel.models import AdminAuditLog
-
-        assert "express/x" not in json.dumps(
-            list(AdminAuditLog.objects.values("action", "after")), default=str
-        )
-
-    def test_an_unonboarded_account_is_sent_to_onboarding_not_the_dashboard(
+class TestExpressDashboardRemoved:
+    def test_open_dashboard_and_express_dashboard_route_no_longer_exist(
         self, db, h2, traveler
     ):
-        account = make_account(traveler, details_submitted=False)
+        assert not hasattr(accounts, "open_dashboard")
+        account = make_account(traveler)
         bind_version(traveler, account)
-        with pytest.raises(ValidationError):
-            open_dashboard(actor=traveler, gateway=FakeGateway())
+        client = APIClient()
+        client.force_authenticate(traveler)
+        response = client.post("/api/payouts/methods/stripe/dashboard", {}, format="json")
+        assert response.status_code == 404
 
 
 # --------------------------------------------------------------------------
@@ -1253,7 +1592,11 @@ class TestMobileContract:
     def test_the_projection_carries_states_and_codes_but_no_provider_payload(
         self, db, h2, traveler
     ):
-        account = make_account(traveler, requirement_codes=["individual.id_number"])
+        account = make_account(
+            traveler,
+            requirement_codes=["individual.id_number"],
+            requirements_deadline=timezone.now() - timedelta(hours=1),
+        )
         method = bind_version(traveler, account)
         projection = stripe_setup_projection(method)
         assert projection["status"] == "setup_required"

@@ -11,6 +11,7 @@ import '../../app/route_transition_tracker.dart';
 import '../../app/router.dart';
 import '../api/api_exception.dart';
 import '../../data/repositories.dart';
+import '../../domain/notification.dart' show payoutAccountNotificationEvents;
 import '../../domain/progress.dart';
 import '../live/live_updates.dart';
 import '../session/session.dart';
@@ -844,7 +845,7 @@ String? pushLocation(Map<String, String> data) {
       return '/payouts/$payoutRef';
     }
     final event = data['event']?.trim();
-    if (event == 'profile_ready' || event == 'profile_needs_attention') {
+    if (event != null && payoutAccountNotificationEvents.contains(event)) {
       return '/profile/payout-methods';
     }
     final dealId = positive('deal_id');

@@ -68,24 +68,24 @@ def links_issued(user):
 @override_settings(**BOTH_COUNTRIES)
 @pytest.mark.parametrize("change", ["ban", "role", "email"])
 def test_no_link_is_handed_out_after_eligibility_ends(monkeypatch, change):
-    """Round-5 should-fix: eligibility is checked again at the link handoff."""
+    """Round-5 should-fix: eligibility is checked on the locked user row at link handoff."""
     from apps.finance import payout_accounts
 
     user = make_user(f"f1link-{change}@f1.test", is_email_verified=True)
     client = client_for(user)
     assert preference(client, "eur_only").status_code == 200
     connect_gateway(monkeypatch, FakeGateway(create=snapshot()))
-    real_account_pass = payout_accounts._account_pass
+    real_base = payout_accounts._setup_page_base
     changed = []
 
-    def change_before_handoff(*args, **kwargs):
-        account = real_account_pass(*args, **kwargs)
+    def change_before_handoff():
+        base = real_base()
         if not changed:
             changed.append(True)
             staff_change(user, change)
-        return account
+        return base
 
-    monkeypatch.setattr(payout_accounts, "_account_pass", change_before_handoff)
+    monkeypatch.setattr(payout_accounts, "_setup_page_base", change_before_handoff)
     refused = client.post(ONBOARDING, {}, format="json")
     assert changed
     assert refused.status_code == 403, refused.data
@@ -93,23 +93,22 @@ def test_no_link_is_handed_out_after_eligibility_ends(monkeypatch, change):
     assert "onboarding_url" not in refused.data
     assert "/payouts/stripe/setup" not in str(refused.data)
     assert links_issued(user) == 0
-    # The account was bound before the change; it stays known and bound.
-    account = StripePayoutAccount.objects.get(traveler=user)
-    assert eur_version(user).stripe_account_id == account.pk
 
 
 @override_settings(**BOTH_COUNTRIES)
 @pytest.mark.parametrize("change", ["ban", "role", "email"])
 def test_a_queued_onboarding_call_asks_stripe_for_nothing(monkeypatch, change):
-    """Round-5 should-fix: the change commits while the call checks the platform."""
+    """Round-5 should-fix: the change commits while account creation checks the platform."""
+    from apps.finance.payout_accounts import ensure_account
+
     user = make_user(f"f1queued-{change}@f1.test", is_email_verified=True)
     client = client_for(user)
     assert preference(client, "eur_only").status_code == 200
     gateway = connect_gateway(monkeypatch, HookedGateway(
         during="platform_identity", hook=lambda: staff_change(user, change)))
-    refused = client.post(ONBOARDING, {}, format="json")
-    assert refused.status_code == 403, refused.data
-    assert refused.data["code"] == ANSWER[change]
+    with pytest.raises(Exception) as refused:
+        ensure_account(actor=user, account_token="ct_f1queued", gateway=gateway)
+    assert getattr(refused.value, "code", None) == ANSWER[change]
     assert [name for name, _ in gateway.calls] == ["platform_identity"]
     assert not PayoutProviderOperation.objects.exists()
     assert not StripePayoutAccount.objects.filter(traveler=user).exists()
@@ -121,19 +120,20 @@ def test_a_creation_committed_before_the_change_is_recorded_and_left_unbound(
     monkeypatch, change
 ):
     """The account Stripe opened is known here; it is not bound and no link is handed out."""
+    from apps.finance.payout_accounts import ensure_account
+
     user = make_user(f"f1inflight-{change}@f1.test", is_email_verified=True)
     client = client_for(user)
     assert preference(client, "eur_only").status_code == 200
     gateway = connect_gateway(monkeypatch, HookedGateway(
         during="create_account", hook=lambda: staff_change(user, change)))
-    refused = client.post(ONBOARDING, {}, format="json")
-    assert refused.status_code == 403, refused.data
-    assert refused.data["code"] == ANSWER[change]
+    with pytest.raises(Exception) as refused:
+        ensure_account(actor=user, account_token="ct_f1inflight", gateway=gateway)
+    assert getattr(refused.value, "code", None) == ANSWER[change]
     account = StripePayoutAccount.objects.get(traveler=user)
     operation = PayoutProviderOperation.objects.get(kind="account_create")
     assert operation.status == "accepted" and operation.provider_object_id == account.provider_account_id
     assert not PayoutMethodVersion.objects.filter(stripe_account=account).exists()
-    assert "onboarding_url" not in refused.data
     assert [name for name, _ in gateway.calls] == [
         "platform_identity", "create_account", "platform_identity"
     ]

@@ -84,12 +84,13 @@ def gateway(*answers):
     )
 
 
-def create_call(**kwargs):
+def create_call(*, country="fr", **kwargs):
     """Run one `create_account` and return the form data actually posted."""
 
     client = gateway(FakeResponse(body=account_body()))
     client.create_account(
-        country="fr",
+        country=country,
+        account_token="ct_1TESTaccounttoken",
         idempotency_key="acct_create:key",
         metadata={"shiptrip_method": "method-uuid"},
         **kwargs,
@@ -124,20 +125,27 @@ class TestOutboundBusinessProfile:
             if "http://" in value or "https://" in value
         ]
 
-    def test_no_merchant_category_is_asserted(self):
-        """Stripe does not ask for an MCC here, so ShipTrip does not invent one."""
+    def test_no_merchant_category_is_asserted_outside_us_and_ca(self):
+        """Europe, UK and Switzerland only request transfers and carry no MCC; US and CA send 4215."""
 
         data = create_call(product_description=TRAVELER_PRODUCT_DESCRIPTION)
         assert "business_profile[mcc]" not in data
+        for country in ("US", "CA"):
+            north_america = create_call(
+                country=country, product_description=TRAVELER_PRODUCT_DESCRIPTION
+            )
+            assert north_america["business_profile[mcc]"] == ["4215"]
+            assert north_america["capabilities[card_payments][requested]"] == ["true"]
 
     def test_the_only_business_profile_field_sent_is_the_description(self):
         data = create_call(product_description=TRAVELER_PRODUCT_DESCRIPTION)
         profile_keys = [key for key in data if key.startswith("business_profile")]
         assert profile_keys == [PRODUCT_DESCRIPTION_PARAM]
 
-    def test_the_account_stays_an_individual(self):
+    def test_business_type_is_carried_inside_the_account_token(self):
         data = create_call(product_description=TRAVELER_PRODUCT_DESCRIPTION)
-        assert data["business_type"] == ["individual"]
+        assert "business_type" not in data
+        assert data["account_token"] == ["ct_1TESTaccounttoken"]
 
     def test_transfers_is_requested_and_card_payments_is_not(self):
         data = create_call(product_description=TRAVELER_PRODUCT_DESCRIPTION)
@@ -146,8 +154,8 @@ class TestOutboundBusinessProfile:
 
     def test_the_controller_and_country_contract_is_untouched(self):
         data = create_call(product_description=TRAVELER_PRODUCT_DESCRIPTION)
-        assert data["controller[stripe_dashboard][type]"] == ["express"]
-        assert data["controller[requirement_collection]"] == ["stripe"]
+        assert data["controller[stripe_dashboard][type]"] == ["none"]
+        assert data["controller[requirement_collection]"] == ["application"]
         assert data["controller[fees][payer]"] == ["application"]
         assert data["controller[losses][payments]"] == ["application"]
         assert data["country"] == ["FR"]
@@ -217,7 +225,7 @@ class TestTheDescriptionItself:
 class TestTheDomainOwnsTheWording:
     def test_account_creation_sends_the_platform_constant(self, traveler):
         fake = FakeGateway()
-        ensure_account(actor=traveler, gateway=fake)
+        ensure_account(actor=traveler, account_token="ct_h26send", gateway=fake)
         created = [call for name, call in fake.calls if name == "create_account"]
         assert created
         assert created[0]["product_description"] == TRAVELER_PRODUCT_DESCRIPTION
@@ -271,8 +279,8 @@ class TestTheDomainOwnsTheWording:
 
     def test_creation_stays_idempotent_for_one_traveler(self, traveler):
         fake = FakeGateway()
-        first = ensure_account(actor=traveler, gateway=fake)
-        second = ensure_account(actor=traveler, gateway=fake)
+        first = ensure_account(actor=traveler, account_token="ct_h26idem1", gateway=fake)
+        second = ensure_account(actor=traveler, account_token="ct_h26idem2", gateway=fake)
         assert first.pk == second.pk
         assert StripePayoutAccount.objects.filter(traveler=traveler).count() == 1
         assert len([1 for name, _ in fake.calls if name == "create_account"]) == 1
@@ -293,13 +301,14 @@ class TestTheDomainOwnsTheWording:
             )
         )
         with pytest.raises(ProviderCheckoutRejected):
-            ensure_account(actor=traveler, gateway=fake)
+            ensure_account(actor=traveler, account_token="ct_h26reject", gateway=fake)
         assert not StripePayoutAccount.objects.filter(traveler=traveler).exists()
         operation = PayoutProviderOperation.objects.get(
             method=method_of(traveler), kind="account_create"
         )
         assert operation.status == "failed"
         assert not operation.provider_object_id
+        assert operation.account_token == ""
 
 
 # --------------------------------------------------------------------------
@@ -329,8 +338,15 @@ class TestNoRegression:
             assert verdict.ready is False
             assert verdict.reason == reason
 
-    def test_an_outstanding_requirement_still_blocks_readiness(self, traveler):
-        account = make_account(traveler, requirement_codes=["business_profile.url"])
+    def test_an_outstanding_requirement_past_deadline_blocks_readiness(self, traveler):
+        from datetime import timedelta
+        from django.utils import timezone
+
+        account = make_account(
+            traveler,
+            requirement_codes=["business_profile.url"],
+            requirements_deadline=timezone.now() - timedelta(hours=1),
+        )
         bind_version(traveler, account)
         verdict = evaluate_readiness(account, holds_exist=False)
         assert verdict.ready is False
@@ -338,7 +354,7 @@ class TestNoRegression:
 
     def test_no_business_profile_payload_is_persisted_on_the_account(self, traveler):
         fake = FakeGateway()
-        account = ensure_account(actor=traveler, gateway=fake)
+        account = ensure_account(actor=traveler, account_token="ct_h26persist", gateway=fake)
         stored = json.dumps(
             {
                 name: str(getattr(account, name))
@@ -437,8 +453,7 @@ class TestExistingAccountsAreLeftAlone:
         with override_settings(**H2):
             result = accounts.start_onboarding(actor=traveler, gateway=fake)
         names = [name for name, _ in fake.calls]
-        assert "create_account" not in names
-        assert names == ["platform_identity"]
+        assert names == []
         assert result["url"].startswith(
             "https://api.shiptrip.test/payouts/stripe/setup?state="
         )

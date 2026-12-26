@@ -1525,6 +1525,10 @@ class ScheduledJob(models.Model):
         PAYOUT_EXECUTE = "payout_execute", "Payout execution"
         PAYOUT_RECONCILE = "payout_reconcile", "Payout reconciliation"
         PAYOUT_ACCOUNT_REFRESH = "payout_account_refresh", "Payout account refresh"
+        PAYOUT_REQUIREMENTS_REMINDER = (
+            "payout_requirements_reminder",
+            "Payout requirements reminder",
+        )
         PAYOUT_SWEEP = "payout_sweep", "Payout sweep"
         # --- L2A discovery ---
         DISCOVERY_ROUTE_ALERTS = "discovery_route_alerts", "Discovery route alerts"

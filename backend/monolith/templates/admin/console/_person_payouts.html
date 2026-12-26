@@ -1,18 +1,38 @@
 {% load console %}
-<div class="cols even"><div class="stack">
-<section><div class="sec-h"><h2>Euro, by Stripe</h2></div><div class="card pad">{% with stripe=body.stripe %}<dl class="lines">
+<div class="cols">{% with stripe=body.stripe %}<div class="stack">
+<section><div class="sec-h"><h2>Euro, by Stripe</h2></div><div class="card pad">
+{% if stripe %}<div class="say{% if stripe.state.tone == 'bad' %} bad{% elif stripe.state.tone == 'needs' %} needs{% elif stripe.state.tone == 'ok' %} ok{% endif %}" role="status">{% icon stripe.state.icon 20 %}<div class="t"><b>{{ stripe.state.label }}</b></div></div><div class="gap"></div>{% endif %}
+<dl class="lines">
 <div><dt>Preferred payout</dt><dd>{{ body.readiness.preference }}</dd></div>
-<div><dt>State</dt><dd>{% st body.readiness.eur.label body.readiness.eur.tone %}</dd></div>
-{% if stripe %}<div><dt>Mode</dt><dd>{{ stripe.mode|upper }}</dd></div>
-<div><dt>Account at Stripe</dt><dd>{{ stripe.status }}</dd></div>
-<div><dt>Payouts at Stripe</dt><dd>{{ stripe.payouts_enabled|yesno:"Enabled,Off" }}</dd></div>
+{% if not stripe %}<div><dt>State</dt><dd>{% st body.readiness.eur.label body.readiness.eur.tone %}</dd></div>{% endif %}
+{% if stripe %}<div><dt>Stripe account</dt><dd>{{ stripe.account_masked }}</dd></div>
+<div><dt>Mode</dt><dd>{{ stripe.mode|upper }}</dd></div>
 <div><dt>Euro bank account</dt><dd>{{ stripe.bank|yesno:"On file,None" }}</dd></div>
-<div><dt>Opened for</dt><dd>{{ stripe.country }}</dd></div>
+<div><dt>Opened for</dt><dd>{% flag stripe.country_code %} {{ stripe.country }}</dd></div>
 {% if stripe.checked_at %}<div><dt>Checked with Stripe</dt><dd>{{ stripe.checked_at|when }}</dd></div>{% endif %}
 {% for hold in stripe.holds %}<div><dt>Active hold</dt><dd>{{ hold.reason }}{% if hold.amount %} ({{ hold.amount }}){% endif %}<small>since {{ hold.opened_at|when }}</small></dd></div>{% endfor %}{% endif %}
 </dl>
-{% if stripe.retire_url %}<div class="foot">Retire it when the traveler needs an account for another country. <a class="link" href="{{ stripe.retire_url }}">Retire Stripe account</a></div>{% endif %}{% endwith %}</div></section>
-</div>
+{% if stripe.retire_url %}<div class="foot">{% if stripe.state.code == "old_kind" %}<a class="btn danger sm" href="{{ stripe.retire_url }}">Retire Stripe account</a>{% else %}Retire it when the traveler needs an account for another country. <a class="link" href="{{ stripe.retire_url }}">Retire Stripe account</a>{% endif %}</div>{% endif %}</div></section>
+{% if stripe and stripe.has_missing %}
+<section><div class="sec-h"><h2>What is missing</h2></div><div class="card pad">
+{% if stripe.missing %}<dl class="lines">{% for item in stripe.missing %}<div><dt>{{ item.label }}</dt><dd>{% if item.problem_label %}{{ item.problem_label }}{% else %}Needed{% endif %}</dd></div>{% endfor %}
+<div><dt>{% if stripe.deadline_passed %}Deadline passed{% else %}Until when{% endif %}</dt><dd>{% if stripe.deadline %}{{ stripe.deadline|when }}{% else %}No deadline given yet{% endif %}</dd></div></dl>
+{% else %}<p>Stripe paused payouts and needs updated information.{% if stripe.deadline %} Deadline: {{ stripe.deadline|when }}.{% endif %}</p>{% endif %}
+</div></section>
+{% if stripe.replies %}<section><div class="sec-h"><h2>What to tell the traveler</h2></div><div class="card">
+{% for reply in stripe.replies %}<details class="more"{% if reply.open %} open{% endif %}><summary>{{ reply.label }}{% if reply.open %}<span class="q">Traveler’s language</span>{% endif %}</summary><div class="in-more">
+<div class="say" dir="{{ reply.dir }}" lang="{{ reply.lang }}"><div class="t">{% for line in reply.lines %}<p>{{ line }}</p>{% endfor %}</div></div>
+<div class="gap"><button class="btn sec sm" type="button" data-copy="{{ reply.text }}" aria-label="Copy {{ reply.label }} message">{% icon "copy" 16 %}Copy</button></div>
+</div></details>{% endfor %}
+</div></section>{% endif %}
+{% if stripe.remind %}<section><div class="sec-h"><h2>Send the reminder again</h2></div><div class="card pad">
+{% if stripe.remind.can_send %}<p class="help">Sends a push notification, an in-app notice and an email to the traveler. Allowed at most once an hour.</p>
+<form method="post" action="{{ stripe.remind.url }}">{% csrf_token %}<div class="gap">{% include "admin/console/_form.html" with form=stripe.remind.form %}</div><div class="gap"><button class="btn sec" type="submit">{% icon "mail" 18 %}Send the reminder again</button></div></form>
+{% else %}<p class="q">Last reminder sent {{ stripe.remind.last_at|when }}. You can send another after {{ stripe.remind.next_at|when }}.</p>{% endif %}
+</div></section>{% endif %}
+{% endif %}
+{% if stripe and stripe.timeline %}<section><div class="sec-h"><h2>What happened</h2></div><div class="card"><ul class="log">{% for event in stripe.timeline %}<li><time datetime="{{ event.at|date:'c' }}">{{ event.at|when }}</time><div><b>{{ event.title }}</b>{% if event.detail %}<p>{{ event.detail }}</p>{% endif %}</div></li>{% endfor %}</ul></div></section>{% endif %}
+</div>{% endwith %}
 <div class="stack side-col">
 <section><div class="sec-h"><h2>Dinar, Algerian CCP</h2></div><div class="card pad">{% with dzd=body.dzd %}<dl class="lines">
 <div><dt>State</dt><dd>{% st body.readiness.dzd.label body.readiness.dzd.tone %}</dd></div>

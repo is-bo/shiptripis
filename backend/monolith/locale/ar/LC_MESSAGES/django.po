@@ -781,3 +781,90 @@ msgstr "أعاد بنكك التحويل إلينا. ما زال هذا المب
 
 msgid "Check your bank details in Wassla so we can send it again."
 msgstr "راجع بياناتك البنكية في Wassla حتى نتمكن من إرساله مجددًا."
+
+msgid "Confirm your payout account change"
+msgstr "أكّد تغيير حساب استلام أرباحك"
+
+msgid "Use this code on the Wassla payout page."
+msgstr "استخدم هذا الرمز في صفحة استلام الأرباح على Wassla."
+
+msgid "Enter this code on the Wassla payout page to change your bank account or details."
+msgstr "أدخل هذا الرمز في صفحة استلام الأرباح على Wassla لتغيير حسابك المصرفي أو بياناتك."
+
+msgid "Never share this code. If you did not request it, secure your account and contact Wassla support."
+msgstr "لا تشارك هذا الرمز أبدًا. إذا لم تطلبه، فاحمِ حسابك وتواصل مع دعم Wassla."
+
+msgid "Your payout bank account was changed"
+msgstr "تم تغيير الحساب المصرفي لتحويل أرباحك"
+
+msgid "If it was not you, contact us now."
+msgstr "إذا لم تكن أنت من غيّره، تواصل معنا الآن."
+
+msgid "The bank account for your payouts was changed. If it was not you, contact us now."
+msgstr "تم تغيير الحساب المصرفي لتحويل أرباحك. إذا لم تكن أنت من غيّره، تواصل معنا الآن."
+
+msgid "Contact Wassla support right away if you did not make this change."
+msgstr "تواصل مع دعم Wassla فورًا إذا لم تقم بهذا التغيير."
+
+msgid "Deadline"
+msgstr "الموعد النهائي"
+
+msgid "Information needed for your Wassla payouts"
+msgstr "معلومات مطلوبة لتحويل أرباحك في Wassla"
+
+msgid "Open Wassla to add what Stripe asks for."
+msgstr "افتح Wassla لإضافة ما تطلبه Stripe."
+
+msgid "Stripe needs more information for your payouts"
+msgstr "تحتاج Stripe إلى معلومات إضافية لتحويل أرباحك"
+
+msgid "Stripe asked for new information on your payout account."
+msgstr "طلبت Stripe معلومات جديدة لحساب استلام أرباحك."
+
+msgid "Open Wassla to add what is missing."
+msgstr "افتح Wassla لإضافة ما ينقص."
+
+msgid "7 days left to update your Wassla payout account"
+msgstr "تبقّى 7 أيام لتحديث حساب استلام أرباحك في Wassla"
+
+msgid "Add the missing information in Wassla before payouts are paused."
+msgstr "أضف المعلومات الناقصة في Wassla قبل إيقاف التحويلات مؤقتًا."
+
+msgid "7 days left to update your payout account"
+msgstr "تبقّى 7 أيام لتحديث حساب استلام أرباحك"
+
+msgid "Stripe needs information on your payout account before the deadline."
+msgstr "تحتاج Stripe إلى معلومات لحساب استلام أرباحك قبل الموعد النهائي."
+
+msgid "Open Wassla to add what is missing so your payouts stay active."
+msgstr "افتح Wassla لإضافة ما ينقص حتى تستمر تحويلاتك."
+
+msgid "1 day left to update your Wassla payout account"
+msgstr "تبقّى يوم واحد لتحديث حساب استلام أرباحك في Wassla"
+
+msgid "Add the missing information in Wassla today so payouts stay active."
+msgstr "أضف المعلومات الناقصة في Wassla اليوم حتى تستمر التحويلات."
+
+msgid "1 day left to update your payout account"
+msgstr "تبقّى يوم واحد لتحديث حساب استلام أرباحك"
+
+msgid "Only 1 day is left to give Stripe what it asked for."
+msgstr "تبقّى يوم واحد فقط لتقديم ما طلبته Stripe."
+
+msgid "Open Wassla today to update your payout account so your payouts are not paused."
+msgstr "افتح Wassla اليوم لتحديث حساب استلام أرباحك حتى لا تتوقف تحويلاتك مؤقتًا."
+
+msgid "Your Wassla payouts are paused"
+msgstr "تم إيقاف تحويل أرباحك في Wassla مؤقتًا"
+
+msgid "Stripe needs information before sending payouts."
+msgstr "تحتاج Stripe إلى معلومات قبل إرسال أرباحك."
+
+msgid "Your payouts are paused"
+msgstr "تم إيقاف تحويل أرباحك مؤقتًا"
+
+msgid "Your payouts are paused because Stripe needs information on your payout account."
+msgstr "تم إيقاف تحويل أرباحك مؤقتًا لأن Stripe تحتاج إلى معلومات لحساب استلام أرباحك."
+
+msgid "Open Wassla to add what is missing and resume payouts."
+msgstr "افتح Wassla لإضافة ما ينقص واستئناف التحويلات."

@@ -78,7 +78,9 @@ def stuck(two_countries):
     user = make_user("f1b-traveler@example.com", is_email_verified=True)
     set_preference(actor=user, currency="EUR", enabled=True, country="FR", expected_revision=0)
     fr = ensure_account(
-        actor=user, gateway=FakeGateway(create=snapshot(account_id="acct_1TESTfr", country="FR"))
+        actor=user,
+        account_token="ct_testf1bfr1",
+        gateway=FakeGateway(create=snapshot(account_id="acct_1TESTfr", country="FR")),
     )
     method = TravelerPayoutMethod.objects.get(traveler=user, currency="EUR")
     set_preference(
@@ -112,7 +114,7 @@ def test_retiring_the_account_lets_the_next_onboarding_open_one_for_the_declared
                          "status_reason": "account_replaced"}
 
     gateway = FakeGateway(create=snapshot(account_id="acct_1TESTde", country="DE"))
-    de = ensure_account(actor=user, gateway=gateway)
+    de = ensure_account(actor=user, account_token="ct_testf1bde1", gateway=gateway)
 
     assert (de.provider_account_id, de.declared_country, de.active) == ("acct_1TESTde", "DE", True)
     assert gateway.calls.count(("create_account", gateway.calls[1][1])) == 1
@@ -290,7 +292,9 @@ def test_a_retired_account_still_bound_to_the_method_is_offered_setup_again(two_
     user = make_user("f1b-bound@example.com", is_email_verified=True)
     set_preference(actor=user, currency="EUR", enabled=True, country="FR", expected_revision=0)
     fr = ensure_account(
-        actor=user, gateway=FakeGateway(create=snapshot(account_id="acct_1TESTfr", country="FR"))
+        actor=user,
+        account_token="ct_testf1bbound1",
+        gateway=FakeGateway(create=snapshot(account_id="acct_1TESTfr", country="FR")),
     )
     assert "configure_eur" not in eur_actions(user)
 
@@ -298,7 +302,9 @@ def test_a_retired_account_still_bound_to_the_method_is_offered_setup_again(two_
 
     assert eur_actions(user) == ["configure_eur"]
     second = ensure_account(
-        actor=user, gateway=FakeGateway(create=snapshot(account_id="acct_1TESTfr2", country="FR"))
+        actor=user,
+        account_token="ct_testf1bbound2",
+        gateway=FakeGateway(create=snapshot(account_id="acct_1TESTfr2", country="FR")),
     )
     assert (second.provider_account_id, second.active) == ("acct_1TESTfr2", True)
     method = TravelerPayoutMethod.objects.get(traveler=user, currency="EUR")

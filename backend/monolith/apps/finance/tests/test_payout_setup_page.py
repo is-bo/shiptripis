@@ -67,7 +67,7 @@ def _clean_cache():
 def _assert_setup_headers(response):
     assert response["Cache-Control"] == "no-store, private"
     assert response["Referrer-Policy"] == "strict-origin"
-    assert response["Cross-Origin-Opener-Policy"] == "unsafe-none"
+    assert response.get("Cross-Origin-Opener-Policy") != "unsafe-none"
     assert response["X-Robots-Tag"] == "noindex"
 
 
@@ -80,7 +80,7 @@ def _assert_setup_csp(response) -> str:
         "default-src 'none'; "
         f"script-src 'nonce-{nonce}' https://connect-js.stripe.com https://js.stripe.com; "
         "frame-src https://connect-js.stripe.com https://js.stripe.com; "
-        "connect-src 'self'; "
+        "connect-src 'self' https://api.stripe.com; "
         "img-src 'self' data: https://*.stripe.com; "
         "font-src 'self'; "
         "style-src 'self' 'unsafe-inline'; "
@@ -220,12 +220,12 @@ class TestSafeOpening:
     def test_missing_state_renders_csrf_and_non_form_states_omit_it(
         self, traveler, monkeypatch  # noqa: F811
     ):
-        account = make_account(traveler, requirement_codes=["external_account"])
+        account = make_account(traveler, requirement_codes=["individual.id_number"])
         method = bind_version(traveler, account)
         _set_gateway(
             monkeypatch,
             FakeGateway(
-                retrieve=ready_snapshot(requirement_codes=["external_account"])
+                retrieve=ready_snapshot(requirement_codes=["individual.id_number"])
             ),
         )
         browser = Client()
@@ -278,6 +278,7 @@ class TestStateValidationAndSingleUse:
                 {
                     "u": traveler.pk,
                     "m": str(method.public_reference),
+                    "v": str(method.current_version.public_reference),
                     "a": "00000000-0000-0000-0000-000000000000",
                     "p": account.platform_id,
                     "d": account.provider_mode,
@@ -628,13 +629,23 @@ class TestPostFormSecret:
         assert no_csrf.status_code == 403
         assert gateway.calls == []
 
-        # POST with the page's CSRF token succeeds and returns client_secret.
+        # POST with the page's CSRF token succeeds and returns client_secret + component.
         ok = browser.post(SETUP_URL, HTTP_X_CSRFTOKEN=csrf_token)
         assert ok.status_code == 200
-        assert ok.json() == {"client_secret": "accs_secret_x"}
+        assert ok.json() == {
+            "client_secret": "accs_secret_x",
+            "component": "account-onboarding",
+        }
         _assert_setup_headers(ok)
         assert gateway.calls == [
-            ("create_setup_form_session", account.provider_account_id)
+            (
+                "create_setup_form_session",
+                {
+                    "account_id": account.provider_account_id,
+                    "component": "account_onboarding",
+                    "collect_external_account": True,
+                },
+            )
         ]
         assert AdminAuditLog.objects.filter(
             actor=traveler, action="payout_account.setup_form_opened"
@@ -729,7 +740,9 @@ class TestPostFormSecret:
         cookie = _page_state(traveler, method, account)
 
         class Failing(FakeGateway):
-            def create_setup_form_session(self, *, account_id):
+            def create_setup_form_session(
+                self, *, account_id, component="account_onboarding", collect_external_account=True
+            ):
                 raise error
 
         _set_gateway(monkeypatch, Failing())
@@ -757,6 +770,7 @@ class TestSecrecyHeadersThrottleAndLinkApi:
         gateway = _set_gateway(monkeypatch, FakeGateway(retrieve=snapshot()))
         api = APIClient()
         api.force_authenticate(traveler)
+        account_token = "ct_1TESTsecrettokenvalue"
 
         with caplog.at_level("DEBUG"):
             linked = api.post(reverse("payout-stripe-onboarding"), {}, format="json")
@@ -771,9 +785,14 @@ class TestSecrecyHeadersThrottleAndLinkApi:
 
             page = browser.get(opened["Location"])
             assert page.status_code == 200
-            secret_resp = browser.post(SETUP_URL)
-            assert secret_resp.status_code == 200
-            client_secret = secret_resp.json()["client_secret"]
+            created = browser.post(
+                SETUP_URL,
+                json.dumps({"action": "create_account", "account_token": account_token}),
+                content_type="application/json",
+            )
+            assert created.status_code == 200
+            client_secret = created.json()["client_secret"]
+            advanced_cookie = created.cookies[SETUP_COOKIE_NAME].value
 
         account = StripePayoutAccount.objects.get(traveler=traveler)
         audit_dump = json.dumps(
@@ -782,16 +801,25 @@ class TestSecrecyHeadersThrottleAndLinkApi:
         )
         page_html = page.content.decode()
         for sensitive in (
+            account_token,
             client_secret,
             open_state,
             page_cookie,
+            advanced_cookie,
             account.provider_account_id,
             onboarding_url,
         ):
             assert sensitive not in caplog.text
             assert sensitive not in audit_dump
             assert sensitive not in page_html
-        assert ("create_setup_form_session", account.provider_account_id) in gateway.calls
+        assert (
+            "create_setup_form_session",
+            {
+                "account_id": account.provider_account_id,
+                "component": "account_onboarding",
+                "collect_external_account": True,
+            },
+        ) in gateway.calls
 
     def test_headers_present_on_every_answer_of_the_page_even_with_production_security_defaults(
         self, traveler, monkeypatch  # noqa: F811
@@ -828,7 +856,13 @@ class TestSecrecyHeadersThrottleAndLinkApi:
                 )
 
             class Down(FakeGateway):
-                def create_setup_form_session(self, *, account_id):
+                def create_setup_form_session(
+                    self,
+                    *,
+                    account_id,
+                    component="account_onboarding",
+                    collect_external_account=True,
+                ):
                     raise ProviderUnavailable("down")
 
             _set_gateway(monkeypatch, Down())
@@ -864,6 +898,7 @@ class TestSecrecyHeadersThrottleAndLinkApi:
         nonces = []
         for name, response in answers.items():
             _assert_setup_headers(response)
+            assert response["Cross-Origin-Opener-Policy"] == "same-origin", name
             if response["Content-Type"].startswith("text/html") and response.content:
                 nonces.append(_assert_setup_csp(response))
         assert len(nonces) == 5
@@ -956,8 +991,10 @@ class TestSecrecyHeadersThrottleAndLinkApi:
         assert before + state_ttl(STATE_OPEN) <= expires_at <= after + state_ttl(STATE_OPEN)
         assert response.data["method"]["reference"] == str(method_of(traveler).public_reference)
 
-        # Stripe was asked for identity and account creation only — never for a link.
-        assert [name for name, _ in gateway.calls] == ["platform_identity", "create_account"]
+        # Issuing the setup link makes no Stripe calls before the traveler accepts the agreement.
+        assert gateway.calls == []
+        assert payload["a"] == ""
+        assert payload["v"] == str(method_of(traveler).current_version.public_reference)
 
         row = AdminAuditLog.objects.get(
             actor=traveler, action="payout_account.onboarding_link_issued"
@@ -1018,7 +1055,7 @@ class TestSecrecyHeadersThrottleAndLinkApi:
         _set_gateway(
             monkeypatch,
             FakeGateway(
-                retrieve=ready_snapshot(requirement_codes=["external_account"])
+                retrieve=ready_snapshot(requirement_codes=["individual.id_number"])
             ),
         )
         with override_settings(**{**H2, "STRIPE_PUBLISHABLE_KEY": empty_key}):
@@ -1059,9 +1096,9 @@ class TestEmbeddedFormWiring:
             method, account = _unfinished_account(traveler)
             snap = snapshot()
         else:
-            account = make_account(traveler, requirement_codes=["external_account"])
+            account = make_account(traveler, requirement_codes=["individual.id_number"])
             method = bind_version(traveler, account)
-            snap = ready_snapshot(requirement_codes=["external_account"])
+            snap = ready_snapshot(requirement_codes=["individual.id_number"])
 
         _set_gateway(monkeypatch, FakeGateway(retrieve=snap))
         browser = Client()
@@ -1089,11 +1126,25 @@ class TestEmbeddedFormWiring:
         )
 
         data = _extract_setup_data(html)
-        assert set(data) == {"key", "locale", "url", "lang", "fonts"}
+        assert set(data) == {
+            "key",
+            "locale",
+            "url",
+            "lang",
+            "fonts",
+            "needs_account",
+            "view",
+            "component",
+            "include_future_requirements",
+        }
         assert data["key"] == H2["STRIPE_PUBLISHABLE_KEY"]
         assert data["locale"] == expected_locale
         assert data["url"] == SETUP_URL
         assert data["lang"] == lang
+        assert data["needs_account"] is False
+        assert data["view"] == ""
+        assert data["component"] == "account-onboarding"
+        assert data["include_future_requirements"] is False
         assert data["fonts"] == [
             {
                 "family": "DM Sans",
@@ -1156,3 +1207,64 @@ class TestEmbeddedFormWiring:
         assert SETUP_COPY["en"]["expired_title"] in html_lib.unescape(expired_html)
         assert "<script" not in expired_html.lower()
         assert len(set(nonces)) == len(nonces)
+
+    def test_confirm_code_get_shows_masked_email_only_and_expired_reason(
+        self, traveler, monkeypatch  # noqa: F811
+    ):
+        account = make_account(traveler)
+        method = bind_version(traveler, account)
+        _set_gateway(monkeypatch, FakeGateway(retrieve=ready_snapshot()))
+        browser = Client()
+        browser.cookies[SETUP_COOKIE_NAME] = _page_state(traveler, method, account)
+
+        response = browser.get(SETUP_URL, {"view": "manage", "reason": "expired", "lang": "en"})
+        assert response.status_code == 200
+        _assert_setup_headers(response)
+        _assert_setup_csp(response)
+        html = response.content.decode()
+        text = html_lib.unescape(html)
+        expected_masked = f"{traveler.email[:1]}•••@{traveler.email.partition('@')[2]}"
+        assert expected_masked in text
+        assert traveler.email not in html
+        assert SETUP_COPY["en"]["code_session_expired"] in text
+        assert "view=manage&amp;reason=expired" in html
+
+        data = _extract_setup_data(html)
+        assert data["next_url"] == "?lang=en&view=manage"
+        assert "reason=" not in data["next_url"]
+        assert expected_masked not in json.dumps(data)
+        assert traveler.email not in json.dumps(data)
+        assert data["resend_seconds"] == 60
+
+    @pytest.mark.parametrize("lang", ["en", "fr", "ar"])
+    def test_missing_get_passes_deadline_and_paused_status(
+        self, traveler, monkeypatch, lang  # noqa: F811
+    ):
+        deadline = timezone.now() - timedelta(days=1)
+        account = make_account(
+            traveler,
+            setup_completed_at=timezone.now() - timedelta(days=10),
+            payouts_enabled=True,
+            requirement_codes=["individual.verification.document"],
+            requirements_deadline=deadline,
+        )
+        method = bind_version(traveler, account)
+        _set_gateway(
+            monkeypatch,
+            FakeGateway(
+                retrieve=ready_snapshot(
+                    requirement_codes=["individual.verification.document"],
+                    current_deadline=int(deadline.timestamp()),
+                )
+            ),
+        )
+        browser = Client()
+        browser.cookies[SETUP_COOKIE_NAME] = _page_state(traveler, method, account)
+        response = browser.get(SETUP_URL, {"lang": lang})
+        assert response.status_code == 200
+        html = response.content.decode()
+        text = html_lib.unescape(html)
+        assert SETUP_COPY[lang]["missing_payouts_paused"] in text
+        assert 'class="note paused"' in html
+        assert 'class="quiet-link"' in html
+        assert SETUP_COPY[lang]["change_details"] in text

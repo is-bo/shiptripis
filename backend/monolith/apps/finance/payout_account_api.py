@@ -1,15 +1,12 @@
 """Owner-scoped Stripe Connect setup API.
 
-Four authenticated actions, one per thing a Traveler can actually do:
+Two authenticated actions:
 
-* **Continue with Stripe** — `POST .../stripe/onboarding` creates or reuses the
-  account and returns one short-lived URL to our payout setup page.
-* **Resume setup** — the same call after an expired link. The open link lives
-  five minutes; a new one is minted by an authenticated request.
+* **Open payout setup / manage** — `POST .../stripe/onboarding` checks every
+  setup gate and returns one short-lived URL to our payout setup page; the page
+  handles initial account creation, missing information and bank management.
 * **Refresh status** — `POST .../stripe/refresh` re-reads Stripe and
   re-evaluates readiness.
-* **Manage with Stripe** — `POST .../stripe/dashboard` returns a single-use
-  Express Dashboard URL so bank details are changed at Stripe, not here.
 """
 
 from __future__ import annotations
@@ -26,7 +23,6 @@ from rest_framework.views import APIView
 from .payout_accounts import (
     AccountKeptProviderError,
     destination_account,
-    open_dashboard,
     refresh_account,
     require_connect_enabled,
     start_onboarding,
@@ -159,13 +155,3 @@ class StripeReadinessRefreshView(ConnectView):
         with one_read():
             body = {"method": method_projection(self._method(request), setup_gate(request.user))}
         return Response(body)
-
-
-class StripeDashboardView(ConnectView):
-    """Single-use Express Dashboard access for the account's own owner."""
-
-    def post(self, request):
-        data = StrictInput(data=request.data)
-        data.is_valid(raise_exception=True)
-        url = open_dashboard(actor=request.user)
-        return Response({"dashboard_url": url}, status=201)

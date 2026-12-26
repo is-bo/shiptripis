@@ -768,6 +768,56 @@ _COPY: dict[str, dict[str, tuple[str, str]]] = {
         "طريقة تحويل أرباحك تحتاج إلى تصحيح",
         _then("See what to do.", "Voir quoi faire.", "اطّلع على ما يجب فعله."),
     ),
+    "payout.status_changed:bank_changed": _say(
+        "Your payout bank account was changed",
+        "Le compte bancaire de vos versements a été modifié",
+        "تم تغيير الحساب المصرفي لتحويل أرباحك",
+        _then(
+            "If it was not you, contact us now.",
+            "Si ce n’est pas vous, contactez-nous maintenant.",
+            "إذا لم تكن أنت من غيّره، تواصل معنا الآن.",
+        ),
+    ),
+    "payout.status_changed:requirements_needed": _say(
+        "Stripe needs more information for your payouts",
+        "Stripe a besoin d’une information pour vos versements",
+        "تحتاج Stripe إلى معلومات إضافية لتحويل أرباحك",
+        _then(
+            "Open Wassla to add what is missing.",
+            "Ouvrez Wassla pour ajouter ce qui manque.",
+            "افتح Wassla لإضافة ما ينقص.",
+        ),
+    ),
+    "payout.status_changed:requirements_deadline_7d": _say(
+        "7 days left to update your payout account",
+        "Plus que 7 jours pour mettre à jour votre compte de versement",
+        "تبقّى 7 أيام لتحديث حساب استلام أرباحك",
+        _then(
+            "Add the missing information in Wassla before payouts are paused.",
+            "Ajoutez les informations manquantes dans Wassla avant la suspension des versements.",
+            "أضف المعلومات الناقصة في Wassla قبل إيقاف التحويلات مؤقتًا.",
+        ),
+    ),
+    "payout.status_changed:requirements_deadline_1d": _say(
+        "1 day left to update your payout account",
+        "Plus que 1 jour pour mettre à jour votre compte de versement",
+        "تبقّى يوم واحد لتحديث حساب استلام أرباحك",
+        _then(
+            "Add the missing information in Wassla today so payouts stay active.",
+            "Ajoutez les informations manquantes dans Wassla aujourd’hui pour éviter la suspension des versements.",
+            "أضف المعلومات الناقصة في Wassla اليوم حتى تستمر التحويلات.",
+        ),
+    ),
+    "payout.status_changed:payouts_paused": _say(
+        "Your payouts are paused",
+        "Vos versements sont suspendus",
+        "تم إيقاف تحويل أرباحك مؤقتًا",
+        _then(
+            "Stripe needs information from you. Open Wassla to update your payout account.",
+            "Stripe a besoin d’informations de votre part. Ouvrez Wassla pour mettre à jour votre compte.",
+            "تحتاج Stripe إلى معلومات منك. افتح Wassla لتحديث حساب استلام أرباحك.",
+        ),
+    ),
     # discovery
     "discovery.route_alert": _say(
         "Something new matches your alert",

@@ -177,7 +177,6 @@ ALLOWED_WHILE_LEAVING: frozenset[str] = frozenset(
         "api/payouts/profiles/eur-manual",
         "api/payouts/methods/stripe/onboarding",
         "api/payouts/methods/stripe/refresh",
-        "api/payouts/methods/stripe/dashboard",
         "api/payouts/<uuid:reference>/confirm-destination",
         "api/payments/orders/<uuid:reference>/guest-link/revoke",
         "api/payments/guest/<str:token>/checkout",

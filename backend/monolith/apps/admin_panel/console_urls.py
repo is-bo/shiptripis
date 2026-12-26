@@ -24,7 +24,11 @@ from .console_emails import email_decide, email_detail, email_queue
 from .console_exports import finance_exports
 from .console_identity_checks import identity_check_detail, identity_checks
 from .console_journey_pause import journey_pause_action
-from .console_payout_account import approve_destination, payout_account_retire
+from .console_payout_account import (
+    approve_destination,
+    payout_account_remind,
+    payout_account_retire,
+)
 from .console_notes import NOTE_ROUTE_CAPABILITIES, note_add
 from .console_people import person_profile
 from .console_search import search
@@ -390,6 +394,11 @@ urlpatterns = [
         "finance/payout-accounts/<int:pk>/retire/",
         capability_required("retry_payouts")(payout_account_retire),
         name="payout-account-retire",
+    ),
+    path(
+        "finance/payout-accounts/<int:pk>/remind/",
+        capability_required("retry_payouts")(payout_account_remind),
+        name="payout-account-remind",
     ),
     # The DZD payout-method review queue. Finance and Super only: the guard is
     # the same named capability the domain command checks, so the page and the

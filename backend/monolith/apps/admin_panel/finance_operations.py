@@ -292,7 +292,6 @@ ACTIVITY = {
 ACTIVITY_EXCLUDED = (
     "payout_evidence.viewed",
     "payout_profile.revealed",
-    "payout_account.dashboard_opened",
 )
 
 PERIOD_CHOICES = words.PERIODS

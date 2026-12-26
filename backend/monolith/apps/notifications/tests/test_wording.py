@@ -188,6 +188,8 @@ class EverySentenceTests(WordingWorld, TestCase):
                 for event in (
                     "eligible", "setup_required", "needs_attention", "processing",
                     "sent", "paid", "returned", "profile_ready", "profile_needs_attention",
+                    "bank_changed", "requirements_needed", "requirements_deadline_7d",
+                    "requirements_deadline_1d", "payouts_paused",
                 )
             },
             "discovery.route_alert": (self.stranger, {"alert_id": 1}),

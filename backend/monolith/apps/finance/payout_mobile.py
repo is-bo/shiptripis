@@ -25,6 +25,7 @@ from .payout_accounts import (
     require_connect_enabled,
     standing_accounts,
 )
+from .payout_requirements import account_requirements
 from .payout_evidence import evidence_store_configured
 from .policy import InvalidPaymentPolicy, phase3_policy
 from .payout_manual_eur import (
@@ -163,6 +164,7 @@ def _manual_eur_rail(method, version, gate, creation):
             "bank_country": profile.bank_country,
             "submitted_at": profile.submitted_at,
         } if profile else None,
+        "requirements": {"items": [], "deadline": None, "payouts_paused": False},
         "checked_at": None,
     }
 
@@ -195,6 +197,7 @@ def _stripe_eur_rail(method, version, gate, creation):
     if isinstance(refusal, CountryUnsupported) and not refusal.of_account:
         refusal = None
     state, reason = "not_configured", "payout_setup_required"
+    verdict = None
     if account:
         verdict = evaluate_readiness(account)
         state = {"pending_review": "pending_verification", "unavailable": "needs_attention"}.get(
@@ -232,15 +235,15 @@ def _stripe_eur_rail(method, version, gate, creation):
     else:
         unavailable = None
     # Each action follows the write it leads to: every Stripe call needs the
-    # member gate and Connect; a resumed onboarding also needs the onboarding
-    # decision to pass, which refresh and dashboard access do not. A new setup
-    # collects the account country first, so a saved country that has closed
-    # does not stop it.
+    # member gate and Connect; onboarding and manage both open our setup page
+    # through the onboarding endpoint, so both follow the onboarding decision.
+    # A new setup collects the account country first, so a saved country that
+    # has closed does not stop it.
     connect = gate.refusal is None and gate.connect
     actions = []
     if connect and account:
         actions.append("refresh")
-        if account.details_submitted:
+        if method.enabled and refusal is None and account.details_submitted:
             actions.append("manage_eur")
         # The setup page is the only way back into Stripe's onboarding, also
         # after a call that bound the account but got no link.
@@ -253,6 +256,7 @@ def _stripe_eur_rail(method, version, gate, creation):
         actions.append("resume_eur_setup")
     elif not account and unavailable is None:
         actions.append("configure_eur")
+    requirements = account_requirements(account, verdict=verdict)
     return {"state": state, "ready": state == "ready", "blocking_reason": reason or None,
             "available_actions": actions, "country": country or None,
             # The saved declaration's own eligibility; None when none is saved.
@@ -270,6 +274,7 @@ def _stripe_eur_rail(method, version, gate, creation):
             "selectable": bool(gate.refusal is None and (countries or manual_countries)
                                and (not frozen or country_supported)),
             "unavailable_reason": unavailable,
+            "requirements": requirements,
             "checked_at": account.readiness_checked_at if account else None}
 
 

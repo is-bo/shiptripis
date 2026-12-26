@@ -31,7 +31,6 @@ from .payout_profile_api import (
     PayoutIdentityReviewView,
 )
 from .payout_account_api import (
-    StripeDashboardView,
     StripeOnboardingView,
     StripeReadinessRefreshView,
 )
@@ -90,11 +89,6 @@ urlpatterns = [
         "payouts/methods/stripe/refresh",
         StripeReadinessRefreshView.as_view(),
         name="payout-stripe-refresh",
-    ),
-    path(
-        "payouts/methods/stripe/dashboard",
-        StripeDashboardView.as_view(),
-        name="payout-stripe-dashboard",
     ),
     path(
         "admin/payout-identity-reviews/<uuid:reference>",
