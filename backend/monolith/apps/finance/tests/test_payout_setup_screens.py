@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
 import html as html_lib
 import re
 
 import pytest
 from django.template.loader import render_to_string
+from django.utils import timezone
 
 from apps.finance.guest_web import LANGUAGES
 from apps.finance.models import FinanceHold
@@ -15,6 +17,7 @@ from apps.finance.payout_setup_web import (
     FORM_GLOSSARY_FR,
     SETUP_COPY,
     SETUP_STATES,
+    _masked_email,
     setup_context,
     setup_state,
 )
@@ -162,6 +165,40 @@ STATE_CASES = [
         "missing",
     ),
     (
+        "ready_with_currently_due_no_deadline",
+        {"details_submitted": True, "requirement_codes": ["individual.id_number"]},
+        False,
+        False,
+        "missing",
+    ),
+    (
+        "ready_with_currently_due_left",
+        {"details_submitted": True, "requirement_codes": ["individual.id_number"]},
+        False,
+        True,
+        "missing",
+    ),
+    (
+        "ready_with_future_only",
+        {
+            "details_submitted": True,
+            "future_requirement_codes": ["individual.address.line1"],
+        },
+        False,
+        False,
+        "missing",
+    ),
+    (
+        "ready_with_future_only_left",
+        {
+            "details_submitted": True,
+            "future_requirement_codes": ["individual.address.line1"],
+        },
+        False,
+        True,
+        "missing",
+    ),
+    (
         "unchecked_details_submitted",
         {"details_submitted": True, "readiness_checked_at": None},
         False,
@@ -204,9 +241,32 @@ STATE_CASES = [
         "checking",
     ),
     (
-        "pending_verification",
+        "pending_verification_payouts_enabled",
         {
             "details_submitted": True,
+            "payouts_enabled": True,
+            "pending_verification_codes": ["individual.verification.document"],
+        },
+        False,
+        False,
+        "ready",
+    ),
+    (
+        "pending_verification_payouts_enabled_left",
+        {
+            "details_submitted": True,
+            "payouts_enabled": True,
+            "pending_verification_codes": ["individual.verification.document"],
+        },
+        False,
+        True,
+        "ready",
+    ),
+    (
+        "pending_verification_payouts_off",
+        {
+            "details_submitted": True,
+            "payouts_enabled": False,
             "pending_verification_codes": ["individual.verification.document"],
         },
         False,
@@ -214,9 +274,10 @@ STATE_CASES = [
         "checking",
     ),
     (
-        "pending_verification_left",
+        "pending_verification_payouts_off_left",
         {
             "details_submitted": True,
+            "payouts_enabled": False,
             "pending_verification_codes": ["individual.verification.document"],
         },
         False,
@@ -271,7 +332,26 @@ def test_setup_state_matrix(
 def test_copy_keys_nonempty_and_localized():
     assert set(SETUP_COPY) == set(LANGUAGES)
     en_keys = set(SETUP_COPY["en"])
-    assert {"loading", "noscript"} <= en_keys
+    assert {
+        "loading",
+        "noscript",
+        "agreement_link",
+        "confirm_code_title",
+        "manage_title",
+        "missing_deadline",
+        "missing_deadline_passed",
+        "missing_payouts_paused",
+        "missing_payouts_active_until",
+        "missing_payouts_active",
+        "resend_wait",
+        "code_incomplete",
+        "code_expired",
+        "code_too_many_tries",
+        "code_no_connection",
+        "code_session_expired",
+    } <= en_keys
+    assert not [k for k in en_keys if "phone" in k]
+    assert "done" not in en_keys
     for lang in LANGUAGES:
         copy = SETUP_COPY[lang]
         assert set(copy) == en_keys
@@ -284,6 +364,18 @@ def test_copy_keys_nonempty_and_localized():
     assert len(FORM_GLOSSARY_EN) > 0
     for term, meaning in (*FORM_GLOSSARY_FR, *FORM_GLOSSARY_EN):
         assert term.strip() and meaning.strip()
+
+
+def test_copy_avoids_external_window_phone_code_and_banned_terms():
+    forbidden = re.compile(
+        r"\b(dashboard|express|sms|phone|partner|partenaire|téléphone|tableau de bord)\b"
+        r"|stripe('s|’s)?\s+(site|website)|new window|nouvelle fenêtre|site de stripe"
+        r"|نافذة جديدة|موقع stripe|لوحة التحكم|رمز.*هاتف|شريك",
+        re.IGNORECASE,
+    )
+    for lang, copy in SETUP_COPY.items():
+        for key, value in copy.items():
+            assert not forbidden.search(value), (lang, key, value)
 
 
 def test_copy_never_names_a_number_of_steps():
@@ -300,29 +392,57 @@ def test_copy_never_names_a_number_of_steps():
 @pytest.mark.parametrize("state", SETUP_STATES)
 def test_every_state_renders_in_every_language(lang, state):
     nonce = "test-nonce-value"
-    page_data = (
-        {
+    t = SETUP_COPY[lang]
+    if state in ("start", "missing", "manage"):
+        page_data = {
             "key": "pk_test_screen",
             "locale": "en" if lang == "en" else "fr",
             "url": "/payouts/stripe/setup",
             "lang": lang,
             "fonts": [],
+            "needs_account": False,
+            "view": "manage" if state == "manage" else "",
+            "component": "account-management" if state == "manage" else "account-onboarding",
         }
-        if state in ("start", "missing")
-        else None
+    elif state == "confirm_code":
+        page_data = {
+            "url": "/payouts/stripe/setup",
+            "lang": lang,
+            "next_url": f"?lang={lang}",
+            "resend_seconds": 60,
+            "texts": {
+                "code_sent": t["code_sent"],
+                "code_incomplete": t["code_incomplete"],
+                "code_invalid": t["code_invalid"],
+                "code_expired": t["code_expired"],
+                "code_too_many_tries": t["code_too_many_tries"],
+                "code_no_connection": t["code_no_connection"],
+                "code_error": t["code_error"],
+                "resend_code": t["resend_code"],
+                "resend_wait": t["resend_wait"],
+            },
+        }
+    else:
+        page_data = None
+    context = setup_context(
+        lang,
+        state,
+        nonce=nonce,
+        page_data=page_data,
+        can_manage=(state in ("missing", "ready")),
+        masked_email="traveler@example.com" if state == "confirm_code" else "",
     )
-    context = setup_context(lang, state, nonce=nonce, page_data=page_data)
     rendered = render_to_string(TEMPLATE, context)
     text = html_lib.unescape(rendered)
-    t = SETUP_COPY[lang]
 
     expected_dir = "rtl" if lang == "ar" else "ltr"
     assert f'<html lang="{lang}" dir="{expected_dir}">' in rendered
     assert '<meta name="referrer" content="strict-origin">' in rendered
+    assert 'id="page-heading"' in rendered and 'tabindex="-1"' in rendered
     assert context["heading"] in text
     assert 'role="status"' in rendered
 
-    if state in ("start", "missing"):
+    if state in ("start", "missing", "manage"):
         assert '<div id="payout-form" class="stripe" dir="ltr"></div>' in rendered
         assert text.index(context["heading"]) < rendered.index('id="payout-form"')
         assert (
@@ -331,7 +451,7 @@ def test_every_state_renders_in_every_language(lang, state):
         )
         assert '<div class="skel"></div>' in rendered
         assert '<div class="skel tall"></div>' in rendered
-        assert "<noscript><style>#loading{display:none}</style>" in rendered
+        assert "<noscript><style>#loading,#agreement-step{display:none}</style>" in rendered
         assert t["noscript"] in text
         assert '<script id="setup-data" type="application/json">' in rendered
         assert (
@@ -343,13 +463,45 @@ def test_every_state_renders_in_every_language(lang, state):
         executable = [tag for tag in script_tags if 'type="application/json"' not in tag]
         assert len(executable) == 2
         assert all(f'nonce="{nonce}"' in tag for tag in executable)
+        if state == "missing":
+            assert 'class="quiet-link"' in rendered
+            assert rendered.index('id="payout-form"') < rendered.index(t["change_details"])
+        if state == "manage":
+            assert t["back_to_app"] in text
+            assert context["app_link"] in rendered
+    elif state == "confirm_code":
+        assert 'id="code-step"' in rendered
+        assert 'id="send-code-btn"' in rendered
+        assert 'id="code-entry" class="code-entry" hidden' in rendered
+        assert 'id="code-form"' in rendered
+        assert 'inputmode="numeric"' in rendered
+        assert 'autocomplete="one-time-code"' in rendered
+        assert 'aria-describedby="code-feedback"' in rendered
+        assert 'role="status" aria-live="polite"' in rendered
+        assert 'id="confirm-code-btn" type="submit"' in rendered
+        assert 'id="resend-code-btn" type="button" class="quiet-link" disabled' in rendered
+        assert '<bdi dir="ltr">t•••@example.com</bdi>' in rendered
+        assert "<noscript><style>#code-step{display:none}</style>" in rendered
+        assert t["noscript"] in text
+        assert 'id="payout-form"' not in rendered
+        assert 'id="loading"' not in rendered
+        assert '<script id="setup-data" type="application/json">' in rendered
+        assert "connect-js.stripe.com" not in rendered
+        assert "js.stripe.com" not in rendered
+        script_tags = re.findall(r"<script\b[^>]*>", rendered, re.IGNORECASE)
+        executable = [tag for tag in script_tags if 'type="application/json"' not in tag]
+        assert len(executable) == 1
+        assert all(f'nonce="{nonce}"' in tag for tag in executable)
     else:
         assert "<script" not in rendered.lower()
         assert 'id="payout-form"' not in rendered
         assert 'id="loading"' not in rendered
         assert "<noscript" not in rendered.lower()
+        if state == "ready":
+            assert 'class="quiet-link"' in rendered
+            assert text.index(t["back_to_app"]) < text.index(t["change_details"])
 
-    if lang == "ar" and state in ("start", "missing"):
+    if lang == "ar" and state in ("start", "missing", "manage"):
         assert '<details class="glossary">' in rendered
         assert 'name="form_lang"' in rendered
         assert 'value="fr" checked' in rendered
@@ -381,7 +533,7 @@ def test_every_state_renders_in_every_language(lang, state):
     elif state == "error":
         assert f'href="?lang={lang}"' in rendered
         assert context["app_link"] in rendered
-    elif state in ("checking", "ready", "problem", "expired"):
+    elif state in ("checking", "ready", "problem", "expired", "confirm_code"):
         assert context["app_link"] in rendered
 
 
@@ -394,7 +546,8 @@ def test_rendered_page_leaks_no_account_data(traveler, lang, state):  # noqa: F8
         declared_country="FR",
         verified_country="FR",
     )
-    context = setup_context(lang, state)
+    masked = _masked_email(traveler.email)
+    context = setup_context(lang, state, masked_email=traveler.email)
     html = render_to_string(TEMPLATE, context)
     for forbidden in (
         traveler.email,
@@ -403,6 +556,104 @@ def test_rendered_page_leaks_no_account_data(traveler, lang, state):  # noqa: F8
         "فرنسا",
     ):
         assert forbidden not in html
+    if state == "confirm_code":
+        assert masked and masked in html
+    else:
+        assert masked not in html
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("alice@example.com", "a•••@example.com"),
+        (" x@sub.domain.dz ", "x•••@sub.domain.dz"),
+        ("no-at-sign", ""),
+        ("@example.com", ""),
+        ("", ""),
+    ],
+)
+def test_masked_email_keeps_only_first_letter_and_domain(raw, expected):
+    assert _masked_email(raw) == expected
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_start_screen_places_agreement_directly_above_single_main_button(lang):
+    context = setup_context(lang, "start", needs_account=True)
+    rendered = render_to_string(TEMPLATE, context)
+    agreement_pos = rendered.index('class="agreement"')
+    button_pos = rendered.index('id="start-create-btn"')
+    assert agreement_pos < button_pos
+    assert len(re.findall(r'class="button(?:\s|")', rendered)) == 1
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_missing_screen_shows_deadline_and_paused_status(lang):
+    t = SETUP_COPY[lang]
+    items = [{"code": "id_document", "label": "ID", "problem": "expired", "problem_label": "Expired"}]
+
+    # Future deadline, payouts continue.
+    future = datetime(2099, 8, 15, 12, 0, tzinfo=UTC)
+    ctx_future = setup_context(
+        lang,
+        "missing",
+        requirement_items=items,
+        requirements_deadline=future,
+        payouts_paused=False,
+        payouts_active=True,
+        can_manage=True,
+    )
+    html_future = html_lib.unescape(render_to_string(TEMPLATE, ctx_future))
+    expected_month = {"en": "August", "fr": "août", "ar": "أوت"}[lang]
+    assert f"15 {expected_month} 2099" in html_future
+    assert t["missing_payouts_active_until"] in html_future
+    assert t["missing_payouts_paused"] not in html_future
+    assert "أغسطس" not in html_future
+
+    # Past deadline, payouts paused.
+    past = timezone.now() - timedelta(days=2)
+    ctx_paused = setup_context(
+        lang,
+        "missing",
+        requirement_items=items,
+        requirements_deadline=past,
+        payouts_paused=True,
+        can_manage=True,
+    )
+    html_paused = html_lib.unescape(render_to_string(TEMPLATE, ctx_paused))
+    assert t["missing_payouts_paused"] in html_paused
+    assert 'class="note paused"' in html_paused
+    assert 'class="meta-line paused"' in html_paused
+
+    # No deadline, payouts not paused.
+    ctx_none = setup_context(
+        lang,
+        "missing",
+        requirement_items=items,
+        requirements_deadline=None,
+        payouts_paused=False,
+        payouts_active=True,
+    )
+    html_none = html_lib.unescape(render_to_string(TEMPLATE, ctx_none))
+    assert t["missing_payouts_active"] in html_none
+    assert 'class="meta-line deadline"' not in html_none
+
+    never_paid = html_lib.unescape(
+        render_to_string(TEMPLATE, setup_context(lang, "missing", requirement_items=items))
+    )
+    assert t["missing_payouts_active"] not in never_paid
+    assert t["missing_payouts_paused"] not in never_paid
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_confirm_code_shows_expired_confirmation_reason(lang):
+    context = setup_context(
+        lang,
+        "confirm_code",
+        masked_email="traveler@example.com",
+        code_reason="expired",
+    )
+    rendered = render_to_string(TEMPLATE, context)
+    assert SETUP_COPY[lang]["code_session_expired"] in html_lib.unescape(rendered)
 
 
 _NON_EUR_EXPECTATIONS = {

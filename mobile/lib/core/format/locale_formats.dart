@@ -78,6 +78,13 @@ abstract final class LocaleFormats {
         DateFormat.MMMd(intlTag(locale)).format(PlaceClock.wall(zone, when)),
       );
 
+  /// `14 January` / `14 janvier` / `14 جانفي` — full month without the year.
+  static String dayFullMonth(Locale locale, DateTime when, {String? zone}) =>
+      _first(
+        locale,
+        DateFormat.MMMMd(intlTag(locale)).format(PlaceClock.wall(zone, when)),
+      );
+
   /// `Sat, Dec 6` / `sam. 6 déc.` — a day on an itinerary, where the weekday
   /// helps and the year is noise.
   static String weekdayDayMonth(Locale locale, DateTime when, {String? zone}) =>

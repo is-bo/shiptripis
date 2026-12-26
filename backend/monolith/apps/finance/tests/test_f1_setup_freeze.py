@@ -22,6 +22,7 @@ main thread.
 
 from __future__ import annotations
 
+import json
 import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -31,7 +32,7 @@ from threading import Event
 from unittest.mock import patch
 
 from django.db import connection, connections, transaction
-from django.test import TransactionTestCase, override_settings
+from django.test import Client, TransactionTestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -90,6 +91,10 @@ class Answering(FakeGateway):
         self._outside("set_payout_schedule")
         return super().set_payout_schedule(**kwargs)
 
+    def create_setup_form_session(self, **kwargs):
+        self._outside("create_setup_form_session")
+        return super().create_setup_form_session(**kwargs)
+
 
 def in_own_connection(fn):
     """Run `fn` on this thread's own connection and always close it after."""
@@ -108,6 +113,7 @@ def wait_for_a_lock_wait(seconds=30):
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
         with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_stat_clear_snapshot()")
             cursor.execute(
                 "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() "
                 "AND cardinality(pg_blocking_pids(pid)) > 0")
@@ -181,7 +187,28 @@ class SetupFreezeThreadsTest(TransactionTestCase):
 
         return run
 
-    def onboard(self):
+    def onboard(self, *, token="ct_1TESTfreeze"):
+        """Open the setup page from POST onboarding and run account creation when needed."""
+        client = self.client_for()
+
+        def run():
+            linked = client.post(ONBOARDING, {}, format="json")
+            if linked.status_code != 201:
+                return linked
+            if StripePayoutAccount.objects.filter(traveler=self.traveler, active=True).exists():
+                return linked
+            browser = Client()
+            opened = browser.get(linked.data["onboarding_url"])
+            self.assertEqual(opened.status_code, 302)
+            return browser.post(
+                "/payouts/stripe/setup",
+                json.dumps({"action": "create_account", "account_token": token}),
+                content_type="application/json",
+            )
+
+        return run
+
+    def link_only(self):
         client = self.client_for()
         return lambda: client.post(ONBOARDING, {}, format="json")
 
@@ -195,12 +222,15 @@ class SetupFreezeThreadsTest(TransactionTestCase):
     def bound(self, onboarded, country="FR"):
         """The one request was for `country`, answered for it, and bound."""
 
-        self.assertEqual(onboarded.status_code, 201, onboarded.data)
+        self.assertIn(onboarded.status_code, (200, 201))
         account = StripePayoutAccount.objects.get(traveler=self.traveler)
         bound = PayoutMethodVersion.objects.get(stripe_account=account)
         self.assertEqual((bound.country, account.declared_country), (country, country))
         self.assertEqual(self.eur().current_version_id, bound.pk)
-        self.assertEqual(onboarded.data["method"]["version"], str(bound.public_reference))
+        if onboarded.status_code == 200:
+            self.assertIn("client_secret", onboarded.json())
+        else:
+            self.assertEqual(onboarded.data["method"]["version"], str(bound.public_reference))
         return bound
 
     def assert_refused_in_progress(self, response):
@@ -276,9 +306,8 @@ class SetupFreezeThreadsTest(TransactionTestCase):
         self.assertEqual(answers["unchanged"].status_code, 200, answers["unchanged"].data)
         self.assertEqual(answers["dzd_only_change"].status_code, 200,
                          answers["dzd_only_change"].data)
-        self.assertEqual(answers["second_onboarding"].status_code, 201,
-                         answers["second_onboarding"].data)
-        self.assertEqual(onboarded.status_code, 201, onboarded.data)
+        self.assertEqual(answers["second_onboarding"].status_code, 200)
+        self.assertEqual(onboarded.status_code, 200)
         self.assertEqual(self.creations(), ["FR", "FR"])
         self.assertEqual(StripePayoutAccount.objects.filter(traveler=self.traveler).count(), 1)
         account = StripePayoutAccount.objects.get(traveler=self.traveler)
@@ -333,33 +362,56 @@ class SetupFreezeThreadsTest(TransactionTestCase):
         self.assertEqual(self.creations(), ["DE"])
 
     def test_a_second_onboarding_waits_for_the_first_intent_then_sends_the_same_key(self):
+        # Open both setup-page sessions beforehand so both threads race on create_account.
+        def open_browser():
+            linked = self.client_for().post(ONBOARDING, {}, format="json")
+            self.assertEqual(linked.status_code, 201, linked.data)
+            browser = Client()
+            self.assertEqual(browser.get(linked.data["onboarding_url"]).status_code, 302)
+            return browser
+
+        browser_one, browser_two = open_browser(), open_browser()
+
+        def create_with(browser, token):
+            return lambda: browser.post(
+                "/payouts/stripe/setup",
+                json.dumps({"action": "create_account", "account_token": token}),
+                content_type="application/json",
+            )
+
         paused, release = Event(), Event()
         with ThreadPoolExecutor(max_workers=2) as pool, patch.object(
             payout_accounts, "_creation_identity",
             pausing(payout_accounts._creation_identity, paused, release),
         ):
-            first = pool.submit(in_own_connection(self.onboard()))
+            first = pool.submit(in_own_connection(create_with(browser_one, "ct_1TESTfirst")))
             try:
                 self.assertTrue(paused.wait(30), "The first call never held the method.")
-                second = pool.submit(in_own_connection(self.onboard()))
+                second = pool.submit(in_own_connection(create_with(browser_two, "ct_1TESTsecond")))
                 wait_for_a_lock_wait()
             finally:
                 release.set()
             answers = [first.result(timeout=60), second.result(timeout=60)]
         for answer in answers:
-            self.assertEqual(answer.status_code, 201, answer.data)
+            self.assertEqual(answer.status_code, 200)
         self.assertEqual(self.creations(), ["FR", "FR"])
         self.assertEqual(len(self.keys()), 1)
+        tokens = {
+            kwargs["account_token"]
+            for name, kwargs in self.gateway.calls
+            if name == "create_account"
+        }
+        self.assertEqual(tokens, {"ct_1TESTfirst"})
         account = StripePayoutAccount.objects.get(traveler=self.traveler)
         self.assertEqual(PayoutMethodVersion.objects.filter(stripe_account=account).count(), 1)
 
     def test_a_ban_committed_while_the_link_handoff_waits_is_the_one_it_reads(self):
         paused, release = Event(), Event()
         with ThreadPoolExecutor(max_workers=1) as pool, patch.object(
-            payout_accounts, "_lock_served",
-            pausing(payout_accounts._lock_served, paused, release, after=False),
+            payout_accounts, "_setup_page_base",
+            pausing(payout_accounts._setup_page_base, paused, release, after=False),
         ):
-            onboarding = pool.submit(in_own_connection(self.onboard()))
+            onboarding = pool.submit(in_own_connection(self.link_only()))
             try:
                 self.assertTrue(paused.wait(30), "Link handoff never reached its lock.")
                 with transaction.atomic():
@@ -383,7 +435,7 @@ class SetupFreezeThreadsTest(TransactionTestCase):
             pausing(payout_accounts.record_admin_action, paused, release, after=True,
                     when=lambda **kwargs: kwargs.get("action") == issued),
         ):
-            onboarding = pool.submit(in_own_connection(self.onboard()))
+            onboarding = pool.submit(in_own_connection(self.link_only()))
             try:
                 self.assertTrue(paused.wait(30), "The link was never being handed out.")
                 banning = pool.submit(in_own_connection(
@@ -407,11 +459,11 @@ class SetupFreezeThreadsTest(TransactionTestCase):
             raise RuntimeError("the worker died before the request left")
 
         with patch.object(Answering, "create_account", died), self.assertRaises(RuntimeError):
-            ensure_account(actor=self.traveler, gateway=self.gateway)
+            ensure_account(actor=self.traveler, account_token="ct_1TESTcrash1", gateway=self.gateway)
         operation = PayoutProviderOperation.objects.get(kind="account_create")
         self.assertEqual(operation.status, "committed")
         self.assert_refused_in_progress(self.declare("DE")())
-        self.bound(self.onboard()())
+        self.bound(self.onboard(token="ct_1TESTcrash2")())
         self.assertEqual(self.keys(), {operation.idempotency_key})
 
     def crash_after_the_request(self):
@@ -424,14 +476,14 @@ class SetupFreezeThreadsTest(TransactionTestCase):
 
         with patch.object(Answering, "create_account", answered_then_died), \
                 self.assertRaises(RuntimeError):
-            ensure_account(actor=self.traveler, gateway=self.gateway)
+            ensure_account(actor=self.traveler, account_token="ct_1TESTcrash3", gateway=self.gateway)
         self.assertFalse(StripePayoutAccount.objects.exists())
         self.assert_refused_in_progress(self.declare("DE")())
         return PayoutProviderOperation.objects.get(kind="account_create")
 
     def test_a_crash_after_the_request_replays_it_inside_the_window(self):
         operation = self.crash_after_the_request()
-        self.bound(self.onboard()())
+        self.bound(self.onboard(token="ct_1TESTcrash4")())
         self.assertEqual(self.creations(), ["FR", "FR"])
         self.assertEqual(self.keys(), {operation.idempotency_key})
 
@@ -440,13 +492,13 @@ class SetupFreezeThreadsTest(TransactionTestCase):
         PayoutProviderOperation.objects.filter(pk=operation.pk).update(
             first_request_at=timezone.now() - timedelta(days=2))
         self.gateway._found = [snapshot(country="FR")]
-        self.bound(self.onboard()())
+        self.bound(self.onboard(token="ct_1TESTcrash5")())
         self.assertEqual(self.creations(), ["FR"])
 
     def test_a_crash_after_the_record_leaves_the_account_bound_and_the_freeze_over(self):
         def died(*args, **kwargs):
             connection.close()
-            raise RuntimeError("the worker died before the link")
+            raise RuntimeError("the worker died before the session")
 
         with patch.object(payout_accounts, "_lock_served", died), \
                 self.assertRaises(RuntimeError):
@@ -455,7 +507,7 @@ class SetupFreezeThreadsTest(TransactionTestCase):
         self.assertEqual(operation.status, "accepted")
         account = StripePayoutAccount.objects.get(traveler=self.traveler)
         self.assertEqual(self.eur().current_version.stripe_account_id, account.pk)
-        self.bound(self.onboard()())
+        self.bound(self.link_only()())
         self.assertEqual(self.creations(), ["FR"])
         self.assertEqual(self.declare("DE")().status_code, 200)
 
@@ -463,7 +515,7 @@ class SetupFreezeThreadsTest(TransactionTestCase):
         """The lock this round removes; the transaction-level method-set lock stays."""
         client = self.client_for()
         with CaptureQueriesContext(connection) as captured:
-            self.assertEqual(self.onboard()().status_code, 201)
+            self.assertEqual(self.onboard()().status_code, 200)
             self.assertEqual(client.post("/api/payouts/methods/stripe/refresh", {},
                                          format="json").status_code, 200)
             self.assertEqual(self.declare("FR", "both")().status_code, 200)

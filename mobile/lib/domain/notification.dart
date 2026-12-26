@@ -211,6 +211,17 @@ class OpenTripRequests extends NotificationDestination {
   final int journeyId;
 }
 
+/// `payout.status_changed` event names that belong to "How you get paid".
+const payoutAccountNotificationEvents = {
+  'profile_ready',
+  'profile_needs_attention',
+  'bank_changed',
+  'requirements_needed',
+  'requirements_deadline_7d',
+  'requirements_deadline_1d',
+  'payouts_paused',
+};
+
 class AppNotification {
   const AppNotification({
     required this.id,
@@ -320,7 +331,7 @@ class AppNotification {
       event,
     )) {
       (final String ref, _, _) => OpenPayoutDetail(ref),
-      (_, _, 'profile_ready' || 'profile_needs_attention') =>
+      (_, _, final String e) when payoutAccountNotificationEvents.contains(e) =>
         const OpenPayoutMethods(),
       (_, final int id, _) => OpenDeal(id),
       _ => const OpenPayoutMethods(),

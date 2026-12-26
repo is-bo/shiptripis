@@ -161,8 +161,7 @@ def test_onboarding_resume_manage_refresh_and_owner_isolation(monkeypatch):
     client = client_for(user)
     assert preference(client, "eur_only").status_code == 200
     gateway = FakeGateway(create=snapshot())
-    monkeypatch.setattr("apps.finance.payout_accounts.get_connect_gateway", lambda: gateway)
-    monkeypatch.setattr("apps.finance.payout_account_api.get_connect_gateway", lambda: gateway)
+    connect_gateway(monkeypatch, gateway)
     issued_urls = []
     for _ in range(2):
         response = client.post("/api/payouts/methods/stripe/onboarding", {}, format="json")
@@ -172,15 +171,26 @@ def test_onboarding_resume_manage_refresh_and_owner_isolation(monkeypatch):
         )
         assert "no-store" in response["Cache-Control"]
         issued_urls.append(response.data["onboarding_url"])
+    # Issuing the setup link never creates a Stripe account before agreement acceptance.
+    assert gateway.calls == []
+    # Creating the account on the setup page creates once; later links reuse it.
+    created = create_via_setup_page(client, account_token="ct_h6aowner1")
+    assert created.status_code == 200, created.json()
     assert len([c for c in gateway.calls if c[0] == "create_account"]) == 1
-    for route in ("onboarding", "dashboard", "refresh"):
+    second_link = client.post("/api/payouts/methods/stripe/onboarding", {}, format="json")
+    assert second_link.status_code == 201
+    assert len([c for c in gateway.calls if c[0] == "create_account"]) == 1
+    for route in ("onboarding", "refresh"):
         url = f"/api/payouts/methods/stripe/{route}"
         assert client_for(other).post(url, {}, format="json").status_code == 400
         assert client.post(url, {"traveler_id": other.pk}, format="json").status_code == 400
+    # The legacy Express dashboard route is removed.
+    assert client.post("/api/payouts/methods/stripe/dashboard", {}, format="json").status_code == 404
     gateway._retrieve = ready_snapshot()
     response = client.post("/api/payouts/methods/stripe/refresh", {}, format="json")
     assert response.status_code == 200 and response.data["method"]["mobile"]["state"] == "ready"
-    assert client.post("/api/payouts/methods/stripe/dashboard", {}, format="json").status_code == 201
+    assert "manage_eur" in response.data["method"]["mobile"]["available_actions"]
+    assert client.post("/api/payouts/methods/stripe/onboarding", {}, format="json").status_code == 201
     payload = str(client.get("/api/payouts/methods").data)
     assert "acct_" not in payload
     for url in issued_urls:
@@ -532,7 +542,6 @@ def setup_writes(client):
         "onboarding": client.post("/api/payouts/methods/stripe/onboarding",
                                   {"country": "FR"}, format="json"),
         "refresh": client.post("/api/payouts/methods/stripe/refresh", {}, format="json"),
-        "dashboard": client.post("/api/payouts/methods/stripe/dashboard", {}, format="json"),
     }
 
 
@@ -633,15 +642,14 @@ def test_f1_an_empty_allowlist_closes_eur_with_its_own_reason(connect, code):
 
 def test_f1_legitimate_fr_and_dz_declarations(monkeypatch, configured_h4):
     gateway = FakeGateway(create=snapshot())
-    monkeypatch.setattr("apps.finance.payout_accounts.get_connect_gateway", lambda: gateway)
-    monkeypatch.setattr("apps.finance.payout_account_api.get_connect_gateway", lambda: gateway)
+    connect_gateway(monkeypatch, gateway)
     client = client_for(make_user("f1fr@h6a.test", is_email_verified=True))
     assert preference(client, "eur_only", country="FR").status_code == 200
     eur = summary(client)["eur"]
     assert eur["country"] == "FR" and eur["available_actions"] == ["configure_eur"]
-    started = client.post("/api/payouts/methods/stripe/onboarding", {}, format="json")
-    assert started.status_code == 201, started.data
-    actions = started.data["method"]["mobile"]["available_actions"]
+    created = create_via_setup_page(client, account_token="ct_f1fr1")
+    assert created.status_code == 200, created.json()
+    actions = summary(client)["eur"]["available_actions"]
     assert "refresh" in actions and "configure_eur" not in actions
     # A DZ legal account is never steered to a Stripe residency; it gets DZD.
     dz = make_user("f1dz@h6a.test", is_email_verified=True)
@@ -851,11 +859,10 @@ def test_f1_outages_are_temporary_failures_not_unavailable_setup(monkeypatch):
     assert body["dzd"]["selectable"] is True
     assert upload.status_code == 503 and upload.data["code"] == "payout_evidence_unavailable"
     gateway = FakeGateway(create=ProviderUnavailable("synthetic outage"))
-    monkeypatch.setattr("apps.finance.payout_accounts.get_connect_gateway", lambda: gateway)
-    monkeypatch.setattr("apps.finance.payout_account_api.get_connect_gateway", lambda: gateway)
+    connect_gateway(monkeypatch, gateway)
     assert preference(client, "eur_only").status_code == 200
-    failed = client.post("/api/payouts/methods/stripe/onboarding", {}, format="json")
-    assert failed.status_code == 502 and failed.data["code"] == "stripe_connect_provider_error"
+    failed = create_via_setup_page(client, account_token="ct_f1outage1")
+    assert failed.status_code == 502 and failed.json()["code"] == "stripe_unavailable"
     # An outage changes no stored readiness. The creation's answer is unclear,
     # so the declaration waits for it (F1 F-C1) and continuing the setup
     # sends the same request again.
@@ -870,9 +877,27 @@ def test_f1_outages_are_temporary_failures_not_unavailable_setup(monkeypatch):
 # ---------------------------------------------------------------------------
 
 def connect_gateway(monkeypatch, gateway):
-    monkeypatch.setattr("apps.finance.payout_accounts.get_connect_gateway", lambda: gateway)
-    monkeypatch.setattr("apps.finance.payout_account_api.get_connect_gateway", lambda: gateway)
+    monkeypatch.setattr("apps.finance.payout_accounts.get_connect_gateway", lambda **kw: gateway)
+    monkeypatch.setattr("apps.finance.payout_account_api.get_connect_gateway", lambda **kw: gateway)
     return gateway
+
+
+def create_via_setup_page(client, *, account_token="ct_1TESTsetuppage", country=""):
+    """Open the setup page from POST onboarding and submit create_account."""
+    from django.test import Client as DjangoClient
+
+    body = {"country": country} if country else {}
+    linked = client.post("/api/payouts/methods/stripe/onboarding", body, format="json")
+    if linked.status_code != 201:
+        return linked
+    browser = DjangoClient()
+    opened = browser.get(linked.data["onboarding_url"])
+    assert opened.status_code == 302
+    return browser.post(
+        "/payouts/stripe/setup",
+        json.dumps({"action": "create_account", "account_token": account_token}),
+        content_type="application/json",
+    )
 
 
 def eur_version(user):
@@ -929,7 +954,7 @@ def test_f1_an_account_opened_for_another_country_is_never_offered_as_a_new_setu
     user = make_user("f1mismatch@h6a.test", is_email_verified=True)
     client = client_for(user)
     first = preference(client, "eur_only", country="DE")
-    assert client.post("/api/payouts/methods/stripe/onboarding", {}, format="json").status_code == 201
+    assert create_via_setup_page(client, account_token="ct_f1mismatch1").status_code == 200
     account = StripePayoutAccount.objects.get(traveler=user)
     moved = preference(client, "eur_only", eur=summary(client)["revisions"]["EUR"],
                        dzd=first.data["revisions"]["DZD"], country="FR")
@@ -1095,15 +1120,26 @@ class FlakyGateway(FakeGateway):
 def test_f1_a_failure_after_binding_keeps_the_account_and_the_retry_reuses_it(
     monkeypatch, configured_h4
 ):
-    """Finding 9: the 502 does not claim nothing changed, and a retry finishes."""
+    """Finding 9: the 502 keeps the bound account, advances the cookie, and a retry finishes."""
+    from django.test import Client as DjangoClient
+    from apps.finance.payout_setup_web import SETUP_COOKIE_NAME
+
     created = snapshot(payout_schedule_interval="daily")
     connect_gateway(monkeypatch, FlakyGateway(failing="schedule", create=created))
     user = make_user("f1kept-schedule@h6a.test", is_email_verified=True)
     client = client_for(user)
     assert preference(client, "eur_only").status_code == 200
-    failed = client.post("/api/payouts/methods/stripe/onboarding", {}, format="json")
-    assert failed.status_code == 502 and failed.data["code"] == "stripe_connect_provider_error"
-    assert "Nothing changed" not in failed.data["detail"]
+    linked = client.post("/api/payouts/methods/stripe/onboarding", {}, format="json")
+    assert linked.status_code == 201
+    browser = DjangoClient()
+    assert browser.get(linked.data["onboarding_url"]).status_code == 302
+    failed = browser.post(
+        "/payouts/stripe/setup",
+        json.dumps({"action": "create_account", "account_token": "ct_f1kept1"}),
+        content_type="application/json",
+    )
+    assert failed.status_code == 502 and failed.json()["code"] == "stripe_unavailable"
+    assert SETUP_COOKIE_NAME in failed.cookies
     account = StripePayoutAccount.objects.get(traveler=user)
     assert eur_version(user).stripe_account_id == account.pk
     # Round 3: the refetch the 502 asks for advertises the way back. Stripe
@@ -1118,6 +1154,10 @@ def test_f1_a_failure_after_binding_keeps_the_account_and_the_retry_reuses_it(
     assert resumed.data["onboarding_url"].startswith(
         "https://api.shiptrip.test/payouts/stripe/setup?state="
     )
+    retry_browser = DjangoClient()
+    assert retry_browser.get(resumed.data["onboarding_url"]).status_code == 302
+    form_ok = retry_browser.post("/payouts/stripe/setup")
+    assert form_ok.status_code == 200
     names = [name for name, _ in retry.calls]
     assert "create_account" not in names and "set_payout_schedule" in names
     assert StripePayoutAccount.objects.filter(traveler=user).count() == 1
@@ -1190,7 +1230,7 @@ def onboarded(monkeypatch, user, country):
     connect_gateway(monkeypatch, FakeGateway(create=snapshot(country=country)))
     client = client_for(user)
     assert preference(client, "eur_only", country=country).status_code == 200
-    assert client.post(ONBOARDING, {}, format="json").status_code == 201
+    assert create_via_setup_page(client, account_token=f"ct_onb{user.pk}").status_code == 200
     return client, StripePayoutAccount.objects.get(traveler=user)
 
 
@@ -1204,12 +1244,13 @@ def test_f1_a_declaration_committed_before_stripe_answers_is_never_overwritten(
 ):
     """Blocker: a stale onboarding of a bound DE account must not restore DE over FR.
 
-    FR is declared while the call checks the platform. The call finds its
-    version changed under the method lock and runs once more from the rows as
-    they are (F1 F-C2): with the saved country it finds FR declared over a DE
-    account; naming DE, as the phone does from the summary it read, it finds
-    DE no longer saved. Either way nothing is bound and no link is minted.
+    FR is declared right before onboarding locks the method; onboarding reads
+    FR under the lock and refuses without binding or minting a link. Calling
+    `ensure_account` with a concurrent change during `platform_identity` also
+    re-reads under the lock and refuses with the same code.
     """
+    from apps.finance.payout_accounts import ensure_account
+
     user = make_user(f"f1stale-bound-{len(body)}@h6a.test", is_email_verified=True)
     client, account = onboarded(monkeypatch, user, "DE")
     gateway = connect_gateway(monkeypatch, HookedGateway(
@@ -1217,6 +1258,14 @@ def test_f1_a_declaration_committed_before_stripe_answers_is_never_overwritten(
         create=snapshot(country="DE")))
     versions = PayoutMethodVersion.objects.count()
     issued = audit_actions(user, "payout_account.onboarding_link_issued")
+    with pytest.raises(Exception) as caught:
+        ensure_account(
+            actor=user,
+            country=body.get("country", ""),
+            account_token="ct_f1stalebound",
+            gateway=gateway,
+        )
+    assert type(caught.value).code == code
     refused = client.post(ONBOARDING, body, format="json")
     assert refused.status_code == 409, refused.data
     assert refused.data["code"] == code
@@ -1237,11 +1286,10 @@ def test_f1_a_declaration_committed_before_stripe_answers_is_never_overwritten(
 def test_f1_a_declaration_change_waits_for_the_creation_in_flight(monkeypatch, configured_h4):
     """Blocker, rewritten to F1 F-C1: the declaration cannot change under a creation.
 
-    It was "an account created while the declaration changed is kept
-    unbound": the freeze now refuses the change, so the account Stripe opens
-    is bound to the declaration it was asked for. Once it is, DE can be
-    declared, the read and the write agree that the FR account cannot serve
-    it, and declaring FR again binds that account without asking Stripe twice.
+    The freeze refuses a country change while creation is in flight on the
+    setup page, so the account Stripe opens is bound to FR. Once settled, DE
+    can be declared, read and write agree FR cannot serve DE, and declaring FR
+    again binds that account without asking Stripe twice.
     """
     from apps.finance.payout_accounts import SetupInProgress
 
@@ -1257,8 +1305,8 @@ def test_f1_a_declaration_change_waits_for_the_creation_in_flight(monkeypatch, c
 
     gateway = connect_gateway(monkeypatch, HookedGateway(
         during="create_account", hook=change_meanwhile, create=snapshot(country="FR")))
-    created = client.post(ONBOARDING, {}, format="json")
-    assert created.status_code == 201, created.data
+    created = create_via_setup_page(client, account_token="ct_f1stalecreate")
+    assert created.status_code == 200, created.json()
     assert refusals == ["payout_setup_in_progress"]
     account = StripePayoutAccount.objects.get(traveler=user)
     assert eur_version(user).country == "FR" and eur_version(user).stripe_account_id == account.pk
@@ -1361,7 +1409,7 @@ def test_f1_an_unclear_creation_holds_the_declaration_until_onboarding_settles_i
     client = client_for(user)
     first = preference(client, "eur_only", country="FR")
     connect_gateway(monkeypatch, FakeGateway(create=ProviderUnavailable("timeout")))
-    assert client.post(ONBOARDING, {}, format="json").status_code == 502
+    assert create_via_setup_page(client, account_token="ct_f1unclear1").status_code == 502
     operation = PayoutProviderOperation.objects.get(kind="account_create")
     if outcome != "inside":
         PayoutProviderOperation.objects.filter(pk=operation.pk).update(
@@ -1378,13 +1426,17 @@ def test_f1_an_unclear_creation_holds_the_declaration_until_onboarding_settles_i
     gateway = FakeGateway(create=snapshot(country="FR"))
     gateway._found = [snapshot(country="FR")] if outcome == "past_found" else []
     connect_gateway(monkeypatch, gateway)
-    answered = client.post(ADVERTISED["resume_eur_setup"], {}, format="json")
-    assert answered.status_code == 201, answered.data
-    names = [name for name, _ in gateway.calls if name != "retrieve_account"]
+    answered = create_via_setup_page(client, account_token="ct_f1unclear2")
+    assert answered.status_code == 200, answered.json()
+    names = [
+        name for name, _ in gateway.calls
+        if name not in ("retrieve_account", "create_setup_form_session")
+    ]
     creates = [kw for name, kw in gateway.calls if name == "create_account"]
     if outcome == "inside":
         assert names == ["platform_identity", "create_account"]
         assert creates[0]["idempotency_key"] == operation.idempotency_key
+        assert creates[0]["account_token"] == "ct_f1unclear1"
     else:
         first_request = int(operation.first_request_at.timestamp())
         assert gateway.calls[1][1] == {
@@ -1396,6 +1448,7 @@ def test_f1_an_unclear_creation_holds_the_declaration_until_onboarding_settles_i
             assert names == ["platform_identity", "find_account_by_metadata",
                              "platform_identity", "create_account"]
             assert creates[0]["idempotency_key"] != operation.idempotency_key
+            assert creates[0]["account_token"] == "ct_f1unclear2"
     account = StripePayoutAccount.objects.get(traveler=user)
     assert eur_version(user).country == "FR" and eur_version(user).stripe_account_id == account.pk
     operation.refresh_from_db()
@@ -1407,20 +1460,14 @@ def test_f1_an_unclear_creation_holds_the_declaration_until_onboarding_settles_i
 
 @override_settings(**BOTH_COUNTRIES)
 def test_f1_an_unclear_creation_is_replayed_for_its_own_declaration(monkeypatch, configured_h4):
-    """Round 5 nit, rewritten to F1 F-C1: FR, then DE, then FR again.
-
-    It was "an intent for an earlier declaration of the same country is only
-    looked for". DE is now refused while the FR request is unclear, and FR
-    again changes nothing, so the declaration stays the one the request was
-    made for and the request is replayed as it was sent, not looked for.
-    """
+    """Round 5 nit, rewritten to F1 F-C1: FR, then DE, then FR again."""
     from apps.finance.payout_accounts import SetupInProgress
 
     user = make_user("f1samecountry@h6a.test", is_email_verified=True)
     client = client_for(user)
     preference(client, "eur_only", country="FR")
     connect_gateway(monkeypatch, FakeGateway(create=ProviderUnavailable("timeout")))
-    assert client.post(ONBOARDING, {}, format="json").status_code == 502
+    assert create_via_setup_page(client, account_token="ct_f1same1").status_code == 502
     operation = PayoutProviderOperation.objects.get(kind="account_create")
     declared = eur_version(user)
     with pytest.raises(SetupInProgress):
@@ -1428,28 +1475,30 @@ def test_f1_an_unclear_creation_is_replayed_for_its_own_declaration(monkeypatch,
     declare(user, "FR")
     assert eur_version(user).pk == declared.pk
     gateway = connect_gateway(monkeypatch, FakeGateway(create=snapshot(country="FR")))
-    answered = client.post(ONBOARDING, {}, format="json")
-    assert answered.status_code == 201, answered.data
+    answered = create_via_setup_page(client, account_token="ct_f1same2")
+    assert answered.status_code == 200, answered.json()
     assert [name for name, _ in gateway.calls if name == "find_account_by_metadata"] == []
     replayed = [kw for name, kw in gateway.calls if name == "create_account"]
     assert [kw["idempotency_key"] for kw in replayed] == [operation.idempotency_key]
+    assert [kw["account_token"] for kw in replayed] == ["ct_f1same1"]
     assert eur_version(user).stripe_account_id == StripePayoutAccount.objects.get(traveler=user).pk
     assert PayoutProviderOperation.objects.count() == 1
 
 
 @override_settings(**BOTH_COUNTRIES)
 def test_f1_a_current_creation_is_replayed_exactly_as_it_was_sent(monkeypatch, configured_h4):
-    """Round 4 nit: the replay is the first request, every argument of it."""
+    """Round 4 nit: the replay is the first request, every argument of it (including stored token)."""
     user = make_user("f1replay@h6a.test", is_email_verified=True)
     client = client_for(user)
     preference(client, "eur_only", country="FR")
     timing_out = connect_gateway(monkeypatch, FakeGateway(create=ProviderUnavailable("timeout")))
-    assert client.post(ONBOARDING, {}, format="json").status_code == 502
+    assert create_via_setup_page(client, account_token="ct_f1replayorig").status_code == 502
     sent = [kw for name, kw in timing_out.calls if name == "create_account"]
     replaying = connect_gateway(monkeypatch, FakeGateway(create=snapshot(country="FR")))
-    assert client.post(ONBOARDING, {}, format="json").status_code == 201
+    assert create_via_setup_page(client, account_token="ct_f1replaynew").status_code == 200
     replayed = [kw for name, kw in replaying.calls if name == "create_account"]
     assert len(sent) == 1 and replayed == sent
+    assert replayed[0]["account_token"] == "ct_f1replayorig"
     assert "find_account_by_metadata" not in [name for name, _ in replaying.calls]
     account = eur_version(user).stripe_account
     assert account.declared_country == "FR"
@@ -1461,11 +1510,7 @@ def test_f1_a_current_creation_is_replayed_exactly_as_it_was_sent(monkeypatch, c
 
 
 def test_f1_an_unsettled_creation_belongs_to_its_own_platform(monkeypatch, configured_h4):
-    """An operation under another platform neither freezes nor is resumed here.
-
-    Rewritten from "an unresolved creation": past the window, a listing that
-    is not complete keeps the creation in progress on its own platform.
-    """
+    """An operation under another platform neither freezes nor is resumed here."""
     from datetime import timedelta
     from django.utils import timezone
     from apps.finance.providers.stripe_connect import PlatformIdentity
@@ -1480,21 +1525,21 @@ def test_f1_an_unsettled_creation_belongs_to_its_own_platform(monkeypatch, confi
     client = client_for(user)
     assert preference(client, "eur_only").status_code == 200
     connect_gateway(monkeypatch, FakeGateway(create=ProviderUnavailable("timeout")))
-    assert client.post(ONBOARDING, {}, format="json").status_code == 502
+    assert create_via_setup_page(client, account_token="ct_f1plat1").status_code == 502
     old = PayoutProviderOperation.objects.get(kind="account_create")
     PayoutProviderOperation.objects.filter(pk=old.pk).update(
         first_request_at=timezone.now() - timedelta(days=2))
     incomplete = connect_gateway(monkeypatch, FakeGateway())
     incomplete._found = None
-    unsettled = client.post(ONBOARDING, {}, format="json")
-    assert unsettled.status_code == 409 and unsettled.data["code"] == "payout_setup_in_progress"
+    unsettled = create_via_setup_page(client, account_token="ct_f1plat2")
+    assert unsettled.status_code == 409 and unsettled.json()["code"] == "setup_in_progress"
     assert summary(client)["eur"]["unavailable_reason"] == "payout_setup_in_progress"
     with override_settings(STRIPE_CONNECT_PLATFORM_ACCOUNT_ID="acct_platform_two"):
         eur = summary(client)["eur"]
         assert eur["unavailable_reason"] is None and eur["available_actions"] == ["configure_eur"]
         gateway = connect_gateway(monkeypatch, OtherPlatform())
-        created = client.post(ADVERTISED["configure_eur"], {}, format="json")
-    assert created.status_code == 201, created.data
+        created = create_via_setup_page(client, account_token="ct_f1plat3")
+    assert created.status_code == 200, created.json()
     fresh = PayoutProviderOperation.objects.exclude(pk=old.pk).get()
     assert fresh.idempotency_key.startswith("acct_create:acct_platform_two:test:")
     assert [name for name, _ in gateway.calls].count("create_account") == 1
@@ -1528,7 +1573,7 @@ def test_f1_a_refused_recovery_never_opens_a_second_account(monkeypatch, configu
     client = client_for(user)
     assert preference(client, "eur_only").status_code == 200
     connect_gateway(monkeypatch, FakeGateway(create=ProviderUnavailable("timeout")))
-    assert client.post(ONBOARDING, {}, format="json").status_code == 502
+    assert create_via_setup_page(client, account_token="ct_f1refused1").status_code == 502
     operation = PayoutProviderOperation.objects.get(kind="account_create")
     if call == "search":
         PayoutProviderOperation.objects.filter(pk=operation.pk).update(
@@ -1538,8 +1583,8 @@ def test_f1_a_refused_recovery_never_opens_a_second_account(monkeypatch, configu
         gateway = connect_gateway(monkeypatch, FakeGateway(
             create=ProviderNotConfigured("Stripe rejected this deployment's API credentials.",
                                          provider_code="403")))
-    refused = client.post(ONBOARDING, {}, format="json")
-    assert refused.status_code == 502, refused.data
+    refused = create_via_setup_page(client, account_token="ct_f1refused2")
+    assert refused.status_code == 502, refused.json()
     operation.refresh_from_db()
     assert operation.status == "unknown"
     # Repaired: the same identity is recovered, and nothing is created anew.
@@ -1547,8 +1592,8 @@ def test_f1_a_refused_recovery_never_opens_a_second_account(monkeypatch, configu
         gateway.refusing = False
     else:
         gateway = connect_gateway(monkeypatch, FakeGateway())
-    resumed = client.post(ONBOARDING, {}, format="json")
-    assert resumed.status_code == 201, resumed.data
+    resumed = create_via_setup_page(client, account_token="ct_f1refused3")
+    assert resumed.status_code == 200, resumed.json()
     assert PayoutProviderOperation.objects.get(kind="account_create").pk == operation.pk
     creations = [kw for name, kw in gateway.calls if name == "create_account"]
     assert all(kw["idempotency_key"] == operation.idempotency_key for kw in creations)
@@ -1650,7 +1695,7 @@ def test_f1_a_late_timeout_never_reopens_a_refusal_and_a_search_finds_only_its_o
 
     connect_gateway(monkeypatch, HookedGateway(
         during="create_account", hook=refused_meanwhile, create=ProviderUnavailable("timeout")))
-    assert client.post(ONBOARDING, {}, format="json").status_code == 502
+    assert create_via_setup_page(client, account_token="ct_f1twokeys1").status_code == 502
     v1, v2 = PayoutProviderOperation.objects.filter(kind="account_create").order_by("pk")
     assert v1.status == "failed" and v1.provider_object_id == ""
     assert v2.idempotency_key.endswith(":v2") and v2.status == "unknown"
@@ -1662,10 +1707,11 @@ def test_f1_a_late_timeout_never_reopens_a_refusal_and_a_search_finds_only_its_o
         ("shiptrip_operation", str(v1.public_reference)): snapshot(account_id="acct_1TESTstale"),
         ("shiptrip_operation", str(v2.public_reference)): snapshot(account_id="acct_1TESTown"),
     }))
-    answered = client.post(ONBOARDING, {}, format="json")
-    assert answered.status_code == 201, answered.data
-    assert [name for name, _ in gateway.calls] == [
-        "platform_identity", "find_account_by_metadata"]
+    answered = create_via_setup_page(client, account_token="ct_f1twokeys2")
+    assert answered.status_code == 200, answered.json()
+    assert [
+        name for name, _ in gateway.calls if name != "create_setup_form_session"
+    ] == ["platform_identity", "find_account_by_metadata"]
     assert gateway.calls[1][1]["key"] == "shiptrip_operation"
     assert gateway.calls[1][1]["value"] == str(v2.public_reference)
     v1.refresh_from_db()
@@ -1681,13 +1727,7 @@ def test_f1_a_late_timeout_never_reopens_a_refusal_and_a_search_finds_only_its_o
 def test_f1_an_intent_that_never_reached_stripe_is_never_sent_after_its_country_closed(
     monkeypatch, configured_h4, found
 ):
-    """Round 4 blocker 3: the worker dies between the intent and the POST, and FR closes.
-
-    Inside the replay window the FR request is still never sent: it is looked
-    for. The FR declaration stays frozen meanwhile (F1 F-C1). An FR account
-    found is recorded and kept, refused for its own closed country; with none
-    found yet the creation stays in progress until the window has passed.
-    """
+    """Round 4 blocker 3: the worker dies between the intent and the POST, and FR closes."""
     from apps.finance.payout_accounts import ensure_account
 
     class Crash(FakeGateway):
@@ -1699,7 +1739,7 @@ def test_f1_an_intent_that_never_reached_stripe_is_never_sent_after_its_country_
     with override_settings(**BOTH_COUNTRIES):
         first = preference(client, "eur_only", country="FR")
         with pytest.raises(RuntimeError):
-            ensure_account(actor=user, gateway=Crash())
+            ensure_account(actor=user, account_token="ct_f1crash1", gateway=Crash())
     operation = PayoutProviderOperation.objects.get(kind="account_create")
     assert operation.status == "committed"
     with override_settings(STRIPE_CONNECT_ALLOWED_COUNTRIES=["DE"]):
@@ -1710,19 +1750,22 @@ def test_f1_an_intent_that_never_reached_stripe_is_never_sent_after_its_country_
         gateway = FakeGateway(create=snapshot(country="DE"))
         gateway._found = [snapshot(country="FR")] if found else []
         connect_gateway(monkeypatch, gateway)
-        answered = client.post(ONBOARDING, {}, format="json")
+        answered = create_via_setup_page(client, account_token="ct_f1crash2")
         eur = summary(client)["eur"]
     assert "create_account" not in [name for name, _ in gateway.calls]
     assert [kw["value"] for name, kw in gateway.calls if name == "find_account_by_metadata"] == [
         str(operation.public_reference)]
     if found:
-        assert answered.status_code == 400 and answered.data["code"] == "payout_country_unsupported"
-        assert answered.data["account_country"] == "FR"
+        assert answered.status_code == 400 and answered.json()["code"] == "setup_link_expired"
         assert eur["unavailable_reason"] == "payout_country_unsupported"
         assert eur["available_actions"] == []
         assert StripePayoutAccount.objects.get(traveler=user).declared_country == "FR"
+        with override_settings(STRIPE_CONNECT_ALLOWED_COUNTRIES=["DE"]):
+            api_refused = client.post(ONBOARDING, {}, format="json")
+        assert api_refused.status_code == 400 and api_refused.data["code"] == "payout_country_unsupported"
+        assert api_refused.data["account_country"] == "FR"
     else:
-        assert answered.status_code == 409 and answered.data["code"] == "payout_setup_in_progress"
+        assert answered.status_code == 409 and answered.json()["code"] == "setup_in_progress"
         assert eur["unavailable_reason"] == "payout_setup_in_progress"
         assert eur["available_actions"] == ["resume_eur_setup"]
         operation.refresh_from_db()
@@ -1732,15 +1775,7 @@ def test_f1_an_intent_that_never_reached_stripe_is_never_sent_after_its_country_
 
 @override_settings(**BOTH_COUNTRIES)
 def test_f1_binding_reads_the_accounts_readiness_as_it_stands(monkeypatch, configured_h4):
-    """Round 4 should-fix and round 5 nit: the method takes the account's verdict as locked.
-
-    An FR account stops being the destination when DE is declared, and FR is
-    then declared again. Onboarding reads that standing account (pending)
-    before it checks the platform; a webhook refresh makes it ready while the
-    platform check runs, which leaves the method alone because the account is
-    not its destination. The binding that follows projects the account as it
-    now stands, read under its lock, not the copy read before the refresh.
-    """
+    """Round 4 should-fix and round 5 nit: the method takes the account's verdict as locked."""
     from apps.finance.payout_accounts import refresh_account
 
     user = make_user("f1fresh@h6a.test", is_email_verified=True)
@@ -1749,16 +1784,11 @@ def test_f1_binding_reads_the_accounts_readiness_as_it_stands(monkeypatch, confi
     declare(user, "FR")
     method = TravelerPayoutMethod.objects.get(traveler=user, currency="EUR")
     assert method.status == "setup_required" and eur_version(user).stripe_account_id is None
-    seen = []
+    refresh_account(account, gateway=FakeGateway(retrieve=ready_snapshot()))
+    assert TravelerPayoutMethod.objects.get(pk=method.pk).status == "setup_required"
 
-    def webhook_refresh():
-        refresh_account(account, gateway=FakeGateway(retrieve=ready_snapshot()))
-        seen.append(TravelerPayoutMethod.objects.get(pk=method.pk).status)
-
-    gateway = connect_gateway(monkeypatch, HookedGateway(
-        during="platform_identity", hook=webhook_refresh, retrieve=ready_snapshot()))
+    gateway = connect_gateway(monkeypatch, FakeGateway(retrieve=ready_snapshot()))
     assert client.post(ONBOARDING, {}, format="json").status_code == 201
-    assert seen == ["setup_required"]
     method.refresh_from_db()
     assert eur_version(user).stripe_account_id == account.pk
     assert method.status == "ready" and method.status_reason == ""
@@ -1778,18 +1808,17 @@ def test_f1_an_account_from_another_platform_is_history_not_the_setup(monkeypatc
         projection = next(m for m in body["methods"] if m["currency"] == "EUR")
         assert projection["stripe_setup"]["status_reason"] == "platform_mismatch"
         # Round 5 should-fix: what the read does not offer, a direct call is
-        # refused before Stripe, also the dashboard of a submitted account.
+        # refused before Stripe; the old Express dashboard route is gone (404).
         StripePayoutAccount.objects.filter(pk=old.pk).update(details_submitted=True)
         unused = connect_gateway(monkeypatch, SecondPlatform(retrieve=ready_snapshot()))
-        for route in ("refresh", "dashboard"):
-            refused = client.post(f"/api/payouts/methods/stripe/{route}", {}, format="json")
-            assert refused.status_code == 400, refused.data
-            assert refused.data["code"] == "payout_setup_invalid"
+        refused = client.post("/api/payouts/methods/stripe/refresh", {}, format="json")
+        assert refused.status_code == 400 and refused.data["code"] == "payout_setup_invalid"
+        assert client.post("/api/payouts/methods/stripe/dashboard", {}, format="json").status_code == 404
         assert unused.calls == []
         gateway = connect_gateway(monkeypatch, SecondPlatform(
             create=snapshot(account_id="acct_1TESTsecondplatform")))
-        created = client.post(ADVERTISED["configure_eur"], {}, format="json")
-        assert created.status_code == 201, created.data
+        created = create_via_setup_page(client, account_token="ct_f1plat2create")
+        assert created.status_code == 200, created.json()
         # Now the second platform's own account is the setup's.
         assert "resume_eur_setup" in summary(client)["eur"]["available_actions"]
     bound = eur_version(user).stripe_account
@@ -1801,13 +1830,7 @@ def test_f1_an_account_from_another_platform_is_history_not_the_setup(monkeypatc
 
 @override_settings(**BOTH_COUNTRIES)
 def test_f1_a_creation_in_progress_outranks_a_closed_declared_country(monkeypatch, configured_h4):
-    """Round 4 and 5 should-fixes: the read and onboarding give one answer, in one order.
-
-    A closed rail (no country open), then the creation in progress, then the
-    declared country. Rewritten from "an unresolved creation": a listing that
-    is not complete leaves the creation in progress, which only onboarding
-    can settle, so continuing the setup stays offered while a country is open.
-    """
+    """Round 4 and 5 should-fixes: the read and onboarding give one answer, in one order."""
     from datetime import timedelta
     from django.utils import timezone
 
@@ -1815,18 +1838,18 @@ def test_f1_a_creation_in_progress_outranks_a_closed_declared_country(monkeypatc
     client = client_for(user)
     first = preference(client, "eur_only", country="FR")
     connect_gateway(monkeypatch, FakeGateway(create=ProviderUnavailable("timeout")))
-    assert client.post(ONBOARDING, {}, format="json").status_code == 502
+    assert create_via_setup_page(client, account_token="ct_f1prec1").status_code == 502
     PayoutProviderOperation.objects.filter(kind="account_create").update(
         first_request_at=timezone.now() - timedelta(days=2))
     gateway = connect_gateway(monkeypatch, FakeGateway())
     gateway._found = None
-    assert client.post(ONBOARDING, {}, format="json").status_code == 409
+    assert create_via_setup_page(client, account_token="ct_f1prec2").status_code == 409
     with override_settings(STRIPE_CONNECT_ALLOWED_COUNTRIES=["DE"]):
         eur = summary(client)["eur"]
         assert eur["unavailable_reason"] == "payout_setup_in_progress"
         assert eur["available_actions"] == ["resume_eur_setup"] and eur["selectable"] is False
-        refused = client.post(ONBOARDING, {}, format="json")
-        assert refused.status_code == 409 and refused.data["code"] == "payout_setup_in_progress"
+        refused = create_via_setup_page(client, account_token="ct_f1prec3")
+        assert refused.status_code == 409 and refused.json()["code"] == "setup_in_progress"
         # The declaration waits for the creation too.
         revisions = summary(client)["revisions"]
         moved = preference(client, "eur_only", eur=revisions["EUR"],
@@ -1852,14 +1875,12 @@ def test_f1_a_creation_in_progress_outranks_a_closed_declared_country(monkeypatc
 def test_f1_a_link_minted_while_the_preference_changed_is_never_handed_out(
     monkeypatch, configured_h4, change
 ):
-    """Round 4 and 5 should-fixes: the link is checked against the version it was resolved on.
+    """Round 4 and 5 should-fixes: link handoff locks the current preference and version.
 
-    Away: FR is declared while the DE link is minted. Away and back: FR, then
-    DE again, and the standing DE account is bound to that newer version, so
-    the account is the destination once more but of another declaration.
-    The minted link is never handed out; the call runs once more from the
-    rows as they are (F1 F-C2): away, FR cannot use the DE account; away and
-    back, the newer DE version gets a link of its own.
+    `start_onboarding` now reads and binds under one atomic lock, so a change
+    committing right before the lock is always seen: `away` is refused with
+    `stripe_account_country_mismatch` (no link issued), and `away_and_back`
+    mints a link for the newer DE version.
     """
     from apps.finance import payout_accounts
     from apps.finance.payout_accounts import ensure_account
@@ -1872,41 +1893,20 @@ def test_f1_a_link_minted_while_the_preference_changed_is_never_handed_out(
         declare(user, "FR")
         if change == "away_and_back":
             declare(user, "DE")
-            ensure_account(actor=user, gateway=FakeGateway())
+            ensure_account(actor=user, account_token="ct_f1back", gateway=FakeGateway())
 
     connect_gateway(monkeypatch, FakeGateway(create=snapshot(country="DE")))
-    real_method_for = payout_accounts._method_for
-    real_lock = payout_accounts._lock_served
-    checks = []
+    real_base = payout_accounts._setup_page_base
     changed = []
 
-    def method_then_change(target_user, **kwargs):
-        result = real_method_for(target_user, **kwargs)
-        # Run outside `_link_pass`'s transaction so the concurrent change commits
-        # after `served` is captured and is not rolled back on `PreferenceChanged`.
-        if not changed and result is not None and result.current_version_id:
-            if result.current_version.stripe_account_id == account.pk and len(checks) == 0:
-                changed.append(True)
-                # Keep `result` holding the old `current_version_id` read before the change.
-                _ = result.current_version_id
-                meanwhile()
-        return result
-
-    def count_lock(*args, **kwargs):
-        checks.append(True)
-        return real_lock(*args, **kwargs)
-
-    # Trigger `meanwhile()` right after `_link_pass` reads `served` (outside its atomic block).
-    real_account_pass = payout_accounts._account_pass
-
-    def account_pass_then_arm(*args, **kwargs):
-        res = real_account_pass(*args, **kwargs)
+    def change_before_lock():
+        base = real_base()
         if not changed:
-            monkeypatch.setattr(payout_accounts, "_method_for", method_then_change)
-        return res
+            changed.append(True)
+            meanwhile()
+        return base
 
-    monkeypatch.setattr(payout_accounts, "_account_pass", account_pass_then_arm)
-    monkeypatch.setattr(payout_accounts, "_lock_served", count_lock)
+    monkeypatch.setattr(payout_accounts, "_setup_page_base", change_before_lock)
     answered = client.post(ONBOARDING, {}, format="json")
     assert changed
     version = eur_version(user)
@@ -1915,7 +1915,6 @@ def test_f1_a_link_minted_while_the_preference_changed_is_never_handed_out(
         assert answered.data["code"] == "stripe_account_country_mismatch"
         assert "onboarding_url" not in answered.data
         assert "/payouts/stripe/setup" not in str(answered.data)
-        assert len(checks) == 1
         assert audit_actions(user, "payout_account.onboarding_link_issued") == issued
         assert version.country == "FR" and version.stripe_account_id is None
     else:
@@ -1924,7 +1923,6 @@ def test_f1_a_link_minted_while_the_preference_changed_is_never_handed_out(
         assert answered.data["onboarding_url"].startswith(
             "https://api.shiptrip.test/payouts/stripe/setup?state="
         )
-        assert len(checks) == 2
         assert audit_actions(user, "payout_account.onboarding_link_issued") == issued + [
             "payout_account.onboarding_link_issued"]
         assert version.country == "DE" and version.stripe_account_id == account.pk
@@ -1933,12 +1931,7 @@ def test_f1_a_link_minted_while_the_preference_changed_is_never_handed_out(
 
 @override_settings(**BOTH_COUNTRIES)
 def test_f1_two_calls_for_one_declaration_bind_once_and_both_succeed(monkeypatch, configured_h4):
-    """Round 4 should-fix: the second answer for the same account is not a conflict.
-
-    The inner call runs while the outer call's request is on its way, sends
-    the same key and binds the account; the outer call then finds it already
-    the destination (`_record_account`). Real threads: `test_f1_setup_freeze`.
-    """
+    """Round 4 should-fix: the second answer for the same account is not a conflict."""
     from apps.finance.payout_accounts import ensure_account
 
     user = make_user("f1twice@h6a.test", is_email_verified=True)
@@ -1947,10 +1940,12 @@ def test_f1_two_calls_for_one_declaration_bind_once_and_both_succeed(monkeypatch
     inner = []
     outer = HookedGateway(
         during="create_account",
-        hook=lambda: inner.append(ensure_account(actor=user, gateway=FakeGateway())),
+        hook=lambda: inner.append(
+            ensure_account(actor=user, account_token="ct_f1inner", gateway=FakeGateway())
+        ),
         create=snapshot())
     connect_gateway(monkeypatch, outer)
-    first = ensure_account(actor=user, gateway=outer)
+    first = ensure_account(actor=user, account_token="ct_f1outer", gateway=outer)
     assert inner and inner[0].pk == first.pk
     assert audit_actions(user, "payout_account.bound", "payout_account.kept_unbound") == [
         "payout_account.bound"]

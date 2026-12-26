@@ -1,26 +1,162 @@
 <script nonce="{{ csp_nonce }}">
 (() => {
   const data = JSON.parse(document.getElementById("setup-data").textContent);
+  const csrf = () => document.querySelector('input[name="csrfmiddlewaretoken"]').value;
+  const heading = document.getElementById("page-heading");
+  const focusHeading = () => { if (heading) heading.focus({ preventScroll: true }); };
+  const postAction = (payload) => fetch(data.url, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: {
+      "Content-Type": "application/json",
+      "X-CSRFToken": csrf(),
+    },
+    body: JSON.stringify(payload),
+  });
+
+  window.addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
+
+  const codeStep = document.getElementById("code-step");
+  if (codeStep) {
+    const sendBtn = document.getElementById("send-code-btn");
+    const codeEntry = document.getElementById("code-entry");
+    const codeForm = document.getElementById("code-form");
+    const confirmBtn = document.getElementById("confirm-code-btn");
+    const resendBtn = document.getElementById("resend-code-btn");
+    const input = document.getElementById("payout-code-input");
+    const feedback = document.getElementById("code-feedback");
+    const expiredUrl = data.url + "?lang=" + data.lang;
+    const waitText = (seconds) => data.texts.resend_wait.replace("{seconds}", String(seconds));
+    let cooldownTimer = null;
+    let sentAt = 0;
+    let wrongCount = 0;
+
+    const clearCooldown = () => {
+      if (cooldownTimer !== null) {
+        clearInterval(cooldownTimer);
+        cooldownTimer = null;
+      }
+    };
+    const startCooldown = (seconds) => {
+      clearCooldown();
+      const duration = Number(seconds) > 0 ? Math.floor(Number(seconds)) : 60;
+      const endsAt = Date.now() + duration * 1000;
+      const update = () => {
+        const remaining = Math.ceil((endsAt - Date.now()) / 1000);
+        if (remaining <= 0) {
+          clearCooldown();
+          resendBtn.disabled = false;
+          resendBtn.textContent = data.texts.resend_code;
+          return;
+        }
+        resendBtn.textContent = waitText(remaining);
+      };
+      resendBtn.disabled = true;
+      update();
+      cooldownTimer = setInterval(update, 1000);
+    };
+    const show = (text, kind) => {
+      feedback.textContent = text;
+      feedback.classList.toggle("error", kind === "error");
+      feedback.classList.toggle("ok", kind === "ok");
+      feedback.hidden = false;
+      if (kind === "error") input.setAttribute("aria-invalid", "true");
+      else input.removeAttribute("aria-invalid");
+    };
+    const sendCode = async (isResend) => {
+      const btn = isResend ? resendBtn : sendBtn;
+      btn.disabled = true;
+      let startedCooldown = false;
+      try {
+        const res = await postAction({ action: "send_code" });
+        if (res.status === 400) { location.replace(expiredUrl); return; }
+        if (res.status === 429) { show(data.texts.code_too_many_tries, "error"); return; }
+        if (!res.ok) { show(data.texts.code_error, "error"); return; }
+        sentAt = Date.now();
+        wrongCount = 0;
+        sendBtn.hidden = true;
+        codeEntry.hidden = false;
+        if (isResend) input.value = "";
+        show(data.texts.code_sent, "ok");
+        startCooldown(data.resend_seconds || 60);
+        startedCooldown = true;
+        input.focus();
+      } catch (_) {
+        show(data.texts.code_no_connection, "error");
+      } finally {
+        if (!startedCooldown) btn.disabled = false;
+      }
+    };
+
+    focusHeading();
+    window.addEventListener("pagehide", clearCooldown);
+    sendBtn.addEventListener("click", () => sendCode(false));
+    resendBtn.addEventListener("click", () => sendCode(true));
+    input.addEventListener("input", () => {
+      const digits = input.value.replace(/\D+/g, "").slice(0, 6);
+      if (input.value !== digits) input.value = digits;
+      input.removeAttribute("aria-invalid");
+    });
+    codeForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (confirmBtn.disabled) return;
+      const code = (input.value || "").replace(/\D+/g, "");
+      if (code.length !== 6) {
+        show(data.texts.code_incomplete, "error");
+        input.focus();
+        return;
+      }
+      confirmBtn.disabled = true;
+      try {
+        const res = await postAction({ action: "confirm_code", code });
+        if (res.ok) { location.replace(data.url + data.next_url); return; }
+        if (res.status === 429) { show(data.texts.code_too_many_tries, "error"); return; }
+        const body = await res.json().catch(() => ({}));
+        if (body.code === "setup_link_expired") { location.replace(expiredUrl); return; }
+        if (body.code === "code_expired") { show(data.texts.code_expired, "error"); return; }
+        if (body.code === "code_too_many_tries") { show(data.texts.code_too_many_tries, "error"); return; }
+        if (body.code === "code_invalid") {
+          wrongCount += 1;
+          if (sentAt && Date.now() - sentAt >= 10 * 60 * 1000) show(data.texts.code_expired, "error");
+          else if (wrongCount >= 5) show(data.texts.code_too_many_tries, "error");
+          else show(data.texts.code_invalid, "error");
+          input.focus();
+          input.select();
+          return;
+        }
+        show(data.texts.code_error, "error");
+      } catch (_) {
+        show(data.texts.code_no_connection, "error");
+      } finally {
+        confirmBtn.disabled = false;
+      }
+    });
+    return;
+  }
+
   const loadingEl = document.getElementById("loading");
   const formEl = document.getElementById("payout-form");
   const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
   const failedUrl = data.url + "?failed=1&lang=" + data.lang;
   const expiredUrl = data.url + "?lang=" + data.lang;
   const exitUrl = data.url + "?left=1&lang=" + data.lang;
+  const codeUrl = data.url + (data.view === "manage" ? "?view=manage&reason=expired&lang=" : "?reason=expired&lang=") + data.lang;
 
-  window.addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
-
-  let left = false, instance = null;
+  let left = false, instance = null, connectLoaded = false, initialSecret = null, mounted = false;
+  let timer = null;
   const leave = (target) => {
     if (left) return;
     left = true;
     clearTimeout(timer);
     location.replace(target);
   };
-  const timer = setTimeout(() => leave(failedUrl), 30000);
+  const armTimer = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => leave(failedUrl), 30000);
+  };
 
   document.addEventListener("error", (e) => {
-    if (e.target && e.target.id === "stripe-connect-js") leave(failedUrl);
+    if (e.target && (e.target.id === "stripe-connect-js" || e.target.id === "stripe-js")) leave(failedUrl);
   }, true);
 
   const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -55,18 +191,47 @@
   };
 
   const fetchClientSecret = async () => {
+    if (initialSecret) {
+      const secret = initialSecret;
+      initialSecret = null;
+      return secret;
+    }
     try {
-      const res = await fetch(data.url, {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "X-CSRFToken": document.querySelector('input[name="csrfmiddlewaretoken"]').value },
-      });
-      if (res.status === 400) leave(expiredUrl);
+      const res = await postAction({ action: "form_secret", view: data.view || "" });
+      if (res.status === 403) { leave(codeUrl); throw new Error("code required"); }
+      if (res.status === 400) { leave(expiredUrl); throw new Error("expired"); }
       if (!res.ok) throw new Error("no form secret");
       return (await res.json()).client_secret;
     } catch (e) {
       leave(failedUrl);
       throw e;
+    }
+  };
+
+  const mountForm = (componentName) => {
+    if (mounted || !connectLoaded) return;
+    mounted = true;
+    try {
+      const checked = document.querySelector(".form-lang input:checked");
+      const fonts = (data.fonts || []).filter((f) => typeof f.src === "string" && /^url\(["']?https:\/\//.test(f.src));
+      instance = window.StripeConnect.init({
+        publishableKey: data.key,
+        fetchClientSecret,
+        locale: (checked && checked.value) || data.locale,
+        appearance: appearance(),
+        ...(fonts.length ? { fonts } : {}),
+      });
+      const target = componentName || data.component || "account-onboarding";
+      const el = instance.create(target);
+      if (target === "account-onboarding" && data.include_future_requirements && typeof el.setCollectionOptions === "function") {
+        el.setCollectionOptions({ fields: "currently_due", futureRequirements: "include" });
+      }
+      if (typeof el.setOnLoaderStart === "function") el.setOnLoaderStart(() => { clearTimeout(timer); loadingEl.hidden = true; });
+      if (typeof el.setOnExit === "function") el.setOnExit(() => leave(exitUrl));
+      if (typeof el.setOnLoadError === "function") el.setOnLoadError(() => leave(failedUrl));
+      formEl.appendChild(el);
+    } catch (_) {
+      leave(failedUrl);
     }
   };
 
@@ -79,27 +244,57 @@
     if (instance) try { instance.update({ appearance: appearance() }); } catch (_) {}
   });
 
+  let pendingComponent = data.component || "account-onboarding";
+  let readyToMount = !data.needs_account;
+  if (readyToMount) armTimer();
+
+  const startBtn = document.getElementById("start-create-btn");
+  const agreementStep = document.getElementById("agreement-step");
+  if (startBtn && data.needs_account) {
+    startBtn.addEventListener("click", async () => {
+      startBtn.disabled = true;
+      loadingEl.hidden = false;
+      armTimer();
+      try {
+        if (typeof window.Stripe !== "function") throw new Error("stripe.js unavailable");
+        const stripe = window.Stripe(data.key);
+        const tokenResult = await stripe.createToken("account", {
+          business_type: "individual",
+          tos_shown_and_accepted: true,
+        });
+        if (!tokenResult || tokenResult.error || !tokenResult.token || !tokenResult.token.id) {
+          throw new Error("token failed");
+        }
+        const res = await postAction({
+          action: "create_account",
+          account_token: tokenResult.token.id,
+        });
+        if (res.status === 403) { leave(codeUrl); return; }
+        if (res.status === 400) {
+          const err = await res.json().catch(() => ({}));
+          leave(err.code === "setup_link_expired" ? expiredUrl : failedUrl);
+          return;
+        }
+        if (!res.ok) throw new Error("create failed");
+        const body = await res.json();
+        initialSecret = body.client_secret;
+        pendingComponent = body.component || "account-onboarding";
+        if (agreementStep) agreementStep.hidden = true;
+        readyToMount = true;
+        focusHeading();
+        mountForm(pendingComponent);
+      } catch (_) {
+        leave(failedUrl);
+      }
+    });
+  }
+
   window.StripeConnect = window.StripeConnect || {};
   window.StripeConnect.onLoad = () => {
-    try {
-      const checked = document.querySelector(".form-lang input:checked");
-      const fonts = (data.fonts || []).filter((f) => typeof f.src === "string" && /^url\(["']?https:\/\//.test(f.src));
-      instance = window.StripeConnect.init({
-        publishableKey: data.key,
-        fetchClientSecret,
-        locale: (checked && checked.value) || data.locale,
-        appearance: appearance(),
-        ...(fonts.length ? { fonts } : {}),
-      });
-      const onboarding = instance.create("account-onboarding");
-      onboarding.setOnLoaderStart(() => { clearTimeout(timer); loadingEl.hidden = true; });
-      onboarding.setOnExit(() => leave(exitUrl));
-      onboarding.setOnLoadError(() => leave(failedUrl));
-      formEl.appendChild(onboarding);
-    } catch (_) {
-      leave(failedUrl);
-    }
+    connectLoaded = true;
+    if (readyToMount) mountForm(pendingComponent);
   };
 })();
 </script>
-<script id="stripe-connect-js" nonce="{{ csp_nonce }}" src="https://connect-js.stripe.com/v1.0/connect.js" async></script>
+{% if state == "start" and needs_account %}<script id="stripe-js" nonce="{{ csp_nonce }}" src="https://js.stripe.com/v3/" async></script>{% endif %}
+{% if state == "start" or state == "missing" or state == "manage" %}<script id="stripe-connect-js" nonce="{{ csp_nonce }}" src="https://connect-js.stripe.com/v1.0/connect.js" async></script>{% endif %}

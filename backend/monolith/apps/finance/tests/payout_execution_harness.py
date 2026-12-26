@@ -77,8 +77,8 @@ H3_SETTINGS = dict(
 )
 
 CONTROLLER_SUMMARY = {
-    "stripe_dashboard.type": "express",
-    "requirement_collection": "stripe",
+    "stripe_dashboard.type": "none",
+    "requirement_collection": "application",
     "fees.payer": "application",
     "losses.payments": "application",
     "is_controller": True,

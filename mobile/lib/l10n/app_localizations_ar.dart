@@ -315,7 +315,7 @@ class LAr extends L {
 
   @override
   String get stalePayoutSetupInProgress =>
-      'جارٍ إنشاء حسابك لتحويل الأرباح باليورو لدى Stripe. أكمل الإعداد أولًا، ويمكنك بعد انتهائه تغيير البلد أو إيقاف تحويل الأرباح باليورو.';
+      'جارٍ إنشاء حساب استلام أرباحك باليورو. أكمل الإعداد أولًا، ويمكنك بعد انتهائه تغيير البلد أو إيقاف تحويل الأرباح باليورو.';
 
   @override
   String get stalePayoutEvidenceUnavailable =>
@@ -3547,7 +3547,7 @@ class LAr extends L {
 
   @override
   String get payoutEurSetupRequiredBody =>
-      'أكمل إعداد حسابك لدى Stripe لتستلم أموالك.';
+      'أكمل إعداد حساب استلام أرباحك لتستلم أموالك.';
 
   @override
   String get payoutEurPendingVerificationBody =>
@@ -3558,7 +3558,7 @@ class LAr extends L {
 
   @override
   String get payoutEurNeedsAttentionBody =>
-      'يتطلب حسابك لدى Stripe مراجعة قبل تحويل الأرباح.';
+      'يحتاج حساب استلام أرباحك إلى مراجعة قبل متابعة التحويلات.';
 
   @override
   String get payoutActionSetupEur => 'أعدّ حسابي البنكي';
@@ -3567,7 +3567,7 @@ class LAr extends L {
   String get payoutActionResumeEur => 'متابعة الإعداد';
 
   @override
-  String get payoutActionManageEur => 'إدارة الحساب على Stripe';
+  String get payoutActionManageEur => 'إدارة حساب استلام الأرباح';
 
   @override
   String get payoutActionRefresh => 'تحديث الحالة';
@@ -3876,7 +3876,7 @@ class LAr extends L {
 
   @override
   String get payoutOpenStripeError =>
-      'تعذّر فتح رابط إعداد Stripe. يرجى المحاولة مجدداً.';
+      'تعذّر فتح صفحة إعداد استلام الأرباح. يرجى المحاولة مجددًا.';
 
   @override
   String get payoutStatusAwaitingDelivery => 'بانتظار التسليم';
@@ -6802,17 +6802,19 @@ class LAr extends L {
   String get payoutSetupVerifyEmail => 'تأكيد البريد الإلكتروني';
 
   @override
-  String get payoutEurConnectOff => 'إعداد Stripe غير متاح حاليًا.';
+  String get payoutEurConnectOff =>
+      'إعداد تحويل الأرباح باليورو غير متاح حاليًا.';
 
   @override
-  String get payoutEurNoCountries => 'إعداد Stripe غير متاح حاليًا في أي بلد.';
+  String get payoutEurNoCountries =>
+      'إعداد تحويل الأرباح باليورو غير متاح حاليًا لأنه لا يوجد بلد متاح.';
 
   @override
-  String get payoutEurCountryMismatch => 'حسابك على Stripe مسجّل في بلد آخر.';
+  String get payoutEurCountryMismatch => 'حساب استلام أرباحك مسجّل في بلد آخر.';
 
   @override
   String get payoutEurSetupInProgress =>
-      'بدأ إعداد حسابك على Stripe. تابع على Stripe لإكماله.';
+      'بدأ إعداد حساب استلام أرباحك. تابع الإعداد لإكماله.';
 
   @override
   String get payoutDzdChoiceOff =>
@@ -6827,7 +6829,7 @@ class LAr extends L {
 
   @override
   String get payoutEurChooseBeforeSetup =>
-      'لبدء إعداد Stripe، اختر أولًا تفضيلًا للتحويل يتضمن اليورو.';
+      'لإعداد حساب استلام أرباحك، اختر أولًا تفضيلًا للتحويل يتضمن اليورو.';
 
   @override
   String get payoutDzdConsentAction => 'قبول الدينار للدفعات القادمة';
@@ -10815,4 +10817,81 @@ class LAr extends L {
   @override
   String get earningsStripeNoteBody =>
       'يحوّل Stripe اليورو في يوم الدفع، لذا قد يتغيّر المبلغ قليلًا.';
+
+  @override
+  String get payoutActionAddMissingInfo => 'إضافة المعلومات الناقصة';
+
+  @override
+  String get payoutReqTitle => 'تحتاج Stripe إلى معلومات إضافية';
+
+  @override
+  String get payoutReqPausedNotice =>
+      'تحويلات أرباحك متوقفة مؤقتًا حتى تكمل ذلك';
+
+  @override
+  String payoutReqBeforeDeadline(String date) {
+    return 'قبل $date';
+  }
+
+  @override
+  String payoutReqItemWithProblem(String item, String problem) {
+    return '$item: $problem';
+  }
+
+  @override
+  String get payoutReqItemName => 'اسمك';
+
+  @override
+  String get payoutReqItemBirthDate => 'تاريخ ميلادك';
+
+  @override
+  String get payoutReqItemAddress => 'عنوانك';
+
+  @override
+  String get payoutReqItemPhone => 'رقم هاتفك';
+
+  @override
+  String get payoutReqItemEmail => 'بريدك الإلكتروني';
+
+  @override
+  String get payoutReqItemIdNumber => 'رقم هويتك أو رقمك الضريبي';
+
+  @override
+  String get payoutReqItemIdDocument => 'صورة وثيقة هويتك';
+
+  @override
+  String get payoutReqItemAddressDocument => 'إثبات العنوان';
+
+  @override
+  String get payoutReqItemSelfieCheck => 'التحقق بصورة شخصية';
+
+  @override
+  String get payoutReqItemBankAccount => 'حسابك المصرفي';
+
+  @override
+  String get payoutReqItemAgreement => 'اتفاقية Stripe';
+
+  @override
+  String get payoutReqItemBusinessDetails => 'تفاصيل نشاطك';
+
+  @override
+  String get payoutReqItemOther => 'معلومات إضافية';
+
+  @override
+  String get payoutReqProblemUnreadable => 'تتعذّر القراءة';
+
+  @override
+  String get payoutReqProblemExpired => 'انتهت الصلاحية';
+
+  @override
+  String get payoutReqProblemDoesNotMatch => 'لا تطابق مع بياناتك';
+
+  @override
+  String get payoutReqProblemMissing => 'يلزم الإكمال';
+
+  @override
+  String get payoutReqProblemNotAccepted => 'تعذّر القبول من Stripe';
+
+  @override
+  String get payoutReqProblemOther => 'يلزم التحديث';
 }

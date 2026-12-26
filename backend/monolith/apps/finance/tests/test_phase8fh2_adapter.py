@@ -93,9 +93,9 @@ def account_body(**overrides):
             "type": "application",
             "is_controller": True,
             "losses": {"payments": "application"},
-            "requirement_collection": "stripe",
+            "requirement_collection": "application",
             "fees": {"payer": "application"},
-            "stripe_dashboard": {"type": "express"},
+            "stripe_dashboard": {"type": "none"},
         },
         "requirements": {
             "currently_due": ["external_account"],
@@ -106,9 +106,15 @@ def account_body(**overrides):
             "errors": [
                 {
                     "requirement": "individual.first_name",
+                    "code": "invalid_value_other",
                     "reason": "The name Jean Dupont could not be verified",
                 }
             ],
+        },
+        "future_requirements": {
+            "currently_due": [],
+            "past_due": [],
+            "current_deadline": None,
         },
         "settings": {"payouts": {"schedule": {"interval": "manual", "delay_days": 2}}},
         "external_accounts": {"object": "list", "data": []},
@@ -193,10 +199,10 @@ class TestAccountScope:
     def test_h2_operations_are_platform_scoped_and_send_no_account_header(self):
         client = gateway(
             FakeResponse(body=account_body()),
-            FakeResponse(body={"object": "login_link", "url": "https://x"}),
+            FakeResponse(body={"object": "account_session", "client_secret": "accs_secret_x"}),
         )
         client.retrieve_account("acct_1TESTconnected")
-        client.create_login_link(account_id="acct_1TESTconnected")
+        client.create_setup_form_session(account_id="acct_1TESTconnected")
         for call in client._session.calls:
             assert "Stripe-Account" not in call["headers"]
 
@@ -282,48 +288,81 @@ class TestPlatformIdentity:
 
 
 class TestAccountCreation:
-    def _create(self):
+    def _create(self, country="fr"):
         client = gateway(FakeResponse(body=account_body()))
         client.create_account(
-            country="fr",
+            country=country,
+            account_token="ct_1TESTaccounttoken",
             idempotency_key="acct_create:key",
             metadata={"shiptrip_method": "method-uuid"},
         )
         return client._session.calls[0]
 
-    def test_the_controller_hash_is_h0s_explicit_configuration(self):
+    def test_the_controller_hash_is_inside_wassla_configuration(self):
         call = self._create()
-        assert call["data"]["controller[stripe_dashboard][type]"] == ["express"]
-        assert call["data"]["controller[requirement_collection]"] == ["stripe"]
+        assert call["data"]["controller[stripe_dashboard][type]"] == ["none"]
+        assert call["data"]["controller[requirement_collection]"] == ["application"]
         assert call["data"]["controller[fees][payer]"] == ["application"]
         assert call["data"]["controller[losses][payments]"] == ["application"]
 
     def test_the_deprecated_type_shorthand_is_never_sent(self):
         assert "type" not in self._create()["data"]
 
-    def test_only_transfers_is_requested_never_card_payments(self):
-        data = self._create()["data"]
+    @pytest.mark.parametrize("country", ["FR", "DE", "ES", "PT", "BE", "NL", "IT", "GB", "CH"])
+    def test_european_and_uk_and_ch_accounts_request_only_transfers_without_mcc(self, country):
+        data = self._create(country=country)["data"]
         assert data["capabilities[transfers][requested]"] == ["true"]
         assert not [key for key in data if "card_payments" in key]
+        assert "business_profile[mcc]" not in data
 
-    def test_country_currency_and_business_type_are_explicit(self):
+    @pytest.mark.parametrize("country", ["US", "CA"])
+    def test_us_and_ca_accounts_request_transfers_card_payments_and_courier_mcc(self, country):
+        data = self._create(country=country)["data"]
+        assert data["capabilities[transfers][requested]"] == ["true"]
+        assert data["capabilities[card_payments][requested]"] == ["true"]
+        assert data["business_profile[mcc]"] == ["4215"]
+
+    def test_country_currency_and_account_token_are_explicit_and_business_type_is_in_token(self):
         data = self._create()["data"]
         assert data["country"] == ["FR"]
         assert data["default_currency"] == ["eur"]
-        assert data["business_type"] == ["individual"]
+        assert data["account_token"] == ["ct_1TESTaccounttoken"]
+        assert "business_type" not in data
+
+    @pytest.mark.parametrize("bad_token", ["", "   ", "tok_wrong", "ct_", "ct_bad!char", "ct_" + "a" * 201])
+    def test_an_invalid_account_token_is_refused_before_stripe(self, bad_token):
+        client = gateway(FakeResponse(body=account_body()))
+        with pytest.raises(ProviderError):
+            client.create_account(
+                country="FR",
+                account_token=bad_token,
+                idempotency_key="k",
+                metadata={},
+            )
+        assert client._session.calls == []
 
     @pytest.mark.parametrize(
         ("country", "currency"), [("gb", "gbp"), ("US", "usd"), ("ca", "cad"), ("ch", "chf"), ("PT", "eur")]
     )
     def test_the_default_currency_follows_the_country(self, country, currency):
         client = gateway(FakeResponse(body=account_body()))
-        client.create_account(country=country, idempotency_key="k", metadata={})
+        client.create_account(
+            country=country,
+            account_token="ct_1TESTaccounttoken",
+            idempotency_key="k",
+            metadata={},
+        )
         assert client._session.calls[0]["data"]["default_currency"] == [currency]
 
     def test_a_country_without_a_payout_currency_is_refused_before_stripe(self):
         client = gateway(FakeResponse(body=account_body()))
         with pytest.raises(ProviderError):
-            client.create_account(country="MA", idempotency_key="k", metadata={})
+            client.create_account(
+                country="MA",
+                account_token="ct_1TESTaccounttoken",
+                idempotency_key="k",
+                metadata={},
+            )
         assert client._session.calls == []
 
     def test_the_idempotency_key_is_sent_as_a_header(self):
@@ -336,18 +375,38 @@ class TestAccountCreation:
 
 
 class TestSnapshot:
-    def test_requirement_error_prose_is_never_projected(self):
+    def test_requirement_error_codes_are_projected_without_prose(self):
         client = gateway(FakeResponse(body=account_body()))
         snapshot = client.retrieve_account("acct_1TESTconnected")
         assert snapshot.requirement_codes == ["external_account"]
+        assert snapshot.requirement_errors == [
+            {"requirement": "individual.first_name", "code": "invalid_value_other"}
+        ]
         assert "Jean Dupont" not in json.dumps(
             [
                 snapshot.requirement_codes,
                 snapshot.past_due_codes,
                 snapshot.pending_verification_codes,
+                snapshot.requirement_errors,
+                snapshot.future_requirement_codes,
                 snapshot.disabled_reason,
             ]
         )
+
+    def test_future_requirements_and_deadline_are_projected(self):
+        body = account_body(
+            future_requirements={
+                "currently_due": ["individual.verification.document"],
+                "past_due": ["individual.address.line1"],
+                "current_deadline": 1800000000,
+            }
+        )
+        snapshot = gateway(FakeResponse(body=body)).retrieve_account("acct_x")
+        assert snapshot.future_requirement_codes == [
+            "individual.verification.document",
+            "individual.address.line1",
+        ]
+        assert snapshot.future_current_deadline == 1800000000
 
     def test_a_eur_bank_yields_its_id_and_nothing_else_about_it(self):
         body = account_body(
@@ -469,19 +528,59 @@ class TestSnapshot:
 
 
 class TestHostedLinks:
-    def test_the_setup_form_session_opens_the_setup_form_and_nothing_else(self):
+    def test_the_setup_form_session_opens_onboarding_with_auth_disabled(self):
         client = gateway(
             FakeResponse(body={"object": "account_session", "client_secret": "accs_secret_x"})
         )
-        session = client.create_setup_form_session(account_id="acct_1TESTconnected")
+        session = client.create_setup_form_session(
+            account_id="acct_1TESTconnected",
+            component="account_onboarding",
+            collect_external_account=True,
+        )
         call = client._session.calls[0]
         assert call["url"].endswith("/v1/account_sessions")
         assert call["data"] == {
             "account": ["acct_1TESTconnected"],
             "components[account_onboarding][enabled]": ["true"],
+            "components[account_onboarding][features][disable_stripe_user_authentication]": ["true"],
+            "components[account_onboarding][features][external_account_collection]": ["true"],
         }
         assert session.client_secret == "accs_secret_x"
         assert "accs_secret_x" not in repr(session)
+
+    def test_the_setup_form_session_supports_management_and_bank_collection_off(self):
+        client = gateway(
+            FakeResponse(body={"object": "account_session", "client_secret": "accs_secret_1"}),
+            FakeResponse(body={"object": "account_session", "client_secret": "accs_secret_2"}),
+        )
+        client.create_setup_form_session(
+            account_id="acct_1TESTconnected",
+            component="account_onboarding",
+            collect_external_account=False,
+        )
+        client.create_setup_form_session(
+            account_id="acct_1TESTconnected",
+            component="account_management",
+            collect_external_account=True,
+        )
+        assert client._session.calls[0]["data"] == {
+            "account": ["acct_1TESTconnected"],
+            "components[account_onboarding][enabled]": ["true"],
+            "components[account_onboarding][features][disable_stripe_user_authentication]": ["true"],
+            "components[account_onboarding][features][external_account_collection]": ["false"],
+        }
+        assert client._session.calls[1]["data"] == {
+            "account": ["acct_1TESTconnected"],
+            "components[account_management][enabled]": ["true"],
+            "components[account_management][features][disable_stripe_user_authentication]": ["true"],
+            "components[account_management][features][external_account_collection]": ["true"],
+        }
+
+    def test_an_unknown_session_component_is_refused_before_stripe(self):
+        client = gateway(FakeResponse(body={"client_secret": "accs_secret_x"}))
+        with pytest.raises(ProviderError):
+            client.create_setup_form_session(account_id="acct_1", component="payouts")
+        assert client._session.calls == []
 
     @pytest.mark.parametrize("secret", [None, "", 7])
     def test_a_setup_form_session_without_a_secret_is_refused(self, secret):
@@ -489,17 +588,12 @@ class TestHostedLinks:
         with pytest.raises(ProviderError):
             client.create_setup_form_session(account_id="a")
 
-    def test_the_login_link_targets_the_account_and_returns_a_url(self):
-        client = gateway(
-            FakeResponse(
-                body={"object": "login_link", "url": "https://connect.stripe.test/x"}
-            )
-        )
-        link = client.create_login_link(account_id="acct_1TESTconnected")
-        assert client._session.calls[0]["url"].endswith(
-            "/v1/accounts/acct_1TESTconnected/login_links"
-        )
-        assert link.url == "https://connect.stripe.test/x"
+    def test_no_express_login_link_surface_exists(self):
+        import apps.finance.providers.stripe_connect as module
+
+        assert not hasattr(StripeConnectGateway, "create_login_link")
+        assert not hasattr(module, "HostedLink")
+        assert "/login_links" not in Path(module.__file__).read_text(encoding="utf-8")
 
 
 class TestSchedule:
@@ -594,7 +688,12 @@ class TestFailures:
             gateway(FakeResponse(
                 status_code=400,
                 body={"error": {"type": "idempotency_error"}},
-            )).create_account(country="FR", idempotency_key="k", metadata={})
+            )).create_account(
+                country="FR",
+                account_token="ct_1TESTaccounttoken",
+                idempotency_key="k",
+                metadata={},
+            )
 
     @pytest.mark.parametrize("status", [400, 409])
     def test_an_in_progress_idempotent_request_is_not_a_definite_rejection(self, status):
@@ -602,7 +701,12 @@ class TestFailures:
             gateway(FakeResponse(
                 status_code=status,
                 body={"error": {"code": "idempotency_key_in_use"}},
-            )).create_account(country="FR", idempotency_key="k", metadata={})
+            )).create_account(
+                country="FR",
+                account_token="ct_1TESTaccounttoken",
+                idempotency_key="k",
+                metadata={},
+            )
 
     def test_a_malformed_non_json_response_is_unavailable(self):
         with pytest.raises(ProviderUnavailable):
@@ -619,7 +723,12 @@ class TestFailures:
                     status_code=400,
                     body={"error": {"code": "country_unsupported", "message": "no"}},
                 )
-            ).create_account(country="FR", idempotency_key="k", metadata={})
+            ).create_account(
+                country="FR",
+                account_token="ct_1TESTaccounttoken",
+                idempotency_key="k",
+                metadata={},
+            )
         assert caught.value.provider_code == "country_unsupported"
 
     def test_a_401_is_a_configuration_fact_not_a_transient_one(self):

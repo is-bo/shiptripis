@@ -781,3 +781,90 @@ msgstr "Votre banque nous a renvoyé le virement. Cet argent vous est toujours d
 
 msgid "Check your bank details in Wassla so we can send it again."
 msgstr "Vérifiez vos coordonnées bancaires dans Wassla afin que nous puissions le renvoyer."
+
+msgid "Confirm your payout account change"
+msgstr "Confirmez la modification de votre compte de versement"
+
+msgid "Use this code on the Wassla payout page."
+msgstr "Utilisez ce code sur la page de versement Wassla."
+
+msgid "Enter this code on the Wassla payout page to change your bank account or details."
+msgstr "Saisissez ce code sur la page de versement Wassla pour modifier votre compte bancaire ou vos informations."
+
+msgid "Never share this code. If you did not request it, secure your account and contact Wassla support."
+msgstr "Ne partagez jamais ce code. Si vous n'êtes pas à l'origine de cette demande, sécurisez votre compte et contactez le support Wassla."
+
+msgid "Your payout bank account was changed"
+msgstr "Le compte bancaire de vos versements a été modifié"
+
+msgid "If it was not you, contact us now."
+msgstr "Si ce n'est pas vous, contactez-nous maintenant."
+
+msgid "The bank account for your payouts was changed. If it was not you, contact us now."
+msgstr "Le compte bancaire de vos versements a été modifié. Si ce n'est pas vous, contactez-nous maintenant."
+
+msgid "Contact Wassla support right away if you did not make this change."
+msgstr "Contactez immédiatement le support Wassla si vous n'êtes pas à l'origine de cette modification."
+
+msgid "Deadline"
+msgstr "Date limite"
+
+msgid "Information needed for your Wassla payouts"
+msgstr "Information requise pour vos versements Wassla"
+
+msgid "Open Wassla to add what Stripe asks for."
+msgstr "Ouvrez Wassla pour ajouter ce que Stripe demande."
+
+msgid "Stripe needs more information for your payouts"
+msgstr "Stripe a besoin d'une information pour vos versements"
+
+msgid "Stripe asked for new information on your payout account."
+msgstr "Stripe a demandé de nouvelles informations sur votre compte de versement."
+
+msgid "Open Wassla to add what is missing."
+msgstr "Ouvrez Wassla pour ajouter ce qui manque."
+
+msgid "7 days left to update your Wassla payout account"
+msgstr "Plus que 7 jours pour mettre à jour votre compte de versement Wassla"
+
+msgid "Add the missing information in Wassla before payouts are paused."
+msgstr "Ajoutez les informations manquantes dans Wassla avant la suspension des versements."
+
+msgid "7 days left to update your payout account"
+msgstr "Plus que 7 jours pour mettre à jour votre compte de versement"
+
+msgid "Stripe needs information on your payout account before the deadline."
+msgstr "Stripe a besoin d'informations sur votre compte de versement avant la date limite."
+
+msgid "Open Wassla to add what is missing so your payouts stay active."
+msgstr "Ouvrez Wassla pour ajouter ce qui manque afin que vos versements restent actifs."
+
+msgid "1 day left to update your Wassla payout account"
+msgstr "Plus que 1 jour pour mettre à jour votre compte de versement Wassla"
+
+msgid "Add the missing information in Wassla today so payouts stay active."
+msgstr "Ajoutez les informations manquantes dans Wassla aujourd'hui afin que vos versements restent actifs."
+
+msgid "1 day left to update your payout account"
+msgstr "Plus que 1 jour pour mettre à jour votre compte de versement"
+
+msgid "Only 1 day is left to give Stripe what it asked for."
+msgstr "Il ne reste qu'un jour pour transmettre à Stripe ce qui a été demandé."
+
+msgid "Open Wassla today to update your payout account so your payouts are not paused."
+msgstr "Ouvrez Wassla aujourd'hui pour mettre à jour votre compte de versement afin d'éviter la suspension de vos versements."
+
+msgid "Your Wassla payouts are paused"
+msgstr "Vos versements Wassla sont suspendus"
+
+msgid "Stripe needs information before sending payouts."
+msgstr "Stripe a besoin d'informations avant d'envoyer vos versements."
+
+msgid "Your payouts are paused"
+msgstr "Vos versements sont suspendus"
+
+msgid "Your payouts are paused because Stripe needs information on your payout account."
+msgstr "Vos versements sont suspendus car Stripe a besoin d'informations sur votre compte de versement."
+
+msgid "Open Wassla to add what is missing and resume payouts."
+msgstr "Ouvrez Wassla pour ajouter ce qui manque et reprendre vos versements."

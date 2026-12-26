@@ -2,10 +2,10 @@
 -- PostgreSQL database dump
 --
 
-\restrict DlSfZ37JzDhH1gdsoOiB3Mk0fEXk3HApb99EsSUohn1vZA7MC04O7sXUpL46Ouu
+\restrict T3vcVknhCEB5XUePm70bdblmS4EbaTkx8dZnhDaQR8KQQk87l9sf2pOLPOoaraB
 
--- Dumped from database version 16.16
--- Dumped by pg_dump version 16.16
+-- Dumped from database version 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)
+-- Dumped by pg_dump version 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)
 
 SET statement_timeout = 0;
 SET lock_timeout = 0;
@@ -2810,6 +2810,7 @@ CREATE TABLE public.finance_payout_provider_operation (
     provider_object_status character varying(32) NOT NULL,
     reconciled_at timestamp with time zone,
     disbursement_id bigint,
+    account_token character varying(255) DEFAULT ''::character varying NOT NULL,
     CONSTRAINT fin_payout_operation_known_mode CHECK (((provider_mode)::text = ANY ((ARRAY['test'::character varying, 'live'::character varying])::text[]))),
     CONSTRAINT fin_payout_operation_owner CHECK ((((attempt_id IS NOT NULL) AND (method_id IS NULL)) OR ((attempt_id IS NULL) AND ((kind)::text = 'account_create'::text) AND (method_id IS NOT NULL)))),
     CONSTRAINT finance_payout_provider_operation_amount_minor_check CHECK ((amount_minor >= 0)),
@@ -3082,6 +3083,12 @@ CREATE TABLE public.finance_stripe_payout_account (
     pending_verification_codes jsonb NOT NULL,
     requirements_deadline timestamp with time zone,
     status_reason character varying(64) NOT NULL,
+    future_requirement_codes jsonb DEFAULT '[]'::jsonb NOT NULL,
+    future_requirements_deadline timestamp with time zone,
+    last_bank_account_id character varying(255) DEFAULT ''::character varying NOT NULL,
+    requirement_errors jsonb DEFAULT '[]'::jsonb NOT NULL,
+    requirements_notice_state jsonb DEFAULT '{}'::jsonb NOT NULL,
+    setup_completed_at timestamp with time zone,
     CONSTRAINT fin_stripe_account_known_mode CHECK (((provider_mode)::text = ANY ((ARRAY['test'::character varying, 'live'::character varying])::text[]))),
     CONSTRAINT finance_stripe_payout_account_readiness_generation_check CHECK ((readiness_generation >= 0))
 );
@@ -13584,5 +13591,5 @@ ALTER TABLE ONLY public.trips_journey
 -- PostgreSQL database dump complete
 --
 
-\unrestrict DlSfZ37JzDhH1gdsoOiB3Mk0fEXk3HApb99EsSUohn1vZA7MC04O7sXUpL46Ouu
+\unrestrict T3vcVknhCEB5XUePm70bdblmS4EbaTkx8dZnhDaQR8KQQk87l9sf2pOLPOoaraB
 

@@ -32,6 +32,7 @@ request for" is a financial-authority question.
 from __future__ import annotations
 
 import logging
+import re
 import time
 from dataclasses import dataclass, field
 from urllib.parse import urlencode
@@ -82,27 +83,44 @@ def _timing_operation(method: str, path: str) -> str:
 #: version amendment is a configuration change, never an accident.
 DEFAULT_CONNECT_API_VERSION = "2026-03-25.dahlia"
 
-#: The controller configuration H0 selected, expressed as Stripe documents it
-#: for accounts created with controller properties rather than the deprecated
-#: `type=express` shorthand.
+#: Controller configuration for accounts managed entirely inside Wassla:
+#: no Stripe Express Dashboard, requirements collected by the application.
 CONTROLLER = {
-    "controller[stripe_dashboard][type]": "express",
-    "controller[requirement_collection]": "stripe",
+    "controller[stripe_dashboard][type]": "none",
+    "controller[requirement_collection]": "application",
     "controller[fees][payer]": "application",
     "controller[losses][payments]": "application",
 }
 
 #: What `GET /v1/accounts/{acct}` must report back for the controller to be the
-#: one this platform asked for. Compared field by field. Note that an account
-#: created with the legacy `type=express` shorthand reports
-#: `fees.payer=application_express` instead, so such an account is reported as
-#: unexpected rather than silently treated as equivalent.
+#: one this platform asked for. Compared field by field. Accounts created with
+#: an earlier controller (such as Express Dashboard) read as unexpected and are
+#: retired by staff.
 EXPECTED_CONTROLLER = {
-    "stripe_dashboard.type": "express",
-    "requirement_collection": "stripe",
+    "stripe_dashboard.type": "none",
+    "requirement_collection": "application",
     "fees.payer": "application",
     "losses.payments": "application",
 }
+
+#: Countries where Stripe refuses an account without `card_payments` requested
+#: alongside `transfers`, and requires a merchant category code.
+CARD_PAYMENTS_COUNTRIES = frozenset({"US", "CA"})
+
+#: Courier services MCC sent only for countries in `CARD_PAYMENTS_COUNTRIES`.
+COURIER_SERVICES_MCC = "4215"
+
+#: Shape of a Stripe.js account token (`ct_...`), bounded in length.
+ACCOUNT_TOKEN_RE = re.compile(r"^ct_[A-Za-z0-9]{1,200}$")
+
+#: Components this adapter may open in an embedded Account Session.
+ACCOUNT_SESSION_COMPONENTS = frozenset({"account_onboarding", "account_management"})
+
+
+def is_valid_account_token(token: object) -> bool:
+    """Whether `token` has the bounded `ct_` + alphanumerics shape Stripe issues."""
+
+    return isinstance(token, str) and bool(ACCOUNT_TOKEN_RE.fullmatch(token))
 
 #: The only external-account object type that can receive a EUR bank payout.
 BANK_ACCOUNT_OBJECT = "bank_account"
@@ -197,15 +215,10 @@ class ConnectedAccountSnapshot:
     eur_bank_account_id: str
     eur_bank_present: bool
     external_account_count: int
+    requirement_errors: list[dict[str, str]] = field(default_factory=list)
+    future_requirement_codes: list[str] = field(default_factory=list)
+    future_current_deadline: int | None = None
     metadata: dict = field(default_factory=dict)
-    request_id: str = ""
-
-
-@dataclass(frozen=True, slots=True)
-class HostedLink:
-    """A short-lived Stripe-hosted URL. Never persisted, never logged."""
-
-    url: str
     request_id: str = ""
 
 
@@ -365,7 +378,7 @@ def _flatten(value: object, prefix: str = "") -> dict:
 
 
 def _codes(container: object, key: str) -> list:
-    """Requirement *keys* only, capped. Never the `errors` hash.
+    """Requirement *keys* only, capped.
 
     Stripe's `requirements.errors[].reason` is human prose that can quote the
     submitted value, so only the machine keys in `currently_due`/`past_due`/
@@ -378,6 +391,49 @@ def _codes(container: object, key: str) -> list:
     if not isinstance(values, list):
         return []
     return [str(entry) for entry in values if isinstance(entry, str)][:60]
+
+
+def _requirement_errors(*containers: object) -> list[dict[str, str]]:
+    """Safe `(requirement, code)` pairs from Stripe's `errors` arrays, never `reason`."""
+
+    seen: set[tuple[str, str]] = set()
+    items: list[dict[str, str]] = []
+    for container in containers:
+        if not isinstance(container, dict):
+            continue
+        entries = container.get("errors")
+        if not isinstance(entries, list):
+            continue
+        for entry in entries:
+            if not isinstance(entry, dict):
+                continue
+            requirement = str(entry.get("requirement") or "").strip()[:128]
+            code = str(entry.get("code") or "").strip()[:128]
+            if not requirement and not code:
+                continue
+            pair = (requirement, code)
+            if pair in seen:
+                continue
+            seen.add(pair)
+            items.append({"requirement": requirement, "code": code})
+            if len(items) >= 60:
+                return items
+    return items
+
+
+def _future_codes(container: object) -> list[str]:
+    """Deduplicated future requirement codes from `future_requirements`."""
+
+    merged: list[str] = []
+    seen: set[str] = set()
+    for key in ("currently_due", "past_due"):
+        for code in _codes(container, key):
+            if code not in seen:
+                seen.add(code)
+                merged.append(code)
+                if len(merged) >= 60:
+                    return merged
+    return merged
 
 
 def _controller_summary(body: dict) -> dict:
@@ -713,40 +769,44 @@ class StripeConnectGateway:
         self,
         *,
         country: str,
+        account_token: str,
         idempotency_key: str,
         metadata: dict,
-        business_type: str = "individual",
         email: str = "",
         product_description: str = "",
     ) -> ConnectedAccountSnapshot:
-        """Create one connected account with H0's explicit controller hash.
+        """Create one connected account with our explicit controller hash.
 
-        `card_payments` is deliberately not requested. This account never sells
-        anything; it receives platform transfers and pays them to a bank. Asking
-        for a capability the product does not use would add verification the
-        Traveler cannot complete and requirements that would hold payouts.
+        Our platform is French, so Stripe requires a browser-minted
+        `account_token` carrying `business_type=individual` and
+        `tos_shown_and_accepted=true`; `business_type` is therefore never sent
+        beside the token.
 
-        `product_description` is the only business-profile context sent, and it
-        is sent *here* rather than in a later update because Stripe stops
-        accepting business-profile writes for a `requirement_collection=stripe`
-        account once its first Account Link exists. Prefill is a creation-time
-        decision or it is nothing.
+        European, UK and Swiss accounts request `transfers` only. US and
+        Canadian accounts are refused by Stripe without `card_payments`, so
+        those two countries request both `transfers` and `card_payments` and
+        carry `business_profile[mcc]=4215` (courier services). Wassla never
+        creates card charges on a connected account.
 
-        No MCC is sent. Stripe does not ask for `business_profile.mcc` in this
-        transfers-only configuration, and asserting a merchant category the
-        provider never requested would be a claim about the Traveler's trade
-        that ShipTrip has not verified.
+        `product_description` is the only business-profile prose sent; no
+        website URL is ever sent.
         """
 
-        currency = payout_currency(country)
+        code = str(country or "").strip().upper()
+        currency = payout_currency(code)
         if not currency:
             raise ProviderError("This country has no Stripe payout currency.")
+        if not is_valid_account_token(account_token):
+            raise ProviderError("A valid Stripe account token is required.")
         data = {
-            "country": country.upper(),
+            "country": code,
             "default_currency": currency,
-            "business_type": business_type,
+            "account_token": account_token,
             "capabilities[transfers][requested]": "true",
         }
+        if code in CARD_PAYMENTS_COUNTRIES:
+            data["capabilities[card_payments][requested]"] = "true"
+            data["business_profile[mcc]"] = COURIER_SERVICES_MCC
         description = self._business_description(product_description)
         if description:
             data[PRODUCT_DESCRIPTION_PARAM] = description
@@ -849,40 +909,43 @@ class StripeConnectGateway:
             )
         )
 
-    # -- setup form and dashboard access -----------------------------------
+    # -- embedded setup and management form sessions -----------------------
 
-    def create_setup_form_session(self, *, account_id: str) -> SetupFormSession:
-        """Open Stripe's own setup form for one account, and nothing else.
+    def create_setup_form_session(
+        self,
+        *,
+        account_id: str,
+        component: str = "account_onboarding",
+        collect_external_account: bool = True,
+    ) -> SetupFormSession:
+        """Open one embedded Stripe component inside our page, with Stripe sign-in off.
 
-        Only `account_onboarding` is enabled: a session that also carried
-        balances or payouts would show money on a page that is for setup.
-        Stripe signs the account holder in itself, because it collects the
-        requirements for these accounts (`CONTROLLER`).
+        Only `account_onboarding` or `account_management` is ever enabled, one
+        at a time, and `disable_stripe_user_authentication` is always `true` so
+        Stripe never opens its own sign-in window. `external_account_collection`
+        is decided strictly by the finance domain before calling here.
         """
 
+        if component not in ACCOUNT_SESSION_COMPONENTS:
+            raise ProviderError("Unsupported Stripe Connect component.")
+        if type(collect_external_account) is not bool:
+            raise ProviderError("External account collection flag must be boolean.")
         response = self._request(
             "POST",
             "/v1/account_sessions",
             data={
                 "account": account_id,
-                "components[account_onboarding][enabled]": "true",
+                f"components[{component}][enabled]": "true",
+                f"components[{component}][features][disable_stripe_user_authentication]": "true",
+                f"components[{component}][features][external_account_collection]": (
+                    "true" if collect_external_account else "false"
+                ),
             },
         )
         secret = response.body.get("client_secret")
         if not isinstance(secret, str) or not secret:
             raise ProviderError("Stripe did not return a setup form session.")
         return SetupFormSession(client_secret=secret, request_id=response.request_id)
-
-    def create_login_link(self, *, account_id: str) -> HostedLink:
-        """Single-use Express Dashboard access for the account holder."""
-
-        response = self._request(
-            "POST", f"/v1/accounts/{account_id}/login_links", data={}
-        )
-        url = str(response.body.get("url") or "")
-        if not url:
-            raise ProviderError("Stripe did not return a dashboard URL.")
-        return HostedLink(url=url, request_id=response.request_id)
 
     # -- source charge resolution -----------------------------------------
 
@@ -1291,12 +1354,17 @@ class StripeConnectGateway:
             transfers = str(capabilities.get("transfers") or "")
         requirements = body.get("requirements")
         requirements = requirements if isinstance(requirements, dict) else {}
+        future_requirements = body.get("future_requirements")
+        future_requirements = (
+            future_requirements if isinstance(future_requirements, dict) else {}
+        )
         settings_hash = body.get("settings")
         payouts = (
             settings_hash.get("payouts") if isinstance(settings_hash, dict) else None
         )
         schedule = payouts.get("schedule") if isinstance(payouts, dict) else None
         deadline = requirements.get("current_deadline")
+        future_deadline = future_requirements.get("current_deadline")
         bank_id, bank_present, external_count = _payout_bank(body)
         metadata = body.get("metadata")
         livemode = body.get("livemode")
@@ -1314,13 +1382,18 @@ class StripeConnectGateway:
             requirement_codes=_codes(requirements, "currently_due"),
             past_due_codes=_codes(requirements, "past_due"),
             pending_verification_codes=_codes(requirements, "pending_verification"),
-            current_deadline=deadline if isinstance(deadline, int) else None,
+            current_deadline=deadline if type(deadline) is int else None,
             payout_schedule_interval=str(
                 (schedule or {}).get("interval") if isinstance(schedule, dict) else ""
             ),
             eur_bank_account_id=bank_id,
             eur_bank_present=bank_present,
             external_account_count=external_count,
+            requirement_errors=_requirement_errors(requirements, future_requirements),
+            future_requirement_codes=_future_codes(future_requirements),
+            future_current_deadline=(
+                future_deadline if type(future_deadline) is int else None
+            ),
             metadata={str(k): str(v) for k, v in (metadata or {}).items()}
             if isinstance(metadata, dict)
             else {},

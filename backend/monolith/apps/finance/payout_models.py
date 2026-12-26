@@ -77,6 +77,10 @@ class StripePayoutAccount(models.Model):
     past_due_codes = models.JSONField(default=list)
     pending_verification_codes = models.JSONField(default=list)
     requirements_deadline = models.DateTimeField(null=True, blank=True)
+    # Safe error code + requirement pairs only; never Stripe's free-text reason.
+    requirement_errors = models.JSONField(default=list, db_default=[])
+    future_requirement_codes = models.JSONField(default=list, db_default=[])
+    future_requirements_deadline = models.DateTimeField(null=True, blank=True)
     disabled_reason = models.CharField(max_length=64, blank=True)
     # H2: the four controller values H0 selected, as the provider reports them.
     # Readiness compares against the expected hash rather than trusting that an
@@ -85,7 +89,14 @@ class StripePayoutAccount(models.Model):
     controller_summary = models.JSONField(default=dict)
     default_currency = models.CharField(max_length=3, blank=True)
     external_account_id = models.CharField(max_length=255, blank=True)
+    # Last non-empty bank destination seen, so a delete followed by a different
+    # bank still triggers the bank-change notice.
+    last_bank_account_id = models.CharField(
+        max_length=255, blank=True, default="", db_default=""
+    )
     eur_bank_present = models.BooleanField(default=False)
+    setup_completed_at = models.DateTimeField(null=True, blank=True)
+    requirements_notice_state = models.JSONField(default=dict, db_default={})
     readiness_checked_at = models.DateTimeField(null=True, blank=True)
     readiness_generation = models.PositiveBigIntegerField(default=0)
     payout_schedule_interval = models.CharField(max_length=16, blank=True)
@@ -481,6 +492,11 @@ class PayoutProviderOperation(models.Model):
     sequence = models.PositiveIntegerField()
     idempotency_key = models.CharField(max_length=160, unique=True)
     request_fingerprint = models.CharField(max_length=64)
+    # Browser-created Stripe account token bound to an in-flight `account_create`
+    # intent so replays send the original token; cleared once settled.
+    account_token = models.CharField(
+        max_length=255, blank=True, default="", db_default=""
+    )
     provider_object_id = models.CharField(max_length=255, blank=True)
     provider_request_id = models.CharField(max_length=255, blank=True)
     status = models.CharField(

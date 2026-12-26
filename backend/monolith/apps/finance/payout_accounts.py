@@ -31,8 +31,9 @@ import json
 import logging
 import secrets
 import time
+import uuid
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from urllib.parse import quote
 
 from django.conf import settings
@@ -50,6 +51,7 @@ from .models import (
     Payout,
     PayoutMethodVersion,
     PayoutProviderOperation,
+    ScheduledJob,
     StripePayoutAccount,
     TravelerPayoutMethod,
 )
@@ -58,7 +60,14 @@ from .providers.base import (
     ProviderError,
 )
 from .payout_profiles import _traveler, member_refusal
-from .providers.stripe_connect import EXPECTED_CONTROLLER, get_connect_gateway, payout_currency
+from .providers.stripe_connect import (
+    CARD_PAYMENTS_COUNTRIES,
+    COURIER_SERVICES_MCC,
+    EXPECTED_CONTROLLER,
+    get_connect_gateway,
+    is_valid_account_token,
+    payout_currency,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -132,6 +141,9 @@ REVIEW_DISABLED_REASONS = frozenset(
     {"under_review", "requirements.pending_verification"}
 )
 
+#: Stripe's Connected Account Agreement presented before account creation.
+STRIPE_CONNECTED_ACCOUNT_AGREEMENT_URL = "https://stripe.com/connect-account/legal/full"
+
 #: The status vocabulary H1 defined on `TravelerPayoutMethod`. Readiness maps
 #: provider state onto exactly these; Flutter never sees a Stripe requirement.
 STATUS_SETUP_REQUIRED = "setup_required"
@@ -139,6 +151,17 @@ STATUS_PENDING_REVIEW = "pending_review"
 STATUS_READY = "ready"
 STATUS_NEEDS_ATTENTION = "needs_attention"
 STATUS_UNAVAILABLE = "unavailable"
+
+#: `evaluate_readiness` reasons under `STATUS_SETUP_REQUIRED` that mean missing
+#: information currently stops Wassla from paying this account.
+REQUIREMENTS_BLOCKING_REASONS = frozenset(
+    {
+        "requirements_past_due",
+        "requirements_due",
+        "eur_bank_required",
+        "transfers_inactive",
+    }
+)
 
 
 class ConnectUnavailable(PermissionDenied):
@@ -211,6 +234,24 @@ class PreferenceChanged(ValidationError):
     """
 
     code = "payout_preference_changed"
+
+
+class AccountTokenInvalid(ValidationError):
+    """The browser-created Stripe account token is missing or malformed."""
+
+    code = "invalid_account_token"
+
+
+class ChangeConfirmationRequired(PermissionDenied):
+    """A session that can change a bank already on file needs a fresh email code."""
+
+    code = "code_required"
+
+
+class FormUnavailable(ValidationError):
+    """No embedded Stripe form can open for this account in its current state."""
+
+    code = "form_unavailable"
 
 
 #: An account creation Stripe has given no definite answer for yet.
@@ -288,8 +329,21 @@ def require_supported_country(country: str) -> str:
 # --------------------------------------------------------------------------
 
 
+def _bank_requirement_due(codes) -> bool:
+    """Whether `external_account` (the bank account itself) is among `codes`."""
+
+    return any(
+        isinstance(code, str)
+        and (code == "external_account" or code.startswith("external_account."))
+        for code in (codes or ())
+    )
+
+
 def evaluate_readiness(
-    account: StripePayoutAccount, *, holds_exist: bool = None
+    account: StripePayoutAccount,
+    *,
+    holds_exist: bool = None,
+    now: datetime | None = None,
 ) -> Readiness:
     """Decide whether this connected account can actually receive earnings.
 
@@ -298,8 +352,9 @@ def evaluate_readiness(
     that, and Stripe's own object makes it obvious why: an account can have
     submitted details, an inactive transfers capability and no bank.
 
-    `charges_enabled` is not consulted. No card-payment capability is requested
-    for these accounts, so it is not an independent gate on being paid.
+    `charges_enabled` is not consulted. Connected accounts never take sender
+    card charges (`card_payments` is requested alongside `transfers` only for
+    US and CA where Stripe requires it), so it is not a gate on being paid.
     """
 
     if holds_exist is None:
@@ -348,7 +403,11 @@ def evaluate_readiness(
     if capability != "active":
         # `inactive` with outstanding requirements is work the Traveler can do;
         # `inactive` with nothing due is a provider decision to escalate.
-        if account.requirement_codes or account.past_due_codes:
+        if (
+            account.requirement_codes
+            or account.past_due_codes
+            or reason == "requirements.past_due"
+        ):
             return Readiness(STATUS_SETUP_REQUIRED, "transfers_inactive", False)
         if account.pending_verification_codes:
             return Readiness(STATUS_PENDING_REVIEW, "transfers_verifying", False)
@@ -356,15 +415,23 @@ def evaluate_readiness(
 
     if not account.details_submitted:
         return Readiness(STATUS_SETUP_REQUIRED, "details_incomplete", False)
-    if account.past_due_codes:
+    if account.past_due_codes or reason == "requirements.past_due":
         return Readiness(STATUS_SETUP_REQUIRED, "requirements_past_due", False)
-    if account.requirement_codes:
-        return Readiness(STATUS_SETUP_REQUIRED, "requirements_due", False)
-    if not account.eur_bank_present or not account.external_account_id:
+    if (
+        not account.eur_bank_present
+        or not account.external_account_id
+        or _bank_requirement_due(account.requirement_codes)
+    ):
         return Readiness(STATUS_SETUP_REQUIRED, "eur_bank_required", False)
-    if account.pending_verification_codes:
-        return Readiness(STATUS_PENDING_REVIEW, "provider_review", False)
+    deadline = account.requirements_deadline
+    if account.requirement_codes and (
+        not account.payouts_enabled
+        or (deadline is not None and deadline <= (now or timezone.now()))
+    ):
+        return Readiness(STATUS_SETUP_REQUIRED, "requirements_due", False)
     if not account.payouts_enabled:
+        if account.pending_verification_codes:
+            return Readiness(STATUS_PENDING_REVIEW, "provider_review", False)
         return Readiness(STATUS_PENDING_REVIEW, "payouts_not_enabled", False)
     if account.payout_schedule_interval != REQUIRED_PAYOUT_SCHEDULE:
         # The application controls disbursement timing. An account paying itself
@@ -456,6 +523,7 @@ def onboarding_incomplete(account) -> bool:
         not account.details_submitted
         or account.requirement_codes
         or account.past_due_codes
+        or account.future_requirement_codes
         or account.payout_schedule_interval != REQUIRED_PAYOUT_SCHEDULE
     )
 
@@ -498,6 +566,10 @@ def current_creation(method):
     return _creation_operation(method)[1] if method else None
 
 
+def _platform_id() -> str:
+    return str(getattr(settings, "STRIPE_CONNECT_PLATFORM_ACCOUNT_ID", "") or "")
+
+
 def _creation_identity(method, declaration, attempt: int) -> tuple:
     """H0's stable account-creation identity, tied to the declaration it serves.
 
@@ -505,11 +577,21 @@ def _creation_identity(method, declaration, attempt: int) -> tuple:
     covers the whole request and the declaration version it was made for, so
     an operation is replayable for a declaration exactly when its fingerprint
     is that declaration's: same version, same country, same request text.
+    The account token is deliberately omitted from the fingerprint: a replay
+    inside the idempotency window sends the token stored on the intent, never
+    a newer browser token.
     """
 
-    platform = str(getattr(settings, "STRIPE_CONNECT_PLATFORM_ACCOUNT_ID", "") or "")
+    platform = _platform_id()
     mode = expected_mode()
     key = _creation_key(method, attempt)
+    country = declaration.country
+    capabilities = (
+        ["card_payments", "transfers"]
+        if country in CARD_PAYMENTS_COUNTRIES
+        else ["transfers"]
+    )
+    mcc = COURIER_SERVICES_MCC if country in CARD_PAYMENTS_COUNTRIES else ""
     fingerprint = hashlib.sha256(
         json.dumps(
             [
@@ -517,9 +599,11 @@ def _creation_identity(method, declaration, attempt: int) -> tuple:
                 mode,
                 str(method.public_reference),
                 str(declaration.public_reference),
-                declaration.country,
-                "eur",
+                country,
+                payout_currency(country) or "eur",
                 "individual",
+                capabilities,
+                mcc,
                 sorted(EXPECTED_CONTROLLER.items()),
                 TRAVELER_PRODUCT_DESCRIPTION,
                 attempt,
@@ -594,21 +678,24 @@ class _Onboarding:
 
 
 @transaction.atomic
-def _plan_onboarding(*, user, method_id, declaration_id) -> _Onboarding:
+def _plan_onboarding(
+    *, user, method_id, declaration_id, account_token: str = ""
+) -> _Onboarding:
     """Decide the call under the locks, and record a new intent before any POST.
 
     An operation's request is sent only for the declaration it was made for,
     while that declaration is current, its country open, and Stripe still
-    replays the key. An older or superseded intent, or one whose country has
-    since closed, is only ever looked for, so its request is never sent for
-    the first time later. A new intent is committed with its key before Stripe
-    hears of it, under the method lock the preference write reads it under:
-    from then on the declaration is frozen until the creation is settled, and
-    a process that dies in between leaves the exact identity needed to find
-    out what happened. Eligibility is read on the locked User row.
+    replays the key with the token stored on the intent. An older or superseded
+    intent, or one whose country has since closed, is only ever looked for, so
+    its request is never sent for the first time later. A new intent is
+    committed with its key and token before Stripe hears of it, under the
+    method lock the preference write reads it under: from then on the
+    declaration is frozen until the creation is settled, and a process that
+    dies in between leaves the exact identity needed to find out what happened.
+    Eligibility is read on the locked User row.
     """
 
-    _traveler(User.objects.select_for_update(no_key=True).get(pk=user.pk))
+    locked_user = _traveler(User.objects.select_for_update(no_key=True).get(pk=user.pk))
     method = TravelerPayoutMethod.objects.select_for_update(no_key=True).get(pk=method_id)
     _require_unchanged(method, declaration_id)
     declaration = method.current_version
@@ -624,6 +711,8 @@ def _plan_onboarding(*, user, method_id, declaration_id) -> _Onboarding:
     key, fingerprint, platform, mode = _creation_identity(method, declaration, attempt)
     now = timezone.now()
     if operation is None:
+        if not is_valid_account_token(account_token):
+            raise AccountTokenInvalid("A valid Stripe account token is required.")
         operation = PayoutProviderOperation.objects.create(
             method=method,
             kind="account_create",
@@ -632,10 +721,22 @@ def _plan_onboarding(*, user, method_id, declaration_id) -> _Onboarding:
             sequence=PayoutProviderOperation.objects.filter(method=method).count() + 1,
             idempotency_key=key,
             request_fingerprint=fingerprint,
+            account_token=account_token,
             currency="EUR",
             status="committed",
             first_request_at=now,
             last_request_at=now,
+        )
+        record_admin_action(
+            actor=locked_user,
+            action="payout_account.agreement_accepted",
+            target=method,
+            after={
+                "agreement_url": STRIPE_CONNECTED_ACCOUNT_AGREEMENT_URL,
+                "mode": mode,
+                "country": declaration.country,
+                "operation": str(operation.public_reference),
+            },
         )
         return _Onboarding(declaration, operation=operation, call="create")
     if operation.status == "failed":
@@ -648,10 +749,401 @@ def _plan_onboarding(*, user, method_id, declaration_id) -> _Onboarding:
         operation.request_fingerprint == fingerprint
         and age <= IDEMPOTENT_REPLAY_SECONDS
         and declaration.country in allowed_countries()
+        and is_valid_account_token(operation.account_token)
     ):
         PayoutProviderOperation.objects.filter(pk=operation.pk).update(last_request_at=now)
         return _Onboarding(declaration, operation=operation, call="create")
     return _Onboarding(declaration, operation=operation, call="search")
+
+
+def mask_bank_id(bank_id: str) -> str:
+    """`ba_1TE…ank2` (or `ba_…` for short ids) — never the full provider bank id."""
+
+    value = str(bank_id or "")
+    if not value:
+        return ""
+    if len(value) <= 10:
+        return f"{value[:3]}…"
+    return f"{value[:6]}…{value[-4:]}"
+
+
+def _notify_bank_changed(account: StripePayoutAccount) -> None:
+    """Emit audit, push, in-app notification and email once for a bank change."""
+
+    from apps.core import channels
+    from apps.core.redis_bus import publish_after_commit
+    from apps.notifications.models import OutboundMessage
+    from apps.notifications.outbox import enqueue_message
+
+    key = f"payout_bank_changed:{account.public_reference}:{account.readiness_generation}"
+    publish_after_commit(
+        channels.PAYOUT_STATUS_CHANGED,
+        {
+            "event": "bank_changed",
+            "message_key": "payout.bank_changed",
+            "currency": "EUR",
+        },
+        targets=[account.traveler_id],
+        idempotency_key=key,
+    )
+    email = getattr(account.traveler, "email", "")
+    if email:
+        enqueue_message(
+            kind=OutboundMessage.Kind.SECURITY_EVENT,
+            key=key,
+            to_email=email,
+            recipient_user_id=account.traveler_id,
+            context={"event": "payout_bank_changed"},
+        )
+
+
+def _notify_requirements_stage(
+    account: StripePayoutAccount,
+    *,
+    stage: str,
+    episode: int,
+    req_key: str,
+    deadline: datetime | None,
+    pause_count: int = 0,
+) -> None:
+    """Emit push, in-app notification and email once for one requirement stage."""
+
+    from apps.core import channels
+    from apps.core.redis_bus import publish_after_commit
+    from apps.notifications.models import OutboundMessage
+    from apps.notifications.outbox import enqueue_message
+
+    event_by_stage = {
+        "requested": "requirements_needed",
+        "deadline_7d": "requirements_deadline_7d",
+        "deadline_1d": "requirements_deadline_1d",
+        "paused": "payouts_paused",
+    }
+    event_name = event_by_stage[stage]
+    suffix = f"paused:{pause_count}" if stage == "paused" else stage
+    key = f"payout_req:{account.public_reference}:{episode}:{req_key[:16]}:{suffix}"
+    publish_after_commit(
+        channels.PAYOUT_STATUS_CHANGED,
+        {
+            "event": event_name,
+            "message_key": f"payout.{event_name}",
+            "currency": "EUR",
+        },
+        targets=[account.traveler_id],
+        idempotency_key=key,
+    )
+    email = getattr(account.traveler, "email", "")
+    if email:
+        context = {"payout_event": event_name}
+        if deadline is not None:
+            context["deadline"] = deadline.isoformat()
+        enqueue_message(
+            kind=OutboundMessage.Kind.PAYOUT_STATUS,
+            key=key,
+            to_email=email,
+            recipient_user_id=account.traveler_id,
+            context=context,
+        )
+
+
+def _requirements_reminder_key(account_id: int) -> str:
+    return f"payout_requirements_reminder:{account_id}"
+
+
+def _cancel_requirements_reminder(account_id: int) -> None:
+    now = timezone.now()
+    ScheduledJob.objects.filter(
+        key=_requirements_reminder_key(account_id),
+        status=ScheduledJob.Status.PENDING,
+    ).update(
+        status=ScheduledJob.Status.CANCELLED,
+        last_result="requirements_resolved",
+        completed_at=now,
+        updated_at=now,
+    )
+
+
+def _schedule_requirements_reminder(account_id: int, *, run_at: datetime) -> None:
+    """Arm or re-arm the durable reminder job, waking a running claim if needed."""
+
+    key = _requirements_reminder_key(account_id)
+    with transaction.atomic():
+        job, created = ScheduledJob.objects.get_or_create(
+            key=key,
+            defaults={
+                "kind": ScheduledJob.Kind.PAYOUT_REQUIREMENTS_REMINDER,
+                "run_at": run_at,
+                "payload": {"account_id": account_id},
+                "max_attempts": 16,
+            },
+        )
+        if created:
+            return
+        job = ScheduledJob.objects.select_for_update(no_key=True).get(pk=job.pk)
+        now = timezone.now()
+        if job.status == ScheduledJob.Status.RUNNING:
+            # Keep `run_at` strictly later than `locked_at` so `jobs._complete_run`
+            # wakes the job into PENDING rather than dropping this schedule.
+            floor = (
+                job.locked_at + timedelta(microseconds=1)
+                if job.locked_at is not None
+                else now
+            )
+            due = max(run_at, now, floor)
+            if job.locked_at is not None and job.run_at > job.locked_at:
+                due = min(due, job.run_at)
+            ScheduledJob.objects.filter(pk=job.pk).update(
+                run_at=due, updated_at=now
+            )
+            return
+        if job.status == ScheduledJob.Status.PENDING:
+            if job.run_at != run_at:
+                ScheduledJob.objects.filter(pk=job.pk).update(
+                    run_at=run_at, updated_at=now
+                )
+            return
+        # Previously SUCCEEDED, CANCELLED or FAILED: reactivate for the new deadline.
+        ScheduledJob.objects.filter(pk=job.pk).update(
+            status=ScheduledJob.Status.PENDING,
+            run_at=run_at,
+            attempts=0,
+            locked_at=None,
+            locked_by="",
+            completed_at=None,
+            resolution="",
+            resolved_at=None,
+            resolved_by=None,
+            resolution_reason="",
+            updated_at=now,
+        )
+
+
+def _next_reminder(
+    *, deadline: datetime | None, stages: list[str], now: datetime
+) -> tuple[datetime | None, str]:
+    if deadline is None:
+        return None, ""
+    at_7d = deadline - timedelta(days=7)
+    at_1d = deadline - timedelta(days=1)
+    if "deadline_7d" not in stages and now < at_1d:
+        return max(at_7d, now), "reminder_7d_pending"
+    if "deadline_1d" not in stages and now < deadline:
+        return max(at_1d, now), "reminder_1d_pending"
+    if now < deadline:
+        return deadline + timedelta(minutes=15), "awaiting_deadline"
+    return None, ""
+
+
+@dataclass(frozen=True, slots=True)
+class RequirementsNoticeOutcome:
+    """Result of advancing post-setup requirement notices for one account."""
+
+    result: str
+    next_reminder_at: datetime | None = None
+    defer_code: str = ""
+
+
+def sync_requirements_notifications(
+    account: StripePayoutAccount,
+    method,
+    *,
+    now: datetime,
+    verdict: Readiness | None = None,
+    manage_job: bool = True,
+    save: bool = False,
+) -> RequirementsNoticeOutcome:
+    """Single authority for post-setup requirement stages, state and reminders."""
+
+    from .payout_requirements import account_requirements, request_key
+
+    if not account.active or not _destination_of(method, account):
+        if manage_job:
+            _cancel_requirements_reminder(account.pk)
+        return RequirementsNoticeOutcome("account_inactive")
+    if not account.setup_completed_at:
+        return RequirementsNoticeOutcome("setup_incomplete")
+    if account.disabled_reason in TERMINAL_DISABLED_REASONS:
+        if manage_job:
+            _cancel_requirements_reminder(account.pk)
+        return RequirementsNoticeOutcome("account_disabled")
+
+    previous_state = dict(account.requirements_notice_state or {})
+    episode = int(previous_state.get("episode") or 0)
+    active_key = str(previous_state.get("request_key") or "")
+    sent_items = set(previous_state.get("items") or ())
+    stages = list(previous_state.get("stages") or ())
+    pause_count = int(previous_state.get("pause_count") or 0)
+
+    if verdict is None:
+        verdict = evaluate_readiness(account, now=now)
+    reqs = account_requirements(account, verdict=verdict)
+    items = reqs["items"]
+    deadline = reqs["deadline"]
+    paused = reqs["payouts_paused"]
+
+    next_at: datetime | None = None
+    defer_code = ""
+
+    if not items and not paused:
+        new_state = (
+            {"episode": episode}
+            if (active_key or stages or pause_count)
+            else previous_state
+        )
+        result = "resolved"
+    else:
+        item_codes = [entry["code"] for entry in items]
+        req_key = request_key(items, deadline)
+        curr_deadline_iso = deadline.isoformat() if deadline else None
+        prev_deadline_iso = previous_state.get("deadline")
+
+        if not active_key:
+            episode += 1
+            active_key = req_key
+            sent_items = set(item_codes)
+            stages = []
+            pause_count = 0
+        else:
+            new_items = set(item_codes) - sent_items
+            deadline_changed = (
+                curr_deadline_iso != prev_deadline_iso and curr_deadline_iso is not None
+            )
+            if new_items:
+                active_key = req_key
+                sent_items |= new_items
+                stages = [
+                    stage
+                    for stage in stages
+                    if stage != "requested"
+                    and (
+                        not deadline_changed
+                        or stage not in ("deadline_7d", "deadline_1d")
+                    )
+                ]
+            elif deadline_changed:
+                active_key = req_key
+                stages = [
+                    stage
+                    for stage in stages
+                    if stage not in ("deadline_7d", "deadline_1d")
+                ]
+
+        result = "checked"
+        if paused:
+            if "paused" not in stages:
+                pause_count += 1
+                _notify_requirements_stage(
+                    account,
+                    stage="paused",
+                    episode=episode,
+                    req_key=active_key,
+                    deadline=deadline,
+                    pause_count=pause_count,
+                )
+                stages.append("paused")
+            result = "paused"
+        else:
+            stages = [stage for stage in stages if stage != "paused"]
+            if "requested" not in stages:
+                _notify_requirements_stage(
+                    account,
+                    stage="requested",
+                    episode=episode,
+                    req_key=active_key,
+                    deadline=deadline,
+                )
+                stages.append("requested")
+                result = "sent_requested"
+                if deadline is not None:
+                    if (
+                        now >= deadline - timedelta(days=7)
+                        and "deadline_7d" not in stages
+                    ):
+                        stages.append("deadline_7d")
+                    if (
+                        now >= deadline - timedelta(days=1)
+                        and "deadline_1d" not in stages
+                    ):
+                        stages.append("deadline_1d")
+            elif deadline is not None:
+                if now >= deadline:
+                    result = "deadline_passed_not_paused"
+                elif now >= deadline - timedelta(days=1):
+                    if "deadline_1d" not in stages:
+                        _notify_requirements_stage(
+                            account,
+                            stage="deadline_1d",
+                            episode=episode,
+                            req_key=active_key,
+                            deadline=deadline,
+                        )
+                        stages.append("deadline_1d")
+                        result = "sent_1d"
+                elif now >= deadline - timedelta(days=7):
+                    if "deadline_7d" not in stages:
+                        _notify_requirements_stage(
+                            account,
+                            stage="deadline_7d",
+                            episode=episode,
+                            req_key=active_key,
+                            deadline=deadline,
+                        )
+                        stages.append("deadline_7d")
+                        result = "sent_7d"
+
+            if deadline is None:
+                if result == "checked":
+                    result = "no_deadline"
+            else:
+                next_at, defer_code = _next_reminder(
+                    deadline=deadline, stages=stages, now=now
+                )
+
+        new_state = {
+            "episode": episode,
+            "request_key": active_key,
+            "items": sorted(sent_items),
+            "deadline": curr_deadline_iso,
+            "stages": stages,
+            "pause_count": pause_count,
+        }
+
+    if new_state != previous_state:
+        account.requirements_notice_state = new_state
+        if save:
+            account.save(update_fields=["requirements_notice_state"])
+
+    if manage_job:
+        if next_at is not None:
+            _schedule_requirements_reminder(account.pk, run_at=next_at)
+        else:
+            _cancel_requirements_reminder(account.pk)
+
+    return RequirementsNoticeOutcome(
+        result=result, next_reminder_at=next_at, defer_code=defer_code
+    )
+
+
+def advance_requirements_reminder(
+    account_id: int, *, now: datetime
+) -> RequirementsNoticeOutcome:
+    """Lock the method and account and run the single requirements stage decision."""
+
+    with transaction.atomic():
+        traveler_id = (
+            StripePayoutAccount.objects.filter(pk=account_id)
+            .values_list("traveler_id", flat=True)
+            .first()
+        )
+        if traveler_id is None:
+            return RequirementsNoticeOutcome("account_missing")
+        method = _lock_method_for(traveler_id)
+        current = StripePayoutAccount.objects.select_for_update(no_key=True).get(
+            pk=account_id
+        )
+        return sync_requirements_notifications(
+            current, method, now=now, manage_job=False, save=True
+        )
 
 
 def _apply_snapshot(account: StripePayoutAccount, snapshot, *, observed_at):
@@ -689,6 +1181,17 @@ def _apply_snapshot(account: StripePayoutAccount, snapshot, *, observed_at):
         deadline = None
         if snapshot.current_deadline:
             deadline = datetime.fromtimestamp(snapshot.current_deadline, tz=UTC)
+        future_deadline = None
+        if snapshot.future_current_deadline:
+            future_deadline = datetime.fromtimestamp(
+                snapshot.future_current_deadline, tz=UTC
+            )
+        previous_status = current.status
+        prior_bank = current.external_account_id or current.last_bank_account_id
+        was_complete = bool(
+            current.setup_completed_at or previous_status == STATUS_READY
+        )
+        new_bank = snapshot.eur_bank_account_id[:255]
         # Truncated at the provider boundary. These are enum-shaped fields with
         # narrow columns, and a provider answer that does not fit one is a
         # readiness projection to bound, not a database error to raise.
@@ -701,17 +1204,38 @@ def _apply_snapshot(account: StripePayoutAccount, snapshot, *, observed_at):
         current.past_due_codes = snapshot.past_due_codes
         current.pending_verification_codes = snapshot.pending_verification_codes
         current.requirements_deadline = deadline
+        current.requirement_errors = list(snapshot.requirement_errors)
+        current.future_requirement_codes = list(snapshot.future_requirement_codes)
+        current.future_requirements_deadline = future_deadline
         current.disabled_reason = snapshot.disabled_reason[:64]
         current.controller_summary = snapshot.controller
-        current.external_account_id = snapshot.eur_bank_account_id[:255]
+        current.external_account_id = new_bank
+        if new_bank:
+            current.last_bank_account_id = new_bank
         current.eur_bank_present = snapshot.eur_bank_present
         current.payout_schedule_interval = snapshot.payout_schedule_interval[:16]
         current.readiness_checked_at = observed_at
         current.readiness_generation = current.readiness_generation + 1
-        verdict = evaluate_readiness(current)
-        previous_status = current.status
+        verdict = evaluate_readiness(current, now=observed_at)
         current.status = verdict.status
         current.status_reason = verdict.reason
+        if (verdict.ready or was_complete) and current.setup_completed_at is None:
+            current.setup_completed_at = observed_at
+        bank_changed = bool(
+            current.active and prior_bank and new_bank and new_bank != prior_bank
+        )
+        if bank_changed:
+            record_admin_action(
+                actor=current.traveler,
+                action="payout_account.bank_changed",
+                target=current,
+                before={"bank_id": mask_bank_id(prior_bank)},
+                after={"bank_id": mask_bank_id(new_bank), "mode": current.provider_mode},
+            )
+            _notify_bank_changed(current)
+        sync_requirements_notifications(
+            current, method, now=observed_at, verdict=verdict
+        )
         current.save(
             update_fields=[
                 "verified_country",
@@ -723,10 +1247,16 @@ def _apply_snapshot(account: StripePayoutAccount, snapshot, *, observed_at):
                 "past_due_codes",
                 "pending_verification_codes",
                 "requirements_deadline",
+                "requirement_errors",
+                "future_requirement_codes",
+                "future_requirements_deadline",
                 "disabled_reason",
                 "controller_summary",
                 "external_account_id",
+                "last_bank_account_id",
                 "eur_bank_present",
+                "setup_completed_at",
+                "requirements_notice_state",
                 "payout_schedule_interval",
                 "readiness_checked_at",
                 "readiness_generation",
@@ -868,6 +1398,7 @@ def _retire_locked(actor, account, method, payouts, reason):
     verdict = evaluate_readiness(account)
     account.status, account.status_reason = verdict.status, verdict.reason
     account.save(update_fields=["active", "status", "status_reason"])
+    _cancel_requirements_reminder(account.pk)
     _sync_method_status(method, account, verdict)
     record_admin_action(
         actor=actor,
@@ -1015,12 +1546,13 @@ def _ask_stripe(method, plan: _Onboarding, gateway):
         try:
             return gateway.create_account(
                 country=plan.declaration.country,
+                account_token=operation.account_token,
                 idempotency_key=operation.idempotency_key,
                 metadata=_account_metadata(method, operation),
                 product_description=TRAVELER_PRODUCT_DESCRIPTION,
             )
         except ProviderCheckoutRejected:
-            outstanding.update(status="failed")
+            outstanding.update(status="failed", account_token="")
             raise
         except ProviderError:
             if not outstanding.update(status="unknown"):
@@ -1042,7 +1574,7 @@ def _ask_stripe(method, plan: _Onboarding, gateway):
         return found[0]
     now = timezone.now()
     if found == [] and now.timestamp() - first > IDEMPOTENT_REPLAY_SECONDS:
-        outstanding.update(status="failed", last_observed_at=now)
+        outstanding.update(status="failed", account_token="", last_observed_at=now)
         raise PreferenceChanged("Stripe holds no account for this creation.")
     if found:
         logger.warning("finance.account_creation_ambiguous operation=%s matches=%s",
@@ -1103,6 +1635,7 @@ def _record_account(*, method, plan: _Onboarding, snapshot, observed_at):
             provider_object_id=snapshot.account_id,
             provider_object_status="",
             provider_request_id=snapshot.request_id[:255],
+            account_token="",
             last_request_at=timezone.now(),
         )
         if not recorded:
@@ -1163,24 +1696,33 @@ def _open_rail() -> None:
         raise CountryUnsupported("No payout-account country is open.")
 
 
-def _account_pass(actor, country, gateway):
+def _account_pass(actor, country, account_token, gateway):
     """One onboarding pass, up to the bound account with its payout schedule."""
 
     method = _method_for(actor)
     declaration = _declaration_of(method, country)
     # Refused before any Stripe call; `_plan_onboarding` decides again under
     # the row locks.
+    standing = standing_accounts(actor.pk).first()
+    creation = current_creation(method)
     refusal = onboarding_refusal(
         declaration.country,
-        standing=standing_accounts(actor.pk).first(),
-        creation=current_creation(method),
+        standing=standing,
+        creation=creation,
     )
     if refusal is not None:
         raise refusal
+    if standing is None and creation is None and not is_valid_account_token(account_token):
+        raise AccountTokenInvalid("A valid Stripe account token is required.")
     # Assert who this credential is before creating anything under it.
     gateway.platform_identity()
 
-    plan = _plan_onboarding(user=actor, method_id=method.pk, declaration_id=declaration.pk)
+    plan = _plan_onboarding(
+        user=actor,
+        method_id=method.pk,
+        declaration_id=declaration.pk,
+        account_token=account_token,
+    )
     account = plan.account
     if account is None:
         # Dated before the call, so a slower answer can never look newer
@@ -1205,25 +1747,27 @@ def _account_pass(actor, country, gateway):
     return account
 
 
-def ensure_account(*, actor, country="", gateway=None):
+def ensure_account(*, actor, country="", account_token="", gateway=None):
     """Create or reuse this Traveler's one Stripe connected account.
 
     Idempotent by construction: one active account per traveler/platform/mode is
     a database constraint, the creation identity is stable, and an ambiguous
     outcome is recovered rather than retried. The call serves one declaration,
     the method's current version, which its committed intent freezes until
-    Stripe settles the creation. No lock is held while Stripe answers, so two
-    calls can overlap: both send the same key, and Stripe creates one account.
-    A call naming another country than the saved one binds nothing
-    (`PreferenceChanged`).
+    Stripe settles the creation. The browser-minted `account_token` belongs to
+    the committed intent: replays send the stored token, never a newer one, and
+    the token is cleared once the operation settles. No lock is held while
+    Stripe answers, so two calls can overlap: both send the same key, and
+    Stripe creates one account. A call naming another country than the saved
+    one binds nothing (`PreferenceChanged`).
     """
 
     _open_rail()
     gateway = gateway or get_connect_gateway()
-    return _once_more(lambda: _account_pass(actor, country, gateway))
+    return _once_more(lambda: _account_pass(actor, country, account_token, gateway))
 
 # --------------------------------------------------------------------------
-# Setup page link and purpose-bound signed states
+# Setup page link, purpose-bound signed states, code confirmation & sessions
 # --------------------------------------------------------------------------
 
 #: Each purpose has its own salt, so a state signed for one is refused by the
@@ -1232,8 +1776,11 @@ def ensure_account(*, actor, country="", gateway=None):
 STATE_OPEN = "wassla.payouts.stripe.setup_open.v1"
 #: In the setup page's own cookie, for as long as someone may take to fill it in.
 STATE_PAGE = "wassla.payouts.stripe.setup_page.v1"
+#: Signed inside `STATE_PAGE` after Wassla's email confirmation code succeeds.
+STATE_CHANGE_CONFIRMED = "wassla.payouts.stripe.change_confirmed.v1"
 
 OPEN_STATE_TTL_SECONDS = 5 * 60
+CHANGE_CONFIRMATION_TTL_SECONDS = 15 * 60
 
 
 def state_ttl(purpose: str) -> int:
@@ -1241,31 +1788,105 @@ def state_ttl(purpose: str) -> int:
 
     if purpose == STATE_OPEN:
         return OPEN_STATE_TTL_SECONDS
+    if purpose == STATE_CHANGE_CONFIRMED:
+        return CHANGE_CONFIRMATION_TTL_SECONDS
     return int(getattr(settings, "STRIPE_CONNECT_STATE_TTL_SECONDS", 3600))
 
 
-def sign_onboarding_state(*, user, method, account, purpose: str) -> str:
-    """Bind a setup page to one user, method, account and mode.
-
-    The state is the whole credential the setup page has: `STATE_OPEN` opens
-    the page once and exchanges itself for `STATE_PAGE`, and `STATE_PAGE`
-    re-reads readiness and requests Stripe's setup form secret for this
-    account (`setup_form_secret`). It never marks anything ready.
-    """
+def sign_change_confirmation(*, user, account) -> str:
+    """Sign a 15-minute confirmation bound to user, session epoch and account."""
 
     payload = json.dumps(
         {
             "u": user.pk,
-            "m": str(method.public_reference),
+            "e": int(user.session_epoch),
             "a": str(account.public_reference),
             "p": account.platform_id,
             "d": account.provider_mode,
-            # Two links made in the same second are still two links.
-            "n": secrets.token_hex(8),
+            "t": int(time.time()),
         },
         sort_keys=True,
         separators=(",", ":"),
     )
+    return TimestampSigner(salt=STATE_CHANGE_CONFIRMED).sign(payload)
+
+
+def has_valid_change_confirmation(raw: str, *, user, account) -> bool:
+    """Whether `raw` is a fresh signed confirmation for this user, epoch and account."""
+
+    if not isinstance(raw, str) or not raw:
+        return False
+    try:
+        decoded = TimestampSigner(salt=STATE_CHANGE_CONFIRMED).unsign(
+            raw, max_age=CHANGE_CONFIRMATION_TTL_SECONDS
+        )
+        payload = json.loads(decoded)
+    except (SignatureExpired, BadSignature, ValueError, TypeError):
+        return False
+    if not isinstance(payload, dict) or set(payload) != {"u", "e", "a", "p", "d", "t"}:
+        return False
+    if (
+        type(payload["u"]) is not int
+        or type(payload["e"]) is not int
+        or type(payload["t"]) is not int
+        or any(
+            not isinstance(payload[key], str) or not payload[key]
+            for key in ("a", "p", "d")
+        )
+    ):
+        return False
+    now = int(time.time())
+    if payload["t"] > now or now - payload["t"] > CHANGE_CONFIRMATION_TTL_SECONDS:
+        return False
+    return (
+        payload["u"],
+        payload["e"],
+        payload["a"],
+        payload["p"],
+        payload["d"],
+    ) == (
+        user.pk,
+        int(user.session_epoch),
+        str(account.public_reference),
+        account.platform_id,
+        account.provider_mode,
+    )
+
+
+def sign_onboarding_state(
+    *,
+    user,
+    method,
+    account=None,
+    declaration=None,
+    purpose: str,
+    change_confirmation: str = "",
+) -> str:
+    """Bind a setup page to one user, method, declaration, optional account and mode.
+
+    `STATE_OPEN` opens the page once and exchanges itself for `STATE_PAGE`;
+    `STATE_PAGE` creates the account (when none stands), re-reads readiness,
+    handles Wassla's confirmation code, and requests Stripe form secrets.
+    """
+
+    declaration = declaration or method.current_version
+    if declaration is None:
+        raise ValidationError("A payout declaration is required.")
+    if purpose == STATE_OPEN and change_confirmation:
+        raise ValueError("An open state never carries a change confirmation.")
+    data = {
+        "u": user.pk,
+        "m": str(method.public_reference),
+        "v": str(declaration.public_reference),
+        "a": str(account.public_reference) if account is not None else "",
+        "p": account.platform_id if account is not None else _platform_id(),
+        "d": account.provider_mode if account is not None else expected_mode(),
+        # Two links made in the same second are still two links.
+        "n": secrets.token_hex(8),
+    }
+    if purpose == STATE_PAGE:
+        data["cc"] = change_confirmation
+    payload = json.dumps(data, sort_keys=True, separators=(",", ":"))
     return TimestampSigner(salt=purpose).sign(payload)
 
 
@@ -1278,48 +1899,146 @@ def read_onboarding_state(state: str, *, purpose: str) -> dict:
         payload = json.loads(raw)
     except (SignatureExpired, BadSignature, ValueError, TypeError):
         raise ValidationError("This onboarding link is no longer valid.") from None
-    if not isinstance(payload, dict) or set(payload) != {"u", "m", "a", "p", "d", "n"}:
+    expected_keys = (
+        {"u", "m", "v", "a", "p", "d", "n", "cc"}
+        if purpose == STATE_PAGE
+        else {"u", "m", "v", "a", "p", "d", "n"}
+    )
+    if not isinstance(payload, dict) or set(payload) != expected_keys:
         raise ValidationError("This onboarding link is no longer valid.")
     # Shape-check even though the payload is signed. A state that reached here
     # is authentic, not necessarily well-formed, and the fields below go
     # straight into a typed query.
-    if type(payload["u"]) is not int or any(
-        not isinstance(payload[key], str) or not payload[key]
-        for key in ("m", "a", "p", "d", "n")
+    if (
+        type(payload["u"]) is not int
+        or any(
+            not isinstance(payload[key], str) or not payload[key]
+            for key in ("m", "v", "p", "d", "n")
+        )
+        or not isinstance(payload["a"], str)
+        or (purpose == STATE_PAGE and not isinstance(payload["cc"], str))
     ):
         raise ValidationError("This onboarding link is no longer valid.")
     return payload
 
 
-def resolve_state_account(payload: dict):
-    """The method and account a signed state names, checking every binding again.
+def _created_account_for_declaration(
+    traveler, method, declaration, raw_declaration_ref: str
+):
+    """If the bound destination was created from `raw_declaration_ref` and the same country, return it."""
+
+    try:
+        decl_uuid = uuid.UUID(raw_declaration_ref)
+    except (ValueError, TypeError):
+        return None
+    try:
+        _, account = destination_account(traveler)
+    except (ValidationError, PermissionDenied):
+        return None
+    if account_country(account) not in allowed_countries():
+        return None
+    prior = method.versions.filter(public_reference=decl_uuid).first()
+    if (
+        prior is None
+        or prior.sequence + 1 != declaration.sequence
+        or not prior.country
+        or prior.country != declaration.country
+        or prior.country != account_country(account)
+    ):
+        return None
+    prefix = f"acct_create:{_platform_id()}:{expected_mode()}:{method.public_reference}:v"
+    if not account.creation_operation_key.startswith(prefix):
+        return None
+    suffix = account.creation_operation_key[len(prefix):]
+    if not suffix.isdigit() or int(suffix) <= 0:
+        return None
+    expected_key, expected_fingerprint, _, _ = _creation_identity(
+        method, prior, int(suffix)
+    )
+    if expected_key != account.creation_operation_key:
+        return None
+    matched = PayoutProviderOperation.objects.filter(
+        method=method,
+        kind="account_create",
+        idempotency_key=expected_key,
+        request_fingerprint=expected_fingerprint,
+        provider_object_id=account.provider_account_id,
+        status="accepted",
+    ).exists()
+    return account if matched else None
+
+
+def resolve_state(payload: dict):
+    """Resolve `(method, declaration, account_or_none)` checking every binding again.
 
     Signature validity is not authority on its own. The Traveler must still be
-    allowed to set up payouts, and the account must still be the one their
-    euros go to, under the configured platform and mode, in an open country; any
-    of those can have changed since the link was minted. Every refusal reads the same, so a dead
-    link says nothing about why.
+    allowed to set up payouts, the declaration must still be current and open,
+    and when an account is named it must still be the active destination in
+    this platform and mode. When a state names no account because a phone lost
+    the creation response, it resolves to the bound destination only if that
+    account was created from this same declaration and country. Every refusal
+    reads the same.
     """
 
     user = User.objects.filter(pk=payload["u"]).first()
     try:
-        method, account = destination_account(_traveler(user)) if user else (None, None)
+        traveler = _traveler(user) if user else None
     except (ValidationError, PermissionDenied):
-        method = account = None
+        traveler = None
+    method = _method_for(traveler) if traveler else None
+    declaration = method.current_version if method and method.enabled else None
     if (
-        account is None
-        or not method.enabled
-        or account_country(account) not in allowed_countries()
-        or (payload["m"], payload["a"], payload["p"], payload["d"])
+        traveler is None
+        or method is None
+        or declaration is None
+        or (payload["m"], payload["p"], payload["d"])
         != (
             str(method.public_reference),
-            str(account.public_reference),
-            account.platform_id,
-            account.provider_mode,
+            _platform_id(),
+            expected_mode(),
         )
     ):
         raise ValidationError("This onboarding link is no longer valid.")
-    return method, account
+
+    if payload["a"]:
+        if payload["v"] != str(declaration.public_reference):
+            raise ValidationError("This onboarding link is no longer valid.")
+        try:
+            _, account = destination_account(traveler)
+        except (ValidationError, PermissionDenied):
+            account = None
+        if (
+            account is None
+            or account_country(account) not in allowed_countries()
+            or (payload["a"], payload["p"], payload["d"])
+            != (
+                str(account.public_reference),
+                account.platform_id,
+                account.provider_mode,
+            )
+        ):
+            raise ValidationError("This onboarding link is no longer valid.")
+        return method, declaration, account
+
+    if payload["v"] == str(declaration.public_reference):
+        standing = standing_accounts(traveler.pk).first()
+        creation = current_creation(method)
+        if (
+            standing is not None
+            or onboarding_refusal(
+                declaration.country, standing=standing, creation=creation
+            )
+            is not None
+        ):
+            raise ValidationError("This onboarding link is no longer valid.")
+        return method, declaration, None
+
+    recovered = _created_account_for_declaration(
+        traveler, method, declaration, payload["v"]
+    )
+    if recovered is None:
+        raise ValidationError("This onboarding link is no longer valid.")
+    return method, declaration, recovered
 
 
 def _setup_page_base() -> str:
@@ -1337,45 +2056,55 @@ def _setup_page_url(base: str, state: str, language: str) -> str:
 
 
 def start_onboarding(*, actor, country="", gateway=None) -> dict:
-    """Create/reuse the account and hand back our short-lived setup page URL.
+    """Check every setup gate and hand back our short-lived setup page URL.
 
-    The URL is returned to the authenticated owner and nowhere else: not to the
-    audit log, not to a notification, not to this process's own logs. The state
-    is signed and the answer read inside a transaction that finds the Traveler
-    still eligible and the account still the destination of the version it was
-    resolved on. A changed version starts the call again, once.
+    Never creates a Stripe account when none stands: initial account creation
+    runs on the setup page once the Traveler accepts Stripe's agreement and the
+    browser mints the account token. When an active account already stands for
+    this declaration's country, it is bound if needed and named in the state.
     """
 
     _open_rail()
-    gateway = gateway or get_connect_gateway()
-    return _once_more(lambda: _link_pass(actor, country, gateway))
-
-
-def _link_pass(actor, country, gateway) -> dict:
     from .payout_mobile import setup_gate
     from .payout_profile_api import method_projection
 
     base = _setup_page_base()
     if not str(getattr(settings, "STRIPE_PUBLISHABLE_KEY", "") or "").strip():
         raise ConnectUnavailable("STRIPE_PUBLISHABLE_KEY is not configured.")
-    account = _account_pass(actor, country, gateway)
-    method = _method_for(actor)
-    if method is None:
-        raise PreferenceChanged("The payout preference changed while the link was issued.")
-    served = method.current_version_id
     with transaction.atomic():
-        user, locked = _lock_served(actor.pk, method.pk, served, account)
+        user = _traveler(User.objects.select_for_update(no_key=True).get(pk=actor.pk))
+        method = _lock_method_for(user.pk)
+        declaration = _declaration_of(method, country)
+        standing = (
+            standing_accounts(user.pk).select_for_update(no_key=True).first()
+        )
+        _, operation = _creation_operation(method)
+        refusal = onboarding_refusal(
+            declaration.country, standing=standing, creation=operation
+        )
+        if refusal is not None:
+            raise refusal
+        if standing is not None and not _destination_of(method, standing):
+            _bind(method, standing, declaration.country)
+            declaration = method.current_version
         state = sign_onboarding_state(
-            user=user, method=locked, account=account, purpose=STATE_OPEN
+            user=user,
+            method=method,
+            declaration=declaration,
+            account=standing,
+            purpose=STATE_OPEN,
         )
         expires_at = int(time.time()) + state_ttl(STATE_OPEN)
         record_admin_action(
             actor=user,
             action="payout_account.onboarding_link_issued",
-            target=account,
-            after={"expires_at": expires_at, "mode": account.provider_mode},
+            target=standing or method,
+            after={
+                "expires_at": expires_at,
+                "mode": standing.provider_mode if standing else expected_mode(),
+            },
         )
-        answer = method_projection(locked, setup_gate(user))
+        answer = method_projection(method, setup_gate(user))
     return {
         "method": answer,
         "url": _setup_page_url(base, state, user.preferred_language),
@@ -1388,53 +2117,228 @@ def _lock_served(traveler_id, method_id, version_id, account):
 
     user = _traveler(User.objects.select_for_update(no_key=True).get(pk=traveler_id))
     locked = TravelerPayoutMethod.objects.select_for_update(no_key=True).get(pk=method_id)
+    locked_account = StripePayoutAccount.objects.select_for_update(no_key=True).get(
+        pk=account.pk
+    )
     if (
         not locked.enabled
         or locked.current_version_id != version_id
-        or not _destination_of(locked, account)
-        or not StripePayoutAccount.objects.select_for_update(no_key=True)
-        .get(pk=account.pk)
-        .active
+        or not _destination_of(locked, locked_account)
+        or not locked_account.active
     ):
         raise PreferenceChanged("The payout preference changed while the link was issued.")
-    return user, locked
+    return user, locked, locked_account
 
 
-def setup_form_secret(payload: dict, *, gateway=None) -> str:
-    """The one-use secret that opens Stripe's setup form on our page.
+@dataclass(frozen=True, slots=True)
+class FormSessionDecision:
+    """Server-decided Stripe embedded session configuration."""
 
-    `payload` is a verified `STATE_PAGE` state. Every binding is checked again,
-    and the secret is handed out only while the Traveler is still eligible and
-    the account is still the one their euros go to. Stripe's form asks for a new
-    secret whenever its session runs out, so each issue is audited; the secret
-    itself is never stored or logged.
+    mode: str
+    component: str
+    collect_external_account: bool
+    requires_code: bool
+    allowed: bool
+    include_future_requirements: bool = False
+
+
+def decide_form_session(
+    account: StripePayoutAccount,
+    *,
+    requested_view: str = "",
+    code_confirmed: bool = False,
+) -> FormSessionDecision:
+    """The one server rule deciding which embedded Stripe form opens and whether a code is required.
+
+    Invariant: any session that can change a bank account already on file — and
+    every `manage` session — is issued only with a fresh email-code confirmation.
+    """
+
+    if requested_view not in ("", "manage"):
+        raise FormUnavailable("Unsupported payout form view.")
+    verdict = evaluate_readiness(account)
+    if verdict.status == STATUS_UNAVAILABLE:
+        raise FormUnavailable("This payout account is unavailable.")
+    if (
+        verdict.status == STATUS_NEEDS_ATTENTION
+        and verdict.reason != "payout_schedule_unexpected"
+    ):
+        raise FormUnavailable("This payout account requires support review.")
+
+    bank_on_file = bool(account.eur_bank_present and account.external_account_id)
+    current_due = list(account.requirement_codes or ()) + list(account.past_due_codes or ())
+    future_codes = list(account.future_requirement_codes or ())
+    all_due = current_due + future_codes
+    include_future_requirements = False
+
+    if requested_view == "manage":
+        if not account.details_submitted:
+            raise FormUnavailable("Complete payout setup before managing details.")
+        mode = "manage"
+        component = "account_management"
+        collect_external_account = True
+    elif not account.details_submitted or not bank_on_file:
+        mode = "setup"
+        component = "account_onboarding"
+        collect_external_account = (not bank_on_file) or _bank_requirement_due(current_due)
+    elif all_due:
+        mode = "needs_info"
+        component = "account_onboarding"
+        collect_external_account = _bank_requirement_due(all_due)
+        include_future_requirements = bool(future_codes)
+    else:
+        mode = "manage"
+        component = "account_management"
+        collect_external_account = True
+
+    requires_code = (mode == "manage") or (collect_external_account and bank_on_file)
+    allowed = (not requires_code) or bool(code_confirmed)
+    return FormSessionDecision(
+        mode=mode,
+        component=component,
+        collect_external_account=collect_external_account,
+        requires_code=requires_code,
+        allowed=allowed,
+        include_future_requirements=include_future_requirements,
+    )
+
+
+def request_payout_change_code(payload: dict) -> None:
+    """Send Wassla's payout confirmation code to the traveler's confirmed email."""
+
+    from apps.accounts.email_challenge import confirm_email_code
+
+    _open_rail()
+    method, declaration, account = resolve_state(payload)
+    if account is None:
+        raise ValidationError("This onboarding link is no longer valid.")
+    with transaction.atomic():
+        user, _, locked_account = _lock_served(
+            account.traveler_id, method.pk, declaration.pk, account
+        )
+        verdict = evaluate_readiness(locked_account)
+        if verdict.status == STATUS_UNAVAILABLE or (
+            verdict.status == STATUS_NEEDS_ATTENTION
+            and verdict.reason != "payout_schedule_unexpected"
+        ):
+            raise FormUnavailable("This payout account cannot be changed here.")
+        confirm_email_code(
+            user,
+            "",
+            purpose="payout",
+            account_ref=str(locked_account.public_reference),
+        )
+
+
+def confirm_payout_change_code(payload: dict, *, code: str):
+    """Verify Wassla's payout confirmation code and return the signed 15-minute grant."""
+
+    from apps.accounts.email_challenge import confirm_email_code
+
+    _open_rail()
+    method, declaration, account = resolve_state(payload)
+    if account is None:
+        raise ValidationError("This onboarding link is no longer valid.")
+    supplied = code.strip() if isinstance(code, str) else ""
+    if not supplied or len(supplied) > 16:
+        return None
+    with transaction.atomic():
+        user, locked_method, locked_account = _lock_served(
+            account.traveler_id, method.pk, declaration.pk, account
+        )
+        if not confirm_email_code(
+            user,
+            supplied,
+            purpose="payout",
+            account_ref=str(locked_account.public_reference),
+        ):
+            return None
+        record_admin_action(
+            actor=user,
+            action="payout_account.change_confirmed",
+            target=locked_account,
+            after={"mode": locked_account.provider_mode},
+        )
+        confirmation = sign_change_confirmation(user=user, account=locked_account)
+        return locked_method, locked_method.current_version, locked_account, confirmation
+
+
+def setup_form_session(
+    payload: dict, *, requested_view: str = "", gateway=None
+) -> tuple[str, FormSessionDecision]:
+    """Issue a one-use Stripe form secret using the server's own form decision.
+
+    `payload` is a verified `STATE_PAGE` state. Every binding, eligibility gate
+    and code confirmation is checked before Stripe is called and again under
+    the row locks before returning the secret. The secret itself is never
+    stored or logged.
     """
 
     _open_rail()
     gateway = gateway or get_connect_gateway()
-    # Refused before Stripe is asked, and again under the locks after it answers.
-    method, account = resolve_state_account(payload)
-    session = gateway.create_setup_form_session(account_id=account.provider_account_id)
-    with transaction.atomic():
-        user, _ = _lock_served(
-            account.traveler_id, method.pk, method.current_version_id, account
+    method, declaration, account = resolve_state(payload)
+    if account is None:
+        raise ValidationError("Create the payout account first.")
+    confirmed = has_valid_change_confirmation(
+        payload.get("cc", ""), user=method.traveler, account=account
+    )
+    decision = decide_form_session(
+        account, requested_view=requested_view, code_confirmed=confirmed
+    )
+    if not decision.allowed:
+        raise ChangeConfirmationRequired("Confirm with your email code first.")
+    if account.payout_schedule_interval != REQUIRED_PAYOUT_SCHEDULE:
+        account = _provision_schedule(account, gateway=gateway, actor=method.traveler)
+        decision = decide_form_session(
+            account, requested_view=requested_view, code_confirmed=confirmed
         )
+        if not decision.allowed:
+            raise ChangeConfirmationRequired("Confirm with your email code first.")
+    session = gateway.create_setup_form_session(
+        account_id=account.provider_account_id,
+        component=decision.component,
+        collect_external_account=decision.collect_external_account,
+    )
+    with transaction.atomic():
+        user, _, locked_account = _lock_served(
+            account.traveler_id, method.pk, declaration.pk, account
+        )
+        locked_confirmed = has_valid_change_confirmation(
+            payload.get("cc", ""), user=user, account=locked_account
+        )
+        locked_decision = decide_form_session(
+            locked_account,
+            requested_view=requested_view,
+            code_confirmed=locked_confirmed,
+        )
+        if not locked_decision.allowed:
+            raise ChangeConfirmationRequired("Confirm with your email code first.")
+        if (
+            locked_decision.component != decision.component
+            or locked_decision.collect_external_account != decision.collect_external_account
+        ):
+            raise PreferenceChanged("The payout account changed while opening the form.")
         record_admin_action(
             actor=user,
             action="payout_account.setup_form_opened",
-            target=account,
-            after={"mode": account.provider_mode},
+            target=locked_account,
+            after={
+                "mode": locked_account.provider_mode,
+                "view": locked_decision.mode,
+                "component": locked_decision.component,
+                "bank_collection": locked_decision.collect_external_account,
+            },
         )
-    return session.client_secret
+    return session.client_secret, locked_decision
 
 
 def destination_account(actor):
     """The Traveler's own account their EUR method is bound to, usable here.
 
-    What refresh and dashboard access act on at Stripe, under the read's
-    condition for offering them: bound, active, the Traveler's, and opened
-    under the configured platform and mode. An account from another platform
-    or mode is history, and its id means nothing to this platform's
+    What refresh and setup/manage page actions act on at Stripe, under the
+    read's condition for offering them: bound, active, the Traveler's, and
+    opened under the configured platform and mode. An account from another
+    platform or mode is history, and its id means nothing to this platform's
     credential, so it is refused before any Stripe call.
     """
 
@@ -1449,28 +2353,6 @@ def destination_account(actor):
     ):
         raise ValidationError("No Stripe payout account is set up for this Traveler.")
     return method, account
-
-
-def open_dashboard(*, actor, gateway=None) -> str:
-    """A single-use Express Dashboard URL for the account's own owner.
-
-    This is how a Traveler changes their bank details without Wassla ever
-    holding them. The URL is never stored, logged, emailed or pushed.
-    """
-
-    require_connect_enabled()
-    gateway = gateway or get_connect_gateway()
-    _, account = destination_account(actor)
-    if not account.details_submitted:
-        # Stripe's Express Dashboard is for an onboarded account. Sending a
-        # Traveler there mid-setup is a dead end; the onboarding link is the
-        # correct next step and the API says so.
-        raise ValidationError("Complete Stripe onboarding before managing payouts.")
-    link = gateway.create_login_link(account_id=account.provider_account_id)
-    record_admin_action(
-        actor=actor, action="payout_account.dashboard_opened", target=account
-    )
-    return link.url
 
 
 # --------------------------------------------------------------------------

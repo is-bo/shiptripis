@@ -4335,6 +4335,7 @@ def payout_accounts(request):
 def _payout_accounts_page(request, ask: dict | None = None):
     """The list; ``ask`` puts the question of retiring one account over it."""
 
+    from apps.finance.payout_requirements import staff_requirements_summary
     from .console_manual_presenter import HOLD_REASONS, hold_amount_text
 
     queryset = (
@@ -4390,7 +4391,7 @@ def _payout_accounts_page(request, ask: dict | None = None):
                     ),
                     {
                         "primary": label,
-                        "secondary": " · ".join(why + account.requirement_codes[:3])
+                        "secondary": " · ".join(why + staff_requirements_summary(account))
                         or "Nothing missing",
                         "kind": "status",
                         "tone": tone,

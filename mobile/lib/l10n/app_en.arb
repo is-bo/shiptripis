@@ -109,7 +109,7 @@
   "staleStripeConnectUnavailable": "EUR payout setup is temporarily unavailable. Your details are unchanged — please try again shortly.",
   "staleStripeConnectProviderError": "Stripe could not complete the request. Nothing was changed; please try again shortly.",
   "stalePayoutSetupInvalid": "That payout setup could not be completed. Check the details and try again.",
-  "stalePayoutSetupInProgress": "Your Stripe payout account is being created. Continue the setup first; you can change the country or turn off EUR payouts once it is done.",
+  "stalePayoutSetupInProgress": "Your EUR payout account is being created. Continue setup first; you can change the country or turn off EUR payouts once it is done.",
   "stalePayoutEvidenceUnavailable": "The uploaded document is no longer available. Please upload the crossed cheque again.",
   "stalePayoutDocumentRefused": "We couldn't accept this document. Upload a clear photo or a plain PDF without a password.",
   "stalePayoutDocumentTooLarge": "That file is over 8 MB. Choose a smaller one.",
@@ -1909,13 +1909,13 @@
   "payoutPreferenceBothExplainer": "Paid by card in euros, you get euros. Paid in dinars, you get dinars.",
   "payoutPreferenceScopeNote": "For your next deliveries.",
   "payoutEurNotConfiguredBody": "Choose the country of your bank account, then add it to get paid.",
-  "payoutEurSetupRequiredBody": "Finish your account setup with Stripe to get paid.",
+  "payoutEurSetupRequiredBody": "Finish setting up your payout account to get paid.",
   "payoutEurPendingVerificationBody": "Stripe is verifying your account details. You'll be notified once approved.",
   "payoutEurReadyBody": "Your EUR account is verified and ready to receive payouts.",
-  "payoutEurNeedsAttentionBody": "Your Stripe account requires attention before payouts can proceed.",
+  "payoutEurNeedsAttentionBody": "Your payout account needs attention before payouts can continue.",
   "payoutActionSetupEur": "Set up my bank account",
   "payoutActionResumeEur": "Resume setup",
-  "payoutActionManageEur": "Manage with Stripe",
+  "payoutActionManageEur": "Manage payout account",
   "payoutActionRefresh": "Refresh status",
   "payoutEurManualTitle": "Your bank account",
   "payoutEurManualSubtitle": "We send you euros by transfer.",
@@ -2022,7 +2022,7 @@
   "payoutProtectionEndsAtLabel": "Protection ends at",
   "payoutViewAction": "View payout",
   "payoutViewHistoryAction": "See past payments",
-  "payoutOpenStripeError": "Could not open Stripe setup link. Please try again.",
+  "payoutOpenStripeError": "Could not open the payout setup page. Please try again.",
   "payoutStatusAwaitingDelivery": "Awaiting delivery",
   "payoutStatusProtectionActive": "Protection period",
   "payoutStatusReleasePending": "Awaiting release",
@@ -3574,14 +3574,14 @@
   "payoutSetupTravelerRequired": "Payout setup is available to travelers. Enable the traveler role in your profile to continue.",
   "payoutSetupEmailRequired": "Confirm your email address to set up payouts.",
   "payoutSetupVerifyEmail": "Confirm email",
-  "payoutEurConnectOff": "Stripe setup is currently unavailable.",
-  "payoutEurNoCountries": "Stripe setup is unavailable because no account country is open.",
-  "payoutEurCountryMismatch": "Your Stripe account is registered in a different country.",
-  "payoutEurSetupInProgress": "Your Stripe account setup has started. Continue with Stripe to finish it.",
+  "payoutEurConnectOff": "EUR payout setup is currently unavailable.",
+  "payoutEurNoCountries": "EUR payout setup is unavailable because no account country is open.",
+  "payoutEurCountryMismatch": "Your payout account is registered in a different country.",
+  "payoutEurSetupInProgress": "Your payout account setup has started. Continue setup to finish it.",
   "payoutDzdChoiceOff": "DZD is currently unavailable as a new payment choice.",
   "payoutDzdEvidenceUnavailable": "Cheque upload is currently unavailable. Currency preferences are managed separately.",
   "payoutPreferenceUnavailable": "This choice is currently unavailable.",
-  "payoutEurChooseBeforeSetup": "To start Stripe setup, first choose a payout preference that includes EUR.",
+  "payoutEurChooseBeforeSetup": "To set up your payout account, first choose a payout preference that includes EUR.",
   "payoutDzdConsentAction": "Accept DZD for future payments",
   "payoutDzdConsentBody": "You can accept DZD for future payments separately from your cheque review.",
   "payoutDzdConsentKeepEur": "Your EUR choice will also apply to future payments.",
@@ -6839,5 +6839,48 @@
   "earningsStripeNoteBody": "Stripe changes the euros on the day we pay you, so the amount can move a little.",
   "@earningsStripeNoteBody": {
     "description": "Note body on traveler money screen for Stripe accounts paid in a non-euro currency."
-  }
+  },
+  "payoutActionAddMissingInfo": "Add the missing information",
+  "payoutReqTitle": "Stripe needs more information",
+  "payoutReqPausedNotice": "Your payouts are paused until this is done",
+  "payoutReqBeforeDeadline": "Before {date}",
+  "@payoutReqBeforeDeadline": {
+    "description": "Deadline line inside the payout account requirements notice.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutReqItemWithProblem": "{item}: {problem}",
+  "@payoutReqItemWithProblem": {
+    "description": "One required payout item with its problem reason.",
+    "placeholders": {
+      "item": {
+        "type": "String"
+      },
+      "problem": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutReqItemName": "Your name",
+  "payoutReqItemBirthDate": "Your date of birth",
+  "payoutReqItemAddress": "Your address",
+  "payoutReqItemPhone": "Your phone number",
+  "payoutReqItemEmail": "Your email address",
+  "payoutReqItemIdNumber": "Your ID or tax number",
+  "payoutReqItemIdDocument": "Photo of your ID",
+  "payoutReqItemAddressDocument": "Proof of address",
+  "payoutReqItemSelfieCheck": "A quick selfie check",
+  "payoutReqItemBankAccount": "Your bank account",
+  "payoutReqItemAgreement": "Stripe's agreement",
+  "payoutReqItemBusinessDetails": "Your activity details",
+  "payoutReqItemOther": "More information",
+  "payoutReqProblemUnreadable": "it can't be read",
+  "payoutReqProblemExpired": "expired",
+  "payoutReqProblemDoesNotMatch": "does not match your details",
+  "payoutReqProblemMissing": "incomplete or missing",
+  "payoutReqProblemNotAccepted": "not accepted",
+  "payoutReqProblemOther": "needs to be updated"
 }

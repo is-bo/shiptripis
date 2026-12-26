@@ -196,6 +196,94 @@ class DzdProfileSummary {
   final DateTime? submittedAt;
 }
 
+/// Stable requirement item codes from `payout_requirements.py`.
+enum PayoutRequirementItemCode {
+  name('name'),
+  birthDate('birth_date'),
+  address('address'),
+  phone('phone'),
+  email('email'),
+  idNumber('id_number'),
+  idDocument('id_document'),
+  addressDocument('address_document'),
+  selfieCheck('selfie_check'),
+  bankAccount('bank_account'),
+  agreement('agreement'),
+  businessDetails('business_details'),
+  other('other');
+
+  const PayoutRequirementItemCode(this.wire);
+  final String wire;
+
+  static PayoutRequirementItemCode parse(Object? raw) =>
+      values.firstWhere((v) => v.wire == raw, orElse: () => other);
+}
+
+/// Stable problem codes when Stripe reports an error on a requirement.
+enum PayoutRequirementProblemCode {
+  unreadable('unreadable'),
+  expired('expired'),
+  doesNotMatch('does_not_match'),
+  missing('missing'),
+  notAccepted('not_accepted'),
+  other('other');
+
+  const PayoutRequirementProblemCode(this.wire);
+  final String wire;
+
+  static PayoutRequirementProblemCode? parse(Object? raw) {
+    if (raw == null) return null;
+    if (raw is! String) return other;
+    final value = raw.trim();
+    if (value.isEmpty) return null;
+    return values.firstWhere((v) => v.wire == value, orElse: () => other);
+  }
+}
+
+/// One missing or rejected detail requested by Stripe.
+class PayoutRequirementItem {
+  const PayoutRequirementItem({required this.code, this.problem});
+
+  factory PayoutRequirementItem.fromJson(Map<String, dynamic> json) =>
+      PayoutRequirementItem(
+        code: PayoutRequirementItemCode.parse(json['code']),
+        problem: PayoutRequirementProblemCode.parse(json['problem']),
+      );
+
+  final PayoutRequirementItemCode code;
+  final PayoutRequirementProblemCode? problem;
+}
+
+/// Allowlisted requirements summary for the Stripe EUR payout method.
+class PayoutRequirements {
+  const PayoutRequirements({
+    this.items = const [],
+    this.deadline,
+    this.payoutsPaused = false,
+  });
+
+  static const empty = PayoutRequirements();
+
+  factory PayoutRequirements.fromJson(Object? raw) {
+    final json = readObject(raw);
+    if (json == null) return empty;
+    final items = readObjectList(
+      json['items'],
+    ).map(PayoutRequirementItem.fromJson).toList(growable: false);
+    return PayoutRequirements(
+      items: items,
+      deadline: readDate(json['deadline']),
+      payoutsPaused: json['payouts_paused'] == true,
+    );
+  }
+
+  final List<PayoutRequirementItem> items;
+  final DateTime? deadline;
+  final bool payoutsPaused;
+
+  bool get hasItems => items.isNotEmpty;
+}
+
 /// EUR payout method status from `GET /api/payouts/methods`.
 class EurPayoutMethod {
   const EurPayoutMethod({
@@ -207,6 +295,7 @@ class EurPayoutMethod {
     this.rail = 'stripe_connect',
     this.manualCountries = const [],
     this.profile,
+    this.requirements = PayoutRequirements.empty,
     this.blockingReason,
     this.country,
     this.countrySupported,
@@ -229,6 +318,7 @@ class EurPayoutMethod {
     unavailableReason: readString(json['unavailable_reason']),
     checkedAt: readDate(json['checked_at']),
     profile: EurManualProfileSummary.maybe(json['profile']),
+    requirements: PayoutRequirements.fromJson(json['requirements']),
     availableActions: (json['available_actions'] as List<dynamic>? ?? const [])
         .map((e) => e.toString())
         .where((s) => s.isNotEmpty)
@@ -258,6 +348,7 @@ class EurPayoutMethod {
   final String? unavailableReason;
   final DateTime? checkedAt;
   final EurManualProfileSummary? profile;
+  final PayoutRequirements requirements;
   final List<String> availableActions;
   final List<String> supportedCountries;
   final List<String> manualCountries;

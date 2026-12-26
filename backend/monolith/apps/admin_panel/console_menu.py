@@ -143,7 +143,7 @@ MENU: tuple[tuple[str, tuple[Line, ...]], ...] = (
             Page("Paid by hand", "payout-reviews", ("review_payout_profiles",),
                  ("payout-review-detail", "payout-review-evidence"), queue="payout_methods"),
             Page("Stripe accounts", "payout-accounts", ("view_finance_summary",),
-                 ("payout-account-retire",)),
+                 ("payout-account-retire", "payout-account-remind")),
         )),
         Line("Accounting", "book", (
             Page("Summary", "finance-reconciliation", ("view_finance_summary",),

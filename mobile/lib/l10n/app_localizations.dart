@@ -666,7 +666,7 @@ abstract class L {
   /// No description provided for @stalePayoutSetupInProgress.
   ///
   /// In en, this message translates to:
-  /// **'Your Stripe payout account is being created. Continue the setup first; you can change the country or turn off EUR payouts once it is done.'**
+  /// **'Your EUR payout account is being created. Continue setup first; you can change the country or turn off EUR payouts once it is done.'**
   String get stalePayoutSetupInProgress;
 
   /// No description provided for @stalePayoutEvidenceUnavailable.
@@ -6084,7 +6084,7 @@ abstract class L {
   /// No description provided for @payoutEurSetupRequiredBody.
   ///
   /// In en, this message translates to:
-  /// **'Finish your account setup with Stripe to get paid.'**
+  /// **'Finish setting up your payout account to get paid.'**
   String get payoutEurSetupRequiredBody;
 
   /// No description provided for @payoutEurPendingVerificationBody.
@@ -6102,7 +6102,7 @@ abstract class L {
   /// No description provided for @payoutEurNeedsAttentionBody.
   ///
   /// In en, this message translates to:
-  /// **'Your Stripe account requires attention before payouts can proceed.'**
+  /// **'Your payout account needs attention before payouts can continue.'**
   String get payoutEurNeedsAttentionBody;
 
   /// No description provided for @payoutActionSetupEur.
@@ -6120,7 +6120,7 @@ abstract class L {
   /// No description provided for @payoutActionManageEur.
   ///
   /// In en, this message translates to:
-  /// **'Manage with Stripe'**
+  /// **'Manage payout account'**
   String get payoutActionManageEur;
 
   /// No description provided for @payoutActionRefresh.
@@ -6678,7 +6678,7 @@ abstract class L {
   /// No description provided for @payoutOpenStripeError.
   ///
   /// In en, this message translates to:
-  /// **'Could not open Stripe setup link. Please try again.'**
+  /// **'Could not open the payout setup page. Please try again.'**
   String get payoutOpenStripeError;
 
   /// No description provided for @payoutStatusAwaitingDelivery.
@@ -11651,25 +11651,25 @@ abstract class L {
   /// No description provided for @payoutEurConnectOff.
   ///
   /// In en, this message translates to:
-  /// **'Stripe setup is currently unavailable.'**
+  /// **'EUR payout setup is currently unavailable.'**
   String get payoutEurConnectOff;
 
   /// No description provided for @payoutEurNoCountries.
   ///
   /// In en, this message translates to:
-  /// **'Stripe setup is unavailable because no account country is open.'**
+  /// **'EUR payout setup is unavailable because no account country is open.'**
   String get payoutEurNoCountries;
 
   /// No description provided for @payoutEurCountryMismatch.
   ///
   /// In en, this message translates to:
-  /// **'Your Stripe account is registered in a different country.'**
+  /// **'Your payout account is registered in a different country.'**
   String get payoutEurCountryMismatch;
 
   /// No description provided for @payoutEurSetupInProgress.
   ///
   /// In en, this message translates to:
-  /// **'Your Stripe account setup has started. Continue with Stripe to finish it.'**
+  /// **'Your payout account setup has started. Continue setup to finish it.'**
   String get payoutEurSetupInProgress;
 
   /// No description provided for @payoutDzdChoiceOff.
@@ -11693,7 +11693,7 @@ abstract class L {
   /// No description provided for @payoutEurChooseBeforeSetup.
   ///
   /// In en, this message translates to:
-  /// **'To start Stripe setup, first choose a payout preference that includes EUR.'**
+  /// **'To set up your payout account, first choose a payout preference that includes EUR.'**
   String get payoutEurChooseBeforeSetup;
 
   /// No description provided for @payoutDzdConsentAction.
@@ -17653,6 +17653,150 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Stripe changes the euros on the day we pay you, so the amount can move a little.'**
   String get earningsStripeNoteBody;
+
+  /// No description provided for @payoutActionAddMissingInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Add the missing information'**
+  String get payoutActionAddMissingInfo;
+
+  /// No description provided for @payoutReqTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Stripe needs more information'**
+  String get payoutReqTitle;
+
+  /// No description provided for @payoutReqPausedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Your payouts are paused until this is done'**
+  String get payoutReqPausedNotice;
+
+  /// Deadline line inside the payout account requirements notice.
+  ///
+  /// In en, this message translates to:
+  /// **'Before {date}'**
+  String payoutReqBeforeDeadline(String date);
+
+  /// One required payout item with its problem reason.
+  ///
+  /// In en, this message translates to:
+  /// **'{item}: {problem}'**
+  String payoutReqItemWithProblem(String item, String problem);
+
+  /// No description provided for @payoutReqItemName.
+  ///
+  /// In en, this message translates to:
+  /// **'Your name'**
+  String get payoutReqItemName;
+
+  /// No description provided for @payoutReqItemBirthDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Your date of birth'**
+  String get payoutReqItemBirthDate;
+
+  /// No description provided for @payoutReqItemAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Your address'**
+  String get payoutReqItemAddress;
+
+  /// No description provided for @payoutReqItemPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Your phone number'**
+  String get payoutReqItemPhone;
+
+  /// No description provided for @payoutReqItemEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Your email address'**
+  String get payoutReqItemEmail;
+
+  /// No description provided for @payoutReqItemIdNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Your ID or tax number'**
+  String get payoutReqItemIdNumber;
+
+  /// No description provided for @payoutReqItemIdDocument.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo of your ID'**
+  String get payoutReqItemIdDocument;
+
+  /// No description provided for @payoutReqItemAddressDocument.
+  ///
+  /// In en, this message translates to:
+  /// **'Proof of address'**
+  String get payoutReqItemAddressDocument;
+
+  /// No description provided for @payoutReqItemSelfieCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'A quick selfie check'**
+  String get payoutReqItemSelfieCheck;
+
+  /// No description provided for @payoutReqItemBankAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Your bank account'**
+  String get payoutReqItemBankAccount;
+
+  /// No description provided for @payoutReqItemAgreement.
+  ///
+  /// In en, this message translates to:
+  /// **'Stripe\'s agreement'**
+  String get payoutReqItemAgreement;
+
+  /// No description provided for @payoutReqItemBusinessDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Your activity details'**
+  String get payoutReqItemBusinessDetails;
+
+  /// No description provided for @payoutReqItemOther.
+  ///
+  /// In en, this message translates to:
+  /// **'More information'**
+  String get payoutReqItemOther;
+
+  /// No description provided for @payoutReqProblemUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'it can\'t be read'**
+  String get payoutReqProblemUnreadable;
+
+  /// No description provided for @payoutReqProblemExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'expired'**
+  String get payoutReqProblemExpired;
+
+  /// No description provided for @payoutReqProblemDoesNotMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'does not match your details'**
+  String get payoutReqProblemDoesNotMatch;
+
+  /// No description provided for @payoutReqProblemMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'incomplete or missing'**
+  String get payoutReqProblemMissing;
+
+  /// No description provided for @payoutReqProblemNotAccepted.
+  ///
+  /// In en, this message translates to:
+  /// **'not accepted'**
+  String get payoutReqProblemNotAccepted;
+
+  /// No description provided for @payoutReqProblemOther.
+  ///
+  /// In en, this message translates to:
+  /// **'needs to be updated'**
+  String get payoutReqProblemOther;
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

@@ -6,7 +6,7 @@
 /// Adheres strictly to the H6A contract:
 /// - Never calculates readiness or eligibility client-side.
 /// - Dynamic actions driven entirely by server `available_actions`.
-/// - Re-checks Stripe readiness on return from browser onboarding/dashboard.
+/// - Re-checks Stripe readiness on return from Wassla's payout setup page.
 library;
 
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
@@ -247,39 +247,30 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
         }
         final result = await repo.startStripeOnboarding(country: country);
         if (mounted && _ownsSession(session)) {
-          await _openStripe(result.onboardingUrl, session, setup: true);
+          await _openStripe(result.onboardingUrl, session);
         }
       case 'replace_eur_manual_profile':
         await context.pushNamed(Routes.eurManualProfileSetup);
       case 'resume_eur_setup':
+      case 'manage_eur':
         final result = await repo.startStripeOnboarding();
         if (mounted && _ownsSession(session)) {
-          await _openStripe(result.onboardingUrl, session, setup: true);
-        }
-      case 'manage_eur':
-        final url = await repo.openStripeDashboard();
-        if (mounted && _ownsSession(session)) {
-          await _openStripe(url, session);
+          await _openStripe(result.onboardingUrl, session);
         }
       case 'refresh':
         await _refreshFromStripe(session);
     }
   });
 
-  Future<void> _openStripe(
-    String url,
-    AccountSession session, {
-    bool setup = false,
-  }) async {
+  Future<void> _openStripe(String url, AccountSession session) async {
     final uri = Uri.tryParse(url);
     if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
       AppSnack.failure(context, L.of(context).payoutOpenStripeError);
       return;
     }
     _hostedSession = session;
-    // Setup opens over the app, except on iPhone: its in-app browser cannot
-    // open the window where Stripe signs the traveler in.
-    final opened = setup && defaultTargetPlatform == TargetPlatform.android
+    // Opens over the app on Android; on iPhone it opens in Safari.
+    final opened = defaultTargetPlatform == TargetPlatform.android
         ? await openPaymentPage(uri)
         : await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!opened && mounted && _ownsSession(session)) {
@@ -318,6 +309,7 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
   String? _mainAction(PayoutMethodsSummary summary, PayoutHistory? history) {
     if (!summary.setupAvailable) return null;
     final eur = summary.eur;
+    final needsInfo = eur != null && _showRequirements(eur);
     final startEur = eur == null
         ? null
         : _mustChooseEur(summary)
@@ -328,6 +320,7 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
               'configure_eur_manual',
             ],
             'resume_eur_setup',
+            if (needsInfo) 'manage_eur',
           ].where(eur.can).firstOrNull;
     final startDzd =
         _showsDinars(summary, history) && summary.dzd!.can('configure_dzd')
@@ -344,6 +337,7 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
         } ??
         (moneyWaitingForAccount(history, 'DZD') == null ? null : startDzd) ??
         (moneyWaitingForAccount(history, 'EUR') == null ? null : startEur) ??
+        (needsInfo ? startEur : null) ??
         (dinarsOnly ? null : startEur) ??
         (_wantsDzd(summary) ? startDzd : null);
   }
@@ -375,7 +369,13 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
                 AppButton(
                   label: main == _chooseEur && _hasEurAccount(shown!.eur!)
                       ? l.payoutActionUseEur
-                      : _startLabel(l, main),
+                      : _startLabel(
+                          l,
+                          main,
+                          needsInfo:
+                              shown?.eur != null &&
+                              _showRequirements(shown!.eur!),
+                        ),
                   isLoading:
                       _busyAction ==
                       (main == _chooseEur ? PayoutPreference.eurOnly : main),
@@ -538,16 +538,60 @@ bool _mustChooseEur(PayoutMethodsSummary summary) =>
 bool _hasEurAccount(EurPayoutMethod eur) =>
     eur.accountCountry != null || eur.profile != null;
 
+bool _showRequirements(EurPayoutMethod eur) =>
+    !eur.isManual && eur.requirements.hasItems;
+
+String? _requirementsAction(EurPayoutMethod eur) {
+  if (eur.can('resume_eur_setup')) return 'resume_eur_setup';
+  if (eur.can('manage_eur')) return 'manage_eur';
+  return null;
+}
+
 bool _wantsDzd(PayoutMethodsSummary summary) =>
     summary.preference == PayoutPreference.dzdOnly ||
     summary.preference == PayoutPreference.both;
 
-String _startLabel(L l, String action) => switch (action) {
-  'configure_dzd' => l.payoutActionSetupDzd,
-  'configure_eur_manual' => l.payoutActionSetupEurManual,
-  'resume_eur_setup' => l.payoutActionResumeEur,
-  _ => l.payoutActionSetupEur,
+String _startLabel(L l, String action, {bool needsInfo = false}) {
+  if (needsInfo && (action == 'resume_eur_setup' || action == 'manage_eur')) {
+    return l.payoutActionAddMissingInfo;
+  }
+  return switch (action) {
+    'configure_dzd' => l.payoutActionSetupDzd,
+    'configure_eur_manual' => l.payoutActionSetupEurManual,
+    'resume_eur_setup' => l.payoutActionResumeEur,
+    _ => l.payoutActionSetupEur,
+  };
+}
+
+String _requirementItemLabel(
+  L l,
+  PayoutRequirementItemCode code,
+) => switch (code) {
+  PayoutRequirementItemCode.name => l.payoutReqItemName,
+  PayoutRequirementItemCode.birthDate => l.payoutReqItemBirthDate,
+  PayoutRequirementItemCode.address => l.payoutReqItemAddress,
+  PayoutRequirementItemCode.phone => l.payoutReqItemPhone,
+  PayoutRequirementItemCode.email => l.payoutReqItemEmail,
+  PayoutRequirementItemCode.idNumber => l.payoutReqItemIdNumber,
+  PayoutRequirementItemCode.idDocument => l.payoutReqItemIdDocument,
+  PayoutRequirementItemCode.addressDocument => l.payoutReqItemAddressDocument,
+  PayoutRequirementItemCode.selfieCheck => l.payoutReqItemSelfieCheck,
+  PayoutRequirementItemCode.bankAccount => l.payoutReqItemBankAccount,
+  PayoutRequirementItemCode.agreement => l.payoutReqItemAgreement,
+  PayoutRequirementItemCode.businessDetails => l.payoutReqItemBusinessDetails,
+  PayoutRequirementItemCode.other => l.payoutReqItemOther,
 };
+
+String _requirementProblemLabel(L l, PayoutRequirementProblemCode code) =>
+    switch (code) {
+      PayoutRequirementProblemCode.unreadable => l.payoutReqProblemUnreadable,
+      PayoutRequirementProblemCode.expired => l.payoutReqProblemExpired,
+      PayoutRequirementProblemCode.doesNotMatch =>
+        l.payoutReqProblemDoesNotMatch,
+      PayoutRequirementProblemCode.missing => l.payoutReqProblemMissing,
+      PayoutRequirementProblemCode.notAccepted => l.payoutReqProblemNotAccepted,
+      PayoutRequirementProblemCode.other => l.payoutReqProblemOther,
+    };
 
 // A saved dinar choice that the server no longer offers cannot be kept, so
 // euro setup then saves euros alone rather than a choice it would refuse.
@@ -665,7 +709,11 @@ class _EurCard extends StatelessWidget {
     final l = L.of(context);
     final text = Theme.of(context).textTheme;
     final c = context.colors;
-    final stateCopy = eurMethodStateCopy(context, eur.state);
+    final showRequirements = _showRequirements(eur);
+    final stateCopy =
+        showRequirements && eur.state == EurPayoutState.setupRequired
+        ? eurMethodStateCopy(context, EurPayoutState.needsAttention)
+        : eurMethodStateCopy(context, eur.state);
     final unavailable = setupAvailable
         ? payoutSetupReasonLabel(context, eur.unavailableReason)
         : null;
@@ -700,7 +748,11 @@ class _EurCard extends StatelessWidget {
 
     final country = eur.accountCountry ?? eur.country;
     final way = eur.isManual ? l.payoutEurViaBank : l.payoutEurViaStripe;
-    final settled = eur.state == EurPayoutState.ready && unavailable == null;
+    final reqAction = showRequirements ? _requirementsAction(eur) : null;
+    final settled =
+        eur.state == EurPayoutState.ready &&
+        unavailable == null &&
+        !showRequirements;
 
     return _MethodCard(
       settled: settled,
@@ -717,12 +769,16 @@ class _EurCard extends StatelessWidget {
         state: stateCopy,
       ),
       children: [
-        if (!settled) ...[
+        if (!settled && (!showRequirements || unavailable != null)) ...[
           const SizedBox(height: AppSpace.md),
           Text(
             unavailable ?? explainer,
             style: text.bodyMedium?.copyWith(color: c.textSecondary),
           ),
+        ],
+        if (showRequirements) ...[
+          const SizedBox(height: AppSpace.md),
+          _requirementsNotice(context, eur.requirements),
         ],
 
         if (profile != null &&
@@ -764,18 +820,62 @@ class _EurCard extends StatelessWidget {
           ].where(eur.can)) ...[
             if ((action == 'configure_eur' ||
                     action == 'configure_eur_manual') &&
-                !canConfigure)
-              Text(l.payoutEurChooseBeforeSetup)
-            else if (action != footerAction)
-              _buildEurActionButton(context, action),
-            const SizedBox(height: AppSpace.sm),
+                !canConfigure) ...[
+              Text(l.payoutEurChooseBeforeSetup),
+              const SizedBox(height: AppSpace.sm),
+            ] else if (showRequirements &&
+                (action == 'resume_eur_setup' || action == 'manage_eur') &&
+                action != reqAction)
+              const SizedBox.shrink()
+            else if (action != footerAction) ...[
+              _buildEurActionButton(
+                context,
+                action,
+                needsInfo: showRequirements,
+              ),
+              const SizedBox(height: AppSpace.sm),
+            ],
           ],
         ],
       ],
     );
   }
 
-  Widget _buildEurActionButton(BuildContext context, String action) {
+  Widget _requirementsNotice(BuildContext context, PayoutRequirements req) {
+    final l = L.of(context);
+    final locale = Localizations.localeOf(context);
+    final itemLines = [
+      for (final item in req.items)
+        switch (item.problem) {
+          final problem? => l.payoutReqItemWithProblem(
+            _requirementItemLabel(l, item.code),
+            _requirementProblemLabel(l, problem),
+          ),
+          null => _requirementItemLabel(l, item.code),
+        },
+    ];
+    final deadline = req.deadline;
+    final lines = [
+      if (req.payoutsPaused) l.payoutReqTitle,
+      ...itemLines,
+      if (deadline != null && deadline.isAfter(DateTime.now()))
+        l.payoutReqBeforeDeadline(LocaleFormats.dayFullMonth(locale, deadline)),
+    ];
+    return InfoNotice(
+      title: req.payoutsPaused ? l.payoutReqPausedNotice : l.payoutReqTitle,
+      message: lines.join('\n'),
+      tone: req.payoutsPaused ? StatusTone.bad : StatusTone.action,
+      icon: req.payoutsPaused
+          ? Icons.error_outline_rounded
+          : Icons.warning_amber_rounded,
+    );
+  }
+
+  Widget _buildEurActionButton(
+    BuildContext context,
+    String action, {
+    bool needsInfo = false,
+  }) {
     final l = L.of(context);
     final (label, icon, variant) = switch (action) {
       'configure_eur' => (
@@ -794,12 +894,12 @@ class _EurCard extends StatelessWidget {
         AppButtonVariant.secondary,
       ),
       'resume_eur_setup' => (
-        _startLabel(l, action),
+        _startLabel(l, action, needsInfo: needsInfo),
         Icons.play_arrow_rounded,
         AppButtonVariant.secondary,
       ),
       'manage_eur' => (
-        l.payoutActionManageEur,
+        needsInfo ? l.payoutActionAddMissingInfo : l.payoutActionManageEur,
         Icons.open_in_new_rounded,
         AppButtonVariant.secondary,
       ),

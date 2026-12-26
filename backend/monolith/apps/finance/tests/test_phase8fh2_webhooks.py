@@ -450,7 +450,6 @@ class TestNoMoneyExecution:
             "platform_identity",
             "set_payout_schedule",
             "create_setup_form_session",
-            "create_login_link",
             "create_account",
             "find_account_by_metadata",
         }
