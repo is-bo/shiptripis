@@ -19,7 +19,6 @@ import 'phase8fh6b_payout_screens_test.dart'
     show payoutHistoryFixture, payoutMethodsFixture, payoutMobileFixture;
 import 'support/fake_api.dart';
 import 'support/harness.dart';
-import 'support/payout_choice.dart';
 
 const _capture = bool.fromEnvironment('F2_SCREENSHOTS');
 const _phone = DeviceProfile(
@@ -239,8 +238,7 @@ void main() {
         );
         expect(find.text(l.payoutActionReplaceDzd), findsOneWidget);
         await shot('methods-saved-dzd-off');
-        await showPayoutChoices(tester);
-        expect(payoutChoice(l.payoutPreferenceBoth), findsOneWidget);
+        expect(find.byType(RadioGroup<PayoutPreference>), findsNothing);
 
         await mount(
           const PayoutMethodsScreen(focus: PayoutRail.stripeEur),

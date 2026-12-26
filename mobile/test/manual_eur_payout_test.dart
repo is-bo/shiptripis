@@ -15,6 +15,8 @@ import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/features/profile/eur_manual_setup_screen.dart';
 import 'package:shiptrip/features/profile/payout_methods_screen.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
+import 'package:url_launcher_platform_interface/link.dart';
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
 import 'support/fake_api.dart';
 import 'support/harness.dart';
@@ -24,6 +26,23 @@ import 'phase8fh6b_payout_screens_test.dart' show payoutMethodsFixture;
 const _methodsPath = '/api/payouts/methods';
 const _proofPath = '/api/payouts/proofs';
 const _eurManualPath = '/api/payouts/profiles/eur-manual';
+
+/// The phone's browser: records what was opened.
+class _FakeBrowser extends UrlLauncherPlatform {
+  final opened = <String>[];
+
+  @override
+  LinkDelegate? get linkDelegate => null;
+
+  @override
+  Future<bool> supportsMode(PreferredLaunchMode mode) async => true;
+
+  @override
+  Future<bool> launchUrl(String url, LaunchOptions options) async {
+    opened.add(url);
+    return true;
+  }
+}
 
 Map<String, dynamic> manualMethods({
   String? preference = 'eur_only',
@@ -178,75 +197,166 @@ void main() {
     },
   );
 
-  testWidgets('choosing a manual country saves it and opens bank details', (
-    tester,
-  ) async {
-    final backend = FakeBackend();
-    var saved = false;
-    Map<String, dynamic> methods() {
-      if (saved) {
-        return manualMethods(eurState: 'not_configured', eurActions: const []);
-      }
-      final base = payoutMethodsFixture(
-        preference: null,
-        eurState: 'not_configured',
-        eurActions: const [],
-        dzdActions: const [],
-        country: null,
-        countries: const ['FR'],
-        hasProfile: false,
-      );
-      final eur = Map<String, dynamic>.from(base['eur'] as Map);
-      eur['rail'] = 'stripe_connect';
-      eur['manual_countries'] = const [
-        'AE',
-        'TR',
-        'CN',
-        'QA',
-        'SA',
-        'MA',
-        'TN',
-      ];
-      base['eur'] = eur;
-      return base;
-    }
-
-    backend
-      ..handle('GET', _methodsPath, (_) => FakeResponse(200, methods()))
-      ..handle('PATCH', _methodsPath, (request) {
-        expect(request.body['preference'], 'eur_only');
-        expect(request.body['country'], 'AE');
-        saved = true;
-        return FakeResponse(
-          200,
-          manualMethods(eurState: 'not_configured', eurActions: const []),
+  for (final dinars in [true, false]) {
+    testWidgets('choosing a manual country saves it and opens bank details, '
+        'dinars ${dinars ? 'on' : 'off'}', (tester) async {
+      final backend = FakeBackend();
+      var saved = false;
+      Map<String, dynamic> methods() {
+        if (saved) {
+          return manualMethods(
+            eurState: 'not_configured',
+            eurActions: const [],
+          );
+        }
+        final base = payoutMethodsFixture(
+          preference: null,
+          eurState: 'not_configured',
+          eurActions: const [],
+          dzdActions: const [],
+          country: null,
+          countries: const ['FR'],
+          hasProfile: false,
+          dzdSupported: dinars,
+          options: dinars
+              ? const ['eur_only', 'dzd_only', 'both']
+              : const ['eur_only'],
         );
-      });
-    await pumpApp(
-      tester,
-      const PayoutMethodsScreen(),
-      routed: true,
-      container: containerFor(backend),
-      extraRoutes: [
-        GoRoute(
-          name: Routes.eurManualProfileSetup,
-          path: '/eur-manual-fixture',
-          builder: (_, _) => const EurManualSetupScreen(),
-        ),
-      ],
-    );
-    await tester.pumpAndSettle();
-    await showPayoutChoices(tester);
-    await tester.tap(payoutChoice('Euros'));
-    await tester.pumpAndSettle();
-    expect(find.text('Payout account country'), findsOneWidget);
-    expect(find.text('France'), findsOneWidget);
-    expect(find.text('United Arab Emirates'), findsOneWidget);
-    await tester.tap(find.text('United Arab Emirates'));
-    await tester.pumpAndSettle();
-    expect(backend.to('PATCH', _methodsPath), hasLength(1));
-    expect(find.byType(EurManualSetupScreen), findsOneWidget);
-  });
+        final eur = Map<String, dynamic>.from(base['eur'] as Map);
+        eur['rail'] = 'stripe_connect';
+        eur['manual_countries'] = const [
+          'AE',
+          'TR',
+          'CN',
+          'QA',
+          'SA',
+          'MA',
+          'TN',
+        ];
+        base['eur'] = eur;
+        return base;
+      }
+
+      backend
+        ..handle('GET', _methodsPath, (_) => FakeResponse(200, methods()))
+        ..handle('PATCH', _methodsPath, (request) {
+          expect(request.body['preference'], 'eur_only');
+          expect(request.body['country'], 'AE');
+          saved = true;
+          return FakeResponse(
+            200,
+            manualMethods(eurState: 'not_configured', eurActions: const []),
+          );
+        });
+      await pumpApp(
+        tester,
+        const PayoutMethodsScreen(),
+        routed: true,
+        container: containerFor(backend),
+        extraRoutes: [
+          GoRoute(
+            name: Routes.eurManualProfileSetup,
+            path: '/eur-manual-fixture',
+            builder: (_, _) => const EurManualSetupScreen(),
+          ),
+        ],
+      );
+      await tester.pumpAndSettle();
+      if (dinars) {
+        await showPayoutChoices(tester);
+        await tester.tap(payoutChoice('Euros'));
+      } else {
+        await tester.tap(find.text('Set up my bank account'));
+      }
+      // The button keeps loading while the country is asked.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Where is your bank account?'), findsOneWidget);
+      expect(find.text('France'), findsOneWidget);
+      expect(find.text('United Arab Emirates'), findsOneWidget);
+      await tester.tap(find.text('United Arab Emirates'));
+      await tester.pumpAndSettle();
+      expect(backend.to('PATCH', _methodsPath), hasLength(1));
+      expect(find.byType(EurManualSetupScreen), findsOneWidget);
+    });
+  }
+
+  for (final (country, name, onWeb) in [
+    ('FR', 'France', true),
+    ('MA', 'Morocco', false),
+  ]) {
+    testWidgets('setup asks the country first, also after another was saved: '
+        '$name', (tester) async {
+      final browser = _FakeBrowser();
+      final previous = UrlLauncherPlatform.instance;
+      UrlLauncherPlatform.instance = browser;
+      addTearDown(() => UrlLauncherPlatform.instance = previous);
+      // The other kind of country was picked by mistake; no account exists.
+      var saved = onWeb ? 'AE' : 'FR';
+      Map<String, dynamic> methods() {
+        final manual = saved != 'FR';
+        final data = manualMethods(
+          country: saved,
+          eurActions: [manual ? 'configure_eur_manual' : 'configure_eur'],
+          options: const ['eur_only'],
+          manual: manual,
+        );
+        (data['eur'] as Map)
+          ..['manual_countries'] = const ['AE', 'MA']
+          ..['country_supported'] = true;
+        (data['dzd'] as Map)['supported'] = false;
+        return data;
+      }
+
+      final backend = FakeBackend()
+        ..handle('GET', _methodsPath, (_) => FakeResponse(200, methods()))
+        ..handle('PATCH', _methodsPath, (request) {
+          saved = request.body['country'] as String;
+          return FakeResponse(200, methods());
+        })
+        ..on(
+          'POST',
+          '$_methodsPath/stripe/onboarding',
+          const FakeResponse(201, {
+            'onboarding_url': 'https://wassla.eu/fixture',
+          }),
+        );
+      await pumpApp(
+        tester,
+        const PayoutMethodsScreen(),
+        routed: true,
+        container: containerFor(backend),
+        extraRoutes: [
+          GoRoute(
+            name: Routes.eurManualProfileSetup,
+            path: '/eur-manual-fixture',
+            builder: (_, _) => const EurManualSetupScreen(),
+          ),
+        ],
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.text(onWeb ? 'Add my bank details' : 'Set up my bank account'),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Where is your bank account?'), findsOneWidget);
+      expect(browser.opened, isEmpty);
+      expect(backend.to('PATCH', _methodsPath), isEmpty);
+      await tester.tap(find.text(name));
+      await tester.pumpAndSettle();
+      expect(backend.to('PATCH', _methodsPath).single.body['country'], country);
+      expect(browser.opened, [if (onWeb) 'https://wassla.eu/fixture']);
+      expect(
+        backend.to('POST', '$_methodsPath/stripe/onboarding'),
+        hasLength(onWeb ? 1 : 0),
+      );
+      expect(
+        find.byType(EurManualSetupScreen),
+        onWeb ? findsNothing : findsOneWidget,
+      );
+    });
+  }
 
   testWidgets('submits bank details and uploads the bank document', (
     tester,

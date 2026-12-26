@@ -200,6 +200,19 @@ Money? moneyWaitingForAccount(PayoutHistory? history, String currency) {
       ?.buckets[EarningsBucket.held];
 }
 
+/// Whether a dinar payout is still on its way or held.
+bool dinarsOwed(PayoutHistory? history) =>
+    history?.rows.any(
+      (item) => switch (item.mobile) {
+        final mobile? =>
+          _settlesInDzd(mobile) &&
+              mobile.displayState != PayoutDisplayState.paid &&
+              mobile.displayState != PayoutDisplayState.cancelled,
+        null => false,
+      },
+    ) ??
+    false;
+
 const _payoutCountryCurrency = <String, String>{
   'AE': 'AED',
   'CA': 'CAD',

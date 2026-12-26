@@ -9,11 +9,11 @@ class LFr extends L {
   LFr([String locale = 'fr']) : super(locale);
 
   @override
-  String get payoutLegalCountryTitle => 'Pays du compte de versement';
+  String get payoutLegalCountryTitle => 'Où est votre compte bancaire ?';
 
   @override
   String get payoutLegalCountryBody =>
-      'Sélectionnez le pays dans lequel votre compte Stripe est légalement établi.';
+      'Choisissez le pays de votre compte bancaire. Vous ne pourrez plus le changer une fois la configuration commencée.';
 
   @override
   String get appName => 'Wassla';
@@ -3561,11 +3561,11 @@ class LFr extends L {
 
   @override
   String get payoutEurNotConfiguredBody =>
-      'Connectez votre compte bancaire avec Stripe. Vos gains sont en euros ; une banque au Royaume-Uni, aux États-Unis ou au Canada les reçoit dans sa propre devise, convertis par Stripe.';
+      'Choisissez le pays de votre compte bancaire, puis ajoutez-le pour être payé.';
 
   @override
   String get payoutEurSetupRequiredBody =>
-      'Complétez votre dossier sur Stripe pour activer les versements en EUR.';
+      'Terminez la configuration de votre compte sur Stripe pour être payé.';
 
   @override
   String get payoutEurPendingVerificationBody =>
@@ -3580,7 +3580,7 @@ class LFr extends L {
       'Votre compte Stripe nécessite une action avant de pouvoir effectuer des versements.';
 
   @override
-  String get payoutActionSetupEur => 'Configurer mon compte en euros';
+  String get payoutActionSetupEur => 'Ajouter mon compte';
 
   @override
   String get payoutActionResumeEur => 'Reprendre la configuration';
@@ -3600,11 +3600,11 @@ class LFr extends L {
 
   @override
   String get payoutEurManualNotConfiguredBody =>
-      'Ajoutez vos coordonnées bancaires et un justificatif pour recevoir vos versements en EUR par virement bancaire.';
+      'Ajoutez vos coordonnées bancaires et un justificatif pour être payé par virement.';
 
   @override
   String get payoutEurManualSetupRequiredBody =>
-      'Envoyez vos coordonnées bancaires et un justificatif pour activer les versements en EUR.';
+      'Envoyez vos coordonnées bancaires et un justificatif pour être payé.';
 
   @override
   String get payoutEurManualPendingReviewBody =>
@@ -3628,10 +3628,10 @@ class LFr extends L {
 
   @override
   String get payoutEurManualInactiveBody =>
-      'Les versements manuels en EUR sont actuellement inactifs pour votre compte.';
+      'Les virements bancaires sont actuellement désactivés pour votre compte.';
 
   @override
-  String get payoutActionSetupEurManual => 'Configurer le virement EUR';
+  String get payoutActionSetupEurManual => 'Ajouter mes coordonnées bancaires';
 
   @override
   String get payoutActionReplaceEurManual =>
@@ -3699,10 +3699,6 @@ class LFr extends L {
 
   @override
   String get payoutEurManualLastFourLabel => 'Compte';
-
-  @override
-  String get payoutLegalCountryManualHint =>
-      'Les pays sans versements Stripe utilisent le virement bancaire manuel en euros.';
 
   @override
   String get validationEurManualAccount =>
@@ -9714,6 +9710,12 @@ class LFr extends L {
 
   @override
   String get payoutCurrencyDzd => 'Dinars';
+
+  @override
+  String get payoutAccountTitle => 'Compte bancaire';
+
+  @override
+  String get payoutActionUseEur => 'Utiliser ce compte bancaire';
 
   @override
   String get payoutEurViaStripe => 'Stripe';
