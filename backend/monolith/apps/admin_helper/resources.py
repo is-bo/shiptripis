@@ -1040,12 +1040,14 @@ def queue_rows_queryset(record_type: str, rows: QuerySet) -> QuerySet:
         "dispute": ("deal__delivery_request", "deal__sender", "deal__traveler"),
         "problem": ("deal__delivery_request", "deal__sender", "deal__traveler"),
         "payment": ("order__delivery_request", "order__deal__delivery_request", "payer"),
-        "refund": ("order__delivery_request", "order__deal__delivery_request", "requested_by"),
+        "refund": ("order__delivery_request", "order__deal__delivery_request", "requested_by", "attempt"),
         "payout": ("deal__delivery_request", "traveler"),
         "job": (),
         "review_report": ("deal__delivery_request", "ratee"),
     }[record_type]
     rows = rows.select_related(*joins)
+    if record_type == "refund":
+        rows = rows.prefetch_related("attempt__providerdispute_set")
     if record_type == "review_report":
         rows = rows.annotate(
             open_reports=Count("reports", filter=Q(reports__status=RatingReport.Status.OPEN))

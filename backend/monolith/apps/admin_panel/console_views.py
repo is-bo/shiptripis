@@ -3610,7 +3610,9 @@ def refunds(request):
             if group == "provider"
             else queryset.none()
         )
-    page_obj = _page(request, queryset)
+    page_obj = _page(
+        request, queryset.prefetch_related("attempt__providerdispute_set")
+    )
     rows = []
     for refund in page_obj.object_list:
         order, attempt = refund.order, refund.attempt

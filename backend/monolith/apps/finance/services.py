@@ -87,7 +87,6 @@ from .models import (
     PaymentProviderEvent,
     PaymentRefund,
     Payout,
-    ProviderDispute,
     ScheduledJob,
 )
 from .policy import InvalidPaymentPolicy, Phase3Policy, phase3_policy
@@ -4013,10 +4012,10 @@ def mark_refund_succeeded(
 def taken_back_by_bank(refund: PaymentRefund) -> bool:
     """Whether a card dispute on the refund's payment is open or was lost."""
 
-    return (
-        ProviderDispute.objects.filter(source_attempt_id=refund.attempt_id)
-        .exclude(status__in=("won", "warning_closed"))
-        .exists()
+    # Read in Python so a list can prefetch the disputes of all its rows.
+    return any(
+        dispute.status not in ("won", "warning_closed")
+        for dispute in refund.attempt.providerdispute_set.all()
     )
 
 
