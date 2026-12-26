@@ -1,0 +1,4 @@
+{% load console %}{% comment %}Try again or close, for the emails the form around it names.{% endcomment %}
+<div class="opts" role="radiogroup" aria-label="What to do">{% if can_retry %}<label><input type="radio" name="action" value="retry" checked><div><b>Try again</b><p>Sends it once more, with a new set of tries.</p></div></label>{% endif %}<label><input type="radio" name="action" value="close"{% if not can_retry %} checked{% endif %}><div><b>Close without sending</b><p>It leaves the failed list and its alert stops. It stays under Cancelled.</p></div></label></div>
+<div class="adm-gap"></div>{% field form.reason %}{% field form.confirm %}
+<div class="btns"><button class="btn wide" type="submit">Apply</button></div>

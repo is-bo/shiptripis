@@ -1,0 +1,9 @@
+{% extends "admin/console/table.html" %}
+{% load console %}
+{% comment %}The failed tab also decides: the ticked rows (they name this form), or the whole page.{% endcomment %}
+{% block below %}{% if form and table.rows %}
+<div class="gap"></div>
+<section class="card panel"><h2 id="which">With the failed emails</h2><div class="adm-gap"></div>
+<form id="decide-emails" method="post" action="{% url 'admin_console:email-decide' %}">{% csrf_token %}{% for message in page_obj.object_list %}<input type="hidden" name="page_ids" value="{{ message.pk }}">{% endfor %}
+<div class="opts" role="radiogroup" aria-labelledby="which"><label><input type="radio" name="which" value="ticked" checked><div><b>Only the ones I ticked</b><p>Tick them in the list above.</p></div></label><label><input type="radio" name="which" value="page"><div><b>{% if page_obj.object_list|length == 1 %}The one email on this page{% else %}All {{ page_obj.object_list|length }} emails on this page{% endif %}</b><p>No ticking needed.</p></div></label></div>
+<div class="adm-gap"></div>{% include "admin/console/_email_decide.html" with can_retry=True %}</form></section>{% endif %}{% endblock %}

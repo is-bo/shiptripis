@@ -1,0 +1,20 @@
+{% extends "admin/console/base.html" %}
+{% load console %}
+{% block content %}
+{% url 'admin_console:email' as email_url %}
+{% if message.status == "failed" %}{% include "admin/console/_back.html" with url=email_url|add:"?status=failed" label="Failed emails" %}{% else %}{% include "admin/console/_back.html" with url=email_url label="Email queue" %}{% endif %}
+<header class="head"><div class="head-t"><h1>{{ title }}</h1><div class="sub"><span>Message {{ message.pk }}</span></div></div><div class="head-end">{% tag state state_tone %}</div></header>
+<section><div class="sec-h"><h2>What happened</h2></div><div class="card pad"><dl class="facts">
+<div><dt>For</dt><dd dir="auto">{% if account %}{{ account }}<small>{{ address }}</small>{% else %}{{ address }}{% if not message.recipient_user_id %}<small>No Wassla account</small>{% endif %}{% endif %}</dd></div>
+{% if why %}<div><dt>{% if message.status == "failed" %}Why it failed{% else %}Last answer{% endif %}</dt><dd>{{ why }}</dd></div>{% endif %}
+<div><dt>Tries</dt><dd>{{ message.attempts }} of {{ message.max_attempts }}</dd></div>
+<div><dt>Asked for</dt><dd>{{ message.created_at|when }}</dd></div>
+{% if message.dispatched_at %}<div><dt>Sent</dt><dd>{{ message.dispatched_at|when }}</dd></div>{% elif message.status == "pending" %}<div><dt>Next try</dt><dd>{% if message.next_attempt_at %}{{ message.next_attempt_at|when }}{% else %}Soon{% endif %}</dd></div>{% else %}<div><dt>Stopped</dt><dd>{{ message.updated_at|when }}</dd></div>{% endif %}
+<div><dt>Language</dt><dd>{{ message.get_language_display }}</dd></div>
+</dl><div class="foot">The words inside the email are never shown.</div></div></section>
+{% if linked %}<div class="gap"></div>{% include "admin/console/_linked.html" with heading="What it is about" %}{% endif %}
+{% if form %}<div class="gap"></div>
+<section class="card panel"><h2>Decide</h2>{% if resend_refusal %}<p class="lead-p">{{ resend_refusal }}</p>{% endif %}<div class="adm-gap"></div>
+<form method="post" action="{% url 'admin_console:email-decide' %}">{% csrf_token %}<input type="hidden" name="which" value="one"><input type="hidden" name="message_ids" value="{{ message.pk }}">
+{% if resend_refusal %}{% include "admin/console/_email_decide.html" with can_retry=False %}{% else %}{% include "admin/console/_email_decide.html" with can_retry=True %}{% endif %}</form></section>{% endif %}
+{% endblock %}

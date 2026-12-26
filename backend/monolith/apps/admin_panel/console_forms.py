@@ -96,7 +96,7 @@ class JobResolutionForm(ConsoleForm):
     confirm = forms.BooleanField(
         label=(
             "Close this job without deleting it. “Not needed any more” also "
-            "cancels its email, if it is still waiting."
+            "cancels its email, if it was not sent."
         )
     )
 
@@ -115,9 +115,23 @@ class JobBulkActionForm(ConsoleForm):
     confirm = forms.BooleanField(
         label=(
             "I looked at the selected jobs and understand this is audited. Closing an "
-            "email job also cancels its message, if it is still waiting."
+            "email job also cancels its message, if it was not sent."
         )
     )
+
+
+class EmailDecisionForm(ConsoleForm):
+    action = forms.ChoiceField(
+        choices=(("retry", "Try again"), ("close", "Close without sending")),
+        label="Action",
+    )
+    reason = forms.CharField(
+        max_length=500,
+        label="Reason",
+        widget=forms.Textarea(attrs={"rows": 3}),
+        help_text="Saved in the audit log.",
+    )
+    confirm = forms.BooleanField(label="I checked who this is for and why it failed.")
 
 
 class PaymentReconcileForm(ConsoleForm):

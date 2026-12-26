@@ -3,11 +3,13 @@
 from unittest.mock import patch
 
 import pytest
+from django.contrib.auth.models import Permission
 from django.test import Client, override_settings
 from django.urls import reverse
 
 from apps.admin_panel import worklist
-from apps.admin_panel.permissions import assign_admin_roles
+from apps.admin_panel.console_views import _payment_parcel
+from apps.admin_panel.permissions import admin_permission, assign_admin_roles
 from apps.admin_panel.tests.two_step_helpers import staff_login
 from apps.core.tests.business_settings_seed import seed_business_settings
 from apps.finance.models import (
@@ -20,6 +22,7 @@ from apps.finance.models import (
 from apps.finance.tests.factories import refundable_deposit
 from apps.finance.tests.payout_execution_harness import H3_SETTINGS, build_stripe_payout
 from apps.finance.tests.test_phase8fh5_control_plane import no_provider_network  # noqa: F401
+from apps.notifications.models import OutboundMessage
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -204,6 +207,49 @@ def test_payout_accounts_are_scoped(finance_world):
         response = client.get(url, {"mode": mode})
         assert response.status_code == 200
         assert (live.pk in response.context["page_obj"].object_list.values_list("pk", flat=True)) is expected
+
+
+def test_an_email_page_links_the_refund_it_is_about_only_for_who_may_open_it(finance_world):
+    client, _payout, attempt, admin = finance_world
+    refund = PaymentRefund.objects.create(
+        order=attempt.order,
+        attempt=attempt,
+        provider=attempt.provider,
+        provider_mode="test",
+        amount_eur_cents=attempt.amount_eur_cents,
+        provider_amount_minor=attempt.provider_amount_minor,
+        idempotency_key="register-email-refund",
+        reason=PaymentRefund.Reason.ADMIN,
+    )
+    email = OutboundMessage.objects.create(
+        key=f"refund_status:refund:{refund.pk}:succeeded:guest",
+        kind=OutboundMessage.Kind.REFUND_STATUS,
+        to_email="guest@example.test",
+        status=OutboundMessage.Status.FAILED,
+        last_error="provider_permanent",
+    )
+    url = reverse("admin_console:email-detail", args=[email.pk])
+    links = [
+        reverse("admin_console:refund-detail", args=[refund.pk]),
+        reverse("admin_console:payment-detail", args=[attempt.pk]),
+        reverse("admin_console:request-detail", args=[_payment_parcel(attempt.order).pk]),
+    ]
+    admin.is_superuser = True
+    admin.save(update_fields=["is_superuser"])
+    page = client.get(url).content.decode()
+    assert [link for link in links if f'href="{link}"' not in page] == []
+    assert "The email service refused it." in page
+
+    admin.is_superuser = False
+    admin.save(update_fields=["is_superuser"])
+    admin.groups.clear()
+    app, code = admin_permission("view_provider_health").split(".")
+    admin.user_permissions.set(
+        Permission.objects.filter(content_type__app_label=app, codename=code)
+    )
+    page = client.get(url)
+    assert page.status_code == 200
+    assert not any(link in page.content.decode() for link in links)
 
 
 def test_investigation_links_follow_permissions(finance_world):

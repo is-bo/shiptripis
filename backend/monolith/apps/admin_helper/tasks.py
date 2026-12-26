@@ -683,11 +683,25 @@ TASKS: tuple[Task, ...] = (
         asks=("Why did a person not get our email?",),
         steps=(
             "Open Administration, then Email queue, and open the Failed tab.",
-            "Each row shows the kind of email, the tries made and when it was asked for. The page does not show why sending failed.",
+            "Each row shows whom the email is for, why it failed and the tries made. Open it to see the refund, payment, parcel or delivery it is about.",
         ),
         permission=("view_provider_health",),
         route="admin_console:email",
-        covers=("email",),
+        covers=("email", "email-detail"),
+    ),
+    Task(
+        code="decide_email",
+        title="Send a failed email again, or close it",
+        asks=("How do I clear the failed emails?", "How do I send an email again?"),
+        steps=(
+            "Open Administration, then Email queue, and open the Failed tab.",
+            "Open one email, or tick several, or choose all the emails on the page in the form under the list.",
+            "Choose Try again or Close without sending, give a reason, tick the box and press Apply.",
+            "An email older than two days cannot be sent again: close it. Closed emails stay under Cancelled.",
+        ),
+        permission=("reconcile_finance", "manage_lifecycle"),
+        route="admin_console:email",
+        covers=("email-decide",),
     ),
     # --- reference ----------------------------------------------------------------
     Task(

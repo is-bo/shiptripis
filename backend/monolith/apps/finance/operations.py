@@ -103,22 +103,24 @@ def payment_attention_queryset(
     )
 
 
-def _rearm_failed_email(message_id) -> None:
-    """Give a failed email a new set of tries; its job alone would only skip it.
+def rearm_failed_email(message_id) -> OutboundMessage | None:
+    """Give a failed email a new set of tries, due now for the email sweep.
+
+    Its job alone would only skip it.
 
     `transport_event_id` stays: a receipt that arrived late is found by it, and
     the email is then marked sent instead of going out twice.
     """
 
     if not isinstance(message_id, int):
-        return
+        return None
     message = (
         OutboundMessage.objects.select_for_update(no_key=True)
         .filter(pk=message_id, status=OutboundMessage.Status.FAILED)
         .first()
     )
     if message is None:
-        return
+        return None
     refusal = resend_refusal(message)
     if refusal:
         raise FinanceOperationsError(
@@ -126,11 +128,12 @@ def _rearm_failed_email(message_id) -> None:
         )
     message.status = OutboundMessage.Status.PENDING
     message.attempts = 0
-    message.next_attempt_at = None
+    message.next_attempt_at = timezone.now()
     message.last_error = ""
     message.save(
         update_fields=("status", "attempts", "next_attempt_at", "last_error", "updated_at")
     )
+    return message
 
 
 @transaction.atomic
@@ -152,7 +155,7 @@ def retry_failed_job(*, job_id: int) -> ScheduledJob:
             code="job_already_resolved",
         )
     if job.kind == ScheduledJob.Kind.OUTBOUND_MESSAGE:
-        _rearm_failed_email((job.payload or {}).get("message_id"))
+        rearm_failed_email((job.payload or {}).get("message_id"))
     job.status = ScheduledJob.Status.PENDING
     job.run_at = timezone.now()
     job.attempts = 0
@@ -216,7 +219,10 @@ def resolve_failed_job(
                 .filter(pk=message_id)
                 .first()
             )
-            if message is not None and message.status == OutboundMessage.Status.PENDING:
+            if message is not None and message.status in {
+                OutboundMessage.Status.PENDING,
+                OutboundMessage.Status.FAILED,
+            }:
                 message.status = OutboundMessage.Status.CANCELLED
                 message.next_attempt_at = None
                 message.last_error = "Cancelled through audited job dismissal."
