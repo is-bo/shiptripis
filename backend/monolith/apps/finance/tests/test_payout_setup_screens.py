@@ -323,7 +323,7 @@ def test_every_state_renders_in_every_language(lang, state):
     assert 'role="status"' in rendered
 
     if state in ("start", "missing"):
-        assert '<div id="payout-form" dir="ltr"></div>' in rendered
+        assert '<div id="payout-form" class="stripe" dir="ltr"></div>' in rendered
         assert text.index(context["heading"]) < rendered.index('id="payout-form"')
         assert (
             f'<div id="loading" class="loading" role="status" aria-label="{t["loading"]}">'

@@ -173,7 +173,8 @@
     try {
       const express = checkout.createExpressCheckoutElement({
         buttonHeight: 54,
-        paymentMethods: { googlePay: "auto", applePay: "auto", link: "never", amazonPay: "never", klarna: "never", paypal: "never" },
+        // "auto" hides Google Pay from everyone with no card saved in it yet; they can add one in its window.
+        paymentMethods: { googlePay: "always", applePay: "auto", link: "never", amazonPay: "never", klarna: "never", paypal: "never" },
       });
       const syncExpress = (e) => {
         const m = (e && (e.availablePaymentMethods || e.paymentMethods)) || {};

@@ -190,7 +190,7 @@ class TestSafeOpening:
         _assert_setup_headers(page)
         text = html_lib.unescape(page.content.decode())
         assert SETUP_COPY["fr"]["start_title"] in text
-        assert '<div id="payout-form" dir="ltr"></div>' in page.content.decode()
+        assert '<div id="payout-form" class="stripe" dir="ltr"></div>' in page.content.decode()
         assert _extract_csrf(page)
         assert ("retrieve_account", account.provider_account_id) in gateway.calls
 

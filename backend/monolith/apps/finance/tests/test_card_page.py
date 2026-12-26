@@ -380,6 +380,8 @@ class CardPageViewTests(TestCase):
         assert resp.status_code == 200
         nonce = _assert_card_headers(resp)
         html = resp.content.decode()
+        # No card saved in Google Pay yet must not hide its button.
+        assert 'googlePay: "always"' in html
         assert '<meta name="referrer" content="strict-origin">' in html
         assert f'<script nonce="{nonce}" src="https://js.stripe.com/dahlia/stripe.js"></script>' in html
         assert html.count(f'nonce="{nonce}"') >= 2
