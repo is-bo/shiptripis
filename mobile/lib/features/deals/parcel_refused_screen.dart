@@ -433,16 +433,19 @@ class _SenderCancelCard extends StatelessWidget {
                 MoneyLine(
                   label: l.refusedMoneyYouPaid,
                   amount: quote.collected!,
+                  rate: quote.collectedRate,
                 ),
               if (quote.notRefunded != null && quote.notRefunded!.isPositive)
                 MoneyLine(
                   label: l.moneyNotRefunded,
                   amount: quote.notRefunded!,
+                  rate: quote.notRefundedRate,
                 ),
               if (quote.senderRefund != null)
                 MoneyLine.total(
                   label: l.refusedMoneyBackToYou,
                   amount: quote.senderRefund!,
+                  rate: quote.refundRate,
                 ),
             ],
           ),

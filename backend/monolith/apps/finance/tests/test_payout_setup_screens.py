@@ -18,6 +18,8 @@ from apps.finance.payout_setup_web import (
     setup_context,
     setup_state,
 )
+from apps.finance.providers.stripe_connect import payout_currency
+from config.settings.connect import CONNECT_COUNTRY_CEILING
 from .test_phase8fh2_accounts import h2, make_account, traveler  # noqa: F401
 
 TEMPLATE = "payments/payout_setup.html"
@@ -401,3 +403,127 @@ def test_rendered_page_leaks_no_account_data(traveler, lang, state):  # noqa: F8
         "فرنسا",
     ):
         assert forbidden not in html
+
+
+_NON_EUR_EXPECTATIONS = {
+    ("GB", "en"): (
+        "Receive your earnings",
+        "Your earnings are counted in euros and reach your bank in British pounds. You only do this once. Have ready:",
+        "Your bank details",
+        "An account in your name, in British pounds",
+        "Your bank details go straight to Stripe. Wassla never sees them.",
+    ),
+    ("US", "en"): (
+        "Receive your earnings",
+        "Your earnings are counted in euros and reach your bank in US dollars. You only do this once. Have ready:",
+        "Your bank details",
+        "An account in your name, in US dollars",
+        "Your bank details go straight to Stripe. Wassla never sees them.",
+    ),
+    ("CA", "en"): (
+        "Receive your earnings",
+        "Your earnings are counted in euros and reach your bank in Canadian dollars. You only do this once. Have ready:",
+        "Your bank details",
+        "An account in your name, in Canadian dollars",
+        "Your bank details go straight to Stripe. Wassla never sees them.",
+    ),
+    ("CH", "en"): (
+        "Receive your earnings",
+        "Your earnings are counted in euros and reach your bank in Swiss francs. You only do this once. Have ready:",
+        "Your IBAN",
+        "An account in your name, in Swiss francs",
+        "Your IBAN goes straight to Stripe. Wassla never sees it.",
+    ),
+    ("GB", "fr"): (
+        "Recevez vos gains",
+        "Vos gains sont comptés en euros et arrivent sur votre compte en livres sterling. À faire une seule fois. Ayez sous la main :",
+        "Vos coordonnées bancaires",
+        "Un compte à votre nom, en livres sterling",
+        "Vos coordonnées bancaires vont directement à Stripe. Wassla ne les voit pas.",
+    ),
+    ("US", "fr"): (
+        "Recevez vos gains",
+        "Vos gains sont comptés en euros et arrivent sur votre compte en dollars américains. À faire une seule fois. Ayez sous la main :",
+        "Vos coordonnées bancaires",
+        "Un compte à votre nom, en dollars américains",
+        "Vos coordonnées bancaires vont directement à Stripe. Wassla ne les voit pas.",
+    ),
+    ("CA", "fr"): (
+        "Recevez vos gains",
+        "Vos gains sont comptés en euros et arrivent sur votre compte en dollars canadiens. À faire une seule fois. Ayez sous la main :",
+        "Vos coordonnées bancaires",
+        "Un compte à votre nom, en dollars canadiens",
+        "Vos coordonnées bancaires vont directement à Stripe. Wassla ne les voit pas.",
+    ),
+    ("CH", "fr"): (
+        "Recevez vos gains",
+        "Vos gains sont comptés en euros et arrivent sur votre compte en francs suisses. À faire une seule fois. Ayez sous la main :",
+        "Votre IBAN",
+        "Un compte à votre nom, en francs suisses",
+        "Votre IBAN va directement à Stripe. Wassla ne le voit pas.",
+    ),
+    ("GB", "ar"): (
+        "استلم أرباحك",
+        "تُحسب أرباحك باليورو وتصل إلى حسابك بالجنيه الإسترليني. خطوة تقوم بها مرة واحدة. جهّز ما يلي:",
+        "بيانات حسابك المصرفي",
+        "حساب باسمك بالجنيه الإسترليني",
+        "تصل بيانات حسابك المصرفي إلى Stripe مباشرة. لا تراها Wassla.",
+    ),
+    ("US", "ar"): (
+        "استلم أرباحك",
+        "تُحسب أرباحك باليورو وتصل إلى حسابك بالدولار الأمريكي. خطوة تقوم بها مرة واحدة. جهّز ما يلي:",
+        "بيانات حسابك المصرفي",
+        "حساب باسمك بالدولار الأمريكي",
+        "تصل بيانات حسابك المصرفي إلى Stripe مباشرة. لا تراها Wassla.",
+    ),
+    ("CA", "ar"): (
+        "استلم أرباحك",
+        "تُحسب أرباحك باليورو وتصل إلى حسابك بالدولار الكندي. خطوة تقوم بها مرة واحدة. جهّز ما يلي:",
+        "بيانات حسابك المصرفي",
+        "حساب باسمك بالدولار الكندي",
+        "تصل بيانات حسابك المصرفي إلى Stripe مباشرة. لا تراها Wassla.",
+    ),
+    ("CH", "ar"): (
+        "استلم أرباحك",
+        "تُحسب أرباحك باليورو وتصل إلى حسابك بالفرنك السويسري. خطوة تقوم بها مرة واحدة. جهّز ما يلي:",
+        "رقم حسابك (IBAN)",
+        "حساب باسمك بالفرنك السويسري",
+        "يصل رقم حسابك إلى Stripe مباشرة. لا تراه Wassla.",
+    ),
+}
+
+
+@pytest.mark.parametrize("country", CONNECT_COUNTRY_CEILING)
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_start_screen_matches_bank_currency_for_every_connect_country(country, lang):
+    currency = payout_currency(country)
+    context = setup_context(lang, "start", bank_currency=currency)
+    rendered = render_to_string(TEMPLATE, context)
+    text = html_lib.unescape(rendered)
+
+    assert "country" not in context
+    if currency == "eur":
+        t = SETUP_COPY[lang]
+        expected = (
+            t["start_title"],
+            t["start_body"],
+            t["need_iban_title"],
+            t["need_iban_body"],
+            t["iban_hint"],
+        )
+    else:
+        expected = _NON_EUR_EXPECTATIONS[(country, lang)]
+
+    title, body, bank_title, bank_body, hint = expected
+    assert context["heading"] == title
+    assert context["body"] == body
+    for snippet in expected:
+        assert snippet in text, (country, lang, snippet)
+
+    if country in ("GB", "US", "CA"):
+        assert "IBAN" not in text
+    else:
+        assert "IBAN" in text
+
+    if country in ("GB", "US", "CA", "CH"):
+        assert SETUP_COPY[lang]["start_title"] not in text

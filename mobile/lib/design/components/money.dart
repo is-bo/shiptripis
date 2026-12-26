@@ -248,6 +248,7 @@ class MoneyLine {
     this.note,
     this.isCredit = false,
     this.isTotal = false,
+    this.rate,
   });
 
   /// A line that reduces what is owed — a credited deposit, a refund.
@@ -259,14 +260,20 @@ class MoneyLine {
     String? note,
   }) : this(label: label, amount: amount, note: note, isCredit: true);
 
-  const MoneyLine.total({required String label, required Money amount})
-    : this(label: label, amount: amount, isTotal: true);
+  const MoneyLine.total({
+    required String label,
+    required Money amount,
+    LocalRate? rate,
+  }) : this(label: label, amount: amount, isTotal: true, rate: rate);
 
   final String label;
   final Money amount;
   final String? note;
   final bool isCredit;
   final bool isTotal;
+
+  /// The rate of this one amount, when it is not the screen's.
+  final LocalRate? rate;
 }
 
 /// A payment summary.
@@ -343,7 +350,7 @@ class _Line extends StatelessWidget {
     // it stays attached to the amount when the locale mirrors the layout.
     final eurosRaw = line.amount.format(locale);
     final euros = line.isCredit ? '−$eurosRaw' : eurosRaw;
-    final local = line.amount.localOf(context, side);
+    final local = line.amount.localOf(context, side, rate: line.rate);
     final localRaw = local?.format(locale);
     final rendered = localRaw == null
         ? euros

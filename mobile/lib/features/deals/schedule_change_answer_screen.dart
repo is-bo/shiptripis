@@ -537,17 +537,20 @@ class _DeclinedConsequence extends ConsumerWidget {
                         MoneyLine(
                           label: l.moneyTotalPaid,
                           amount: data.collected!,
+                          rate: data.collectedRate,
                         ),
                       if (data.notRefunded != null &&
                           data.notRefunded!.isPositive)
                         MoneyLine(
                           label: l.moneyNotRefunded,
                           amount: data.notRefunded!,
+                          rate: data.notRefundedRate,
                         ),
                       if (data.senderRefund != null)
                         MoneyLine.total(
                           label: l.moneyRefundToYou,
                           amount: data.senderRefund!,
+                          rate: data.refundRate,
                         ),
                     ],
                   ),

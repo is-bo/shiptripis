@@ -501,6 +501,52 @@ def _post_reallocation(
     return posted.transaction_id
 
 
+def refund_parts(
+    money: DealMoney, amount: int
+) -> list[tuple[int, list[tuple[PaymentAttempt, int]]]]:
+    """Where a refund of `amount` comes from: each order, its captures and cents.
+
+    The balance order first, then the Boosts from the newest, then the posting
+    payment, each to the extent it was credited into this Deal.
+    """
+
+    parts = []
+    left, credit_left = amount, money.credited_eur_cents
+    for order_id in (
+        money.balance_order_id, *reversed(money.boost_order_ids), money.deposit_order_id,
+    ):
+        if not order_id:
+            continue
+        credited = order_id != money.balance_order_id
+        room = min(left, credit_left) if credited else left
+        slices = []
+        for attempt in PaymentAttempt.objects.filter(
+            order_id=order_id, status=PaymentAttempt.Status.SUCCEEDED, is_unapplied=False,
+        ).order_by("pk"):
+            already = int(
+                PaymentRefund.objects.filter(
+                    attempt=attempt,
+                    status__in=(
+                        PaymentRefund.Status.PENDING,
+                        PaymentRefund.Status.PROCESSING,
+                        PaymentRefund.Status.SUCCEEDED,
+                    ),
+                ).aggregate(total=Sum("amount_eur_cents"))["total"]
+                or 0
+            )
+            take = min(int(attempt.amount_eur_cents) - already, room)
+            if take > 0:
+                slices.append((attempt, take))
+                room -= take
+        if slices:
+            taken = sum(cents for _, cents in slices)
+            left -= taken
+            if credited:
+                credit_left -= taken
+            parts.append((order_id, slices))
+    return parts
+
+
 def _refund_sender_share(
     *,
     plan: SettlementPlan,
@@ -516,44 +562,36 @@ def _refund_sender_share(
     a Deal that has just been unwound.
     """
 
-    from .services import close_order_to_collection
+    from .services import close_order_to_collection, request_refund
 
     money = plan.money
-    outstanding_refund = plan.sender_refund_eur_cents
+    parts = refund_parts(money, plan.sender_refund_eur_cents)
     refund_ids: list[int] = []
 
     close_order_to_collection(
         order_id=money.balance_order_id, reason=refund_reason[:64]
     )
+    for order_id, slices in parts:
+        if order_id != money.balance_order_id:
+            _release_deposit_credit_share(
+                plan=plan, settlement_key=settlement_key,
+                amount=sum(cents for _, cents in slices), order_id=order_id,
+            )
+            close_order_to_collection(order_id=order_id, reason=refund_reason[:64])
+        for attempt, cents in slices:
+            refund = request_refund(
+                order_id=order_id,
+                attempt_id=attempt.pk,
+                amount_eur_cents=cents,
+                reason=refund_reason,
+                requested_by_id=actor_id,
+                idempotency_key=f"settlement:{settlement_key}:attempt:{attempt.pk}",
+            )
+            refund_ids.append(refund.pk)
 
-    outstanding_refund, ids = _refund_from_order(
-        order_id=money.balance_order_id,
-        amount=outstanding_refund,
-        settlement_key=settlement_key,
-        refund_reason=refund_reason,
-        actor_id=actor_id,
+    outstanding_refund = plan.sender_refund_eur_cents - sum(
+        cents for _, slices in parts for _, cents in slices
     )
-    refund_ids.extend(ids)
-
-    credit_left = money.credited_eur_cents
-    for order_id in (*reversed(money.boost_order_ids), money.deposit_order_id):
-        if not order_id or not outstanding_refund or not credit_left:
-            break
-        amount = min(outstanding_refund, credit_left, _applied_cash(order_id))
-        if not amount:
-            continue
-        _release_deposit_credit_share(
-            plan=plan, settlement_key=settlement_key, amount=amount, order_id=order_id,
-        )
-        close_order_to_collection(order_id=order_id, reason=refund_reason[:64])
-        remainder, ids = _refund_from_order(
-            order_id=order_id, amount=amount, settlement_key=settlement_key,
-            refund_reason=refund_reason, actor_id=actor_id,
-        )
-        refund_ids.extend(ids)
-        outstanding_refund -= amount - remainder
-        credit_left -= amount
-
     if outstanding_refund > 0:
         # Reachable only if captured cash disagrees with the terms snapshot,
         # which means something upstream is already wrong. Refuse loudly rather
@@ -564,61 +602,6 @@ def _refund_sender_share(
             shortfall_eur_cents=outstanding_refund,
         )
     return refund_ids
-
-
-def _refund_from_order(
-    *,
-    order_id: int,
-    amount: int,
-    settlement_key: str,
-    refund_reason: str,
-    actor_id: int | None,
-) -> tuple[int, list[int]]:
-    """Spend `amount` across one order's captures, ascending attempt id."""
-
-    from .services import request_refund
-
-    remaining = amount
-    refund_ids: list[int] = []
-    if remaining <= 0:
-        return remaining, refund_ids
-
-    attempts = list(
-        PaymentAttempt.objects.filter(
-            order_id=order_id,
-            status=PaymentAttempt.Status.SUCCEEDED,
-            is_unapplied=False,
-        ).order_by("pk")
-    )
-    for attempt in attempts:
-        if remaining <= 0:
-            break
-        already = int(
-            PaymentRefund.objects.filter(
-                attempt=attempt,
-                status__in=(
-                    PaymentRefund.Status.PENDING,
-                    PaymentRefund.Status.PROCESSING,
-                    PaymentRefund.Status.SUCCEEDED,
-                ),
-            ).aggregate(total=Sum("amount_eur_cents"))["total"]
-            or 0
-        )
-        available = int(attempt.amount_eur_cents) - already
-        if available <= 0:
-            continue
-        chunk = min(available, remaining)
-        refund = request_refund(
-            order_id=order_id,
-            attempt_id=attempt.pk,
-            amount_eur_cents=chunk,
-            reason=refund_reason,
-            requested_by_id=actor_id,
-            idempotency_key=f"settlement:{settlement_key}:attempt:{attempt.pk}",
-        )
-        refund_ids.append(refund.pk)
-        remaining -= chunk
-    return remaining, refund_ids
 
 
 def _release_deposit_credit_share(

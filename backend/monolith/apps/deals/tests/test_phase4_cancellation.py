@@ -28,11 +28,12 @@ from apps.deals.cancellation import (
 from apps.deals.models import Deal, DealEvent, DealLegAllocation
 from apps.deals.tests.phase4_factories import (
     confirm_pickup,
+    enable_mock_rail,
     fund_scenario,
     record_recipient,
     reveal_pickup_code,
 )
-from apps.finance.models import PaymentOrder, PaymentRefund, Payout
+from apps.finance.models import PaymentAttempt, PaymentOrder, PaymentRefund, Payout
 from apps.finance.settlement import assert_deal_reconciles, read_deal_money
 from apps.handover.models import DealHandoverCode
 from apps.handover.services import HandoverError, submit_code
@@ -289,6 +290,67 @@ class CancellationPolicyTests(TestCase):
         ):
             assert hidden not in for_traveler.data
         assert self.scenario.deal.status == Deal.Status.PICKUP_READY
+
+
+class CardAmountTests(TestCase):
+    """What the quote promises in the card's own money is what the refunds give."""
+
+    def setUp(self):
+        from apps.finance.tests.factories import build_scenario, pay_boost
+
+        enable_mock_rail()
+        self.scenario = build_scenario(prefix="cnlcard", reward_eur_cents=6_000)
+        request = self.scenario.delivery_request
+        pay_boost(request.pk, self.scenario.sender.pk, 500)
+        self.payments = PaymentAttempt.objects.filter(order__delivery_request=request)
+        for purpose, rate in (("posting_deposit", 40), ("boost", 46)):
+            for payment in self.payments.filter(order__purpose=purpose):
+                payment.charged_minor = payment.amount_eur_cents * rate
+                payment.charged_currency = "TRY"
+                payment.save(update_fields=["charged_minor", "charged_currency"])
+        self.deal = self.scenario.accept()
+        Deal.objects.filter(pk=self.deal.pk).update(
+            agreed_pickup_at=timezone.now() + timedelta(hours=2)
+        )
+
+    def quote(self, user):
+        return client_for(user).get(
+            reverse("deals-cancellation-quote", args=[self.deal.pk])
+        ).data
+
+    def test_each_part_is_counted_at_the_rate_of_its_payment(self):
+        quote = self.quote(self.scenario.sender)
+        card = quote["card_amounts"]
+        assert card["currency"] == "TRY"
+        # The Boost goes back first, at its own rate.
+        boost = self.payments.get(order__purpose="boost").amount_eur_cents
+        refund = quote["sender_refund_eur_cents"]
+        assert boost < refund < quote["collected_eur_cents"]
+        assert card["sender_refund_minor"] == boost * 46 + (refund - boost) * 40
+        assert card["collected_minor"] == sum(
+            self.payments.values_list("charged_minor", flat=True)
+        )
+        assert (
+            card["not_refunded_minor"]
+            == card["collected_minor"] - card["sender_refund_minor"]
+        )
+
+        cancel_funded_deal(deal_id=self.deal.pk, actor_id=self.scenario.sender.pk)
+        refunds = PaymentRefund.objects.filter(attempt__in=self.payments)
+        assert sum(r.amount_eur_cents for r in refunds) == refund
+        assert card["sender_refund_minor"] == sum(
+            r.amount_eur_cents * r.attempt.charged_minor // r.attempt.amount_eur_cents
+            for r in refunds.select_related("attempt")
+        )
+
+    def test_only_the_sender_reads_them_and_no_event_keeps_them(self):
+        assert "card_amounts" not in self.quote(self.scenario.traveler)
+        cancel_funded_deal(deal_id=self.deal.pk, actor_id=self.scenario.sender.pk)
+        assert not any("card_amounts" in event.payload for event in self.deal.events.all())
+
+    def test_without_one_currency_there_is_no_figure(self):
+        self.payments.filter(order__purpose="boost").update(charged_currency="USD")
+        assert "card_amounts" not in self.quote(self.scenario.sender)
 
 
 class CancellationSideEffectTests(TestCase):

@@ -634,6 +634,12 @@ def boost_state(*, delivery_request: DeliveryRequest, viewer_id: int) -> dict:
         "is_owner": is_owner,
         "pending_payment": payment,
         "boost_sender_cost_eur_cents": sender_cost(amount),
+        # Not every cent can be charged: this is the least a raise may total.
+        "next_sender_cost_eur_cents": _price(
+            amount + 1, int(policy.boost.commission_rate_bps)
+        ).sender_cost_eur_cents
+        if can_edit
+        else None,
         "policy": policy_payload,
         "can_edit": can_edit,
         # Boost has no timer. It lasts exactly as long as the request can still

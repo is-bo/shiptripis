@@ -558,6 +558,49 @@ class TestReadinessRereadAndFlags:
         account.refresh_from_db()
         assert account.status == "ready"
 
+    @pytest.mark.parametrize(
+        ("country", "currency", "expected_snippet", "expect_iban"),
+        [
+            ("FR", "eur", "Receive your earnings in euros", True),
+            ("GB", "gbp", "reach your bank in British pounds", False),
+            ("US", "usd", "reach your bank in US dollars", False),
+            ("CA", "cad", "reach your bank in Canadian dollars", False),
+            ("CH", "chf", "reach your bank in Swiss francs", True),
+        ],
+    )
+    def test_start_page_uses_account_bank_currency_without_leaking_country(
+        self, traveler, monkeypatch, country, currency, expected_snippet, expect_iban  # noqa: F811
+    ):
+        with override_settings(
+            **{**H2, "STRIPE_CONNECT_ALLOWED_COUNTRIES": [country]}
+        ):
+            set_preference(
+                actor=traveler,
+                currency="EUR",
+                enabled=True,
+                country=country,
+                expected_revision=1,
+            )
+            method, account = _unfinished_account(
+                traveler,
+                declared_country=country,
+                verified_country=country,
+                default_currency=currency,
+            )
+            _set_gateway(
+                monkeypatch,
+                FakeGateway(
+                    retrieve=snapshot(country=country, default_currency=currency)
+                ),
+            )
+            browser = Client()
+            browser.cookies[SETUP_COOKIE_NAME] = _page_state(traveler, method, account)
+            page = browser.get(SETUP_URL, {"lang": "en"})
+        assert page.status_code == 200
+        text = html_lib.unescape(page.content.decode())
+        assert expected_snippet in text
+        assert ("IBAN" in text) is expect_iban
+
 
 # --------------------------------------------------------------------------
 # POST form secret: CSRF, authorization, switches, provider failures

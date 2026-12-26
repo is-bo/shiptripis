@@ -36,7 +36,7 @@ charged even if an administrator publishes a new revision in between.
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 
 from django.db import transaction
@@ -91,6 +91,9 @@ class CancellationQuote:
     is_late: bool
     cutoff_at: datetime | None
     agreed_pickup_at: datetime | None
+    #: The sender's figures in their card's own money. Only the quote they read
+    #: before cancelling carries it.
+    card_amounts: dict | None = None
 
     @property
     def not_refunded_eur_cents(self) -> int:
@@ -106,6 +109,7 @@ class CancellationQuote:
             "collected_eur_cents": self.collected_eur_cents,
             "sender_refund_eur_cents": self.sender_refund_eur_cents,
             "not_refunded_eur_cents": self.not_refunded_eur_cents,
+            **({"card_amounts": self.card_amounts} if self.card_amounts else {}),
             # Said without an amount, so the traveler may read them too.
             "is_moneyless": self.collected_eur_cents == 0,
             "is_full_refund": self.not_refunded_eur_cents == 0,
@@ -260,9 +264,20 @@ def build_quote(
 def quote_cancellation(*, deal_id: int, actor_id: int) -> CancellationQuote:
     """Read-only quote for the confirmation screen."""
 
+    from apps.finance.local_currency import cancellation_card_amounts
+
     with transaction.atomic():
         aggregate = lock_deal_lifecycle(deal_id)
-        return build_quote(aggregate=aggregate, actor_id=actor_id)
+        quote = build_quote(aggregate=aggregate, actor_id=actor_id)
+        if quote.allowed and quote.actor_role == "sender":
+            quote = replace(
+                quote,
+                card_amounts=cancellation_card_amounts(
+                    aggregate.deal,
+                    sender_refund_eur_cents=quote.sender_refund_eur_cents,
+                ),
+            )
+        return quote
 
 
 def cancel_funded_deal(

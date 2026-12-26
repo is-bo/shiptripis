@@ -38,7 +38,9 @@ from .payout_accounts import (
     STATUS_SETUP_REQUIRED,
     STATUS_UNAVAILABLE,
     ConnectUnavailable,
+    account_country,
     evaluate_readiness,
+    payout_currency,
     read_onboarding_state,
     refresh_account,
     resolve_state_account,
@@ -72,14 +74,24 @@ SETUP_COPY: dict[str, dict[str, str]] = {
         "title": "Wassla — payout setup",
         "languages": "Language",
         "start_title": "Receive your earnings in euros",
+        "start_title_local": "Receive your earnings",
         "start_body": "You only do this once. Have ready:",
+        "start_body_local": (
+            "Your earnings are counted in euros and reach your bank in "
+            "{currency}. You only do this once. Have ready:"
+        ),
         "need_id_title": "Your ID document",
         "need_id_body": "In case you're asked for it",
         "need_iban_title": "Your IBAN",
         "need_iban_body": "An account in your name",
+        "need_bank_title": "Your bank details",
+        "need_bank_body_local": "An account in your name, in {currency}",
         "need_phone_title": "Your phone",
         "need_phone_body": "To receive a code",
         "iban_hint": "Your IBAN goes straight to Stripe. Wassla never sees it.",
+        "bank_hint": (
+            "Your bank details go straight to Stripe. Wassla never sees them."
+        ),
         "form_lang_label": "Form language",
         "glossary_title": "Form word meanings",
         "glossary_fr_heading": "French",
@@ -124,15 +136,26 @@ SETUP_COPY: dict[str, dict[str, str]] = {
         "title": "Wassla — vos versements",
         "languages": "Langue",
         "start_title": "Recevez vos gains en euros",
+        "start_title_local": "Recevez vos gains",
         "start_body": "À faire une seule fois. Ayez sous la main :",
+        "start_body_local": (
+            "Vos gains sont comptés en euros et arrivent sur votre compte en "
+            "{currency}. À faire une seule fois. Ayez sous la main :"
+        ),
         "need_id_title": "Votre pièce d’identité",
         "need_id_body": "Au cas où on vous la demande",
         "need_iban_title": "Votre IBAN",
         "need_iban_body": "Un compte à votre nom",
+        "need_bank_title": "Vos coordonnées bancaires",
+        "need_bank_body_local": "Un compte à votre nom, en {currency}",
         "need_phone_title": "Votre téléphone",
         "need_phone_body": "Pour recevoir un code",
         "iban_hint": (
             "Votre IBAN va directement à Stripe. Wassla ne le voit pas."
+        ),
+        "bank_hint": (
+            "Vos coordonnées bancaires vont directement à Stripe. Wassla ne "
+            "les voit pas."
         ),
         "form_lang_label": "Langue du formulaire",
         "glossary_title": "Sens des mots du formulaire",
@@ -182,14 +205,24 @@ SETUP_COPY: dict[str, dict[str, str]] = {
         "title": "Wassla — استلام أرباحك",
         "languages": "اللغة",
         "start_title": "استلم أرباحك باليورو",
+        "start_title_local": "استلم أرباحك",
         "start_body": "خطوة تقوم بها مرة واحدة. جهّز ما يلي:",
+        "start_body_local": (
+            "تُحسب أرباحك باليورو وتصل إلى حسابك {currency}. خطوة تقوم بها "
+            "مرة واحدة. جهّز ما يلي:"
+        ),
         "need_id_title": "بطاقة هويتك أو جواز سفرك",
         "need_id_body": "قد تُطلب منك",
         "need_iban_title": "رقم حسابك (IBAN)",
         "need_iban_body": "حساب باسمك",
+        "need_bank_title": "بيانات حسابك المصرفي",
+        "need_bank_body_local": "حساب باسمك {currency}",
         "need_phone_title": "هاتفك",
         "need_phone_body": "لاستلام رمز التأكيد",
         "iban_hint": "يصل رقم حسابك إلى Stripe مباشرة. لا تراه Wassla.",
+        "bank_hint": (
+            "تصل بيانات حسابك المصرفي إلى Stripe مباشرة. لا تراها Wassla."
+        ),
         "form_lang_label": "لغة النموذج",
         "glossary_title": "معاني كلمات النموذج",
         "glossary_fr_heading": "الفرنسية",
@@ -249,6 +282,29 @@ FORM_GLOSSARY_EN: tuple[tuple[str, str], ...] = (
     ("Continue", "متابعة"),
 )
 
+_CURRENCY_NAMES: dict[str, dict[str, str]] = {
+    "en": {
+        "gbp": "British pounds",
+        "usd": "US dollars",
+        "cad": "Canadian dollars",
+        "chf": "Swiss francs",
+    },
+    "fr": {
+        "gbp": "livres sterling",
+        "usd": "dollars américains",
+        "cad": "dollars canadiens",
+        "chf": "francs suisses",
+    },
+    "ar": {
+        "gbp": "بالجنيه الإسترليني",
+        "usd": "بالدولار الأمريكي",
+        "cad": "بالدولار الكندي",
+        "chf": "بالفرنك السويسري",
+    },
+}
+# CH uses an IBAN; GB, US and CA do not.
+_NO_IBAN_CURRENCIES = frozenset({"gbp", "usd", "cad"})
+
 _HEADING = {state: f"{state}_title" for state in SETUP_STATES}
 _BODY = {state: f"{state}_body" for state in SETUP_STATES}
 
@@ -284,10 +340,23 @@ def setup_context(
     nonce: str = "",
     page_data: dict | None = None,
     retry_href: str = "",
+    bank_currency: str = "",
 ) -> dict:
     """Build the template context with no account data whatsoever."""
 
     t = SETUP_COPY[lang]
+    cur = (bank_currency or "").lower()
+    currency_name = _CURRENCY_NAMES[lang].get(cur) if state == "start" else None
+    if currency_name:
+        t = {
+            **t,
+            "start_title": t["start_title_local"],
+            "start_body": t["start_body_local"].format(currency=currency_name),
+            "need_iban_body": t["need_bank_body_local"].format(currency=currency_name),
+        }
+        if cur in _NO_IBAN_CURRENCIES:
+            t["need_iban_title"] = t["need_bank_title"]
+            t["iban_hint"] = t["bank_hint"]
     context = {
         "lang": lang,
         "dir": "rtl" if lang == "ar" else "ltr",
@@ -368,7 +437,12 @@ def _check_throttle(request: HttpRequest, throttle_cls) -> str | None:
 
 
 def _render_page(
-    request: HttpRequest, lang: str, state: str, *, status: int = 200
+    request: HttpRequest,
+    lang: str,
+    state: str,
+    *,
+    status: int = 200,
+    bank_currency: str = "",
 ) -> HttpResponse:
     page_data = None
     if state in ("start", "missing"):
@@ -395,6 +469,7 @@ def _render_page(
             page_data=page_data,
             # An empty address is this one: an unused link is tried again as it is.
             retry_href="" if "state" in request.GET else f"?lang={lang}",
+            bank_currency=bank_currency,
         ),
         status=status,
     )
@@ -502,7 +577,12 @@ def _handle_get(request: HttpRequest) -> HttpResponse:
     left_form = request.GET.get("left") == "1"
     account = _refresh_account_cooled(account, left_form=left_form)
     screen = setup_state(account, left_form=left_form)
-    return _render_page(request, lang, screen)
+    return _render_page(
+        request,
+        lang,
+        screen,
+        bank_currency=payout_currency(account_country(account)),
+    )
 
 
 def _handle_post(request: HttpRequest) -> HttpResponse:
