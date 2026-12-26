@@ -8,9 +8,9 @@ Every server or build step below needs Ismail's explicit approval.
 
 ## After the release of 25 December 2026
 
-The live server runs release `fadb460e` (#306), with app 1.0.7 (build 8, Android; the iPhone build was never made). For
+The live server runs release `caa571f8` (#309), with app 1.0.7 (build 8, Android; the iPhone build was never made). For
 the next one, follow the [deployment runbook](DEPLOYMENT_RUNBOOK.md) and the
-[server instructions](../infra/vps/README.md). The next Android build number is 9 or higher.
+[server instructions](../infra/vps/README.md). App 1.0.8 (build 9) goes with it; app 1.0.7 keeps working on the new server.
 
 With app 1.0.6 a sender cannot confirm a different parcel at pickup or buy a Boost, and its price pages show €0.00 or
 nothing on the lines for Wassla's fee and the other side's amount.
@@ -56,7 +56,8 @@ nothing on the lines for Wassla's fee and the other side's amount.
    - On a real Android phone (it opens over the app) and a real iPhone (it opens in Safari): Stripe's sign-in window opens
      and closes by itself, and "Back to Wassla" returns to the payout screen. If the window fails over the app on Android,
      open the page in the browser there too (`_openStripe`).
-   - `STRIPE_CONNECT_ONBOARDING_RETURN_URL` and `STRIPE_CONNECT_ONBOARDING_REFRESH_URL` can leave the server's `stack.env`.
+   - `STRIPE_CONNECT_ONBOARDING_RETURN_URL` and `STRIPE_CONNECT_ONBOARDING_REFRESH_URL` stay in the server's `stack.env`
+     until nobody would go back to `caa571f8`: that release does not start without them.
 7. **On the console:** a staff password reset and a staff email, the Accounting page (how fast it opens, the summary), a
    deleted member who was paid, and their name shown to Finance with a reason.
 8. From 31 December, check that hidden file versions older than 7 days are really gone from storage.
