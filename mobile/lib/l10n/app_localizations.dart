@@ -6078,13 +6078,13 @@ abstract class L {
   /// No description provided for @payoutEurNotConfiguredBody.
   ///
   /// In en, this message translates to:
-  /// **'Connect your bank account with Stripe. Your earnings are in euros; a UK, US or Canadian bank receives them in its own currency, converted by Stripe.'**
+  /// **'Connect your bank account with Stripe to get paid.'**
   String get payoutEurNotConfiguredBody;
 
   /// No description provided for @payoutEurSetupRequiredBody.
   ///
   /// In en, this message translates to:
-  /// **'Complete your account setup with Stripe to enable EUR payouts.'**
+  /// **'Finish your account setup with Stripe to get paid.'**
   String get payoutEurSetupRequiredBody;
 
   /// No description provided for @payoutEurPendingVerificationBody.
@@ -6108,7 +6108,7 @@ abstract class L {
   /// No description provided for @payoutActionSetupEur.
   ///
   /// In en, this message translates to:
-  /// **'Set up my euro account'**
+  /// **'Set up my bank account'**
   String get payoutActionSetupEur;
 
   /// No description provided for @payoutActionResumeEur.
@@ -6144,13 +6144,13 @@ abstract class L {
   /// No description provided for @payoutEurManualNotConfiguredBody.
   ///
   /// In en, this message translates to:
-  /// **'Add your bank details and bank document to receive EUR payouts by bank transfer.'**
+  /// **'Add your bank details and bank document to get paid by bank transfer.'**
   String get payoutEurManualNotConfiguredBody;
 
   /// No description provided for @payoutEurManualSetupRequiredBody.
   ///
   /// In en, this message translates to:
-  /// **'Submit your bank details and bank document to enable EUR payouts.'**
+  /// **'Send your bank details and bank document to get paid.'**
   String get payoutEurManualSetupRequiredBody;
 
   /// No description provided for @payoutEurManualPendingReviewBody.
@@ -6186,13 +6186,13 @@ abstract class L {
   /// No description provided for @payoutEurManualInactiveBody.
   ///
   /// In en, this message translates to:
-  /// **'Manual EUR payouts are currently inactive for your account.'**
+  /// **'Bank transfers are currently off for your account.'**
   String get payoutEurManualInactiveBody;
 
   /// No description provided for @payoutActionSetupEurManual.
   ///
   /// In en, this message translates to:
-  /// **'Set up EUR bank transfer'**
+  /// **'Add my bank details'**
   String get payoutActionSetupEurManual;
 
   /// No description provided for @payoutActionReplaceEurManual.
@@ -15865,6 +15865,18 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Dinars'**
   String get payoutCurrencyDzd;
+
+  /// No description provided for @payoutAccountTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bank account'**
+  String get payoutAccountTitle;
+
+  /// No description provided for @payoutActionUseEur.
+  ///
+  /// In en, this message translates to:
+  /// **'Use this bank account'**
+  String get payoutActionUseEur;
 
   /// No description provided for @payoutEurViaStripe.
   ///

@@ -3543,11 +3543,11 @@ class LAr extends L {
 
   @override
   String get payoutEurNotConfiguredBody =>
-      'اربط حسابك المصرفي عبر Stripe. أرباحك باليورو، ويتلقّاها البنك في المملكة المتحدة أو الولايات المتحدة أو كندا بعملته المحلية بعد أن يحوّلها Stripe.';
+      'اربط حسابك البنكي عبر Stripe لتستلم أموالك.';
 
   @override
   String get payoutEurSetupRequiredBody =>
-      'أكمل إعداد حسابك لدى Stripe لتفعيل تحويل الأرباح باليورو.';
+      'أكمل إعداد حسابك لدى Stripe لتستلم أموالك.';
 
   @override
   String get payoutEurPendingVerificationBody =>
@@ -3561,7 +3561,7 @@ class LAr extends L {
       'يتطلب حسابك لدى Stripe مراجعة قبل تحويل الأرباح.';
 
   @override
-  String get payoutActionSetupEur => 'أعدّ حساب اليورو';
+  String get payoutActionSetupEur => 'أعدّ حسابي البنكي';
 
   @override
   String get payoutActionResumeEur => 'متابعة الإعداد';
@@ -3580,11 +3580,11 @@ class LAr extends L {
 
   @override
   String get payoutEurManualNotConfiguredBody =>
-      'أضف بياناتك البنكية ووثيقة الحساب لاستلام أرباحك باليورو عبر تحويل بنكي.';
+      'أضف بياناتك البنكية ووثيقة الحساب لتستلم أموالك بتحويل بنكي.';
 
   @override
   String get payoutEurManualSetupRequiredBody =>
-      'أرسل بياناتك البنكية ووثيقة الحساب لتفعيل تحويل الأرباح باليورو.';
+      'أرسل بياناتك البنكية ووثيقة الحساب لتستلم أموالك.';
 
   @override
   String get payoutEurManualPendingReviewBody =>
@@ -3608,10 +3608,10 @@ class LAr extends L {
 
   @override
   String get payoutEurManualInactiveBody =>
-      'التحويلات اليدوية باليورو غير مفعّلة حاليًا لحسابك.';
+      'التحويلات البنكية غير مفعّلة حاليًا لحسابك.';
 
   @override
-  String get payoutActionSetupEurManual => 'إعداد التحويل البنكي باليورو';
+  String get payoutActionSetupEurManual => 'أضف بياناتي البنكية';
 
   @override
   String get payoutActionReplaceEurManual => 'تحديث البيانات البنكية';
@@ -9645,6 +9645,12 @@ class LAr extends L {
 
   @override
   String get payoutCurrencyDzd => 'الدينار';
+
+  @override
+  String get payoutAccountTitle => 'الحساب البنكي';
+
+  @override
+  String get payoutActionUseEur => 'استخدم هذا الحساب البنكي';
 
   @override
   String get payoutEurViaStripe => 'Stripe';

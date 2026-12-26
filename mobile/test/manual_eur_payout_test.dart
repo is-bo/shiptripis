@@ -178,75 +178,89 @@ void main() {
     },
   );
 
-  testWidgets('choosing a manual country saves it and opens bank details', (
-    tester,
-  ) async {
-    final backend = FakeBackend();
-    var saved = false;
-    Map<String, dynamic> methods() {
-      if (saved) {
-        return manualMethods(eurState: 'not_configured', eurActions: const []);
-      }
-      final base = payoutMethodsFixture(
-        preference: null,
-        eurState: 'not_configured',
-        eurActions: const [],
-        dzdActions: const [],
-        country: null,
-        countries: const ['FR'],
-        hasProfile: false,
-      );
-      final eur = Map<String, dynamic>.from(base['eur'] as Map);
-      eur['rail'] = 'stripe_connect';
-      eur['manual_countries'] = const [
-        'AE',
-        'TR',
-        'CN',
-        'QA',
-        'SA',
-        'MA',
-        'TN',
-      ];
-      base['eur'] = eur;
-      return base;
-    }
-
-    backend
-      ..handle('GET', _methodsPath, (_) => FakeResponse(200, methods()))
-      ..handle('PATCH', _methodsPath, (request) {
-        expect(request.body['preference'], 'eur_only');
-        expect(request.body['country'], 'AE');
-        saved = true;
-        return FakeResponse(
-          200,
-          manualMethods(eurState: 'not_configured', eurActions: const []),
+  for (final dinars in [true, false]) {
+    testWidgets('choosing a manual country saves it and opens bank details, '
+        'dinars ${dinars ? 'on' : 'off'}', (tester) async {
+      final backend = FakeBackend();
+      var saved = false;
+      Map<String, dynamic> methods() {
+        if (saved) {
+          return manualMethods(
+            eurState: 'not_configured',
+            eurActions: const [],
+          );
+        }
+        final base = payoutMethodsFixture(
+          preference: null,
+          eurState: 'not_configured',
+          eurActions: const [],
+          dzdActions: const [],
+          country: null,
+          countries: const ['FR'],
+          hasProfile: false,
+          dzdSupported: dinars,
+          options: dinars
+              ? const ['eur_only', 'dzd_only', 'both']
+              : const ['eur_only'],
         );
-      });
-    await pumpApp(
-      tester,
-      const PayoutMethodsScreen(),
-      routed: true,
-      container: containerFor(backend),
-      extraRoutes: [
-        GoRoute(
-          name: Routes.eurManualProfileSetup,
-          path: '/eur-manual-fixture',
-          builder: (_, _) => const EurManualSetupScreen(),
-        ),
-      ],
-    );
-    await tester.pumpAndSettle();
-    await showPayoutChoices(tester);
-    await tester.tap(payoutChoice('Euros'));
-    await tester.pumpAndSettle();
-    expect(find.text('Payout account country'), findsOneWidget);
-    expect(find.text('France'), findsOneWidget);
-    expect(find.text('United Arab Emirates'), findsOneWidget);
-    await tester.tap(find.text('United Arab Emirates'));
-    await tester.pumpAndSettle();
-    expect(backend.to('PATCH', _methodsPath), hasLength(1));
-    expect(find.byType(EurManualSetupScreen), findsOneWidget);
-  });
+        final eur = Map<String, dynamic>.from(base['eur'] as Map);
+        eur['rail'] = 'stripe_connect';
+        eur['manual_countries'] = const [
+          'AE',
+          'TR',
+          'CN',
+          'QA',
+          'SA',
+          'MA',
+          'TN',
+        ];
+        base['eur'] = eur;
+        return base;
+      }
+
+      backend
+        ..handle('GET', _methodsPath, (_) => FakeResponse(200, methods()))
+        ..handle('PATCH', _methodsPath, (request) {
+          expect(request.body['preference'], 'eur_only');
+          expect(request.body['country'], 'AE');
+          saved = true;
+          return FakeResponse(
+            200,
+            manualMethods(eurState: 'not_configured', eurActions: const []),
+          );
+        });
+      await pumpApp(
+        tester,
+        const PayoutMethodsScreen(),
+        routed: true,
+        container: containerFor(backend),
+        extraRoutes: [
+          GoRoute(
+            name: Routes.eurManualProfileSetup,
+            path: '/eur-manual-fixture',
+            builder: (_, _) => const EurManualSetupScreen(),
+          ),
+        ],
+      );
+      await tester.pumpAndSettle();
+      if (dinars) {
+        await showPayoutChoices(tester);
+        await tester.tap(payoutChoice('Euros'));
+      } else {
+        await tester.tap(find.text('Set up my bank account'));
+      }
+      // The button keeps loading while the country is asked.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Payout account country'), findsOneWidget);
+      expect(find.text('France'), findsOneWidget);
+      expect(find.text('United Arab Emirates'), findsOneWidget);
+      await tester.tap(find.text('United Arab Emirates'));
+      await tester.pumpAndSettle();
+      expect(backend.to('PATCH', _methodsPath), hasLength(1));
+      expect(find.byType(EurManualSetupScreen), findsOneWidget);
+    });
+  }
 
   testWidgets('submits bank details and uploads the bank document', (
     tester,

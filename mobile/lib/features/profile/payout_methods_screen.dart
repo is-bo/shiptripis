@@ -36,7 +36,7 @@ import '../../l10n/app_localizations.dart';
 import '../common/payment_page.dart';
 import '../common/status_copy.dart';
 import '../auth/email_gate.dart';
-import 'payouts_screen.dart' show moneyWaitingForAccount;
+import 'payouts_screen.dart' show dinarsOwed, moneyWaitingForAccount;
 
 class PayoutMethodsScreen extends ConsumerStatefulWidget {
   const PayoutMethodsScreen({super.key, this.focus});
@@ -300,6 +300,14 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
         summary.canChoose(choice);
   }
 
+  /// Dinars show while senders can pay in them, and to a traveler who is still
+  /// owed some.
+  bool _showsDinars(PayoutMethodsSummary summary, PayoutHistory? history) =>
+      summary.dzd != null &&
+      (summary.dzd!.supported ||
+          widget.focus == PayoutRail.manualDzd ||
+          dinarsOwed(history));
+
   /// The one account to add now, of the actions the server offers: the one
   /// this page was opened for, then one that money waits for, then one the
   /// traveler chose to be paid with.
@@ -308,6 +316,8 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
     final eur = summary.eur;
     final startEur = eur == null
         ? null
+        : _mustChooseEur(summary)
+        ? _chooseEur
         : [
             if (_canConfigureEur(summary)) ...[
               'configure_eur',
@@ -315,10 +325,14 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
             ],
             'resume_eur_setup',
           ].where(eur.can).firstOrNull;
-    final startDzd = (summary.dzd?.can('configure_dzd') ?? false)
+    final startDzd =
+        _showsDinars(summary, history) && summary.dzd!.can('configure_dzd')
         ? 'configure_dzd'
         : null;
-    final choice = summary.preference;
+    // With dinars off, a saved dinar choice no longer rules euros out.
+    final dinarsOnly =
+        summary.preference == PayoutPreference.dzdOnly &&
+        summary.dzd?.supported == true;
     return switch (widget.focus) {
           PayoutRail.manualDzd => startDzd,
           PayoutRail.stripeEur || PayoutRail.manualEur => startEur,
@@ -326,10 +340,8 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
         } ??
         (moneyWaitingForAccount(history, 'DZD') == null ? null : startDzd) ??
         (moneyWaitingForAccount(history, 'EUR') == null ? null : startEur) ??
-        (choice == PayoutPreference.dzdOnly ? null : startEur) ??
-        (choice == PayoutPreference.dzdOnly || choice == PayoutPreference.both
-            ? startDzd
-            : null);
+        (dinarsOnly ? null : startEur) ??
+        (_wantsDzd(summary) ? startDzd : null);
   }
 
   @override
@@ -357,10 +369,16 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 AppButton(
-                  label: _startLabel(l, main),
-                  isLoading: _busyAction == main,
+                  label: main == _chooseEur && _hasEurAccount(shown!.eur!)
+                      ? l.payoutActionUseEur
+                      : _startLabel(l, main),
+                  isLoading:
+                      _busyAction ==
+                      (main == _chooseEur ? PayoutPreference.eurOnly : main),
                   onPressed: busy
                       ? null
+                      : main == _chooseEur
+                      ? () => _choose(shown!, PayoutPreference.eurOnly)
                       : main != 'configure_dzd'
                       ? () => _handleEurAction(shown!, main)
                       : () {
@@ -392,9 +410,8 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
             final verify =
                 summary.setupUnavailableReason == 'email_verification_required';
             final eur = summary.eur;
-            final wantsDzd =
-                summary.preference == PayoutPreference.dzdOnly ||
-                summary.preference == PayoutPreference.both;
+            final wantsDzd = _wantsDzd(summary);
+            final showsDinars = _showsDinars(summary, history);
             final keepsEur = summary.preference == PayoutPreference.eurOnly;
             final dzdChoice = keepsEur
                 ? PayoutPreference.both
@@ -407,6 +424,7 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
                     busyAction: _busyAction,
                     setupAvailable: summary.setupAvailable,
                     canConfigure: _canConfigureEur(summary),
+                    onlyAccount: !showsDinars,
                     startOpen:
                         widget.focus == PayoutRail.stripeEur ||
                         widget.focus == PayoutRail.manualEur,
@@ -414,12 +432,7 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
                     onAction: (action) => _handleEurAction(summary, action),
                   );
             final dzd = summary.dzd;
-            final dzdCard =
-                dzd == null ||
-                    (!dzd.supported &&
-                        !wantsDzd &&
-                        dzd.profile == null &&
-                        !dzd.canEditProfile)
+            final dzdCard = dzd == null || !showsDinars
                 ? null
                 : _DzdCard(
                     dzd: dzd,
@@ -437,11 +450,6 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
                         ? () => _choose(summary, dzdChoice)
                         : null,
                   );
-            final preference = _PreferenceCard(
-              summary: summary,
-              isBusy: busy,
-              onSelect: (choice) => _choose(summary, choice),
-            );
             final dzdFirst = widget.focus == PayoutRail.manualDzd;
             return ListView(
               padding: main == null
@@ -489,8 +497,14 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
                     ),
                     const SizedBox(height: AppSpace.md),
                   ],
-                const SizedBox(height: AppSpace.md),
-                preference,
+                if (dzd?.supported == true) ...[
+                  const SizedBox(height: AppSpace.md),
+                  _PreferenceCard(
+                    summary: summary,
+                    isBusy: busy,
+                    onSelect: (choice) => _choose(summary, choice),
+                  ),
+                ],
                 if (main == null) ...[
                   const SizedBox(height: AppSpace.sm),
                   past,
@@ -503,6 +517,25 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
     );
   }
 }
+
+/// Saves euros as the way to be paid: the page's own step, not a server action.
+const _chooseEur = 'choose_eur';
+
+/// With dinars off there is no currency to pick, so a traveler who had not
+/// picked euros needs this step, unless adding the account already takes it.
+bool _mustChooseEur(PayoutMethodsSummary summary) =>
+    summary.dzd?.supported != true &&
+    summary.preference != PayoutPreference.eurOnly &&
+    summary.preference != PayoutPreference.both &&
+    summary.canChoose(PayoutPreference.eurOnly) &&
+    summary.eur?.can('configure_eur') != true;
+
+bool _hasEurAccount(EurPayoutMethod eur) =>
+    eur.accountCountry != null || eur.profile != null;
+
+bool _wantsDzd(PayoutMethodsSummary summary) =>
+    summary.preference == PayoutPreference.dzdOnly ||
+    summary.preference == PayoutPreference.both;
 
 String _startLabel(L l, String action) => switch (action) {
   'configure_dzd' => l.payoutActionSetupDzd,
@@ -602,6 +635,7 @@ class _EurCard extends StatelessWidget {
     required this.busyAction,
     required this.setupAvailable,
     required this.canConfigure,
+    required this.onlyAccount,
     required this.startOpen,
     required this.footerAction,
     required this.onAction,
@@ -612,6 +646,9 @@ class _EurCard extends StatelessWidget {
   final Object? busyAction;
   final bool setupAvailable;
   final bool canConfigure;
+
+  /// No dinar account beside it, so its currency is not worth naming.
+  final bool onlyAccount;
   final bool startOpen;
 
   /// The action that is this page's main button, and so not repeated here.
@@ -664,11 +701,13 @@ class _EurCard extends StatelessWidget {
       settled: settled,
       startOpen: startOpen,
       header: _MethodHeader(
-        sign: '€',
-        title: l.payoutCurrencyEur,
+        sign: onlyAccount ? null : '€',
+        title: onlyAccount ? l.payoutAccountTitle : l.payoutCurrencyEur,
         // The account's legal country, not a role.
         subtitle: country == null
             ? way
+            : onlyAccount && eur.isManual
+            ? countryDisplayName(l, country)
             : l.payoutAccountIn(way, countryDisplayName(l, country)),
         state: stateCopy,
       ),
@@ -710,14 +749,21 @@ class _EurCard extends StatelessWidget {
 
         if (setupAvailable && eur.availableActions.isNotEmpty) ...[
           const SizedBox(height: AppSpace.lg),
-          for (final action in [
-            'configure_eur',
-            'configure_eur_manual',
-            'resume_eur_setup',
-            'manage_eur',
-            'replace_eur_manual_profile',
-            'refresh',
-          ].where(eur.can)) ...[
+          for (final action
+              in [
+                'configure_eur',
+                'configure_eur_manual',
+                'resume_eur_setup',
+                'manage_eur',
+                'replace_eur_manual_profile',
+                'refresh',
+              ].where(
+                // Choosing euros opens the bank form by itself.
+                (action) =>
+                    eur.can(action) &&
+                    !(footerAction == _chooseEur &&
+                        action == 'configure_eur_manual'),
+              )) ...[
             if ((action == 'configure_eur' ||
                     action == 'configure_eur_manual') &&
                 !canConfigure)
@@ -777,7 +823,8 @@ class _EurCard extends StatelessWidget {
   }
 }
 
-/// One way to be paid: the currency, how it arrives, and where it stands.
+/// One way to be paid: the currency, or the bank when it is the only way (no
+/// [sign]), then how it arrives and where it stands.
 class _MethodHeader extends StatelessWidget {
   const _MethodHeader({
     required this.sign,
@@ -786,7 +833,7 @@ class _MethodHeader extends StatelessWidget {
     required this.state,
   });
 
-  final String sign;
+  final String? sign;
   final String title;
   final String subtitle;
   final StatusCopy state;
@@ -796,7 +843,7 @@ class _MethodHeader extends StatelessWidget {
     final c = context.colors;
     final text = Theme.of(context).textTheme;
     // "Ready" stands beside the name; a longer state goes under it.
-    final roomy = hasRoomBeside(context) && state.label.length <= 14;
+    final roomy = hasRoomBeside(context) && state.label.length <= 12;
     final pill = StatusPill(
       label: state.label,
       tone: state.tone,
@@ -808,11 +855,17 @@ class _MethodHeader extends StatelessWidget {
         ExcludeSemantics(
           child: ConstrainedBox(
             constraints: const BoxConstraints(minWidth: 40),
-            child: Text(
-              sign,
-              textAlign: TextAlign.center,
-              style: AppTypography.figure(context, color: c.textPrimary),
-            ),
+            child: switch (sign) {
+              null => Icon(
+                Icons.account_balance_outlined,
+                color: c.textPrimary,
+              ),
+              final sign => Text(
+                sign,
+                textAlign: TextAlign.center,
+                style: AppTypography.figure(context, color: c.textPrimary),
+              ),
+            },
           ),
         ),
         const SizedBox(width: AppSpace.md),

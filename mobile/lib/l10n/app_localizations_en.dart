@@ -3524,11 +3524,11 @@ class LEn extends L {
 
   @override
   String get payoutEurNotConfiguredBody =>
-      'Connect your bank account with Stripe. Your earnings are in euros; a UK, US or Canadian bank receives them in its own currency, converted by Stripe.';
+      'Connect your bank account with Stripe to get paid.';
 
   @override
   String get payoutEurSetupRequiredBody =>
-      'Complete your account setup with Stripe to enable EUR payouts.';
+      'Finish your account setup with Stripe to get paid.';
 
   @override
   String get payoutEurPendingVerificationBody =>
@@ -3543,7 +3543,7 @@ class LEn extends L {
       'Your Stripe account requires attention before payouts can proceed.';
 
   @override
-  String get payoutActionSetupEur => 'Set up my euro account';
+  String get payoutActionSetupEur => 'Set up my bank account';
 
   @override
   String get payoutActionResumeEur => 'Resume setup';
@@ -3562,11 +3562,11 @@ class LEn extends L {
 
   @override
   String get payoutEurManualNotConfiguredBody =>
-      'Add your bank details and bank document to receive EUR payouts by bank transfer.';
+      'Add your bank details and bank document to get paid by bank transfer.';
 
   @override
   String get payoutEurManualSetupRequiredBody =>
-      'Submit your bank details and bank document to enable EUR payouts.';
+      'Send your bank details and bank document to get paid.';
 
   @override
   String get payoutEurManualPendingReviewBody =>
@@ -3590,10 +3590,10 @@ class LEn extends L {
 
   @override
   String get payoutEurManualInactiveBody =>
-      'Manual EUR payouts are currently inactive for your account.';
+      'Bank transfers are currently off for your account.';
 
   @override
-  String get payoutActionSetupEurManual => 'Set up EUR bank transfer';
+  String get payoutActionSetupEurManual => 'Add my bank details';
 
   @override
   String get payoutActionReplaceEurManual => 'Update bank details';
@@ -9593,6 +9593,12 @@ class LEn extends L {
 
   @override
   String get payoutCurrencyDzd => 'Dinars';
+
+  @override
+  String get payoutAccountTitle => 'Bank account';
+
+  @override
+  String get payoutActionUseEur => 'Use this bank account';
 
   @override
   String get payoutEurViaStripe => 'Stripe';

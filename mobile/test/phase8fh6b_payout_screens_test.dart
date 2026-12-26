@@ -374,15 +374,129 @@ void main() {
           ),
           findsNothing,
         );
-        expect(find.text('Set up my euro account'), findsNothing);
+        expect(find.text('Set up my bank account'), findsNothing);
         expect(find.text('Add my CCP account'), findsNothing);
         expect(find.text('Accept DZD for future payments'), findsNothing);
-        await showPayoutChoices(tester);
-        expect(payoutChoice('Euros'), findsOneWidget);
-        expect(payoutChoice('Dinars'), findsNothing);
-        expect(payoutChoice('Both'), findsNothing);
+        expect(find.text('Bank account'), findsOneWidget);
+        expect(find.byType(RadioGroup<PayoutPreference>), findsNothing);
       },
     );
+
+    testWidgets(
+      'dinars off leaves one bank account, even with a saved CCP account',
+      (tester) async {
+        for (final preference in ['eur_only', 'both']) {
+          final backend = FakeBackend()
+            ..on(
+              'GET',
+              _methodsPath,
+              FakeResponse(
+                200,
+                payoutMethodsFixture(
+                  preference: preference,
+                  dzdSupported: false,
+                  dzdState: preference == 'both' ? 'ready' : 'inactive',
+                  dzdReason: 'payout_dzd_unavailable',
+                  options: ['eur_only'],
+                ),
+              ),
+            )
+            // A dinar payout already paid is owed to nobody.
+            ..on(
+              'GET',
+              '/api/payouts',
+              FakeResponse(200, payoutHistoryFixture()),
+            );
+          await pumpRouted(
+            tester,
+            const PayoutMethodsScreen(),
+            container: containerFor(backend),
+          );
+          await tester.pumpAndSettle();
+          expect(find.text('Bank account'), findsOneWidget);
+          expect(find.text('Stripe, account in France'), findsOneWidget);
+          expect(find.text('Ready'), findsOneWidget);
+          expect(find.textContaining('Euro'), findsNothing);
+          expect(find.text('Dinars'), findsNothing);
+          expect(find.textContaining('CCP'), findsNothing);
+          expect(find.textContaining('DZD'), findsNothing);
+          expect(find.byType(RadioGroup<PayoutPreference>), findsNothing);
+          expect(find.text('Use this bank account'), findsNothing);
+          expect(find.text('See past payments'), findsOneWidget);
+          await tester.pumpWidget(const SizedBox());
+        }
+      },
+    );
+
+    testWidgets('dinars off still shows the CCP account to a traveler owed '
+        'dinars', (tester) async {
+      final history = payoutHistoryFixture();
+      (history['results'] as List).first['mobile'] = payoutMobileFixture(
+        displayState: 'needs_attention',
+        blockingReason: 'payout_profile_needs_attention',
+      );
+      final backend = FakeBackend()
+        ..on(
+          'GET',
+          _methodsPath,
+          FakeResponse(
+            200,
+            payoutMethodsFixture(
+              dzdSupported: false,
+              dzdState: 'needs_attention',
+              reviewState: 'needs_attention',
+              options: ['eur_only'],
+            ),
+          ),
+        )
+        ..on('GET', '/api/payouts', FakeResponse(200, history));
+      await pumpRouted(
+        tester,
+        const PayoutMethodsScreen(),
+        container: containerFor(backend),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Euros'), findsOneWidget);
+      expect(find.text('Dinars'), findsOneWidget);
+      expect(find.text('Update payout information'), findsOneWidget);
+      expect(find.byType(RadioGroup<PayoutPreference>), findsNothing);
+    });
+
+    testWidgets('dinars off lets a dinar-only traveler use the bank account '
+        'they already have', (tester) async {
+      var saved = false;
+      Map<String, dynamic> methods() {
+        final data = payoutMethodsFixture(
+          preference: saved ? 'eur_only' : 'dzd_only',
+          dzdSupported: false,
+          dzdReason: 'payout_dzd_unavailable',
+          dzdActions: [],
+          options: ['eur_only'],
+        );
+        (data['eur'] as Map)['account_country'] = 'FR';
+        return data;
+      }
+
+      final backend = FakeBackend()
+        ..handle('GET', _methodsPath, (_) => FakeResponse(200, methods()))
+        ..handle('PATCH', _methodsPath, (request) {
+          expect(request.body['preference'], 'eur_only');
+          expect(request.body['country'], 'FR');
+          saved = true;
+          return FakeResponse(200, methods());
+        });
+      await pumpRouted(
+        tester,
+        const PayoutMethodsScreen(),
+        container: containerFor(backend),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Use this bank account'));
+      await tester.pumpAndSettle();
+      expect(backend.to('PATCH', _methodsPath), hasLength(1));
+      expect(find.text('Use this bank account'), findsNothing);
+      expect(find.text('Bank account'), findsOneWidget);
+    });
 
     testWidgets(
       'an unavailable saved DZD preference lets EUR setup save EUR only',
@@ -442,7 +556,7 @@ void main() {
           container: containerFor(backend),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Set up my euro account'));
+        await tester.tap(find.text('Set up my bank account'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
         await tester.tap(find.text('France'));
@@ -454,36 +568,29 @@ void main() {
       },
     );
 
-    testWidgets(
-      'DZD intake off keeps the saved choice and profile management',
-      (tester) async {
-        final backend = FakeBackend()
-          ..on(
-            'GET',
-            _methodsPath,
-            FakeResponse(
-              200,
-              payoutMethodsFixture(options: ['eur_only'], dzdSupported: false),
-            ),
-          );
-        await pumpRouted(
-          tester,
-          const PayoutMethodsScreen(focus: PayoutRail.manualDzd),
-          container: containerFor(backend),
+    testWidgets('a dinar payout opens profile management with DZD intake off', (
+      tester,
+    ) async {
+      final backend = FakeBackend()
+        ..on(
+          'GET',
+          _methodsPath,
+          FakeResponse(
+            200,
+            payoutMethodsFixture(options: ['eur_only'], dzdSupported: false),
+          ),
         );
-        await tester.pumpAndSettle();
-        expect(find.text('•••• 1234'), findsOneWidget);
-        expect(find.text('Update payout information'), findsOneWidget);
-        await showPayoutChoices(tester);
-        expect(payoutChoice('Dinars'), findsNothing);
-        final saved = tester.widget<RadioListTile<PayoutPreference>>(
-          find.widgetWithText(RadioListTile<PayoutPreference>, 'Both'),
-        );
-        expect(saved.value, PayoutPreference.both);
-        expect(saved.enabled, false);
-        expect(backend.to('PATCH', _methodsPath), isEmpty);
-      },
-    );
+      await pumpRouted(
+        tester,
+        const PayoutMethodsScreen(focus: PayoutRail.manualDzd),
+        container: containerFor(backend),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('•••• 1234'), findsOneWidget);
+      expect(find.text('Update payout information'), findsOneWidget);
+      expect(find.byType(RadioGroup<PayoutPreference>), findsNothing);
+      expect(backend.to('PATCH', _methodsPath), isEmpty);
+    });
 
     for (final (name, platform, hasTabs, action, mode) in const [
       (
@@ -612,7 +719,7 @@ void main() {
           container: containerFor(backend),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Set up my euro account'));
+        await tester.tap(find.text('Set up my bank account'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
         expect(find.text('Payout account country'), findsOneWidget);
