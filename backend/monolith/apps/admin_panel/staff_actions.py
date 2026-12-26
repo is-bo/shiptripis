@@ -323,8 +323,11 @@ def decide_failed_emails(*, actor, message_ids: list[int], retry: bool, reason: 
                 email = rearm_failed_email(email.pk)
             else:
                 email.status = OutboundMessage.Status.CANCELLED
+                email.next_attempt_at = None
                 email.last_error = EMAIL_CLOSED
-                email.save(update_fields=("status", "last_error", "updated_at"))
+                email.save(
+                    update_fields=("status", "next_attempt_at", "last_error", "updated_at")
+                )
             record_admin_action(
                 actor=actor,
                 action="outbound_message.retry_queued" if retry else "outbound_message.closed",

@@ -5651,7 +5651,6 @@ def background_job_bulk(request):
     return redirect(f'{reverse("admin_console:jobs")}?attention=1')
 
 
-#: A message state as staff say it: tabs and rows.
 @capability_required("view_operational_incidents", "view_journeys")
 def geography(request):
     return _geography_page(request)

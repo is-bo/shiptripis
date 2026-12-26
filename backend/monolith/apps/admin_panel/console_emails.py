@@ -39,6 +39,7 @@ from .utils import parse_positive_id
 
 Status = OutboundMessage.Status
 
+#: A message state as staff say it: tabs and rows.
 _STATES = {
     Status.PENDING: ("Waiting", "on"),
     Status.DISPATCHED: ("Sent", "ok"),
