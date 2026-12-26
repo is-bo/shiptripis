@@ -73,7 +73,11 @@ def test_prepare_release_begin_and_receipt_keep_payout_context(configured_h4):  
 
     released = client.post(
         url,
-        {"action": "release", "sequence": attempt.sequence},
+        {
+            "action": "release",
+            "sequence": attempt.sequence,
+            "reason": "Releasing claim back to queue.",
+        },
     )
     _assert_location(released, fragment="st-transfer-head")
 

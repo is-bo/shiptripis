@@ -17,7 +17,7 @@ checked again by the domain.
 {% if not manual.execution_enabled %}<div class="say needs" role="status">{% icon "alert" 20 %}<div class="t"><b>Manual DZD execution is switched off in this environment</b><p>You can read this payout and review the Traveler’s evidence. No instruction can be claimed, committed or recorded until the rail is enabled.</p></div></div>{% endif %}
 {% with status=manual.payout.status claim=manual.claim may=manual.may %}
 <div class="cols review has-rest"><div class="stack">
-{% if status != "paid" and not may.review and not may.prepare and not may.begin and not may.receipt and not may.settle %}<div class="say">{% icon "info" 20 %}<div class="t"><b>No transfer action available to you</b><p>Check the payout state, what is stopping it and the history before taking action.</p></div></div>{% endif %}
+{% if status != "paid" and not may.review and not may.prepare and not may.begin and not may.receipt and not may.settle and not may.use_new_details %}<div class="say">{% icon "info" 20 %}<div class="t"><b>No transfer action available to you</b><p>Check the payout state, what is stopping it and the history before taking action.</p></div></div>{% endif %}
 {% if status != "paid" and not manual.holds %}<p class="q">{{ manual.state.meaning }}</p>{% endif %}
 
 {% if may.review %}
@@ -34,7 +34,7 @@ checked again by the domain.
 <section class="card panel" id="st-holds-head"><h2>On hold</h2>
 <p class="lead-p">Until it is released, nothing can be prepared, sent or recorded. A hold cannot bring back a transfer that already left the bank.</p>
 {% for hold in manual.holds %}{% if not forloop.first %}<hr>{% endif %}
-<dl class="lines"><div><dt>Why</dt><dd>{{ hold.reason }}</dd></div><div><dt>Held by</dt><dd>{{ hold.opened_by|default:"Wassla" }}</dd></div><div><dt>Since</dt><dd>{{ hold.opened_at|when }}</dd></div></dl>
+<dl class="lines"><div><dt>Why</dt><dd>{{ hold.reason }}</dd></div>{% if hold.amount %}<div><dt>Amount</dt><dd>{{ hold.amount }}</dd></div>{% endif %}<div><dt>Held by</dt><dd>{{ hold.opened_by|default:"Wassla" }}</dd></div><div><dt>Since</dt><dd>{{ hold.opened_at|when }}</dd></div></dl>
 {% if hold.releasable %}<form method="post" action="#st-holds-head" data-once>{% csrf_token %}
 <input type="hidden" name="hold_id" value="{{ hold.id }}">
 <input type="hidden" name="generation" value="{{ hold.generation }}">
@@ -51,9 +51,19 @@ checked again by the domain.
 {% endif %}
 
 {% if manual.blockers and may.release %}
+<section class="card panel" id="st-release-head">
 <form method="post" action="#st-transfer-head" data-once>{% csrf_token %}<input type="hidden" name="sequence" value="{{ claim.instruction }}">
-<button class="btn sec" name="action" value="release" type="submit">Give it back</button>
+<div class="field"><label for="st-release-blocked-reason">Why you give it back</label><input class="in" id="st-release-blocked-reason" name="reason" required minlength="1" maxlength="500"><p class="help">1 to 500 characters. Saved in the audit log.</p></div>
+<div class="btns"><button class="btn sec" name="action" value="release" type="submit">Give it back</button></div>
 <p class="help">Nothing has been sent yet. Releasing the claim frees the reserved source funds and returns the payout to the list.</p></form>
+</section>
+{% endif %}
+
+{% if manual.handover.may and manual.blockers or manual.handover.may and status == "frozen" %}
+<section class="card panel" id="st-handover-head"><h2>{{ claim.operator }} claimed this payout</h2>
+<p class="lead-p">Only the claiming operator can record the transfer, unless you take over this payout. Taking over moves no money and keeps every hold and dispute in place.</p>
+{% if handover_code_url %}<p class="gap">Taking over a payout needs a recent two-step code. <a class="link" href="{{ handover_code_url }}">Enter a two-step code</a></p>{% else %}<div class="btns"><a class="btn sec" href="{{ handover_ask_url }}">Take over this payout</a></div>{% endif %}
+</section>
 {% endif %}
 
 {% if not manual.blockers and status == "eligible" or not manual.blockers and status == "scheduled" or not manual.blockers and status == "processing" or not manual.blockers and status == "sent" %}
@@ -62,14 +72,15 @@ checked again by the domain.
 <p class="lead-p">{% if claim.mine %}{% st "You are processing this" "on" %}{% elif claim.claimed %}{% st "Being processed by "|add:claim.operator "on" %}{% else %}{% st "Available for processing" "needs" %}{% endif %}
 {% if manual.all_passed %} {% st "All checks passed, so this may be paid" "ok" %}{% endif %}</p>
 <p class="q s">Wassla does not perform this transfer. You do it in the bank, outside this console.</p>
-{% if claim.claimed and not claim.mine %}<div class="say needs gap" role="status">{% icon "alert" 20 %}<div class="t"><b>{{ claim.operator }} claimed instruction #{{ claim.instruction }}{% if claim.committed_at %} and has already committed to sending it{% endif %}</b><p>Only the claiming operator can record the transfer. Do not send a second transfer.</p></div></div>{% endif %}
+{% if claim.claimed and not claim.mine %}<div class="say needs gap" id="st-handover-head" role="status">{% icon "alert" 20 %}<div class="t"><b>{{ claim.operator }} claimed instruction #{{ claim.instruction }}{% if claim.committed_at %} and has already committed to sending it{% endif %}</b><p>{% if manual.handover.may %}Only the claiming operator can record the transfer, unless you take over this payout.{% else %}Only the claiming operator can record the transfer.{% endif %} Do not send a second transfer.</p>{% if manual.handover.may %}{% if handover_code_url %}<p class="gap">Taking over a payout needs a recent two-step code. <a class="link" href="{{ handover_code_url }}">Enter a two-step code</a></p>{% else %}<div class="btns gap"><a class="btn sec sm" href="{{ handover_ask_url }}">Take over this payout</a></div>{% endif %}{% endif %}</div></div>{% endif %}
 <ol class="todo">
 {% if status == "eligible" or status == "scheduled" %}
 <li><span class="no">1</span><div>{% if status == "eligible" %}<h3>Claim this payout</h3><p class="q">Preparing reserves the source funds and makes you its owner. Nothing is sent.</p>
-{% if may.prepare %}<form method="post" action="#st-transfer-head" data-once>{% csrf_token %}<input type="hidden" name="state_version" value="{{ manual.state_version }}"><div class="gap"><button class="btn" name="action" value="prepare" type="submit">Claim this payout</button></div></form>{% endif %}
+{% if may.prepare %}<form method="post" action="#st-transfer-head" data-once>{% csrf_token %}<input type="hidden" name="state_version" value="{{ manual.state_version }}"><div class="gap"><button class="btn" name="action" value="prepare" type="submit">Claim this payout</button></div></form>{% elif manual.corrected_sequence %}<div class="say needs gap" role="status">{% icon "alert" 20 %}<div class="t"><b>The traveler has given new bank details</b><p>The bank sent this payout back. The new details, version #{{ manual.corrected_sequence }}, are approved. Use them first, so the money does not go to the same account again.</p></div></div>
+{% if may.use_new_details %}<form method="post" action="#st-transfer-head" data-once>{% csrf_token %}<input type="hidden" name="state_version" value="{{ manual.state_version }}"><div class="gap"><button class="btn" name="action" value="use_new_details" type="submit">Use the new bank details</button></div></form>{% endif %}{% endif %}
 {% else %}<h3>Claimed</h3><p class="q">{% if claim.mine %}By you{% else %}By {{ claim.operator }}{% endif %}, {{ claim.claimed_at|when }}. Nothing has been sent.</p>{% endif %}</div></li>
 <li><span class="no">2</span><div><h3>Start the transfer</h3><p class="q">Starting commits the instruction. After that it cannot be released and cannot expire. If the transfer is never sent, Finance or Super can cancel it as unsent instead of recording a receipt. Until then you can give it back to the list, which frees the reserved source funds.</p>
-{% if may.begin or may.release %}<div class="btns gap">{% if may.begin %}<form method="post" action="#st-transfer-head" data-once>{% csrf_token %}<input type="hidden" name="sequence" value="{{ claim.instruction }}"><button class="btn" name="action" value="begin" type="submit">Start the transfer</button></form>{% endif %}{% if may.release %}<form method="post" action="#st-transfer-head" data-once>{% csrf_token %}<input type="hidden" name="sequence" value="{{ claim.instruction }}"><button class="btn sec" name="action" value="release" type="submit">Give it back</button></form>{% endif %}</div>
+{% if may.begin or may.release %}{% if may.begin %}<form method="post" action="#st-transfer-head" data-once>{% csrf_token %}<input type="hidden" name="sequence" value="{{ claim.instruction }}"><div class="btns gap"><button class="btn" name="action" value="begin" type="submit">Start the transfer</button></div></form>{% endif %}{% if may.release %}<form method="post" action="#st-transfer-head" class="gap" data-once>{% csrf_token %}<input type="hidden" name="sequence" value="{{ claim.instruction }}"><div class="field"><label for="st-release-reason">Why you give it back</label><input class="in" id="st-release-reason" name="reason" required minlength="1" maxlength="500"><p class="help">1 to 500 characters. Saved in the audit log.</p></div><div class="btns"><button class="btn sec" name="action" value="release" type="submit">Give it back</button></div></form>{% endif %}
 {% elif may.prepare %}<div class="btns gap"><button class="btn" type="button" disabled>Start the transfer</button><button class="btn sec" type="button" disabled>Give it back</button></div>{% endif %}</div></li>
 <li><span class="no">3</span><div><h3>Send {{ manual.amounts.send_text }} from the bank and add the receipt</h3>{% include "admin/console/_payout_amount.html" %}</div></li>
 {% else %}
@@ -100,15 +111,24 @@ checked again by the domain.
 </tbody></table></div>{% if may.evidence %}<div class="foot">Opening a receipt is recorded in the audit log.</div>{% endif %}</div></section>
 {% endif %}
 
+{% if manual.returns %}
+<section id="st-returns-head"><div class="sec-h"><h2>Bank return documents</h2><span class="n">{{ manual.returns|length }}</span></div>
+<div class="card"><div class="box"><table class="stackable flow pic"><thead><tr><th scope="col">Document</th><th scope="col">What it confirms</th><th scope="col">Recorded by</th><th scope="col">When</th></tr></thead><tbody>
+{% for doc in manual.returns %}<tr><td><div class="lead">{% tile "file" %}<div><b>Return document #{{ doc.sequence }}</b><span class="t2">{% if may.evidence %}<a class="link"{% if doc.mime != "application/pdf" %} data-evidence data-evidence-title="Bank return document"{% endif %} target="_blank" rel="noreferrer" href="{% url 'admin_console:payout-evidence' manual.payout.pk doc.reference %}">View return document{% icon "out" 15 %}</a>{% else %}Your role cannot open it{% endif %}</span></div></div></td><td class="s"><span class="lb">What it confirms </span><div>{% st "Bank sent the transfer back" "needs" %}</div></td><td class="k"><span class="lb">Recorded by </span><div>{{ doc.operator }}</div></td><td><span class="lb">When </span><div>{{ doc.recorded_at|when }}</div></td></tr>{% endfor %}
+</tbody></table></div>{% if may.evidence %}<div class="foot">Opening a bank return document is recorded in the audit log.</div>{% endif %}</div></section>
+{% endif %}
+
 {% if not claim.mine or status != "processing" and status != "sent" or manual.blockers %}
 <section id="st-destination-head"><div class="sec-h"><h2>Where the money {% if status == "paid" %}went{% else %}goes{% endif %}</h2></div><div class="card pad">{% include "admin/console/_payout_destination.html" %}</div></section>
 {% endif %}
 
-{% if may.hold or manual.cancel.may %}
+{% if may.hold or manual.cancel.may or manual.returned.may %}
 <section><div class="sec-h"><h2>If something is wrong</h2></div><div class="card">
 {% if may.hold %}<details class="more"><summary>Hold this payout for a check</summary><div class="in-more"><p class="q">A hold stops every next step. It does not reverse a transfer that already left a bank; nothing in this system can.</p>
 <form method="post" action="#st-holds-head" data-once>{% csrf_token %}<div class="gap"><button class="btn sec" name="action" value="hold" type="submit">Hold for review</button></div></form></div></details>{% endif %}
-{% if manual.cancel.may %}<details class="more" id="st-cancel-head"{% if ask or cancel_kept %} open{% endif %}><summary>Cancel it, because nothing was sent</summary><div class="in-more"><p class="q">Only if no money left Wassla’s account. {% if status == "paid" %}It was recorded as paid, so the books are corrected too. {% endif %}{{ first }} is still owed {{ manual.amounts.send_text }}, and the payout goes back to the list.</p>
+{% if manual.returned.may %}<details class="more" id="st-return-head"{% if ask_kind == "return" or return_kept %} open{% endif %}><summary>The bank sent the money back</summary><div class="in-more"><p class="q">Only if the full {{ manual.amounts.send_text }} came back to Wassla’s bank account. {% if status == "paid" %}The recorded settlement is reversed in the ledger. {% endif %}{{ first }} is still owed {{ manual.amounts.send_text }}, and the payout goes back to the list. If less than the full amount came back, put a hold on this payout instead.</p>
+{% if return_code_url %}<p class="gap">Recording a bank return needs a recent two-step code. <a class="link" href="{{ return_code_url }}">Enter a two-step code</a></p>{% else %}<div class="gap"><a class="btn danger" href="{{ return_ask_url }}">Record bank return</a></div>{% endif %}</div></details>{% endif %}
+{% if manual.cancel.may %}<details class="more" id="st-cancel-head"{% if ask_kind == "cancel" or cancel_kept %} open{% endif %}><summary>Cancel it, because nothing was sent</summary><div class="in-more"><p class="q">Only if no money left Wassla’s account. {% if status == "paid" %}It was recorded as paid, so the books are corrected too. {% endif %}{{ first }} is still owed {{ manual.amounts.send_text }}, and the payout goes back to the list.</p>
 {% if cancel_code_url %}<p class="gap">Cancelling needs a recent two-step code. <a class="link" href="{{ cancel_code_url }}">Enter a two-step code</a></p>{% else %}<div class="gap"><a class="btn danger" href="{{ cancel_ask_url }}">Cancel unsent payout</a></div>{% endif %}</div></details>{% endif %}
 </div></section>
 {% endif %}

@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import uuid
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -17,6 +18,7 @@ from .payout_evidence_retention import require_available_evidence
 from .models import PayoutAttempt, PayoutEvidence, PayoutEvent, PayoutFundingAllocation
 from .payout_domain import (
     active_holds,
+    amend_instruction,
     append_event_locked,
     require_uncommitted,
     source_available_cents,
@@ -33,14 +35,31 @@ from .money import convert_eur_cents
 from .payout_setup_reconciliation import SETTLEMENT_BASES
 
 _CANCEL_EVENT = "manual_transfer_cancelled"
+_RETURN_EVENT = "manual_transfer_returned"
+_HANDOVER_EVENT = "manual_attempt_handed_over"
 _REQUEUE_EVENT = "manual_payout_requeued"
+CORRECTED_REASON = "details_corrected_after_return"
 _CANCEL_ACTION = f"payout.{_CANCEL_EVENT}"
+_RETURN_ACTION = f"payout.{_RETURN_EVENT}"
+_HANDOVER_ACTION = f"payout.{_HANDOVER_EVENT}"
 _CANCEL_FROM = ("processing", "sent", "paid")
+_RETURN_FROM = ("sent", "paid")
 _CANCEL_ATTEMPT = {
     "processing": "dispatch_committed",
     "sent": "sent",
     "paid": "succeeded",
 }
+_HANDOVER_PAYOUT_STATUSES = {
+    "prepared": ("scheduled", "frozen"),
+    "dispatch_committed": ("processing", "frozen"),
+    "sent": ("sent", "frozen"),
+}
+_ENDED_ATTEMPT_STATUSES = ("cancelled", "returned")
+
+_PREPARE_REASON = "Operator claimed the manual payout instruction."
+_BEGIN_REASON = "Operator started the manual bank transfer."
+_SENT_REASON = "Operator recorded transfer receipt and attested the transfer was sent."
+_SETTLED_REASON = "Operator attested the bank transfer settled and discharged the payout."
 
 
 def authorize(actor):
@@ -67,6 +86,8 @@ def _release_gate_message(code: str, *, settlement_award: bool) -> str:
         return "Reviewed settlement award required."
     if code in ("finance_hold_active", "dispute_active"):
         return "A dispute or hold prevents progression."
+    if code == "provider_reversal_unresolved":
+        return "A provider dispute or refund notice for this payment is still being checked."
     if settlement_award:
         return "Protection period is still open."
     return "Delivery and protection gate prevents progression."
@@ -188,34 +209,64 @@ def _identity(payout):
     ).hexdigest()
 
 
-def _event(payout, *, actor, reason, previous=None, evidence=None, ledger_id=None):
+def _state_snapshot(payout, attempt=None):
+    return {
+        "status": payout.status,
+        "state_version": payout.state_version,
+        "attempt_sequence": attempt.sequence if attempt is not None else None,
+        "attempt_status": attempt.status if attempt is not None else None,
+        "operator_id": attempt.operator_id if attempt is not None else None,
+    }
+
+
+def _validate_reason(reason, message):
+    if not isinstance(reason, str):
+        raise ValidationError(message)
+    reason = reason.strip()
+    if not 1 <= len(reason) <= 500:
+        raise ValidationError(message)
+    return reason
+
+
+def _parse_uuid(value, *, message):
+    if isinstance(value, uuid.UUID):
+        return value
+    if not isinstance(value, str) or not value.strip():
+        raise ValidationError(message)
+    try:
+        return uuid.UUID(value.strip())
+    except (ValueError, AttributeError):
+        raise ValidationError(message) from None
+
+
+def _event(
+    payout,
+    *,
+    actor,
+    reason,
+    previous=None,
+    evidence=None,
+    ledger_id=None,
+    before=None,
+    attempt=None,
+    audit_reason="",
+):
     previous = previous or payout.status
-    if evidence:
-        payout.state_version += 1
-        payout.save(update_fields=["state_version"])
-        event = PayoutEvent.objects.create(
-            payout=payout,
-            sequence=payout.state_version,
-            previous_state=previous,
-            new_state=payout.status,
-            reason_code=reason,
-            actor=actor,
-            evidence=evidence,
-            ledger_transaction_id=ledger_id,
-        )
-    else:
-        event = append_event_locked(
-            payout,
-            previous=previous,
-            reason=reason,
-            actor=actor,
-            ledger_transaction_id=ledger_id,
-        )
+    event = append_event_locked(
+        payout,
+        previous=previous,
+        reason=reason,
+        actor=actor,
+        evidence=evidence,
+        ledger_transaction_id=ledger_id,
+    )
     record_admin_action(
         actor=actor,
         action=f"payout.{reason}",
         target=payout,
-        after={"event": str(event.event_uuid)},
+        before=before,
+        after={**_state_snapshot(payout, attempt), "event": str(event.event_uuid)},
+        reason=audit_reason,
     )
     return event
 
@@ -233,6 +284,75 @@ def _attempt(payout, actor, sequence):
     return attempt
 
 
+def sent_back(payout):
+    """True when the bank returned the last transfer that was really started."""
+
+    last = payout.attempts.exclude(status="cancelled").order_by("-sequence").first()
+    return bool(last and last.status == "returned")
+
+
+def details_after_return(payout):
+    """The approved bank details that replace the ones the bank just refused.
+
+    A payout stays bound to the details it was funded with. The one exception is
+    a transfer the bank sent back: the traveler may correct them, and the money
+    must not go to the refused account again. None when there is nothing to use.
+    """
+
+    from .payout_manual_profiles import approved_profile
+
+    old = payout.active_instruction_version
+    if payout.status != "eligible" or not old or not sent_back(payout):
+        return None
+    method = old.method
+    new = method.current_version
+    if (
+        not new
+        or new.sequence <= old.sequence
+        or method.status != "ready"
+        or new.rail != "manual"
+        or new.currency != payout.payout_currency
+        or not approved_profile(new.dzd_profile_revision)
+    ):
+        return None
+    return new
+
+
+@transaction.atomic
+def use_new_details(*, actor, payout_id, expected_state_version):
+    """Move a returned payout to the traveler's corrected, approved details."""
+
+    from .models import PayoutInstructionConfirmation
+
+    authorize(actor)
+    payout, _, _ = _lock_payout_aggregate(payout_id)
+    refuse_own_subject(actor.pk, payout.traveler_id, payout.deal.sender_id)
+    new = details_after_return(payout)
+    if payout.state_version != expected_state_version or new is None:
+        raise ValidationError("Instruction revision conflict.")
+    # Submitting the corrected details is the traveler's own confirmation.
+    confirmation = PayoutInstructionConfirmation.objects.create(
+        payout=payout,
+        new_version=new,
+        traveler=payout.traveler,
+        expected_state_version=expected_state_version,
+        confirmed_at=new.consent_at,
+    )
+    amend_instruction(
+        actor=actor,
+        traveler=payout.traveler,
+        payout_id=payout.pk,
+        new_version_id=new.pk,
+        expected_state_version=expected_state_version,
+        reason_code=CORRECTED_REASON,
+        confirmed_at=confirmation.confirmed_at,
+        confirmation_reference=confirmation.public_reference,
+        reason="Bank details corrected by the traveler after the bank sent the transfer back.",
+    )
+    payout.refresh_from_db()
+    return payout
+
+
 @transaction.atomic
 def prepare(*, actor, payout_id, expected_state_version):
     authorize(actor)
@@ -245,6 +365,9 @@ def prepare(*, actor, payout_id, expected_state_version):
     require_uncommitted(payout)
     if payout.attempts.filter(status="prepared").exists():
         raise ValidationError("An operator already owns this instruction.")
+    if details_after_return(payout):
+        raise ValidationError("Corrected bank details must be used first.")
+    before = _state_snapshot(payout)
     attempt = PayoutAttempt.objects.create(
         payout=payout,
         sequence=payout.attempts.count() + 1,
@@ -292,7 +415,13 @@ def prepare(*, actor, payout_id, expected_state_version):
     payout.scheduled_for = timezone.now()
     payout.save(update_fields=["status", "scheduled_for"])
     _event(
-        payout, actor=actor, reason="manual_instruction_created", previous="eligible"
+        payout,
+        actor=actor,
+        reason="manual_instruction_created",
+        previous="eligible",
+        before=before,
+        attempt=attempt,
+        audit_reason=_PREPARE_REASON,
     )
     return payout
 
@@ -329,20 +458,30 @@ def begin(*, actor, payout_id, sequence):
     if attempt.status != "prepared" or payout.status != "scheduled":
         raise ValidationError("Instruction is not prepared.")
     _check_allocations(payout, attempt, balance, sources)
+    before = _state_snapshot(payout, attempt)
     attempt.status, attempt.committed_at = "dispatch_committed", timezone.now()
     attempt.save(update_fields=["status", "committed_at"])
     payout.status = "processing"
     payout.save(update_fields=["status"])
     _event(
-        payout, actor=actor, reason="manual_instruction_committed", previous="scheduled"
+        payout,
+        actor=actor,
+        reason="manual_instruction_committed",
+        previous="scheduled",
+        before=before,
+        attempt=attempt,
+        audit_reason=_BEGIN_REASON,
     )
     notify_payout_state(payout, "processing")
     return payout
 
 
 @transaction.atomic
-def release(*, actor, payout_id, sequence):
+def release(*, actor, payout_id, sequence, reason):
     authorize(actor)
+    reason = _validate_reason(
+        reason, "Enter a reason of 1 to 500 characters for releasing this claim."
+    )
     payout, _, _ = _lock_payout_aggregate(payout_id)
     _require_rail_enabled(payout)
     from .mode_safety import require_object_mode
@@ -353,6 +492,7 @@ def release(*, actor, payout_id, sequence):
         raise ValidationError("Committed instructions require recovery review.")
     from .models import PayoutFundingRelease
 
+    before = _state_snapshot(payout, attempt)
     for allocation in payout.funding_allocations.filter(
         attempt=attempt, release__isnull=True
     ):
@@ -367,7 +507,15 @@ def release(*, actor, payout_id, sequence):
     if payout.status == "scheduled":
         payout.status = "eligible"
         payout.save(update_fields=["status"])
-    _event(payout, actor=actor, reason="manual_preparation_released", previous=previous)
+    _event(
+        payout,
+        actor=actor,
+        reason="manual_preparation_released",
+        previous=previous,
+        before=before,
+        attempt=attempt,
+        audit_reason=reason,
+    )
     return payout
 
 
@@ -422,6 +570,7 @@ def confirm(
         operator=actor,
         completed_attested=settled,
     )
+    sent_before = _state_snapshot(payout, attempt)
     previous = payout.status
     payout.sent_at = payout.sent_at or timezone.now()
     payout.status = "sent"
@@ -434,10 +583,14 @@ def confirm(
         reason="manual_transfer_sent",
         previous=previous,
         evidence=evidence,
+        before=sent_before,
+        attempt=attempt,
+        audit_reason=_SENT_REASON,
     )
     if settled:
         from .ledger import record_payout
 
+        settled_before = _state_snapshot(payout, attempt)
         payout.status, payout.paid_at = "paid", timezone.now()
         payout.reference = f"manual:{attempt.pk}:{evidence.public_reference}"
         payout.admin_actor = actor
@@ -457,6 +610,9 @@ def confirm(
             previous="sent",
             evidence=evidence,
             ledger_id=posting.transaction_id,
+            before=settled_before,
+            attempt=attempt,
+            audit_reason=_SETTLED_REASON,
         )
     notify_payout_state(payout, "paid" if settled else "sent")
     return payout
@@ -468,15 +624,48 @@ def _require_fresh(request):
         raise PermissionDenied("A fresh two-step verification is required.")
 
 
-def cancel_attempt_matches(payout, attempt):
-    """True when `attempt` is the committed manual attempt for `payout` now."""
-
+def _committed_attempt_matches(payout, attempt, allowed_from):
     return bool(
         attempt is not None
         and attempt.rail == "manual"
-        and payout.status in _CANCEL_FROM
+        and payout.status in allowed_from
         and attempt.status == _CANCEL_ATTEMPT[payout.status]
         and attempt.committed_at is not None
+        and attempt.operator_id is not None
+        and attempt.currency == payout.payout_currency
+        and attempt.provider_mode == payout.provider_mode
+        and attempt.amount_eur_cents == payout.amount_eur_cents
+        and attempt.instruction_version_id == payout.active_instruction_version_id
+        and attempt.request_fingerprint == _identity(payout)
+    )
+
+
+def cancel_attempt_matches(payout, attempt):
+    """True when `attempt` is the committed manual attempt for `payout` now."""
+
+    return _committed_attempt_matches(payout, attempt, _CANCEL_FROM)
+
+
+def return_attempt_matches(payout, attempt):
+    """True when `attempt` is a sent or paid manual attempt for `payout` now."""
+
+    return _committed_attempt_matches(payout, attempt, _RETURN_FROM)
+
+
+def handover_attempt_matches(payout, attempt):
+    """True when `attempt` is a live manual attempt that can change operator."""
+
+    if attempt is None or attempt.status not in _HANDOVER_PAYOUT_STATUSES:
+        return False
+    committed_ok = (
+        attempt.committed_at is None
+        if attempt.status == "prepared"
+        else attempt.committed_at is not None
+    )
+    return bool(
+        attempt.rail == "manual"
+        and payout.status in _HANDOVER_PAYOUT_STATUSES[attempt.status]
+        and committed_ok
         and attempt.operator_id is not None
         and attempt.currency == payout.payout_currency
         and attempt.provider_mode == payout.provider_mode
@@ -518,8 +707,21 @@ def _assert_no_live_settlement(payout):
         raise ValidationError("Payout settlement ledger is missing or inconsistent.")
 
 
-def _cancel_replay_or_conflict(
-    payout, attempt, expected_state_version, sequence, reason, actor_id
+def _undo_replay_or_conflict(
+    payout,
+    attempt,
+    *,
+    expected_state_version,
+    sequence,
+    reason,
+    actor_id,
+    action,
+    flag_key,
+    event_code,
+    allowed_from,
+    final_attempt_status,
+    conflict_reason_message,
+    evidence_reference=None,
 ):
     """Return the payout for an exact retry, or None when this is not a retry."""
 
@@ -530,7 +732,7 @@ def _cancel_replay_or_conflict(
         return None
     audit = None
     for row in AdminAuditLog.objects.filter(
-        action=_CANCEL_ACTION,
+        action=action,
         target_type="finance.payout",
         target_id=str(payout.pk),
     ).order_by("-created_at", "-id"):
@@ -538,27 +740,31 @@ def _cancel_replay_or_conflict(
         if (
             after.get("expected_state_version") == expected_state_version
             and after.get("attempt_sequence") == sequence
-            and after.get("unsent") is True
+            and after.get(flag_key) is True
         ):
             audit = row
             break
     if audit is None:
         raise ValidationError("Instruction revision conflict.")
-    if audit.reason != reason:
-        raise ValidationError(
-            "Cancellation replay conflicts with the recorded reason."
-        )
     if audit.actor_id != actor_id:
         raise ValidationError("Instruction revision conflict.")
+    if audit.reason != reason:
+        raise ValidationError(conflict_reason_message)
+    if evidence_reference is not None and (
+        (audit.after or {}).get("evidence_reference") != str(evidence_reference)
+    ):
+        raise ValidationError("Return replay conflicts with the recorded evidence.")
     if (
-        attempt.status != "cancelled"
+        attempt.status != final_attempt_status
         or payout.attempts.filter(sequence__gt=sequence).exists()
-        or payout.attempts.exclude(pk=attempt.pk).exclude(status="cancelled").exists()
+        or payout.attempts.exclude(pk=attempt.pk)
+        .exclude(status__in=_ENDED_ATTEMPT_STATUSES)
+        .exists()
     ):
         raise ValidationError("Instruction revision conflict.")
     events = {
         event.sequence: event
-        for event in PayoutEvent.objects.filter(
+        for event in PayoutEvent.objects.select_related("evidence").filter(
             payout=payout,
             sequence__in=(expected_state_version + 1, expected_state_version + 2),
         )
@@ -568,20 +774,27 @@ def _cancel_replay_or_conflict(
     if (
         first is None
         or second is None
-        or first.previous_state not in _CANCEL_FROM
+        or first.previous_state not in allowed_from
         or first.new_state != "failed"
-        or first.reason_code != _CANCEL_EVENT
+        or first.reason_code != event_code
         or second.previous_state != "failed"
         or second.new_state != "eligible"
         or second.reason_code != _REQUEUE_EVENT
         or first.actor_id != audit.actor_id
         or second.actor_id != audit.actor_id
+        or (
+            evidence_reference is not None
+            and (
+                not first.evidence_id
+                or str(first.evidence.public_reference) != str(evidence_reference)
+            )
+        )
     ):
         raise ValidationError("Instruction revision conflict.")
     return payout
 
 
-def _reverse_paid_settlement(payout, attempt):
+def _reverse_paid_settlement(payout, attempt, *, note):
     """Post the exact two-leg reversal once, or refuse an inconsistent ledger."""
 
     from . import ledger
@@ -662,7 +875,7 @@ def _reverse_paid_settlement(payout, attempt):
         raise ValidationError("Payout settlement ledger is missing or inconsistent.")
     posted = ledger.record_correction(
         key=reversal_key,
-        note=f"Manual payout #{payout.pk} cancelled unsent",
+        note=note,
         reverses_id=original.pk,
         legs=[
             ledger.Leg(
@@ -684,52 +897,19 @@ def _reverse_paid_settlement(payout, attempt):
     return posted.transaction_id
 
 
-@transaction.atomic
-def cancel_unsent(
-    *,
-    request,
-    payout_id,
-    expected_state_version,
-    sequence,
-    reason,
-    unsent=None,
-):
-    """Cancel a committed manual attempt staff attest never left the bank.
-
-    Attestation only: no payment provider is called. The attempt is cancelled
-    and its funding released; a paid attempt is reversed in the ledger.
-    """
-
+def _require_privileged_actor(request, *, payout_id, expected_state_version, sequence):
     _require_fresh(request)
     request_actor = getattr(request, "user", None)
     if request_actor is None or not getattr(request_actor, "is_authenticated", False):
         raise PermissionDenied("Staff sign-in required.")
     actor_id = request_actor.pk
     actor_epoch = getattr(request_actor, "session_epoch", None)
-    if unsent is not True:
-        raise ValidationError(
-            "Explicit attestation that no money left the bank is required."
-        )
-    if not isinstance(reason, str):
-        raise ValidationError(
-            "Enter a reason of 1 to 500 characters for cancelling this payout."
-        )
-    reason = reason.strip()
-    if not 1 <= len(reason) <= 500:
-        raise ValidationError(
-            "Enter a reason of 1 to 500 characters for cancelling this payout."
-        )
     if type(expected_state_version) is not int or expected_state_version < 0:
         raise ValidationError("Instruction revision conflict.")
     if type(sequence) is not int or sequence < 1:
         raise ValidationError("Instruction revision conflict.")
     if type(payout_id) is not int or payout_id < 1:
         raise ValidationError("Unknown manual payout.")
-
-    from config.settings.payments import payment_mode
-    from .mode_safety import require_object_mode
-    from .models import PayoutFundingRelease
-    from apps.disputes.models import Dispute
 
     users = get_user_model().objects
     try:
@@ -740,6 +920,15 @@ def cancel_unsent(
         actor, "cancel_manual_payouts"
     ):
         raise PermissionDenied("Payout capability required.")
+    authorize(actor)
+    return actor
+
+
+def _lock_manual_for_privileged(
+    request, *, actor, payout_id, sequence, not_manual_message
+):
+    from config.settings.payments import payment_mode
+    from .mode_safety import require_object_mode
 
     payout, balance, sources = _lock_payout_aggregate(payout_id)
     _require_fresh(request)
@@ -750,7 +939,7 @@ def cancel_unsent(
         )
     require_object_mode(payout.provider_mode)
     if payout.method != "manual":
-        raise ValidationError("Only manual payouts can be cancelled.")
+        raise ValidationError(not_manual_message)
     if (
         not payout.snapshot_version
         or not payout.active_instruction_version_id
@@ -767,38 +956,63 @@ def cancel_unsent(
         )
     except PayoutAttempt.DoesNotExist:
         raise ValidationError("Instruction revision conflict.") from None
+    return payout, balance, sources, attempt
 
-    replay = _cancel_replay_or_conflict(
-        payout, attempt, expected_state_version, sequence, reason, actor.pk
-    )
-    if replay is not None:
-        return replay
+
+def _undo_committed_attempt(
+    *,
+    payout,
+    attempt,
+    balance,
+    sources,
+    actor,
+    expected_state_version,
+    sequence,
+    reason,
+    allowed_from,
+    event_code,
+    attempt_final_status,
+    reversal_note,
+    audit_action,
+    extra_after,
+    dispute_message,
+    hold_message,
+    state_message,
+    evidence=None,
+    notify_code=None,
+):
+    """Reverse a committed manual attempt once and return the payout to eligible."""
+
+    from .models import PayoutFundingRelease
+    from apps.disputes.models import Dispute
 
     if payout.status == "frozen" or payout.deal.disputes.filter(
         status__in=Dispute.ACTIVE_STATUSES
     ).exists():
-        raise ValidationError("A dispute or hold prevents cancellation.")
+        raise ValidationError(dispute_message)
     if active_holds(payout).exists():
-        raise ValidationError("A finance hold prevents cancellation.")
-    if payout.status not in _CANCEL_FROM:
-        raise ValidationError("Payout state prevents cancellation.")
+        raise ValidationError(hold_message)
+    if payout.status not in allowed_from:
+        raise ValidationError(state_message)
     if payout.state_version != expected_state_version:
         raise ValidationError("Instruction revision conflict.")
     if (
         payout.traveler_id != payout.deal.traveler_id
         or payout.attempts.filter(sequence__gt=sequence).exists()
-        or payout.attempts.exclude(pk=attempt.pk).exclude(status="cancelled").exists()
+        or payout.attempts.exclude(pk=attempt.pk)
+        .exclude(status__in=_ENDED_ATTEMPT_STATUSES)
+        .exists()
         or payout.funding_allocations.filter(release__isnull=True)
         .exclude(attempt=attempt)
         .exists()
-        or not cancel_attempt_matches(payout, attempt)
+        or not _committed_attempt_matches(payout, attempt, allowed_from)
     ):
         raise ValidationError("Manual attempt does not match the current payout.")
     _check_allocations(payout, attempt, balance, sources)
 
     reversal_id = None
     if payout.status == "paid":
-        reversal_id = _reverse_paid_settlement(payout, attempt)
+        reversal_id = _reverse_paid_settlement(payout, attempt, note=reversal_note)
     else:
         _assert_no_live_settlement(payout)
 
@@ -808,17 +1022,14 @@ def cancel_unsent(
     ).filter(attempt=attempt, release__isnull=True).order_by("pk"):
         PayoutFundingRelease.objects.create(
             allocation=allocation,
-            reason_code=_CANCEL_EVENT[:64],
+            reason_code=event_code[:64],
             actor=actor,
         )
         releases += 1
 
     previous = payout.status
     before = {
-        "status": previous,
-        "state_version": payout.state_version,
-        "attempt_sequence": attempt.sequence,
-        "attempt_status": attempt.status,
+        **_state_snapshot(payout, attempt),
         "scheduled_for": (
             payout.scheduled_for.isoformat() if payout.scheduled_for else None
         ),
@@ -828,15 +1039,20 @@ def cancel_unsent(
     }
     payout.status = "failed"
     payout.save(update_fields=["status", "updated_at"])
-    append_event_locked(
+    first_event = append_event_locked(
         payout,
         previous=previous,
-        reason=_CANCEL_EVENT,
+        reason=event_code,
         actor=actor,
+        evidence=evidence,
         ledger_transaction_id=reversal_id,
     )
-    attempt.status = "cancelled"
-    attempt.save(update_fields=["status"])
+    attempt.status = attempt_final_status
+    if attempt_final_status == "returned" and attempt.result_at is None:
+        attempt.result_at = timezone.now()
+        attempt.save(update_fields=["status", "result_at"])
+    else:
+        attempt.save(update_fields=["status"])
 
     payout.status = "eligible"
     payout.scheduled_for = None
@@ -869,25 +1085,330 @@ def cancel_unsent(
         payout, previous="failed", reason=_REQUEUE_EVENT, actor=actor
     )
 
-    notified = previous in ("sent", "paid")
+    notified = bool(notify_code)
     record_admin_action(
         actor=actor,
-        action=_CANCEL_ACTION,
+        action=audit_action,
         target=payout,
         before=before,
         after={
-            "status": payout.status,
-            "state_version": payout.state_version,
-            "attempt_sequence": sequence,
-            "attempt_status": "cancelled",
+            **_state_snapshot(payout, attempt),
             "expected_state_version": expected_state_version,
             "released_allocations": releases,
             "reversal_transaction_id": reversal_id,
             "traveler_notified": notified,
-            "unsent": True,
+            "event": str(first_event.event_uuid),
+            **extra_after,
         },
         reason=reason,
     )
     if notified:
-        notify_payout_state(payout, "eligible")
+        notify_payout_state(payout, notify_code)
+    return payout
+
+
+@transaction.atomic
+def cancel_unsent(
+    *,
+    request,
+    payout_id,
+    expected_state_version,
+    sequence,
+    reason,
+    unsent=None,
+):
+    """Cancel a committed manual attempt staff attest never left the bank.
+
+    Attestation only: no payment provider is called. The attempt is cancelled
+    and its funding released; a paid attempt is reversed in the ledger.
+    """
+
+    _require_fresh(request)
+    if unsent is not True:
+        raise ValidationError(
+            "Explicit attestation that no money left the bank is required."
+        )
+    reason = _validate_reason(
+        reason,
+        "Enter a reason of 1 to 500 characters for cancelling this payout.",
+    )
+    actor = _require_privileged_actor(
+        request,
+        payout_id=payout_id,
+        expected_state_version=expected_state_version,
+        sequence=sequence,
+    )
+    payout, balance, sources, attempt = _lock_manual_for_privileged(
+        request,
+        actor=actor,
+        payout_id=payout_id,
+        sequence=sequence,
+        not_manual_message="Only manual payouts can be cancelled.",
+    )
+    replay = _undo_replay_or_conflict(
+        payout,
+        attempt,
+        expected_state_version=expected_state_version,
+        sequence=sequence,
+        reason=reason,
+        actor_id=actor.pk,
+        action=_CANCEL_ACTION,
+        flag_key="unsent",
+        event_code=_CANCEL_EVENT,
+        allowed_from=_CANCEL_FROM,
+        final_attempt_status="cancelled",
+        conflict_reason_message=(
+            "Cancellation replay conflicts with the recorded reason."
+        ),
+    )
+    if replay is not None:
+        return replay
+    return _undo_committed_attempt(
+        payout=payout,
+        attempt=attempt,
+        balance=balance,
+        sources=sources,
+        actor=actor,
+        expected_state_version=expected_state_version,
+        sequence=sequence,
+        reason=reason,
+        allowed_from=_CANCEL_FROM,
+        event_code=_CANCEL_EVENT,
+        attempt_final_status="cancelled",
+        reversal_note=f"Manual payout #{payout.pk} cancelled unsent",
+        audit_action=_CANCEL_ACTION,
+        extra_after={"unsent": True},
+        dispute_message="A dispute or hold prevents cancellation.",
+        hold_message="A finance hold prevents cancellation.",
+        state_message="Payout state prevents cancellation.",
+        notify_code="eligible" if payout.status in ("sent", "paid") else None,
+    )
+
+
+@transaction.atomic
+def record_returned(
+    *,
+    request,
+    payout_id,
+    expected_state_version,
+    sequence,
+    reason,
+    evidence_reference,
+    returned=None,
+):
+    """Record a bank return of the full amount with bank-document evidence."""
+
+    from .models import ManualPayoutReceipt
+
+    _require_fresh(request)
+    if returned is not True:
+        raise ValidationError(
+            "Explicit attestation that the full amount is back in Wassla's bank account is required."
+        )
+    reason = _validate_reason(
+        reason,
+        "Enter a reason of 1 to 500 characters for recording this bank return.",
+    )
+    evidence_uuid = _parse_uuid(
+        evidence_reference, message="A bank return document is required."
+    )
+    actor = _require_privileged_actor(
+        request,
+        payout_id=payout_id,
+        expected_state_version=expected_state_version,
+        sequence=sequence,
+    )
+    payout, balance, sources, attempt = _lock_manual_for_privileged(
+        request,
+        actor=actor,
+        payout_id=payout_id,
+        sequence=sequence,
+        not_manual_message="Only manual payouts can record a bank return.",
+    )
+    replay = _undo_replay_or_conflict(
+        payout,
+        attempt,
+        expected_state_version=expected_state_version,
+        sequence=sequence,
+        reason=reason,
+        actor_id=actor.pk,
+        action=_RETURN_ACTION,
+        flag_key="returned",
+        event_code=_RETURN_EVENT,
+        allowed_from=_RETURN_FROM,
+        final_attempt_status="returned",
+        conflict_reason_message="Return replay conflicts with the recorded reason.",
+        evidence_reference=evidence_uuid,
+    )
+    if replay is not None:
+        return replay
+    evidence = (
+        PayoutEvidence.objects.select_for_update(no_key=True)
+        .filter(
+            public_reference=evidence_uuid,
+            owner=actor,
+            purpose="return_evidence",
+            upload_state="complete",
+        )
+        .first()
+    )
+    if evidence is None or not evidence.digest or not evidence.object_key:
+        raise ValidationError("Stored bank return document is required.")
+    if (
+        PayoutEvent.objects.filter(evidence=evidence).exists()
+        or ManualPayoutReceipt.objects.filter(evidence=evidence).exists()
+    ):
+        raise ValidationError("Bank return document has already been used.")
+    require_available_evidence(evidence)
+    return _undo_committed_attempt(
+        payout=payout,
+        attempt=attempt,
+        balance=balance,
+        sources=sources,
+        actor=actor,
+        expected_state_version=expected_state_version,
+        sequence=sequence,
+        reason=reason,
+        allowed_from=_RETURN_FROM,
+        event_code=_RETURN_EVENT,
+        attempt_final_status="returned",
+        reversal_note=f"Manual payout #{payout.pk} returned by bank",
+        audit_action=_RETURN_ACTION,
+        extra_after={
+            "returned": True,
+            "evidence_reference": str(evidence.public_reference),
+        },
+        dispute_message="A dispute or hold prevents recording a bank return.",
+        hold_message="A finance hold prevents recording a bank return.",
+        state_message="Payout state prevents recording a bank return.",
+        evidence=evidence,
+        notify_code="returned",
+    )
+
+
+def _handover_replay_or_conflict(
+    payout, attempt, *, expected_state_version, sequence, reason, actor_id, checked
+):
+    if payout.state_version != expected_state_version + 1:
+        return None
+    audit = None
+    for row in AdminAuditLog.objects.filter(
+        action=_HANDOVER_ACTION,
+        target_type="finance.payout",
+        target_id=str(payout.pk),
+    ).order_by("-created_at", "-id"):
+        after = row.after or {}
+        if (
+            after.get("expected_state_version") == expected_state_version
+            and after.get("attempt_sequence") == sequence
+        ):
+            audit = row
+            break
+    if audit is None:
+        return None
+    if audit.actor_id != actor_id or attempt.operator_id != actor_id:
+        raise ValidationError("Instruction revision conflict.")
+    if audit.reason != reason:
+        raise ValidationError("Handover replay conflicts with the recorded reason.")
+    if attempt.status in ("dispatch_committed", "sent") and checked is not True:
+        raise ValidationError(
+            "Explicit attestation that you checked Wassla's bank account is required."
+        )
+    if (
+        not handover_attempt_matches(payout, attempt)
+        or not PayoutEvent.objects.filter(
+            payout=payout,
+            sequence=expected_state_version + 1,
+            reason_code=_HANDOVER_EVENT,
+            actor_id=actor_id,
+            previous_state=payout.status,
+            new_state=payout.status,
+        ).exists()
+    ):
+        raise ValidationError("Instruction revision conflict.")
+    return payout
+
+
+@transaction.atomic
+def take_over(
+    *,
+    request,
+    payout_id,
+    sequence,
+    expected_state_version,
+    reason,
+    checked=None,
+):
+    """Hand over a live manual attempt to another authorized Finance operator."""
+
+    _require_fresh(request)
+    reason = _validate_reason(
+        reason,
+        "Enter a reason of 1 to 500 characters for taking over this payout.",
+    )
+    actor = _require_privileged_actor(
+        request,
+        payout_id=payout_id,
+        expected_state_version=expected_state_version,
+        sequence=sequence,
+    )
+    payout, _, _, attempt = _lock_manual_for_privileged(
+        request,
+        actor=actor,
+        payout_id=payout_id,
+        sequence=sequence,
+        not_manual_message="Only manual payouts can be handed over.",
+    )
+    replay = _handover_replay_or_conflict(
+        payout,
+        attempt,
+        expected_state_version=expected_state_version,
+        sequence=sequence,
+        reason=reason,
+        actor_id=actor.pk,
+        checked=checked,
+    )
+    if replay is not None:
+        return replay
+    if payout.state_version != expected_state_version:
+        raise ValidationError("Instruction revision conflict.")
+    if (
+        payout.traveler_id != payout.deal.traveler_id
+        or payout.attempts.filter(sequence__gt=sequence).exists()
+        or payout.attempts.exclude(pk=attempt.pk)
+        .exclude(status__in=_ENDED_ATTEMPT_STATUSES)
+        .exists()
+        or not handover_attempt_matches(payout, attempt)
+    ):
+        raise ValidationError("Payout state prevents handover.")
+    if attempt.operator_id == actor.pk:
+        raise ValidationError("You already own this instruction.")
+    if attempt.status in ("dispatch_committed", "sent") and checked is not True:
+        raise ValidationError(
+            "Explicit attestation that you checked Wassla's bank account is required."
+        )
+    before = _state_snapshot(payout, attempt)
+    # Write the handover event first so the PostgreSQL attempt guard sees it at
+    # the payout's new state_version before operator_id changes.
+    event = append_event_locked(
+        payout,
+        previous=payout.status,
+        reason=_HANDOVER_EVENT,
+        actor=actor,
+    )
+    attempt.operator = actor
+    attempt.save(update_fields=["operator"])
+    record_admin_action(
+        actor=actor,
+        action=_HANDOVER_ACTION,
+        target=payout,
+        before=before,
+        after={
+            **_state_snapshot(payout, attempt),
+            "expected_state_version": expected_state_version,
+            "checked": checked is True,
+            "event": str(event.event_uuid),
+        },
+        reason=reason,
+    )
     return payout

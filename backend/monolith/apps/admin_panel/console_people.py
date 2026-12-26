@@ -1307,6 +1307,12 @@ def build_payouts(request, person, caps, header, source, tab_keys):
             .order_by("-created_at").first()
         )
         if account is not None:
+            from .console_manual_presenter import HOLD_REASONS, _humanize, hold_amount_text
+
+            account_holds = list(
+                FinanceHold.objects.filter(account=account, cleared_at__isnull=True)
+                .order_by("pk")
+            )
             stripe = {
                 "status": account.status.replace("_", " ").capitalize(),
                 "payouts_enabled": account.payouts_enabled,
@@ -1314,6 +1320,16 @@ def build_payouts(request, person, caps, header, source, tab_keys):
                 "checked_at": account.readiness_checked_at,
                 "country": account.verified_country or account.declared_country,
                 "mode": account.provider_mode,
+                "holds": [
+                    {
+                        "reason": HOLD_REASONS.get(
+                            hold.reason_code, _humanize(hold.reason_code)
+                        ),
+                        "amount": hold_amount_text(hold),
+                        "opened_at": hold.opened_at,
+                    }
+                    for hold in account_holds
+                ],
                 "retire_url": reverse("admin_console:payout-account-retire", args=(account.pk,))
                 if caps("retry_payouts") else None,
             }

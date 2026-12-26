@@ -228,7 +228,12 @@ def test_claim_hold_release_and_proof_authority(configured_h4):
             payout_id=payout.pk,
             expected_state_version=payout.state_version,
         )
-    release(actor=s.admin, payout_id=payout.pk, sequence=1)
+    release(
+        actor=s.admin,
+        payout_id=payout.pk,
+        sequence=1,
+        reason="Releasing claim for another check.",
+    )
     payout.refresh_from_db()
     prepare(
         actor=s.admin, payout_id=payout.pk, expected_state_version=payout.state_version
@@ -243,7 +248,12 @@ def test_claim_hold_release_and_proof_authority(configured_h4):
     )
     assert hold.amount_exposure_eur_cents == 6000
     with pytest.raises(ValidationError):
-        release(actor=s.admin, payout_id=payout.pk, sequence=2)
+        release(
+            actor=s.admin,
+            payout_id=payout.pk,
+            sequence=2,
+            reason="Attempting to release committed claim.",
+        )
     receipt = upload_evidence(
         actor=s.admin, upload=image_upload(), purpose="transfer_receipt"
     )

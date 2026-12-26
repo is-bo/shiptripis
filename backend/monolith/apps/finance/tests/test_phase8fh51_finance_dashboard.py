@@ -776,3 +776,30 @@ def test_default_mode_follows_the_configured_credentials():
         STRIPE_SECRET_KEY="sk_test_x", PAYMENTS_ALLOW_MOCK_PROVIDER=False
     ):
         assert default_mode() in {"test", "live"}
+
+
+def test_provider_dispute_drilldown_shows_stripe_amount_and_euros(world):
+    s, _, _, capture = world
+    ProviderDispute.objects.create(
+        provider="stripe",
+        provider_mode="test",
+        provider_object_id="dp_partial_usd_h51",
+        source_attempt=capture,
+        source_charge_id="ch_partial_usd",
+        status="needs_response",
+        amount_minor=1_113,
+        currency="USD",
+        canonical_amount_eur_cents=1_001,
+    )
+    scope = Scope.parse({"mode": "test"})
+    snapshot = build_snapshot(scope)
+    assert snapshot["metrics"]["provider_disputes"]["status"] == "available"
+    assert snapshot["metrics"]["provider_disputes"]["amount_eur_cents"] == 1_001
+    rows = drilldown(scope, metric="provider_disputes")["rows"]
+    usd_row = next(r for r in rows if r["currency"] == "USD")
+    assert (usd_row["amount_minor"], usd_row["amount_eur_cents"]) == (1_113, 1_001)
+
+    client = signed_in(s.admin)
+    with override_settings(**ENABLED):
+        page = body(client.get(ROWS, {"mode": "test", "metric": "provider_disputes"}))
+    assert "11.13 USD" in page and "€10.01" in page

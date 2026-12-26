@@ -8,7 +8,8 @@
 <div><dt>Payouts at Stripe</dt><dd>{{ stripe.payouts_enabled|yesno:"Enabled,Off" }}</dd></div>
 <div><dt>Euro bank account</dt><dd>{{ stripe.bank|yesno:"On file,None" }}</dd></div>
 <div><dt>Opened for</dt><dd>{{ stripe.country }}</dd></div>
-{% if stripe.checked_at %}<div><dt>Checked with Stripe</dt><dd>{{ stripe.checked_at|when }}</dd></div>{% endif %}{% endif %}
+{% if stripe.checked_at %}<div><dt>Checked with Stripe</dt><dd>{{ stripe.checked_at|when }}</dd></div>{% endif %}
+{% for hold in stripe.holds %}<div><dt>Active hold</dt><dd>{{ hold.reason }}{% if hold.amount %} ({{ hold.amount }}){% endif %}<small>since {{ hold.opened_at|when }}</small></dd></div>{% endfor %}{% endif %}
 </dl>
 {% if stripe.retire_url %}<div class="foot">Retire it when the traveler needs an account for another country. <a class="link" href="{{ stripe.retire_url }}">Retire Stripe account</a></div>{% endif %}{% endwith %}</div></section>
 </div>

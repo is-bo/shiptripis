@@ -556,10 +556,13 @@ QUEUES: tuple[_Queue, ...] = (
         code="refunds",
         permission=("issue_refunds", "settle_manual_refunds"),
         title="Refunds requiring operator action",
-        label="Refunds to finish by hand",
-        hint="The system could not return this money.",
-        verb="Settle",
-        next_step="Open each refund and settle it by hand, or fix what blocks it.",
+        label="Refunds needing attention",
+        hint="The automatic refund has not finished yet.",
+        verb="Check",
+        next_step=(
+            "Open each refund to check its state. Only send money when the page "
+            "says it may be settled by hand."
+        ),
         route="admin_console:refunds",
         query="manual=1",
         # A person is owed money the system could not return: always urgent.

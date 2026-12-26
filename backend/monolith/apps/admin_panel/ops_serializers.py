@@ -703,6 +703,7 @@ class AdminRefundSerializer(serializers.ModelSerializer):
             "amount_eur_cents",
             "provider",
             "provider_refund_id",
+            "provider_status",
             "reason",
             "status",
             "failure_code",

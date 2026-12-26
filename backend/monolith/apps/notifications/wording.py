@@ -743,13 +743,13 @@ _COPY: dict[str, dict[str, tuple[str, str]]] = {
         _SEE_PAYOUT,
     ),
     "payout.status_changed:returned": _say(
-        "Your payout came back to us",
-        "Votre versement nous est revenu",
-        "عاد تحويل أرباحك إلينا",
+        "Your bank sent your payout back",
+        "Votre banque a renvoyé votre versement",
+        "أعاد بنكك تحويل أرباحك إلينا",
         _then(
-            "Check your payout details.",
-            "Vérifiez vos informations de versement.",
-            "راجع معلومات تحويل الأرباح.",
+            "You are still owed this money. Check your bank details.",
+            "Cet argent vous est toujours dû. Vérifiez vos coordonnées bancaires.",
+            "ما زال هذا المبلغ مستحقًا لك. راجع بياناتك البنكية.",
         ),
     ),
     "payout.status_changed:profile_ready": _say(

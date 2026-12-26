@@ -179,7 +179,13 @@ def _drilldown(
             "purpose",
         }
     elif query.kind == "provider_dispute":
-        fields |= {"source_attempt__order__public_reference", "provider", "status"}
+        fields |= {
+            "source_attempt__order__public_reference",
+            "provider",
+            "status",
+            "amount_minor",
+            "currency",
+        }
     else:
         fields |= {
             "order__public_reference",

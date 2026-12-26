@@ -112,12 +112,20 @@ def charged_fields(charge) -> dict:
     """
 
     source = charge
-    if (
-        isinstance(charge, PaymentRefund)
-        and not charge.charged_currency
-        and charge.amount_eur_cents == charge.attempt.amount_eur_cents
-    ):
-        source = charge.attempt
+    if isinstance(charge, PaymentRefund):
+        # A manual refund leaves Wassla in euros; never quote a converted card
+        # amount that the bank may not deliver.
+        if (
+            charge.settled_by_id is not None
+            or charge.requires_manual_action
+            or charge.provider_status == "by_hand"
+        ):
+            return {}
+        if (
+            not charge.charged_currency
+            and charge.amount_eur_cents == charge.attempt.amount_eur_cents
+        ):
+            source = charge.attempt
     if not source.charged_currency:
         return {}
     return {

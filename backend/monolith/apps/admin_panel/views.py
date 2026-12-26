@@ -881,19 +881,11 @@ class AdminRefundSettleView(StaffAPIView):
         serializer = ManualRefundSettleSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
-            with transaction.atomic():
-                refund = settle_refund_manually(
-                    refund_id=pk,
-                    admin_actor_id=request.user.pk,
-                    **serializer.validated_data,
-                )
-                record_admin_action(
-                    actor=request.user,
-                    action="refund.manually_settled",
-                    target=refund,
-                    after={"status": refund.status, "settled_amount_minor": refund.provider_amount_minor},
-                    reference=refund.settlement_reference,
-                )
+            refund = settle_refund_manually(
+                refund_id=pk,
+                admin_actor_id=request.user.pk,
+                **serializer.validated_data,
+            )
         except FinanceError as exc:
             return _domain_error(exc, fallback_code="refund_not_permitted")
         return Response(AdminRefundSerializer(refund).data)

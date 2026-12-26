@@ -24,7 +24,6 @@ from __future__ import annotations
 
 import logging
 
-from django.db import transaction
 from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status as http
@@ -43,7 +42,6 @@ from apps.core.pagination import paginated_array_response
 from apps.core.party_money import SENDER, seen_by
 from apps.core.throttles import PUBLIC_READ_THROTTLES
 from apps.admin_panel.permissions import CanIssueRefunds, CanSettleManualRefunds
-from apps.admin_panel.services import record_admin_action
 from apps.deals.models import Deal
 from apps.locations.time_zones import country_of_zone
 from apps.parcels.models import DeliveryRequest
@@ -762,19 +760,11 @@ class AdminRefundSettleView(StaffAPIView):
         serializer = ManualRefundSettleSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
-            with transaction.atomic():
-                refund = settle_refund_manually(
-                    refund_id=pk,
-                    admin_actor_id=request.user.id,
-                    **serializer.validated_data,
-                )
-                record_admin_action(
-                    actor=request.user,
-                    action="refund.manually_settled",
-                    target=refund,
-                    after={"status": refund.status, "settled_amount_minor": refund.provider_amount_minor},
-                    reference=refund.settlement_reference,
-                )
+            refund = settle_refund_manually(
+                refund_id=pk,
+                admin_actor_id=request.user.id,
+                **serializer.validated_data,
+            )
         except FinanceError as exc:
             return _finance_error_response(exc)
         order = PaymentOrder.objects.get(pk=refund.order_id)

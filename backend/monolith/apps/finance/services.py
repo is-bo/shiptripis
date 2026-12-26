@@ -38,9 +38,11 @@ import logging
 import secrets
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timedelta
+from decimal import Decimal
 from uuid import UUID
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.core import signing
 from django.db import IntegrityError, transaction
 from django.db.models import CharField, Exists, OuterRef, Q, Sum, Value
@@ -152,6 +154,7 @@ CHECKOUT_ROUNDS = 3
 #: An outstanding attempt is never left without a settle job: the job loop
 #: arms it again (`arm_outstanding_attempts`) (G1).
 CHECKOUT_JOB_ATTEMPTS = 32
+EVENT_JOB_ATTEMPTS = 32
 
 #: How often a payment settling at its provider (a delayed method) is read
 #: again until its outcome is known (G1).
@@ -2293,6 +2296,8 @@ def _hold_payment(
         attempt.provider_payment_id = provider_payment_id[:255]
         fields.append("provider_payment_id")
     attempt.save(update_fields=fields)
+    if "provider_payment_id" in fields:
+        rearm_early_reversals(attempt)
     _cancel_payment_failed_emails(attempt=attempt)
     logger.error(
         "finance.payment_held attempt=%s provider=%s code=%s",
@@ -2339,15 +2344,28 @@ def _arm_checkout_settle(attempt_id: int, *, run_at: datetime | None = None) -> 
     (G1).
     """
 
-    run_at = run_at or timezone.now()
+    _arm_job(
+        kind=ScheduledJob.Kind.PROVIDER_RECONCILE,
+        key=f"provider_reconcile:{attempt_id}",
+        payload={"attempt_id": attempt_id},
+        max_attempts=CHECKOUT_JOB_ATTEMPTS,
+        run_at=run_at or timezone.now(),
+    )
+
+
+def _arm_job(
+    *, kind: str, key: str, payload: dict, max_attempts: int, run_at: datetime
+) -> None:
+    """Make the job under `key` pending, due no later than `run_at`."""
+
     with transaction.atomic():
         job, created = ScheduledJob.objects.get_or_create(
-            key=f"provider_reconcile:{attempt_id}",
+            key=key,
             defaults={
-                "kind": ScheduledJob.Kind.PROVIDER_RECONCILE,
+                "kind": kind,
                 "run_at": run_at,
-                "payload": {"attempt_id": attempt_id},
-                "max_attempts": CHECKOUT_JOB_ATTEMPTS,
+                "payload": payload,
+                "max_attempts": max_attempts,
             },
         )
         if created:
@@ -2378,7 +2396,7 @@ def _arm_checkout_settle(attempt_id: int, *, run_at: datetime | None = None) -> 
             status=ScheduledJob.Status.PENDING,
             run_at=run_at,
             attempts=0,
-            max_attempts=CHECKOUT_JOB_ATTEMPTS,
+            max_attempts=max_attempts,
             locked_at=None,
             locked_by="",
             completed_at=None,
@@ -2678,7 +2696,12 @@ def process_provider_event(*, event_id: int) -> str:
             ]
         )
 
-    from .payout_provider_events import PLATFORM_PAYOUT_EVENTS, handle_platform_event
+    from .payout_provider_events import (
+        PLATFORM_PAYOUT_EVENTS,
+        UNKNOWN_SOURCE_NOTES,
+        handle_platform_event,
+        rearm_unlinked_reversal_events,
+    )
     from .mode_safety import event_mode_allowed
 
     if record.provider in ("stripe", "chargily") and not event_mode_allowed(record.payload):
@@ -2702,6 +2725,7 @@ def process_provider_event(*, event_id: int) -> str:
                 "unknown_transfer",
                 "transfer_retrieve_refused",
                 "unknown_refund_source",
+                "unknown_dispute_source",
                 "external_refund_not_settled",
                 "refund_retrieve_refused",
                 "dispute_retrieve_refused",
@@ -2712,6 +2736,9 @@ def process_provider_event(*, event_id: int) -> str:
             else PaymentProviderEvent.ProcessingResult.APPLIED
         )
         _finish_event(record.pk, result, note)
+        if note in UNKNOWN_SOURCE_NOTES:
+            # The payment may have committed while this event ran.
+            rearm_unlinked_reversal_events(event_id=record.pk)
         return note
 
     durable_event = _provider_event_from_record(record)
@@ -2819,6 +2846,19 @@ def _finish_event(event_id: int, result: str, note: str) -> None:
     )
 
 
+def rearm_early_reversals(attempt: PaymentAttempt) -> None:
+    """Call after storing a payment's id: a dispute may have arrived before it."""
+
+    if attempt.provider != PaymentProvider.STRIPE:
+        return
+    from .payout_provider_events import rearm_unlinked_reversal_events
+
+    payment_id = attempt.provider_payment_id
+    transaction.on_commit(
+        lambda: rearm_unlinked_reversal_events(payment_id=payment_id), robust=True
+    )
+
+
 def _schedule_event_processing(event_id: int, *, run_at: datetime) -> None:
     """Ensure a live durable obligation to finish applying one event."""
 
@@ -2827,8 +2867,20 @@ def _schedule_event_processing(event_id: int, *, run_at: datetime) -> None:
         key=f"provider_event_process:{event_id}",
         run_at=run_at,
         payload={"event_id": event_id},
-        max_attempts=32,
+        max_attempts=EVENT_JOB_ATTEMPTS,
         reactivate_failed=True,
+    )
+
+
+def rearm_event_processing(event_id: int) -> None:
+    """Process an event again, whatever its job became, even while it runs."""
+
+    _arm_job(
+        kind=ScheduledJob.Kind.PROVIDER_EVENT_PROCESS,
+        key=f"provider_event_process:{event_id}",
+        payload={"event_id": event_id},
+        max_attempts=EVENT_JOB_ATTEMPTS,
+        run_at=timezone.now(),
     )
 
 
@@ -2956,8 +3008,29 @@ def reconcile_attempt(
 
     if attempt.status in PaymentAttempt.TERMINAL_STATUSES:
         if attempt.status == PaymentAttempt.Status.SUCCEEDED:
-            # A late duplicate success. Recompute rather than re-apply so the
-            # totals converge instead of doubling.
+            # A late duplicate success may carry card currency details the
+            # first confirmation lacked; fill them once without re-applying.
+            if (
+                outcome == "succeeded"
+                and not attempt.charged_currency
+                and charged_currency in LOCAL_CURRENCIES
+                and isinstance(charged_minor, int)
+                and not isinstance(charged_minor, bool)
+                and charged_minor > 0
+                and provider_payment_id
+                and provider_payment_id[:255] == attempt.provider_payment_id
+                and _unverified_reason(
+                    attempt,
+                    amount_minor=provider_amount_minor,
+                    currency=provider_currency,
+                )
+                is None
+            ):
+                attempt.charged_minor = charged_minor
+                attempt.charged_currency = charged_currency
+                attempt.save(
+                    update_fields=["charged_minor", "charged_currency", "updated_at"]
+                )
             _recompute_order_money(order)
             return "already_succeeded"
         if outcome != "succeeded":
@@ -3073,6 +3146,8 @@ def reconcile_attempt(
             *final,
         ]
     )
+    if provider_payment_id:
+        rearm_early_reversals(attempt)
     _cancel_payment_failed_emails(attempt=attempt)
 
     ledger.record_customer_payment(
@@ -3441,9 +3516,9 @@ def _settle_refund_with_provider(*, refund_id: int) -> str:
             return "already_succeeded"
         if row.status == PaymentRefund.Status.FAILED:
             return "failed"
-        if row.provider_status in ("failed", "canceled"):
-            # The provider has already given its final answer. Only a human
-            # can discharge this refund now.
+        if row.provider_status in ("failed", "canceled", "by_hand"):
+            # The provider has already given its final answer, or staff took it
+            # over. Only a human can discharge this refund now.
             if not row.requires_manual_action:
                 row.requires_manual_action = True
                 row.save(update_fields=["requires_manual_action", "updated_at"])
@@ -3454,16 +3529,20 @@ def _settle_refund_with_provider(*, refund_id: int) -> str:
         row.processing_started_at = timezone.now()
         row.last_provider_check_at = timezone.now()
         row.next_retry_at = None
-        row.save(
-            update_fields=[
-                "status",
-                "processing_attempts",
-                "processing_started_at",
-                "last_provider_check_at",
-                "next_retry_at",
-                "updated_at",
-            ]
-        )
+        update_fields = [
+            "status",
+            "processing_attempts",
+            "processing_started_at",
+            "last_provider_check_at",
+            "next_retry_at",
+            "updated_at",
+        ]
+        if row.provider_status == "rejected":
+            # Drop the old refusal before asking again, so a lost reply cannot
+            # leave a stale refusal behind for manual settlement.
+            row.provider_status = ""
+            update_fields.append("provider_status")
+        row.save(update_fields=update_fields)
 
     refund = PaymentRefund.objects.select_related("attempt", "order").get(pk=refund_id)
     attempt = refund.attempt
@@ -3534,11 +3613,13 @@ def _settle_refund_with_provider(*, refund_id: int) -> str:
                 "updated_at",
             ]
             if created:
-                # The create request itself was refused: no refund exists.
-                row.provider_status = (
-                    "unsupported" if isinstance(exc, RefundNotSupported) else "rejected"
-                )
-                fields.append("provider_status")
+                # Only a definite refusal by the provider may end as `rejected`.
+                if isinstance(exc, RefundNotSupported):
+                    row.provider_status = "unsupported"
+                    fields.append("provider_status")
+                elif isinstance(exc, ProviderCheckoutRejected):
+                    row.provider_status = "rejected"
+                    fields.append("provider_status")
             row.save(update_fields=fields)
             _recompute_order_money(order)
             if isinstance(exc, RefundNotSupported):
@@ -3553,6 +3634,57 @@ def _settle_refund_with_provider(*, refund_id: int) -> str:
         return "manual_action_required"
 
     return apply_refund_observation(refund_id=refund_id, result=result)
+
+
+def _charged_refund_mismatched(
+    attempt: PaymentAttempt,
+    refund: PaymentRefund,
+    result: RefundResult,
+    *,
+    status: str,
+) -> bool:
+    """Validate a local-currency refund figure against the original card charge."""
+
+    if not attempt.charged_currency:
+        return False
+    if not result.charged_currency and result.charged_minor is None:
+        return False
+    if result.charged_currency.upper() != attempt.charged_currency.upper():
+        return True
+    if (
+        not isinstance(result.charged_minor, int)
+        or isinstance(result.charged_minor, bool)
+        or result.charged_minor <= 0
+        or not attempt.charged_minor
+    ):
+        return True
+    charged_total = int(attempt.charged_minor)
+    reported = int(result.charged_minor)
+    if int(refund.amount_eur_cents) == int(attempt.amount_eur_cents):
+        return reported != charged_total
+    share = (
+        Decimal(charged_total)
+        * Decimal(int(refund.amount_eur_cents))
+        / Decimal(int(attempt.amount_eur_cents))
+    )
+    tolerance = max(Decimal(5), share * Decimal("0.01"))
+    if abs(Decimal(reported) - share) > tolerance:
+        return True
+    if status not in ("failed", "canceled"):
+        other_succeeded = int(
+            PaymentRefund.objects.filter(
+                attempt_id=attempt.pk,
+                status=PaymentRefund.Status.SUCCEEDED,
+                charged_currency=attempt.charged_currency,
+                charged_minor__isnull=False,
+            )
+            .exclude(pk=refund.pk)
+            .aggregate(total=Sum("charged_minor"))["total"]
+            or 0
+        )
+        if other_succeeded + reported > charged_total:
+            return True
+    return False
 
 
 def apply_refund_observation(*, refund_id: int, result: RefundResult) -> str:
@@ -3577,6 +3709,28 @@ def apply_refund_observation(*, refund_id: int, result: RefundResult) -> str:
         attempt = refund.attempt
         status = result.status or ("succeeded" if result.succeeded else "pending")
 
+        if refund.settled_by_id is not None:
+            if status in ("failed", "canceled"):
+                return "settled_by_hand"
+            if status == "succeeded":
+                notice = {
+                    "failure_code": "provider_refund_after_manual",
+                    "provider_status": "succeeded",
+                    "updated_at": timezone.now(),
+                }
+                if result.provider_refund_id and not refund.provider_refund_id:
+                    notice["provider_refund_id"] = result.provider_refund_id[:255]
+                PaymentRefund.objects.filter(pk=refund.pk).update(**notice)
+                logger.error(
+                    "finance.provider_refund_after_manual refund=%s provider=%s "
+                    "provider_refund_id=%s",
+                    refund.pk,
+                    refund.provider,
+                    result.provider_refund_id,
+                )
+                return "provider_refund_after_manual"
+            return "stale_observation"
+
         mismatched = (
             (
                 refund.provider_refund_id
@@ -3595,6 +3749,7 @@ def apply_refund_observation(*, refund_id: int, result: RefundResult) -> str:
                 bool(result.payment_intent)
                 and result.payment_intent != attempt.provider_payment_id
             )
+            or _charged_refund_mismatched(attempt, refund, result, status=status)
         )
         if mismatched:
             # Leave the drive's PROCESSING claim, so the row reads as owed and
@@ -3865,6 +4020,155 @@ def taken_back_by_bank(refund: PaymentRefund) -> bool:
     )
 
 
+def _refund_audit_state(refund: PaymentRefund) -> dict:
+    return {"status": refund.status, "provider_status": refund.provider_status}
+
+
+def _audit_refund(refund, action, actor_id, *, before, reason, **after) -> None:
+    from apps.admin_panel.services import record_admin_action
+
+    record_admin_action(
+        actor=get_user_model().objects.get(pk=actor_id),
+        action=action,
+        target=refund,
+        before=before,
+        after={**_refund_audit_state(refund), **after},
+        reason=reason,
+        reference=refund.settlement_reference,
+    )
+
+
+MANUAL_SETTLEMENT_PROVIDER_STATUSES = frozenset(
+    {"failed", "canceled", "unsupported", "by_hand"}
+)
+
+
+def manual_refund_settlement_refusal(
+    refund: PaymentRefund,
+) -> tuple[str, str] | None:
+    """Why `refund` cannot be settled by hand right now, or None if it may be.
+
+    Shared by `settle_refund_manually`, `take_refund_by_hand` and the staff
+    refund page so none of them disagree about when money may be sent.
+    """
+
+    if refund.status == PaymentRefund.Status.SUCCEEDED:
+        return ("already_settled", "This refund is already settled.")
+    if refund.status not in (
+        PaymentRefund.Status.PENDING,
+        PaymentRefund.Status.PROCESSING,
+    ):
+        return (
+            "not_open",
+            "Only an unresolved refund can be settled by hand "
+            f"(status={refund.status}).",
+        )
+    if taken_back_by_bank(refund):
+        return (
+            "taken_back_by_bank",
+            "The payer's bank opened a dispute on this payment and has taken "
+            "the money back or may still do it. Refunding it by hand would "
+            "pay them twice.",
+        )
+    if (
+        refund.status == PaymentRefund.Status.PROCESSING
+        and refund.processing_started_at is not None
+        and timezone.now() - refund.processing_started_at < timedelta(minutes=10)
+    ):
+        return (
+            "provider_check_in_progress",
+            "A provider answer for this refund is being checked right now; "
+            "try again in a few minutes.",
+        )
+    if refund.provider != "chargily":
+        if refund.provider_status == "rejected":
+            return (
+                "take_over_required",
+                "The card refund was refused. Take it over before settling by hand.",
+            )
+        if refund.provider_status not in MANUAL_SETTLEMENT_PROVIDER_STATUSES:
+            return (
+                "awaiting_provider",
+                "The payment provider has not given a final answer for this refund yet.",
+            )
+    return None
+
+
+@transaction.atomic
+def take_refund_by_hand(
+    *, refund_id: int, admin_actor_id: int, reason: str
+) -> PaymentRefund:
+    """Stop automatic retries on a refused card refund so staff can pay it by hand.
+
+    Idempotent: calling it twice when already taken over is a no-op.
+    """
+
+    reason = reason.strip()
+    if not reason:
+        raise RefundNotPermitted("Enter why you will send this refund by hand.")
+
+    order_id = (
+        PaymentRefund.objects.filter(pk=refund_id)
+        .values_list("order_id", flat=True)
+        .first()
+    )
+    if order_id is None:
+        raise RefundNotPermitted("No such refund.")
+    _order_for_update(order_id)
+    refund = PaymentRefund.objects.select_for_update(no_key=True).get(pk=refund_id)
+    from .mode_safety import require_object_mode
+
+    require_object_mode(refund.provider_mode)
+    refuse_own_payment(admin_actor_id, refund.attempt)
+    if (
+        refund.status == PaymentRefund.Status.PENDING
+        and refund.provider_status == "by_hand"
+    ):
+        return refund
+    if refund.status == PaymentRefund.Status.PROCESSING:
+        raise RefundNotPermitted(
+            "A provider answer for this refund is being checked right now; "
+            "try again in a few minutes."
+        )
+    refusal = manual_refund_settlement_refusal(refund)
+    if refusal is None or refusal[0] != "take_over_required":
+        raise RefundNotPermitted(
+            refusal[1]
+            if refusal is not None
+            else "This refund can already be settled by hand."
+        )
+    now = timezone.now()
+    before = _refund_audit_state(refund)
+    refund.provider_status = "by_hand"
+    refund.requires_manual_action = True
+    refund.next_retry_at = None
+    refund.save(
+        update_fields=[
+            "provider_status",
+            "requires_manual_action",
+            "next_retry_at",
+            "updated_at",
+        ]
+    )
+    ScheduledJob.objects.filter(
+        kind=ScheduledJob.Kind.REFUND_RECONCILE,
+        payload__refund_id=refund.pk,
+        status=ScheduledJob.Status.PENDING,
+    ).update(
+        status=ScheduledJob.Status.SUCCEEDED,
+        last_result="manual_action_required",
+        last_error="",
+        locked_at=None,
+        locked_by="",
+        completed_at=now,
+        updated_at=now,
+    )
+    _audit_refund(
+        refund, "refund.taken_by_hand", admin_actor_id, before=before, reason=reason
+    )
+    return refund
+
+
 @transaction.atomic
 def settle_refund_manually(
     *,
@@ -3882,8 +4186,9 @@ def settle_refund_manually(
     a real obligation the system could see but not discharge.
 
     A Stripe refund is settled by hand only once its provider answer is final
-    (`failed`, `canceled`, `rejected` or `unsupported`): paying the sender while
-    Stripe may still return the money would pay them twice.
+    (`failed`, `canceled`, `unsupported`) or after staff have taken a refused
+    refund over (`by_hand`): paying the sender while Stripe may still return
+    the money would pay them twice.
 
     The reference is mandatory and enforced by a database constraint: money
     leaving the platform with no actor and no reference is untraceable.
@@ -3909,42 +4214,21 @@ def settle_refund_manually(
         raise SettlementAmountMismatch("Enter the exact amount sent in the payment currency.")
     if refund.status == PaymentRefund.Status.SUCCEEDED:
         return refund
-    # A failed request no longer reserves any of the capture. It must pass
-    # the capacity and delivery checks again before anyone can settle it.
-    if refund.status not in (PaymentRefund.Status.PENDING, PaymentRefund.Status.PROCESSING):
-        raise RefundNotPermitted(
-            "Only an unresolved refund can be settled by hand "
-            f"(status={refund.status})."
-        )
-    if taken_back_by_bank(refund):
-        raise RefundNotPermitted(
-            "The payer's bank opened a dispute on this payment and has taken the money back "
-            "or may still do it. Refunding it by hand would pay them twice."
-        )
-    if refund.provider != "chargily" and refund.provider_status not in (
-        "failed",
-        "canceled",
-        "rejected",
-        "unsupported",
-    ):
-        raise RefundNotPermitted(
-            "The payment provider has not given a final answer for this refund yet."
-        )
-    if (
-        refund.status == PaymentRefund.Status.PROCESSING
-        and refund.processing_started_at is not None
-        and timezone.now() - refund.processing_started_at < timedelta(minutes=10)
-    ):
-        raise RefundNotPermitted(
-            "A provider answer for this refund is being checked right now; "
-            "try again in a few minutes."
-        )
-    return mark_refund_succeeded(
+    refusal = manual_refund_settlement_refusal(refund)
+    if refusal is not None:
+        raise RefundNotPermitted(refusal[1])
+    before = _refund_audit_state(refund)
+    refund = mark_refund_succeeded(
         refund_id=refund_id,
         settled_by_id=admin_actor_id,
         settlement_reference=settlement_reference,
         settlement_note=settlement_note,
     )
+    _audit_refund(
+        refund, "refund.manually_settled", admin_actor_id, before=before,
+        reason=settlement_note, settled_amount_minor=refund.provider_amount_minor,
+    )
+    return refund
 
 
 def refund_order_in_full(

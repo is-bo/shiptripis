@@ -80,6 +80,7 @@ from apps.disputes.services import (
 from apps.finance.models import (
     HELD_PAYMENT,
     PAID_AFTER_DISPOSITION,
+    FinanceHold,
     LedgerEntry,
     LedgerTransaction,
     PaymentAttempt,
@@ -118,10 +119,11 @@ from apps.finance.money import format_rate
 from apps.finance.services import (
     awaiting_approval_refusal,
     deal_backing_refusal,
+    manual_refund_settlement_refusal,
     refund_capacity_refusal,
     refuse_own_payment,
     settle_refund_manually,
-    taken_back_by_bank,
+    take_refund_by_hand,
 )
 from apps.finance.settlement import read_deal_money
 from apps.core.financial_locks import lock_deal_aggregate
@@ -171,6 +173,7 @@ from .console_forms import (
     RefundRequestForm,
     RetentionSettingsForm,
     ReviewDecisionForm,
+    TakeRefundByHandForm,
     TicketReviewForm,
     RoleChangeForm,
     StaffAccessForm,
@@ -3151,7 +3154,14 @@ def _render_payment(request, attempt, *, panel: str = "", form=None):
                 "refund",
                 f"Refund {refund.pk}",
                 refund.get_status_display() + (
-                    f", {_card_amount(refund)} to the card" if refund.charged_currency else ""
+                    f", {_card_amount(refund)} to the card"
+                    if (
+                        refund.charged_currency
+                        and refund.settled_by_id is None
+                        and not refund.requires_manual_action
+                        and refund.provider_status != "by_hand"
+                    )
+                    else ""
                 ),
                 admin_url(request, "admin_console:refund-detail",
                           route_kwargs={"pk": refund.pk}, preserve_query=FINANCE_QUEUE_QUERY),
@@ -3499,7 +3509,7 @@ def refund_request(request, attempt_id: int):
 #: The list's tabs, as on Payments.
 REFUND_TABS = (
     ("All", {}),
-    ("To finish by hand", {"manual": "1"}),
+    ("Needs attention", {"manual": "1"}),
     ("With the provider", {"group": "provider"}),
     ("Returned", {"status": "succeeded"}),
     ("Failed", {"status": "failed"}),
@@ -3515,8 +3525,26 @@ def _refund_url(request, refund) -> str:
     )
 
 
+def _refund_list_label(refund: PaymentRefund) -> str:
+    if refund.status == PaymentRefund.Status.SUCCEEDED:
+        return "Paid by hand" if refund.settled_by_id else "Automatic"
+    if refund.status == PaymentRefund.Status.FAILED:
+        return "Failed"
+    refusal = manual_refund_settlement_refusal(refund)
+    if refusal is None:
+        return "Ready to settle by hand"
+    code = refusal[0]
+    if code == "taken_back_by_bank":
+        return "Disputed at bank"
+    if code == "take_over_required":
+        return "Card refund refused"
+    if refund.requires_manual_action:
+        return "Waiting for card company"
+    return "Automatic"
+
+
 def _refund_next(request, by_hand) -> dict | None:
-    """The oldest refund the system could not return, over the list."""
+    """The oldest refund needing attention, over the list."""
 
     count = by_hand.count()
     if not count:
@@ -3524,13 +3552,31 @@ def _refund_next(request, by_hand) -> dict | None:
     first = by_hand.select_related("attempt__payer").order_by("created_at").first()
     name = _payer_name(first.attempt) if first.attempt.payer_id else "a guest payer"
     amount = format_eur(first.amount_eur_cents)
+    refusal = manual_refund_settlement_refusal(first)
+    refusal_code = refusal[0] if refusal else ""
+    if count == 1:
+        if refusal is None:
+            heading = f"Send {amount} back to {name}"
+            detail = f"{first.failure_message or 'The system could not return this money.'} Asked {when(first.created_at)}."
+        elif refusal_code == "take_over_required":
+            heading = f"Check the refused {amount} refund to {name}"
+            detail = f"The card refund was refused. Wassla tries again every few hours. Asked {when(first.created_at)}."
+        elif refusal_code == "taken_back_by_bank":
+            heading = f"Check the disputed {amount} refund to {name}"
+            detail = f"The payer's bank opened a dispute on this payment. Do not send this money. Asked {when(first.created_at)}."
+        else:
+            heading = f"Check the {amount} refund to {name}"
+            detail = f"Do not send this money yet. The card refund may still arrive. Asked {when(first.created_at)}."
+    else:
+        heading = f"{count} refunds need attention, the oldest {amount} to {name}"
+        if refusal is None:
+            detail = f"{first.failure_message or 'The system could not return this money.'} Asked {when(first.created_at)}."
+        else:
+            detail = f"Open each refund to check whether it may be settled by hand or is still waiting for the provider. Oldest asked {when(first.created_at)}."
     return next_step(
         "refund",
-        f"Send {amount} back to {name}"
-        if count == 1
-        else f"{count} refunds to finish by hand, the oldest {amount} to {name}",
-        f"{first.failure_message or 'The system could not return this money.'} "
-        f"Asked {when(first.created_at)}.",
+        heading,
+        detail,
         ("Open the refund", _refund_url(request, first)),
     )
 
@@ -3593,7 +3639,7 @@ def refunds(request):
                     {
                         **money_cell(
                             returned,
-                            "Manual required" if refund.requires_manual_action else "Automatic",
+                            _refund_list_label(refund),
                         ),
                         "css": "r k",
                     },
@@ -3659,7 +3705,11 @@ def refund_detail(request, pk: int):
         pk=pk,
     )
     mode_matches = refund.provider_mode == refund.attempt.provider_mode
-    form = ManualRefundForm(request.POST or None)
+    post_action = request.POST.get("action", "settle") if request.method == "POST" else ""
+    form = ManualRefundForm(request.POST if post_action == "settle" else None)
+    take_form = TakeRefundByHandForm(
+        request.POST if post_action == "take_by_hand" else None
+    )
     unit = "EUR cents" if refund.attempt.payment_currency == "EUR" else "DZD"
     form.fields["settled_amount_minor"].label = f"Amount sent in {unit}"
     if request.method == "POST":
@@ -3668,35 +3718,43 @@ def refund_detail(request, pk: int):
         _require_finance_mode(request, refund.provider_mode)
         if not has_admin_permission(request.user, "settle_manual_refunds"):
             raise PermissionDenied("Manual refund settlement permission is required.")
-        if form.is_valid():
-            try:
-                with transaction.atomic():
-                    updated = settle_refund_manually(
-                        refund_id=refund.pk,
-                        admin_actor_id=request.user.pk,
-                        settled_amount_minor=form.cleaned_data["settled_amount_minor"],
-                        settlement_reference=form.cleaned_data["settlement_reference"],
-                        settlement_note=form.cleaned_data.get("settlement_note", ""),
-                    )
-                    record_admin_action(
-                        actor=request.user,
-                        action="refund.manually_settled",
-                        target=updated,
-                        after={
-                            "status": updated.status,
-                            "settled_amount_minor": updated.provider_amount_minor,
-                        },
-                        reference=updated.settlement_reference,
-                    )
-                messages.success(request, "The manual refund evidence was recorded.")
-                return admin_redirect(
-                    request,
-                    "admin_console:refund-detail",
-                    route_kwargs={"pk": refund.pk},
-                    preserve_query=FINANCE_QUEUE_QUERY,
+        say = done = None
+        try:
+            if post_action == "take_by_hand" and take_form.is_valid():
+                take_refund_by_hand(
+                    refund_id=refund.pk,
+                    admin_actor_id=request.user.pk,
+                    reason=take_form.cleaned_data["reason"],
                 )
-            except Exception as exc:
-                _operation_error(request, "Manual refund settlement", exc)
+                say = messages.success
+                done = "The automatic refund is stopped. Send the money, then record it here."
+            elif post_action == "settle" and form.is_valid():
+                updated = settle_refund_manually(
+                    refund_id=refund.pk,
+                    admin_actor_id=request.user.pk,
+                    settled_amount_minor=form.cleaned_data["settled_amount_minor"],
+                    settlement_reference=form.cleaned_data["settlement_reference"],
+                    settlement_note=form.cleaned_data.get("settlement_note", ""),
+                )
+                say = messages.success
+                done = "The manual refund evidence was recorded."
+                if updated.settlement_reference != form.cleaned_data["settlement_reference"]:
+                    say = messages.error
+                    done = (
+                        "This refund was already complete, so nothing was recorded. If you "
+                        "sent the money too, the payer may have been paid twice."
+                    )
+        except Exception as exc:
+            _operation_error(request, "Manual refund", exc)
+        if done:
+            say(request, done)
+            return admin_redirect(
+                request,
+                "admin_console:refund-detail",
+                route_kwargs={"pk": refund.pk},
+                preserve_query=FINANCE_QUEUE_QUERY,
+            )
+        refund.refresh_from_db()
     attempt = refund.attempt
     parcel = _payment_parcel(refund.order)
     same_mode = attempt.provider_mode == refund.provider_mode
@@ -3706,14 +3764,22 @@ def refund_detail(request, pk: int):
     ) else ""
     acting = mode_matches and _finance_can_act(request, refund.provider_mode)
     may_settle = has_admin_permission(request.user, "settle_manual_refunds")
-    taken_back = refund.status in OPEN_REFUNDS and taken_back_by_bank(refund)
-    may_act = (
+    refusal = manual_refund_settlement_refusal(refund)
+    refusal_code = refusal[0] if refusal else ""
+    taken_back = refusal_code == "taken_back_by_bank"
+    may_act = may_settle and acting and refusal is None
+    may_take_over = (
         may_settle
         and acting
-        and refund.requires_manual_action
-        and refund.status in OPEN_REFUNDS
-        and not taken_back
+        and refund.status == PaymentRefund.Status.PENDING
+        and refusal_code == "take_over_required"
     )
+    still_waiting = (
+        refund.status in OPEN_REFUNDS
+        and refund.requires_manual_action
+        and refusal_code in ("awaiting_provider", "provider_check_in_progress")
+    )
+    double_refund = refund.failure_code == "provider_refund_after_manual"
     amount_sent = format_minor_amount(
         refund.provider_amount_minor,
         attempt.provider_amount_exponent,
@@ -3724,8 +3790,14 @@ def refund_detail(request, pk: int):
         settlement = "Returned"
     elif refund.status == PaymentRefund.Status.FAILED:
         settlement = "Failed"
+    elif still_waiting:
+        settlement = "Waiting for the card company"
+    elif refusal_code == "take_over_required":
+        settlement = "Card refund refused"
+    elif refusal is None:
+        settlement = "Manual settlement required"
     else:
-        settlement = "Manual settlement required" if refund.requires_manual_action else "Automatic"
+        settlement = "Automatic"
     facts = [
         ("Payer", (attempt.payer.full_name or attempt.payer.email)
          if attempt.payer_id else f"Guest payer · {attempt.guest_email or 'Email unavailable'}"),
@@ -3775,8 +3847,12 @@ def refund_detail(request, pk: int):
             "payment_url": payment_url,
             "refund_amount": amount_sent,
             "form": form,
+            "take_form": take_form,
             "may_act": may_act,
+            "may_take_over": may_take_over,
+            "still_waiting": still_waiting,
             "taken_back": taken_back,
+            "double_refund": double_refund,
             "read_only": not acting,
             "back_url": admin_url(
                 request, "admin_console:refunds", preserve_query=FINANCE_QUEUE_QUERY
@@ -4008,6 +4084,9 @@ def _stripe_payout_panel(payout: Payout) -> dict | None:
         .order_by("pk")
     )
     holds = list(active_holds(payout).select_related("opened_by").order_by("pk"))
+    from .console_manual_presenter import hold_amount_text, hold_disputes_by_ref
+
+    disputes_by_ref = hold_disputes_by_ref(holds)
     return {
         "account_reference": masked_destination(account) if account else None,
         "account_status": account.status if account else "",
@@ -4061,6 +4140,7 @@ def _stripe_payout_panel(payout: Payout) -> dict | None:
                 "id": hold.pk,
                 "kind": hold.kind,
                 "reason": hold.reason_code,
+                "amount": hold_amount_text(hold, disputes_by_ref=disputes_by_ref),
                 "opened_at": hold.opened_at,
                 "opened_by": hold.opened_by.full_name or hold.opened_by.email if hold.opened_by else "",
                 "generation": hold.generation,
@@ -4253,11 +4333,21 @@ def payout_accounts(request):
 def _payout_accounts_page(request, ask: dict | None = None):
     """The list; ``ask`` puts the question of retiring one account over it."""
 
+    from .console_manual_presenter import HOLD_REASONS, hold_amount_text
+
     queryset = (
         StripePayoutAccount.objects.select_related("traveler")
         # One query for the whole page rather than a hold lookup per row: the
         # readiness evaluator takes the answer, it does not go and find it.
-        .annotate(open_holds=Count("holds", filter=Q(holds__cleared_at__isnull=True)))
+        .prefetch_related(
+            Prefetch(
+                "holds",
+                queryset=FinanceHold.objects.filter(cleared_at__isnull=True).order_by(
+                    "pk"
+                ),
+                to_attr="_active_holds",
+            )
+        )
         .order_by("-created_at")
     )
     queryset = _finance_scope(queryset, request)
@@ -4272,9 +4362,16 @@ def _payout_accounts_page(request, ask: dict | None = None):
     page_obj = _page(request, queryset)
     rows = []
     for account in page_obj.object_list:
-        verdict = evaluate_readiness(account, holds_exist=account.open_holds > 0)
+        active_holds_list = account._active_holds
+        verdict = evaluate_readiness(account, holds_exist=bool(active_holds_list))
         label, tone, icon = ACCOUNT_STATES[verdict.status]
         why = [verdict.reason.replace("_", " ")] if verdict.reason else []
+        for hold in active_holds_list:
+            reason_text = HOLD_REASONS.get(
+                hold.reason_code, hold.reason_code.replace("_", " ")
+            )
+            amount_text = hold_amount_text(hold)
+            why.append(f"{reason_text}: {amount_text}" if amount_text else reason_text)
         rows.append(
             {
                 "cells": (

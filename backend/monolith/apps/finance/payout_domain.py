@@ -63,7 +63,7 @@ def validate_transition(previous, new):
 
 
 def append_event_locked(
-    payout, *, previous, reason, actor=None, ledger_transaction_id=None
+    payout, *, previous, reason, actor=None, evidence=None, ledger_transaction_id=None
 ):
     if previous != payout.status:
         validate_transition(previous, payout.status)
@@ -76,6 +76,7 @@ def append_event_locked(
         new_state=payout.status,
         reason_code=reason,
         actor=actor,
+        evidence=evidence,
         ledger_transaction_id=ledger_transaction_id,
     )
 
@@ -414,6 +415,12 @@ def amend_instruction(
             "reason": reason,
             "metadata": {"confirmation": str(confirmation.public_reference)},
         }
+    else:
+        audit = {
+            "before": {"instruction_version": old.pk},
+            "after": {"instruction_version": version.pk},
+            "reason": reason or reason_code,
+        }
     payout.save(update_fields=["active_instruction_version", "status", "block_reason"])
     append_event_locked(
         payout, previous=previous, reason="instruction_amended", actor=actor
@@ -515,6 +522,24 @@ def allocate_source(*, payout_id, source_attempt_id, amount_eur_cents, allocatio
         currency=source.payment_currency,
         amount_eur_cents=amount_eur_cents,
     )
+
+
+def payout_source_attempts(payout):
+    """The captures that fund `payout`, matching the capture scope of `active_holds`."""
+
+    deal_orders = PaymentOrder.objects.filter(deal_id=payout.deal_id)
+    query = (
+        Q(pk__in=payout.funding_allocations.values("source_attempt_id"))
+        | Q(order_id__in=deal_orders.values("pk"))
+        | Q(
+            order_id__in=deal_orders.filter(purpose="deal_balance").values(
+                "credit_source_id"
+            )
+        )
+    )
+    if payout.funding_attempt_id is not None:
+        query |= Q(pk=payout.funding_attempt_id)
+    return PaymentAttempt.objects.filter(query)
 
 
 def active_holds(payout):

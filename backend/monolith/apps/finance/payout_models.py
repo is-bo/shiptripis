@@ -618,6 +618,8 @@ class FinanceHold(models.Model):
     reason_code = models.CharField(max_length=64)
     source_reference = models.CharField(max_length=160)
     amount_exposure_eur_cents = models.PositiveBigIntegerField(null=True)
+    provider_amount_minor = models.PositiveBigIntegerField(null=True, blank=True)
+    provider_currency = models.CharField(max_length=3, null=True, blank=True)
     opened_by = optional(settings.AUTH_USER_MODEL, related_name="finance_holds_opened")
     opened_at = models.DateTimeField(default=timezone.now)
     cleared_by = optional(

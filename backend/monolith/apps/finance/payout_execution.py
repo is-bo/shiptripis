@@ -541,6 +541,14 @@ def assert_release_gate(payout) -> None:
 
     if deal.disputes.filter(status__in=Dispute.ACTIVE_STATUSES).exists():
         raise PayoutBlocked("A dispute is active.", code="dispute_active")
+    from .payout_provider_events import has_unresolved_reversal_event
+
+    if has_unresolved_reversal_event(payout):
+        raise PayoutDeferred(
+            "A provider dispute or refund notice for this payment is still unresolved.",
+            code="provider_reversal_unresolved",
+            delay=timedelta(minutes=5),
+        )
 
 
 def _assert_dispatchable(payout) -> None:

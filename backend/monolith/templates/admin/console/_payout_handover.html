@@ -1,0 +1,10 @@
+{% load console %}{% comment %}The body of the question before a claimed payout is handed over. The POST is the page’s own.{% endcomment %}
+<input type="hidden" name="action" value="take_over">
+<input type="hidden" name="state_version" value="{{ manual.state_version }}">
+<input type="hidden" name="sequence" value="{{ manual.handover.sequence }}">
+{% include "admin/console/_messages.html" %}
+<p class="q s">{{ manual.claim.operator }} owns instruction #{{ manual.handover.sequence }} for <strong>{% if manual.amounts.is_eur %}{{ manual.amounts.send_text }} EUR{% else %}{{ manual.amounts.send_text }}{% endif %}</strong> to <span dir="auto">{{ manual.traveler.name }}</span>. Taking over makes you the operator and ends {{ manual.claim.operator }}’s right to act on it.</p>
+{% if manual.handover.requires_check %}<div class="say needs gap" role="status">{% icon "alert" 20 %}<div class="t"><b>This transfer has already been started.</b><p>Check Wassla’s bank account first so it is never sent twice. Afterwards you can add the receipt, cancel it as unsent, or record a bank return.</p></div></div>{% endif %}
+{% if handover_kept %}<div class="say gap" role="status">{% icon "info" 20 %}<div class="t"><p>What you typed was kept. Check it{% if manual.handover.requires_check %}, tick the bank check again (it is never kept){% endif %}, then take over this payout.</p></div></div>{% endif %}
+<div class="field gap"><label for="st-handover-reason">Why you take over</label><textarea class="in" id="st-handover-reason" name="reason" required minlength="1" maxlength="500">{{ handover_kept.reason }}</textarea><p class="help">1 to 500 characters. Saved in the audit log.</p></div>
+{% if manual.handover.requires_check %}<label class="check"><input type="checkbox" name="checked" id="st-handover-checked" required><span>I checked Wassla’s bank account to see if this transfer was already sent.</span></label>{% endif %}

@@ -1,0 +1,11 @@
+{% load console %}{% comment %}The body of the question before a bank return is recorded. The POST is the page’s own.{% endcomment %}
+<input type="hidden" name="action" value="record_returned">
+<input type="hidden" name="state_version" value="{{ manual.state_version }}">
+<input type="hidden" name="sequence" value="{{ manual.returned.sequence }}">
+{% include "admin/console/_messages.html" %}
+<p class="q s"><strong>{% if manual.amounts.is_eur %}{{ manual.amounts.send_text }} EUR{% else %}{{ manual.amounts.send_text }}{% endif %}</strong> owed to <span dir="auto">{{ manual.traveler.name }}</span> is recorded as {% if manual.payout.status == "paid" %}paid{% else %}sent{% endif %}. The attempt ends, its reserved funding is released{% if manual.payout.status == "paid" %}, and the recorded settlement is reversed in the ledger{% endif %}. The payout returns to the queue and the traveler is told to check their bank details.</p>
+<div class="say bad gap" role="status">{% icon "alert" 20 %}<div class="t"><b>Only if the full amount came back to Wassla’s account.</b><p>If less than the full amount came back, do not record a return here. Put a hold on this payout instead.</p></div></div>
+{% if return_kept %}<div class="say gap" role="status">{% icon "info" 20 %}<div class="t"><p>What you typed was kept. Check it, attach the bank document and tick the confirmation again (neither is kept), then record the return.</p></div></div>{% endif %}
+<div class="field gap"><label for="st-return-file">Bank return document</label><input class="in" id="st-return-file" type="file" name="return_evidence" accept="image/jpeg,image/png,image/webp,application/pdf" required><p class="help">Bank return notice or statement showing the money came back. JPEG, PNG, WebP or PDF, up to 8 MB.</p></div>
+<div class="field gap"><label for="st-return-reason">Why you record this return</label><textarea class="in" id="st-return-reason" name="reason" required minlength="1" maxlength="500">{{ return_kept.reason }}</textarea><p class="help">1 to 500 characters. Saved in the audit log.</p></div>
+<label class="check"><input type="checkbox" name="returned" id="st-return-confirmed" required><span>I verified that the full amount (<b>{{ manual.amounts.send_text }}</b>) is back in Wassla’s bank account</span></label>

@@ -38,14 +38,19 @@ from apps.finance.models import (
     PayoutEvent,
     PayoutInstructionAmendment,
     PayoutProfileReview,
+    ProviderDispute,
 )
 from apps.finance.payout_domain import BAN_HOLD, active_holds
-from apps.finance.payout_provider_events import closed_dispute_hold
+from apps.finance.payout_provider_events import (
+    closed_dispute_hold,
+    has_unresolved_reversal_event,
+)
 from apps.finance.payout_evidence import (
     BANK_DOCUMENT_LABELS,
     CHEQUE_LABELS,
     RECEIPT_LABELS,
 )
+from apps.finance.payout_manual import CORRECTED_REASON, details_after_return, sent_back
 from apps.finance.payout_manual_profiles import approved_profile
 from apps.finance.payout_setup_reconciliation import (
     INITIAL_SETUP_REASON,
@@ -239,6 +244,15 @@ EVENT_LABELS: dict[str, tuple[str, str]] = {
         "Finance attested the transfer never left Wassla's bank account and "
         "cancelled this attempt.",
     ),
+    "manual_transfer_returned": (
+        "Bank sent the transfer back",
+        "Finance recorded a bank return of the full amount with bank proof. "
+        "The traveler is still owed this money.",
+    ),
+    "manual_attempt_handed_over": (
+        "Claim handed over",
+        "Another Finance operator took over this instruction.",
+    ),
     "manual_payout_requeued": (
         "Payout returned to the queue",
         "The traveler is still owed this money. A later payment needs a new "
@@ -273,6 +287,10 @@ EVENT_LABELS: dict[str, tuple[str, str]] = {
 HOLD_REASONS: dict[str, str] = {
     "manual_transfer_review": "Opened by Finance for correction or recovery review",
     "operation_under_review": "An external operation's outcome is being reviewed",
+    "charge_dispute_open": "A card dispute is open on the source payment",
+    "external_provider_refund": "A refund was issued outside Wassla on the source payment",
+    "unexpected_automatic_payout": "Stripe started an automatic bank payout outside Wassla",
+    "unexpected_dashboard_payout": "A bank payout was started outside Wassla",
     "dispute": "A dispute is holding this money",
     "provider_dispute": "The payment provider opened a dispute on the source charge",
     "refund": "A refund against the source payment",
@@ -280,6 +298,55 @@ HOLD_REASONS: dict[str, str] = {
     "compliance": "A compliance review",
     "treasury": "A treasury hold",
 }
+
+
+def hold_disputes_by_ref(holds) -> dict[str, ProviderDispute]:
+    """Load the Stripe ProviderDispute row for each provider_dispute hold, in one query."""
+
+    dispute_ids = [
+        hold.source_reference.removeprefix("stripe_dispute:")
+        for hold in holds
+        if hold.kind == "provider_dispute"
+        and hold.source_reference.startswith("stripe_dispute:")
+    ]
+    if not dispute_ids:
+        return {}
+    return {
+        f"stripe_dispute:{row.provider_object_id}": row
+        for row in ProviderDispute.objects.filter(
+            provider="stripe", provider_object_id__in=dispute_ids
+        )
+    }
+
+
+def hold_amount_text(hold, *, disputes_by_ref=None) -> str:
+    """Plain-English amount and currency at risk on a hold, or empty string."""
+
+    dispute = (disputes_by_ref or {}).get(hold.source_reference)
+    if dispute is not None:
+        currency = str(dispute.currency or "").upper()
+        stripe_amount = format_minor_amount(dispute.amount_minor, 2, currency)
+        eur_cents = (
+            dispute.canonical_amount_eur_cents
+            if dispute.canonical_amount_eur_cents is not None
+            else hold.amount_exposure_eur_cents
+        )
+        if eur_cents is not None:
+            eur_text = format_eur(eur_cents)
+            if currency and currency != "EUR":
+                return f"{stripe_amount} ({eur_text})"
+            return f"{eur_text} ({stripe_amount})" if currency else eur_text
+        return stripe_amount
+    if hold.provider_amount_minor is not None and hold.provider_currency:
+        currency = str(hold.provider_currency).upper()
+        return format_minor_amount(hold.provider_amount_minor, 2, currency)
+    if hold.amount_exposure_eur_cents is not None and hold.kind in (
+        "provider_dispute",
+        "refund",
+        "compliance",
+    ):
+        return format_eur(hold.amount_exposure_eur_cents)
+    return ""
 
 #: What each block reason actually asks the operator to do.
 BLOCK_REASONS: dict[str, tuple[str, str]] = {
@@ -524,6 +591,14 @@ def destination_of(payout, profile, version) -> dict:
         "newer_version": newer,
         "setup_followup": setup_followup,
         "replaced": replaced,
+        "corrected_after_return": any(
+            row.reason_code == CORRECTED_REASON
+            for row in getattr(
+                payout,
+                "_view_amendments",
+                payout.instruction_amendments.all(),
+            )
+        ),
         "initial_setup_reconciled": any(
             row.reason_code == INITIAL_SETUP_REASON
             for row in getattr(
@@ -592,6 +667,27 @@ def receipts_of(payout) -> list[dict]:
             "mime": row.evidence.mime_type,
         }
         for row in rows
+    ]
+
+
+def returns_of(payout) -> list[dict]:
+    """Every bank-return document attached to this payout, newest first."""
+
+    rows = getattr(
+        payout,
+        "_view_events",
+        payout.events.select_related("actor", "evidence").order_by("-sequence"),
+    )
+    return [
+        {
+            "sequence": event.sequence,
+            "reference": str(event.evidence.public_reference),
+            "operator": _person(event.actor),
+            "recorded_at": event.occurred_at or event.recorded_at,
+            "mime": event.evidence.mime_type,
+        }
+        for event in rows
+        if event.reason_code == "manual_transfer_returned" and event.evidence_id
     ]
 
 
@@ -668,6 +764,15 @@ def blockers_of(payout, destination, *, holds) -> list[dict]:
                 "title": "Active dispute",
                 "detail": "A dispute freezes this payout until it is resolved.",
                 "code": "dispute_active",
+            }
+        )
+    if has_unresolved_reversal_event(payout):
+        found.append(
+            {
+                "title": "Provider dispute or refund still being checked",
+                "detail": "A card dispute or refund notice from Stripe for this "
+                "payment has not finished processing yet.",
+                "code": "provider_reversal_unresolved",
             }
         )
     balance = None
@@ -821,27 +926,72 @@ def releasable_hold_ids(user, payout) -> set[int]:
     return set(active_holds(payout).filter(releasable).values_list("pk", flat=True))
 
 
-def _cancel_eligible(payout, attempt, *, user, holds, blockers) -> bool:
-    """Mirror `payout_manual.cancel_unsent` for the Cancel unsent payout form.
+def _has_manual_recovery_caps(user) -> bool:
+    return all(
+        has_admin_permission(user, code)
+        for code in (
+            "view_payouts",
+            "retry_payouts",
+            "view_payout_sensitive",
+            "view_payout_evidence",
+            "cancel_manual_payouts",
+        )
+    )
 
-    Presentation only: the service re-checks every condition under row locks.
-    """
 
+def _manual_mode_ready(payout, user) -> bool:
     from config.settings.payments import payment_mode
 
-    from apps.finance import payout_manual
-
     return bool(
-        has_admin_permission(user, "cancel_manual_payouts")
+        _has_manual_recovery_caps(user)
         and user.pk not in (payout.traveler_id, payout.deal.sender_id)
         and payout.method == "manual"
         and payout.snapshot_version
         and payout.active_instruction_version_id
         and payout.payout_currency in ("DZD", "EUR")
         and payout.provider_mode == payment_mode(settings)
+    )
+
+
+def _cancel_eligible(payout, attempt, *, user, holds, blockers) -> bool:
+    """Mirror `payout_manual.cancel_unsent` for the Cancel unsent payout form.
+
+    Presentation only: the service re-checks every condition under row locks.
+    """
+
+    from apps.finance import payout_manual
+
+    return bool(
+        _manual_mode_ready(payout, user)
         and not holds
         and not any(blocker["code"] == "dispute_active" for blocker in blockers)
         and payout_manual.cancel_attempt_matches(payout, attempt)
+    )
+
+
+def _return_eligible(payout, attempt, *, user, holds, blockers) -> bool:
+    """Mirror `payout_manual.record_returned` for the bank-return form."""
+
+    from apps.finance import payout_manual
+
+    return bool(
+        _manual_mode_ready(payout, user)
+        and not holds
+        and not any(blocker["code"] == "dispute_active" for blocker in blockers)
+        and payout_manual.return_attempt_matches(payout, attempt)
+    )
+
+
+def _handover_eligible(payout, attempt, *, user) -> bool:
+    """Mirror `payout_manual.take_over`. Holds and disputes never stop handover."""
+
+    from apps.finance import payout_manual
+
+    return bool(
+        _manual_mode_ready(payout, user)
+        and attempt is not None
+        and attempt.operator_id != user.pk
+        and payout_manual.handover_attempt_matches(payout, attempt)
     )
 
 
@@ -997,6 +1147,7 @@ def manual_view(payout, *, user, revealed=None) -> dict:
         else payout.attempts.select_related("operator").order_by("-sequence").first()
     )
     holds = list(active_holds(payout).select_related("opened_by").order_by("pk"))
+    disputes_by_ref = hold_disputes_by_ref(holds)
     releasable = releasable_hold_ids(user, payout)
     destination = destination_of(payout, profile, version)
     receipts = receipts_of(payout)
@@ -1017,11 +1168,18 @@ def manual_view(payout, *, user, revealed=None) -> dict:
     cancel_unsent = _cancel_eligible(
         payout, attempt, user=user, holds=holds, blockers=blockers
     )
+    can_return = _return_eligible(
+        payout, attempt, user=user, holds=holds, blockers=blockers
+    )
+    can_handover = _handover_eligible(payout, attempt, user=user)
+    corrected = details_after_return(payout)
 
     view = {
         "payout": payout,
         "reference": str(payout.public_reference),
         "deal_id": payout.deal_id,
+        "sent_back": sent_back(payout),
+        "corrected_sequence": corrected.sequence if corrected else None,
         "tracking_number": tracking.for_deal(payout.deal),
         "traveler": {
             "name": _person(payout.traveler),
@@ -1034,6 +1192,7 @@ def manual_view(payout, *, user, revealed=None) -> dict:
         "proof": proof_of(profile, payout),
         "receipt_labels": RECEIPT_LABELS,
         "receipts": receipts,
+        "returns": returns_of(payout),
         "blockers": blockers,
         "holds": [
             {
@@ -1043,6 +1202,7 @@ def manual_view(payout, *, user, revealed=None) -> dict:
                 "reason": HOLD_REASONS.get(
                     hold.reason_code, _humanize(hold.reason_code)
                 ),
+                "amount": hold_amount_text(hold, disputes_by_ref=disputes_by_ref),
                 "generation": hold.generation,
                 "opened_at": hold.opened_at,
                 "opened_by": _person(hold.opened_by),
@@ -1079,6 +1239,17 @@ def manual_view(payout, *, user, revealed=None) -> dict:
             "may": cancel_unsent,
             "sequence": attempt.sequence if cancel_unsent else None,
         },
+        "returned": {
+            "may": can_return,
+            "sequence": attempt.sequence if can_return else None,
+        },
+        "handover": {
+            "may": can_handover,
+            "sequence": attempt.sequence if can_handover else None,
+            "requires_check": bool(
+                can_handover and attempt.status in ("dispatch_committed", "sent")
+            ),
+        },
         # Each control is offered only where the backend would accept it. The
         # server re-checks every one of these; this only keeps the operator from
         # discovering a refusal by clicking.
@@ -1099,7 +1270,12 @@ def manual_view(payout, *, user, revealed=None) -> dict:
             and not own_case
             and unblocked
             and payout.status == "eligible"
-            and not live_claim,
+            and not live_claim
+            and not corrected,
+            "use_new_details": may_execute
+            and may("review_payout_profiles")
+            and not own_case
+            and bool(corrected),
             "begin": may_execute
             and not own_case
             and unblocked

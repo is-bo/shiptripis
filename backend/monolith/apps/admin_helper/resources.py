@@ -579,13 +579,32 @@ def _refund_fields(refund, ctx: Context) -> dict:
 
 
 def _refund_next(refund) -> str:
-    if refund.requires_manual_action and refund.status in (
+    from apps.finance.services import manual_refund_settlement_refusal
+
+    if refund.status == PaymentRefund.Status.SUCCEEDED:
+        if refund.failure_code == "provider_refund_after_manual":
+            return (
+                "The card refund also went through after this refund was settled by hand. "
+                "Check whether the payer was paid twice."
+            )
+        return "The money was returned. Nothing to do."
+    if refund.status in (
         PaymentRefund.Status.PENDING,
         PaymentRefund.Status.PROCESSING,
     ):
-        return "Automatic refund stopped. Open it and settle it by hand, or fix what blocks it."
-    if refund.status == PaymentRefund.Status.SUCCEEDED:
-        return "The money was returned. Nothing to do."
+        refusal = manual_refund_settlement_refusal(refund)
+        if refusal is None:
+            return "Open the refund and record the hand settlement after sending the money."
+        code = refusal[0]
+        if code == "taken_back_by_bank":
+            return "Do not send money: the payer's bank opened a dispute on this payment."
+        if code == "take_over_required":
+            return (
+                "The card refund was refused. Wassla tries again every few hours; "
+                "take it over on the refund page only if you will send the money yourself."
+            )
+        if refund.requires_manual_action:
+            return "Do not send money yet. Still waiting for a final answer from the card company."
     return "Open the refund to see where it is."
 
 

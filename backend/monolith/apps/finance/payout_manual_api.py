@@ -179,6 +179,10 @@ class InstructionInput(StrictInput):
     sequence = serializers.IntegerField(min_value=1)
 
 
+class ReleaseInput(InstructionInput):
+    reason = serializers.CharField(max_length=500, allow_blank=False)
+
+
 class ConfirmInput(InstructionInput):
     evidence_reference = serializers.UUIDField()
     settled = serializers.BooleanField(default=False)
@@ -209,7 +213,7 @@ class ManualDetailView(StaffSessionMixin, ProfileView):
         commands = {
             "prepare": (PrepareInput, payout_manual.prepare),
             "begin": (InstructionInput, payout_manual.begin),
-            "release": (InstructionInput, payout_manual.release),
+            "release": (ReleaseInput, payout_manual.release),
             "confirm": (ConfirmInput, payout_manual.confirm),
         }
         serializer, command = commands[action]
