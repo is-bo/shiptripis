@@ -114,6 +114,7 @@ class BoostState {
     required this.affectsCompatibility,
     this.rankingBoostExpiresAt,
     this.senderCost = Money.zeroEur,
+    this.nextSenderCost,
     this.pendingPayment,
     this.policy,
     this.canEdit = false,
@@ -132,6 +133,7 @@ class BoostState {
     senderCost: Money.eurCents(
       readInt(json['boost_sender_cost_eur_cents']) ?? 0,
     ),
+    nextSenderCost: Money.eurCentsOrNull(json['next_sender_cost_eur_cents']),
     pendingPayment: readBool(json['is_owner'])
         ? PendingBoost.maybe(json['pending_payment'])
         : null,
@@ -157,6 +159,9 @@ class BoostState {
 
   /// Total paid for the Boost so far, in canonical EUR cents.
   final Money senderCost;
+
+  /// The least a raise may total: not every cent can be charged.
+  final Money? nextSenderCost;
   final PendingBoost? pendingPayment;
   final BoostPolicy? policy;
   final bool canEdit;

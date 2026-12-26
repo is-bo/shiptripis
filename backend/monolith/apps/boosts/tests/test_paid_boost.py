@@ -100,6 +100,27 @@ class PrepaidBoostTests(TestCase):
         assert ledger.account_balance(LedgerAccount.SENDER_DEPOSIT) == -1
         assert assert_deal_reconciles(deal.pk)["net"] == 0
 
+    def test_the_next_payable_total_is_named_and_accepted(self):
+        pay_boost(*self.args, 400)  # 400 to the traveler and 100 of fee
+        state = self.state()
+        assert state["boost_sender_cost_eur_cents"] == 500
+        # 5.01 cannot be charged: the fee on the next cent is a whole cent more.
+        assert state["next_sender_cost_eur_cents"] == 502
+        with pytest.raises(BoostError) as refused:
+            set_boost_intent(
+                delivery_request_id=self.request.pk,
+                actor_id=self.sender.pk,
+                sender_cost_eur_cents=501,
+            )
+        assert refused.value.code == "boost_increase_required"
+        pending = set_boost_intent(
+            delivery_request_id=self.request.pk,
+            actor_id=self.sender.pk,
+            sender_cost_eur_cents=state["next_sender_cost_eur_cents"],
+        )["pending_payment"]
+        assert pending["boost_sender_cost_eur_cents"] == 502
+        assert pending["amount_eur_cents"] == 2
+
     def test_failure_processing_and_wrong_amount_never_signal_or_rank(self):
         order = boost_order(*self.args, 500)
         self.world.propose()

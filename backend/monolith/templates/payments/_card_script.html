@@ -12,7 +12,7 @@
   const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
 
   let actions = null, paying = false, mustReload = false, payText = "", lastCur = "";
-  let ignoreChange = false;
+  let ignoreChange = false, revealed = false, readyTimer = null;
 
   // Back button out of bfcache: reload so a paid session is never shown as payable.
   window.addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
@@ -39,6 +39,7 @@
     captionEl.textContent = t.safe;
   };
   const failFatal = () => {
+    clearTimeout(readyTimer);
     loadingEl.hidden = true;
     endPaying();
     showProblem(t.failed_title, t.failed_body, true);
@@ -77,6 +78,7 @@
   };
 
   const draw = (session) => {
+    if (mustReload) return;
     const cur = (session.currency || "").toLowerCase();
     const isEur = cur === "eur";
     const amt = isEur ? data.euros : session.total.total.amount;
@@ -143,6 +145,9 @@
       if (document.body.classList.contains("typing")) payBtn.scrollIntoView({ block: "nearest" });
     });
   }
+  readyTimer = setTimeout(() => {
+    if (!revealed && !paying && !mustReload) failFatal();
+  }, 30000);
   if (typeof window.Stripe !== "function") { failFatal(); return; }
 
   let checkout;
@@ -160,41 +165,55 @@
     });
   } catch (_) { failFatal(); return; }
 
-  darkQuery.addEventListener("change", () => { try { checkout.changeAppearance(appearance()); } catch (_) {} });
-  checkout.on("change", draw);
-  if (data.local) checkout.createCurrencySelectorElement().mount("#currency");
+  try {
+    darkQuery.addEventListener("change", () => { try { checkout.changeAppearance(appearance()); } catch (_) {} });
+    checkout.on("change", draw);
+    if (data.local) checkout.createCurrencySelectorElement().mount("#currency");
 
-  const express = checkout.createExpressCheckoutElement({
-    buttonHeight: 54,
-    paymentMethods: { googlePay: "auto", applePay: "auto", link: "never", amazonPay: "never", klarna: "never", paypal: "never" },
-  });
-  const syncExpress = (e) => {
-    const m = (e && (e.availablePaymentMethods || e.paymentMethods)) || {};
-    expressEl.hidden = orEl.hidden = !Object.values(m).some((x) => x === true || (x && x.available));
-  };
-  express.on("ready", syncExpress);
-  express.on("availablepaymentmethodschange", syncExpress);
-  express.on("confirm", (e) => submit(e));
-  express.mount("#express");
+    try {
+      const express = checkout.createExpressCheckoutElement({
+        buttonHeight: 54,
+        paymentMethods: { googlePay: "auto", applePay: "auto", link: "never", amazonPay: "never", klarna: "never", paypal: "never" },
+      });
+      const syncExpress = (e) => {
+        const m = (e && (e.availablePaymentMethods || e.paymentMethods)) || {};
+        expressEl.hidden = orEl.hidden = !Object.values(m).some((x) => x === true || (x && x.available));
+      };
+      express.on("ready", syncExpress);
+      express.on("availablepaymentmethodschange", syncExpress);
+      express.on("confirm", (e) => submit(e));
+      express.mount("#express");
+    } catch (_) {
+      expressEl.hidden = orEl.hidden = true;
+    }
 
-  const payment = checkout.createPaymentElement({
-    layout: "tabs",
-    wallets: { applePay: "never", googlePay: "never", link: "never" },
-    fields: { billingDetails: { address: "if_required" } },
-  });
-  let ready = false;
-  const reveal = () => { if (ready && actions && !mustReload) { loadingEl.hidden = true; payBtn.disabled = false; } };
-  payment.on("ready", () => { ready = true; reveal(); });
-  payment.on("focus", () => document.body.classList.add("typing"));
-  payment.on("change", () => { if (!paying && !ignoreChange) clearProblem(); });
-  payment.on("loaderror", failFatal);
-  payment.mount("#card");
+    const payment = checkout.createPaymentElement({
+      layout: "tabs",
+      wallets: { applePay: "never", googlePay: "never", link: "never" },
+      fields: { billingDetails: { address: "if_required" } },
+    });
+    let ready = false;
+    const reveal = () => {
+      if (ready && actions && !mustReload) {
+        revealed = true;
+        clearTimeout(readyTimer);
+        loadingEl.hidden = true;
+        payBtn.disabled = false;
+      }
+    };
+    payment.on("ready", () => { ready = true; reveal(); });
+    payment.on("focus", () => document.body.classList.add("typing"));
+    payment.on("change", () => { if (!paying && !ignoreChange) clearProblem(); });
+    payment.on("loaderror", failFatal);
+    payment.mount("#card");
 
-  checkout.loadActions().then((r) => {
-    if (!r || r.type !== "success" || !r.actions) { failFatal(); return; }
-    actions = r.actions;
-    draw(actions.getSession());
-    reveal();
-  }).catch(failFatal);
+    checkout.loadActions().then((r) => {
+      if (mustReload) return;
+      if (!r || r.type !== "success" || !r.actions) { failFatal(); return; }
+      actions = r.actions;
+      draw(actions.getSession());
+      reveal();
+    }).catch(failFatal);
+  } catch (_) { failFatal(); }
 })();
 </script>

@@ -221,15 +221,18 @@ class LocalMoney extends InheritedWidget {
 
 extension LocalAmount on Money {
   /// This amount in the reader's own currency, or null when they read euros.
-  Money? localOf(BuildContext context, MoneySide side) {
-    final rate = currency == 'EUR' ? LocalMoney.rateOf(context) : null;
-    return rate?.estimate(this, side);
-  }
+  /// A [rate] of its own replaces the screen's.
+  Money? localOf(BuildContext context, MoneySide side, {LocalRate? rate}) =>
+      currency == 'EUR'
+      ? (rate ?? LocalMoney.rateOf(context))?.estimate(this, side)
+      : null;
 
   /// This amount inside a sentence: the reader's own currency when they have
   /// one, else as it is.
-  String textFor(BuildContext context, MoneySide side) =>
-      (localOf(context, side) ?? this).format(Localizations.localeOf(context));
+  String textFor(BuildContext context, MoneySide side, {LocalRate? rate}) =>
+      (localOf(context, side, rate: rate) ?? this).format(
+        Localizations.localeOf(context),
+      );
 }
 
 /// The platform method that names the phone's own time zone (IANA), which is

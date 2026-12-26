@@ -884,6 +884,147 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+
+    test('chargedRefundOf sums active refunds in one currency', () {
+      PaymentOrder orderWith({
+        int? refunded = 1213,
+        required List<Map<String, dynamic>> refunds,
+      }) => PaymentOrder.fromJson({
+        'public_reference': 'ord_ref_sum',
+        'purpose': 'posting_deposit',
+        'status': 'partially_refunded',
+        'currency': 'EUR',
+        'amount_eur_cents': 3355,
+        'deposit_credit_eur_cents': 0,
+        'paid_eur_cents': 3355,
+        'refunded_eur_cents': refunded,
+        'outstanding_eur_cents': 0,
+        'attempts': const <Object>[],
+        'refunds': refunds,
+      });
+
+      final twoUsd = orderWith(
+        refunds: const [
+          {
+            'id': 1,
+            'status': 'succeeded',
+            'reason': 'deal_cancelled',
+            'amount_eur_cents': 501,
+            'charged': {'amount_minor': 557, 'currency': 'USD'},
+          },
+          {
+            'id': 2,
+            'status': 'succeeded',
+            'reason': 'deal_cancelled',
+            'amount_eur_cents': 712,
+            'charged': {'amount_minor': 792, 'currency': 'USD'},
+          },
+        ],
+      );
+      expect(chargedRefundOf(twoUsd), Money.minor(1349, 'USD', 2));
+
+      final oneMissingCharged = orderWith(
+        refunds: const [
+          {
+            'id': 1,
+            'status': 'succeeded',
+            'reason': 'deal_cancelled',
+            'amount_eur_cents': 501,
+            'charged': {'amount_minor': 557, 'currency': 'USD'},
+          },
+          {
+            'id': 2,
+            'status': 'succeeded',
+            'reason': 'deal_cancelled',
+            'amount_eur_cents': 712,
+            'charged': null,
+          },
+        ],
+      );
+      expect(chargedRefundOf(oneMissingCharged), isNull);
+
+      final twoCurrencies = orderWith(
+        refunds: const [
+          {
+            'id': 1,
+            'status': 'succeeded',
+            'reason': 'deal_cancelled',
+            'amount_eur_cents': 501,
+            'charged': {'amount_minor': 557, 'currency': 'USD'},
+          },
+          {
+            'id': 2,
+            'status': 'succeeded',
+            'reason': 'deal_cancelled',
+            'amount_eur_cents': 712,
+            'charged': {'amount_minor': 600, 'currency': 'GBP'},
+          },
+        ],
+      );
+      expect(chargedRefundOf(twoCurrencies), isNull);
+
+      final withFailed = orderWith(
+        refunds: const [
+          {
+            'id': 1,
+            'status': 'failed',
+            'reason': 'deal_cancelled',
+            'amount_eur_cents': 501,
+            'charged': null,
+          },
+          {
+            'id': 2,
+            'status': 'succeeded',
+            'reason': 'deal_cancelled',
+            'amount_eur_cents': 501,
+            'charged': {'amount_minor': 557, 'currency': 'USD'},
+          },
+          {
+            'id': 3,
+            'status': 'succeeded',
+            'reason': 'deal_cancelled',
+            'amount_eur_cents': 712,
+            'charged': {'amount_minor': 792, 'currency': 'USD'},
+          },
+        ],
+      );
+      expect(chargedRefundOf(withFailed), Money.minor(1349, 'USD', 2));
+
+      final single = orderWith(
+        refunded: 501,
+        refunds: const [
+          {
+            'id': 1,
+            'status': 'succeeded',
+            'reason': 'deal_cancelled',
+            'amount_eur_cents': 501,
+            'charged': {'amount_minor': 557, 'currency': 'USD'},
+          },
+        ],
+      );
+      expect(chargedRefundOf(single), Money.minor(557, 'USD', 2));
+
+      final mismatchedEuroTotal = orderWith(
+        refunded: 1214,
+        refunds: const [
+          {
+            'id': 1,
+            'status': 'succeeded',
+            'reason': 'deal_cancelled',
+            'amount_eur_cents': 501,
+            'charged': {'amount_minor': 557, 'currency': 'USD'},
+          },
+          {
+            'id': 2,
+            'status': 'succeeded',
+            'reason': 'deal_cancelled',
+            'amount_eur_cents': 712,
+            'charged': {'amount_minor': 792, 'currency': 'USD'},
+          },
+        ],
+      );
+      expect(chargedRefundOf(mismatchedEuroTotal), isNull);
+    });
   });
 
   group('traveler money (manual EUR, Stripe non-EUR, euro, dinar)', () {
@@ -1890,6 +2031,81 @@ void main() {
       expect(find.textContaining(paidAed), findsNothing);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets(
+      'a cancellation across two card rates shows each part exactly',
+      (tester) async {
+        final l = lookupL(const Locale('en'));
+        // €75 at 40 lira and a €5 Boost at 46: the Boost goes back first.
+        final backend = FakeBackend()
+          ..on('GET', '/api/me', FakeResponse(200, meFixture()))
+          ..on(
+            'GET',
+            '/api/deals/7',
+            FakeResponse(
+              200,
+              _dealRichJson(senderTotal: 8000, status: 'pickup_ready')
+                ..['card_charge'] = {
+                  'amount_minor': 323000,
+                  'currency': 'TRY',
+                  'amount_eur_cents': 8000,
+                },
+            ),
+          )
+          ..on(
+            'GET',
+            '/api/deals/7/cancellation',
+            const FakeResponse(200, {
+              'deal_id': 7,
+              'allowed': true,
+              'refusal_code': '',
+              'is_late': true,
+              'is_full_refund': false,
+              'cutoff_at': null,
+              'actor_role': 'sender',
+              'collected_eur_cents': 8000,
+              'sender_refund_eur_cents': 5000,
+              'not_refunded_eur_cents': 3000,
+              'card_amounts': {
+                'currency': 'TRY',
+                'collected_minor': 323000,
+                'sender_refund_minor': 203000,
+                'not_refunded_minor': 120000,
+              },
+            }),
+          );
+        const locale = Locale('en');
+        String lira(int minor) => Money.minor(minor, 'TRY', 2).format(locale);
+
+        await pumpApp(
+          tester,
+          const CancelScreen(dealId: 7),
+          device: _phone360,
+          container: _localContainer(backend),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text(lira(203000)), findsOneWidget);
+        expect(find.textContaining(lira(323000)), findsOneWidget);
+        expect(find.textContaining(lira(120000)), findsOneWidget);
+        expect(find.textContaining(lira(201875)), findsNothing);
+
+        await tester.tap(find.text(l.cancelConfirmAction));
+        await tester.pumpAndSettle();
+        expect(find.text(lira(203000)), findsNWidgets(2));
+        expect(find.text(lira(120000)), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        await pumpApp(
+          tester,
+          const ParcelRefusedScreen(dealId: 7),
+          device: _phone360,
+          container: _localContainer(backend),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text(lira(203000)), findsOneWidget);
+        expect(find.text(lira(120000)), findsOneWidget);
+      },
+    );
 
     testWidgets(
       'deal screen, details, cancel dialog, refused, schedule change and dispute use paid rate; traveler unchanged',

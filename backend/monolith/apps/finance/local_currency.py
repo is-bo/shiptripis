@@ -157,6 +157,41 @@ def card_charge(*, delivery_request_id: int, sender_id: int) -> dict | None:
     }
 
 
+def cancellation_card_amounts(deal, *, sender_refund_eur_cents: int) -> dict | None:
+    """What cancelling gives back and keeps, in the money the sender's card paid.
+
+    A refund draws on one payment after another, and each was charged at its own
+    rate, so every part is counted at the rate of its payment. Stripe's own
+    rounding may differ by a cent. None where `card_charge` has no figure.
+    """
+
+    from .settlement import read_deal_money, refund_parts
+
+    paid = card_charge(
+        delivery_request_id=deal.delivery_request_id, sender_id=deal.sender_id
+    )
+    if paid is None:
+        return None
+    money = read_deal_money(deal)
+
+    def charged(amount: int) -> int:
+        return sum(
+            (2 * attempt.charged_minor * cents + attempt.amount_eur_cents)
+            // (2 * attempt.amount_eur_cents)
+            for _, slices in refund_parts(money, amount)
+            for attempt, cents in slices
+        )
+
+    collected = charged(money.collected_eur_cents)
+    refund = charged(sender_refund_eur_cents)
+    return {
+        "currency": paid["currency"],
+        "collected_minor": collected,
+        "sender_refund_minor": refund,
+        "not_refunded_minor": collected - refund,
+    }
+
+
 def format_local(amount_minor: int, currency: str, lang: str) -> str:
     """`136.41 AED`, `$39.60`, `39,60 $`: as the app writes it.
 

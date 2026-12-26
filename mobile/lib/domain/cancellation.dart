@@ -10,6 +10,7 @@
 /// than deciding it.
 library;
 
+import '../core/money/local_prices.dart';
 import '../core/money/money.dart';
 import 'json.dart';
 
@@ -69,6 +70,9 @@ class CancellationQuote {
     this.senderRefund,
     this.notRefunded,
     this.travelerCompensation,
+    this.collectedRate,
+    this.refundRate,
+    this.notRefundedRate,
     this.isMoneyless = false,
     this.isFullRefund = false,
     this.cutoffAt,
@@ -87,6 +91,9 @@ class CancellationQuote {
         travelerCompensation: Money.eurCentsOrNull(
           json['traveler_compensation_eur_cents'],
         ),
+        collectedRate: _cardRate(json, 'collected'),
+        refundRate: _cardRate(json, 'sender_refund'),
+        notRefundedRate: _cardRate(json, 'not_refunded'),
         isMoneyless: readBool(json['is_moneyless']),
         isFullRefund: readBool(json['is_full_refund']),
         isLate: readBool(json['is_late']),
@@ -111,6 +118,22 @@ class CancellationQuote {
 
   /// What is not refunded on a late sender cancellation. Sender-only.
   final Money? notRefunded;
+
+  /// The rate behind each of the three amounts above in the money the sender's
+  /// card paid, or null. Payments charged at different rates come back one by
+  /// one, so the three rates differ.
+  final LocalRate? collectedRate;
+  final LocalRate? refundRate;
+  final LocalRate? notRefundedRate;
+
+  static LocalRate? _cardRate(Map<String, dynamic> json, String part) {
+    final card = readObject(json['card_amounts']);
+    return LocalRate.paid({
+      'currency': card?['currency'],
+      'amount_minor': card?['${part}_minor'],
+      'amount_eur_cents': json['${part}_eur_cents'],
+    });
+  }
 
   /// What the traveller receives for a late sender cancellation. Traveler-only.
   final Money? travelerCompensation;

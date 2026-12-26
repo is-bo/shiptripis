@@ -232,7 +232,11 @@ class _CancelBody extends StatelessWidget {
         AppRow(
           icon: Icons.schedule_rounded,
           title: l.cancelNotRefundedTitle(
-            quote.notRefunded!.textFor(context, MoneySide.pays),
+            quote.notRefunded!.textFor(
+              context,
+              MoneySide.pays,
+              rate: quote.notRefundedRate,
+            ),
           ),
           subtitle: quote.isLate ? l.cancelLateReason(otherName) : null,
         )
@@ -259,15 +263,22 @@ class _CancelBody extends StatelessWidget {
       padding: AppScrollPadding.pageWithFooter(context, top: AppSpace.xs),
       children: [
         if (quote.senderRefund != null) ...[
-          MoneyHero(
-            amount: quote.senderRefund!,
-            label: l.cancelYouGetBack,
-            side: MoneySide.pays,
-            caption: quote.collected == null
-                ? null
-                : l.disputeOfYouPaid(
-                    quote.collected!.textFor(context, MoneySide.pays),
-                  ),
+          LocalMoney.paid(
+            rate: quote.refundRate,
+            child: MoneyHero(
+              amount: quote.senderRefund!,
+              label: l.cancelYouGetBack,
+              side: MoneySide.pays,
+              caption: quote.collected == null
+                  ? null
+                  : l.disputeOfYouPaid(
+                      quote.collected!.textFor(
+                        context,
+                        MoneySide.pays,
+                        rate: quote.collectedRate,
+                      ),
+                    ),
+            ),
           ),
           const SizedBox(height: AppSpace.md),
         ],
@@ -302,13 +313,22 @@ class _ConfirmFigures extends StatelessWidget {
       side: MoneySide.pays,
       lines: [
         if (quote.collected != null)
-          MoneyLine(label: l.moneyTotalPaid, amount: quote.collected!),
+          MoneyLine(
+            label: l.moneyTotalPaid,
+            amount: quote.collected!,
+            rate: quote.collectedRate,
+          ),
         if (quote.notRefunded != null && quote.notRefunded!.isPositive)
-          MoneyLine(label: l.moneyNotRefunded, amount: quote.notRefunded!),
+          MoneyLine(
+            label: l.moneyNotRefunded,
+            amount: quote.notRefunded!,
+            rate: quote.notRefundedRate,
+          ),
         if (quote.senderRefund != null)
           MoneyLine.total(
             label: l.moneyRefundToYou,
             amount: quote.senderRefund!,
+            rate: quote.refundRate,
           ),
       ],
     );

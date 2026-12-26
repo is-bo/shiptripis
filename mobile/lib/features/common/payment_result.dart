@@ -219,18 +219,35 @@ Money? chargedPaymentOf(PaymentOrder order) {
   return succeeded.first.charged;
 }
 
-/// The exact card amount being refunded in a non-euro currency when one
-/// active refund covers [PaymentOrder.refunded], else null.
+/// The exact card amount being refunded in a non-euro currency when every
+/// non-failed refund has a `charged` amount in one currency and their euro
+/// amounts add up to [PaymentOrder.refunded], else null.
 Money? chargedRefundOf(PaymentOrder order) {
   final target = order.refunded;
   if (target == null || !target.isPositive) return null;
-  final active = [
-    for (final refund in order.refunds)
-      if (refund.status != PaymentRefundStatus.failed) refund,
-  ];
-  if (active.length != 1) return null;
-  final refund = active.first;
-  return refund.amount == target ? refund.charged : null;
+  var eurMinor = 0;
+  var chargedMinor = 0;
+  Money? first;
+  for (final refund in order.refunds) {
+    if (refund.status == PaymentRefundStatus.failed) continue;
+    final amount = refund.amount;
+    final charged = refund.charged;
+    if (amount == null ||
+        charged == null ||
+        amount.currency != target.currency ||
+        amount.exponent != target.exponent) {
+      return null;
+    }
+    first ??= charged;
+    if (charged.currency != first.currency ||
+        charged.exponent != first.exponent) {
+      return null;
+    }
+    eurMinor += amount.minorUnits;
+    chargedMinor += charged.minorUnits;
+  }
+  if (first == null || eurMinor != target.minorUnits) return null;
+  return Money.minor(chargedMinor, first.currency, first.exponent);
 }
 
 /// The result for an order the server reports settled.

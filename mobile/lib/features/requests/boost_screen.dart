@@ -154,6 +154,10 @@ class _BoostScreenState extends ConsumerState<BoostScreen> {
     }
     final policy = state.policy;
     final locale = Localizations.localeOf(context);
+    final next = state.nextSenderCost;
+    if (state.isBoosted && next != null && cents < next.minorUnits) {
+      return l.boostAmountBelowMinimum(next.format(locale));
+    }
     if (policy != null) {
       if (cents < policy.minimumSenderCost.minorUnits) {
         return l.boostAmountBelowMinimum(

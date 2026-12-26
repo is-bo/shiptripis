@@ -36,6 +36,7 @@ class _Server {
   int expectedPut = 1000;
   int quoteTarget = 1000;
   int quoteCost = 499;
+  int? next;
 
   Map<String, dynamic> pendingPayment({int? target, int? cost}) => {
     'public_reference': 'boost-ref',
@@ -62,6 +63,7 @@ class _Server {
     },
     if (pending && !paid && canEdit) 'pending_payment': pendingPayment(),
     if (history != null) 'history': history,
+    'next_sender_cost_eur_cents': ?next,
   };
 
   late final api = FakeBackend()
@@ -247,6 +249,21 @@ void main() {
       expect(server.api.to('PUT', _boost), isEmpty);
     },
   );
+
+  testWidgets('a cent the fee cannot reach names the next payable total', (
+    tester,
+  ) async {
+    final server = _Server(pending: false)..next = 503;
+    await _open(tester, server);
+    await _tap(tester, _l.boostPresetCustom);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(EditableText), '5.02');
+    await tester.pump();
+    expect(find.text(_l.boostAmountBelowMinimum('€5.03')), findsOneWidget);
+    await tester.enterText(find.byType(EditableText), '5.03');
+    await tester.pump();
+    expect(find.textContaining(_l.boostAmountBelowMinimum('')), findsNothing);
+  });
 
   testWidgets(
     'resumes an existing order in dinars and shows its server quote',
