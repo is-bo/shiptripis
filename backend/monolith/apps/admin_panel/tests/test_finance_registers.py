@@ -3,7 +3,7 @@
 from unittest.mock import patch
 
 import pytest
-from django.contrib.auth.models import Permission
+from django.contrib.auth.models import Group, Permission
 from django.test import Client, override_settings
 from django.urls import reverse
 
@@ -242,11 +242,12 @@ def test_an_email_page_links_the_refund_it_is_about_only_for_who_may_open_it(fin
 
     admin.is_superuser = False
     admin.save(update_fields=["is_superuser"])
-    admin.groups.clear()
     app, code = admin_permission("view_provider_health").split(".")
-    admin.user_permissions.set(
+    health = Group.objects.create(name="health-only")
+    health.permissions.set(
         Permission.objects.filter(content_type__app_label=app, codename=code)
     )
+    admin.groups.set([health])
     page = client.get(url)
     assert page.status_code == 200
     assert not any(link in page.content.decode() for link in links)
