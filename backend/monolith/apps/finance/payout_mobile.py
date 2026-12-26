@@ -242,7 +242,7 @@ def _stripe_eur_rail(method, version, gate, creation):
         actions.append("refresh")
         if account.details_submitted:
             actions.append("manage_eur")
-        # The hosted link is the only way back into Stripe's onboarding, also
+        # The setup page is the only way back into Stripe's onboarding, also
         # after a call that bound the account but got no link.
         if method.enabled and refusal is None and (
             state == "setup_required" or onboarding_incomplete(account)

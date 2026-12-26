@@ -50,9 +50,16 @@ nothing on the lines for Wassla's fee and the other side's amount.
      (`4000 0027 6000 3184`), "Back to Wassla", and the card fields in Arabic.
    - The ten currencies were paid and refunded on the live server on 25 December, on Stripe's page. Still to try: a refund
      in part, and a dispute with Stripe's test card for disputes; the console must show the euros of each.
-6. **On the console:** a staff password reset and a staff email, the Accounting page (how fast it opens, the summary), a
+6. **Wassla's own payout setup page (`/payouts/stripe/setup`), after the deploy, in test mode:**
+   - Stripe's real form has never been seen in the page: open it, finish one account, leave another half way, and come
+     back to a third where Stripe asks for something more. Then check the French and English form and the dark colors.
+   - On a real Android phone (it opens over the app) and a real iPhone (it opens in Safari): Stripe's sign-in window opens
+     and closes by itself, and "Back to Wassla" returns to the payout screen. If the window fails over the app on Android,
+     open the page in the browser there too (`_openStripe`).
+   - `STRIPE_CONNECT_ONBOARDING_RETURN_URL` and `STRIPE_CONNECT_ONBOARDING_REFRESH_URL` can leave the server's `stack.env`.
+7. **On the console:** a staff password reset and a staff email, the Accounting page (how fast it opens, the summary), a
    deleted member who was paid, and their name shown to Finance with a reason.
-7. From 31 December, check that hidden file versions older than 7 days are really gone from storage.
+8. From 31 December, check that hidden file versions older than 7 days are really gone from storage.
 
 For any deploy:
 - The site stays up: `vps deploy IMAGE SHA`, no flag. When `--maintenance` is needed the command says so; on 25 December

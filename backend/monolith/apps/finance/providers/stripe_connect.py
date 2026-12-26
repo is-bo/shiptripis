@@ -59,7 +59,7 @@ def _timing_operation(method: str, path: str) -> str:
     """Classify a Connect call without retaining identifiers from its path."""
 
     resources = (
-        ("/v1/account_links", "account_link"),
+        ("/v1/account_sessions", "account_session"),
         ("/v1/accounts", "connected_account"),
         ("/v1/payment_intents", "payment_intent"),
         ("/v1/charges", "charge"),
@@ -206,7 +206,14 @@ class HostedLink:
     """A short-lived Stripe-hosted URL. Never persisted, never logged."""
 
     url: str
-    expires_at: int | None = None
+    request_id: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class SetupFormSession:
+    """What opens Stripe's setup form inside our page. Never persisted, never logged."""
+
+    client_secret: str = field(repr=False)
     request_id: str = ""
 
 
@@ -842,33 +849,29 @@ class StripeConnectGateway:
             )
         )
 
-    # -- hosted links ------------------------------------------------------
+    # -- setup form and dashboard access -----------------------------------
 
-    def create_account_link(
-        self, *, account_id: str, refresh_url: str, return_url: str
-    ) -> HostedLink:
-        """Stripe-hosted onboarding. Stripe collects identity and bank details."""
+    def create_setup_form_session(self, *, account_id: str) -> SetupFormSession:
+        """Open Stripe's own setup form for one account, and nothing else.
+
+        Only `account_onboarding` is enabled: a session that also carried
+        balances or payouts would show money on a page that is for setup.
+        Stripe signs the account holder in itself, because it collects the
+        requirements for these accounts (`CONTROLLER`).
+        """
 
         response = self._request(
             "POST",
-            "/v1/account_links",
+            "/v1/account_sessions",
             data={
                 "account": account_id,
-                "type": "account_onboarding",
-                "refresh_url": refresh_url,
-                "return_url": return_url,
-                "collection_options[fields]": "currently_due",
+                "components[account_onboarding][enabled]": "true",
             },
         )
-        url = str(response.body.get("url") or "")
-        if not url:
-            raise ProviderError("Stripe did not return an onboarding URL.")
-        expires = response.body.get("expires_at")
-        return HostedLink(
-            url=url,
-            expires_at=expires if isinstance(expires, int) else None,
-            request_id=response.request_id,
-        )
+        secret = response.body.get("client_secret")
+        if not isinstance(secret, str) or not secret:
+            raise ProviderError("Stripe did not return a setup form session.")
+        return SetupFormSession(client_secret=secret, request_id=response.request_id)
 
     def create_login_link(self, *, account_id: str) -> HostedLink:
         """Single-use Express Dashboard access for the account holder."""

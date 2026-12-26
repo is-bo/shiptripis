@@ -9,6 +9,7 @@
 /// - Re-checks Stripe readiness on return from browser onboarding/dashboard.
 library;
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -32,6 +33,7 @@ import '../../design/tokens.dart';
 import '../../design/typography.dart';
 import '../../domain/payout.dart';
 import '../../l10n/app_localizations.dart';
+import '../common/payment_page.dart';
 import '../common/status_copy.dart';
 import '../auth/email_gate.dart';
 import 'payouts_screen.dart' show moneyWaitingForAccount;
@@ -240,7 +242,7 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
             }
             final result = await repo.startStripeOnboarding(country: country);
             if (mounted && _ownsSession(session)) {
-              await _openStripe(result.onboardingUrl, session);
+              await _openStripe(result.onboardingUrl, session, setup: true);
             }
           case 'configure_eur_manual':
           case 'replace_eur_manual_profile':
@@ -248,7 +250,7 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
           case 'resume_eur_setup':
             final result = await repo.startStripeOnboarding();
             if (mounted && _ownsSession(session)) {
-              await _openStripe(result.onboardingUrl, session);
+              await _openStripe(result.onboardingUrl, session, setup: true);
             }
           case 'manage_eur':
             final url = await repo.openStripeDashboard();
@@ -260,14 +262,22 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
         }
       });
 
-  Future<void> _openStripe(String url, AccountSession session) async {
+  Future<void> _openStripe(
+    String url,
+    AccountSession session, {
+    bool setup = false,
+  }) async {
     final uri = Uri.tryParse(url);
     if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
       AppSnack.failure(context, L.of(context).payoutOpenStripeError);
       return;
     }
     _hostedSession = session;
-    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    // Setup opens over the app, except on iPhone: its in-app browser cannot
+    // open the window where Stripe signs the traveler in.
+    final opened = setup && defaultTargetPlatform == TargetPlatform.android
+        ? await openPaymentPage(uri)
+        : await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!opened && mounted && _ownsSession(session)) {
       _hostedSession = null;
       AppSnack.failure(context, L.of(context).payoutOpenStripeError);

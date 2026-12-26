@@ -90,10 +90,6 @@ class Answering(FakeGateway):
         self._outside("set_payout_schedule")
         return super().set_payout_schedule(**kwargs)
 
-    def create_account_link(self, **kwargs):
-        self._outside("create_account_link")
-        return super().create_account_link(**kwargs)
-
 
 def in_own_connection(fn):
     """Run `fn` on this thread's own connection and always close it after."""
@@ -360,12 +356,12 @@ class SetupFreezeThreadsTest(TransactionTestCase):
     def test_a_ban_committed_while_the_link_handoff_waits_is_the_one_it_reads(self):
         paused, release = Event(), Event()
         with ThreadPoolExecutor(max_workers=1) as pool, patch.object(
-            Answering, "create_account_link",
-            pausing(Answering.create_account_link, paused, release, after=True),
+            payout_accounts, "_lock_served",
+            pausing(payout_accounts._lock_served, paused, release, after=False),
         ):
             onboarding = pool.submit(in_own_connection(self.onboard()))
             try:
-                self.assertTrue(paused.wait(30), "No link was minted.")
+                self.assertTrue(paused.wait(30), "Link handoff never reached its lock.")
                 with transaction.atomic():
                     staff_change(self.traveler, "ban")
                     release.set()
@@ -375,7 +371,8 @@ class SetupFreezeThreadsTest(TransactionTestCase):
             refused = onboarding.result(timeout=60)
         self.assertEqual(refused.status_code, 403, refused.data)
         self.assertEqual(refused.data["code"], "payout_traveler_required")
-        self.assertNotIn("connect.stripe.test", str(refused.data))
+        self.assertNotIn("onboarding_url", refused.data)
+        self.assertNotIn("/payouts/stripe/setup", str(refused.data))
         self.assertEqual(self.links_issued(), 0)
 
     def test_a_link_handed_out_before_the_ban_commits_is_the_last_thing_it_does(self):
@@ -447,11 +444,11 @@ class SetupFreezeThreadsTest(TransactionTestCase):
         self.assertEqual(self.creations(), ["FR"])
 
     def test_a_crash_after_the_record_leaves_the_account_bound_and_the_freeze_over(self):
-        def died(gateway, **kwargs):
+        def died(*args, **kwargs):
             connection.close()
             raise RuntimeError("the worker died before the link")
 
-        with patch.object(Answering, "create_account_link", died), \
+        with patch.object(payout_accounts, "_lock_served", died), \
                 self.assertRaises(RuntimeError):
             self.onboard()()
         operation = PayoutProviderOperation.objects.get(kind="account_create")

@@ -1,0 +1,105 @@
+<script nonce="{{ csp_nonce }}">
+(() => {
+  const data = JSON.parse(document.getElementById("setup-data").textContent);
+  const loadingEl = document.getElementById("loading");
+  const formEl = document.getElementById("payout-form");
+  const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+  const failedUrl = data.url + "?failed=1&lang=" + data.lang;
+  const expiredUrl = data.url + "?lang=" + data.lang;
+  const exitUrl = data.url + "?left=1&lang=" + data.lang;
+
+  window.addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
+
+  let left = false, instance = null;
+  const leave = (target) => {
+    if (left) return;
+    left = true;
+    clearTimeout(timer);
+    location.replace(target);
+  };
+  const timer = setTimeout(() => leave(failedUrl), 30000);
+
+  document.addEventListener("error", (e) => {
+    if (e.target && e.target.id === "stripe-connect-js") leave(failedUrl);
+  }, true);
+
+  const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const appearance = () => {
+    const button = cssVar("--button"), quiet = cssVar("--quiet"), ink = cssVar("--ink"), sunken = cssVar("--sunken");
+    return {
+      variables: {
+        fontFamily: '"DM Sans", "Segoe UI", system-ui, sans-serif',
+        colorBackground: cssVar("--canvas"),
+        colorPrimary: button,
+        buttonPrimaryColorBackground: button,
+        buttonPrimaryColorBorder: button,
+        buttonPrimaryColorText: cssVar("--on-button"),
+        actionPrimaryColorText: cssVar("--link"),
+        colorText: ink,
+        colorSecondaryText: quiet,
+        colorDanger: cssVar("--danger"),
+        colorBorder: cssVar("--hairline-strong"),
+        formBackgroundColor: cssVar("--surface"),
+        formAccentColor: button,
+        formPlaceholderTextColor: quiet,
+        buttonSecondaryColorBackground: sunken,
+        buttonSecondaryColorBorder: sunken,
+        buttonSecondaryColorText: ink,
+        offsetBackgroundColor: sunken,
+        buttonBorderRadius: "24px",
+        formBorderRadius: "12px",
+        borderRadius: "14px",
+        spacingUnit: "9px",
+      },
+    };
+  };
+
+  const fetchClientSecret = async () => {
+    try {
+      const res = await fetch(data.url, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "X-CSRFToken": document.querySelector('input[name="csrfmiddlewaretoken"]').value },
+      });
+      if (res.status === 400) leave(expiredUrl);
+      if (!res.ok) throw new Error("no form secret");
+      return (await res.json()).client_secret;
+    } catch (e) {
+      leave(failedUrl);
+      throw e;
+    }
+  };
+
+  document.querySelectorAll(".form-lang input").forEach((r) => {
+    r.addEventListener("change", () => {
+      if (instance && r.checked) try { instance.update({ locale: r.value }); } catch (_) {}
+    });
+  });
+  darkQuery.addEventListener("change", () => {
+    if (instance) try { instance.update({ appearance: appearance() }); } catch (_) {}
+  });
+
+  window.StripeConnect = window.StripeConnect || {};
+  window.StripeConnect.onLoad = () => {
+    try {
+      const checked = document.querySelector(".form-lang input:checked");
+      const fonts = (data.fonts || []).filter((f) => typeof f.src === "string" && /^url\(["']?https:\/\//.test(f.src));
+      instance = window.StripeConnect.init({
+        publishableKey: data.key,
+        fetchClientSecret,
+        locale: (checked && checked.value) || data.locale,
+        appearance: appearance(),
+        ...(fonts.length ? { fonts } : {}),
+      });
+      const onboarding = instance.create("account-onboarding");
+      onboarding.setOnLoaderStart(() => { clearTimeout(timer); loadingEl.hidden = true; });
+      onboarding.setOnExit(() => leave(exitUrl));
+      onboarding.setOnLoadError(() => leave(failedUrl));
+      formEl.appendChild(onboarding);
+    } catch (_) {
+      leave(failedUrl);
+    }
+  };
+})();
+</script>
+<script id="stripe-connect-js" nonce="{{ csp_nonce }}" src="https://connect-js.stripe.com/v1.0/connect.js" async></script>

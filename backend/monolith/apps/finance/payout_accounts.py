@@ -12,8 +12,8 @@ What this module deliberately does not do:
   such call in the Connect adapter at all;
 * accept a connected-account id from a client. The server creates the account,
   binds it, and only ever reads back the id it stored;
-* persist a raw Stripe Account, a bank object, an IBAN, a legal name or an
-  Account Link. Only masks, codes, booleans and opaque provider ids survive.
+* persist a raw Stripe Account, a bank object, an IBAN, a legal name, a
+  setup link or a form secret. Only masks, codes, booleans and opaque provider ids survive.
 
 Lock order (see `apps.core.financial_locks`): User -> TravelerPayoutMethod ->
 StripePayoutAccount. Never a Deal. Provider I/O always happens *outside* every
@@ -29,14 +29,18 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import secrets
+import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from urllib.parse import quote
 
 from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.signing import BadSignature, SignatureExpired, TimestampSigner
 from django.db import transaction
 from django.db.models import Exists, Q
+from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.models import User
@@ -185,9 +189,9 @@ class AccountCountryMismatch(ValidationError):
 class AccountKeptProviderError(ProviderError):
     """Stripe failed after the Traveler's account was bound, and it is kept.
 
-    Raised when the payout schedule or the hosted link fails once the account
-    and its method version are committed. The next onboarding call reuses that
-    account and finishes the step that failed; it never creates a second one.
+    Raised when the payout schedule fails once the account and its method
+    version are committed. The next onboarding call reuses that account and
+    finishes the step that failed; it never creates a second one.
     """
 
     code = "provider_error_after_binding"
@@ -437,7 +441,7 @@ def account_country_refusal(country: str, account) -> ValidationError | None:
 
 
 def onboarding_incomplete(account) -> bool:
-    """Whether a hosted onboarding link still has work to do for this account.
+    """Whether the setup page still has work to do for this account.
 
     True while Stripe is still collecting from the Traveler, or while the
     application's payout schedule is unconfirmed (onboarding provisions it),
@@ -1219,18 +1223,34 @@ def ensure_account(*, actor, country="", gateway=None):
     return _once_more(lambda: _account_pass(actor, country, gateway))
 
 # --------------------------------------------------------------------------
-# Hosted links and the signed return state
+# Setup page link and purpose-bound signed states
 # --------------------------------------------------------------------------
 
-_STATE_SALT = "shiptrip.payouts.stripe.onboarding.v1"
+#: Each purpose has its own salt, so a state signed for one is refused by the
+#: other: the link state cannot act as the page cookie, nor vice versa.
+#: In the address the app opens. Exchanged at once for `STATE_PAGE`.
+STATE_OPEN = "wassla.payouts.stripe.setup_open.v1"
+#: In the setup page's own cookie, for as long as someone may take to fill it in.
+STATE_PAGE = "wassla.payouts.stripe.setup_page.v1"
+
+OPEN_STATE_TTL_SECONDS = 5 * 60
 
 
-def sign_onboarding_state(*, user, method, account) -> str:
-    """Bind a return/refresh URL to one user, method, account and mode.
+def state_ttl(purpose: str) -> int:
+    """Lifetime in seconds of a signed onboarding state for `purpose`."""
 
-    The state is the whole credential the return route has, so it grants
-    exactly one capability: re-read this account's readiness from Stripe. It
-    cannot mint a link, cannot reveal anything, and cannot mark anything ready.
+    if purpose == STATE_OPEN:
+        return OPEN_STATE_TTL_SECONDS
+    return int(getattr(settings, "STRIPE_CONNECT_STATE_TTL_SECONDS", 3600))
+
+
+def sign_onboarding_state(*, user, method, account, purpose: str) -> str:
+    """Bind a setup page to one user, method, account and mode.
+
+    The state is the whole credential the setup page has: `STATE_OPEN` opens
+    the page once and exchanges itself for `STATE_PAGE`, and `STATE_PAGE`
+    re-reads readiness and requests Stripe's setup form secret for this
+    account (`setup_form_secret`). It never marks anything ready.
     """
 
     payload = json.dumps(
@@ -1240,75 +1260,90 @@ def sign_onboarding_state(*, user, method, account) -> str:
             "a": str(account.public_reference),
             "p": account.platform_id,
             "d": account.provider_mode,
+            # Two links made in the same second are still two links.
+            "n": secrets.token_hex(8),
         },
         sort_keys=True,
         separators=(",", ":"),
     )
-    return TimestampSigner(salt=_STATE_SALT).sign(payload)
+    return TimestampSigner(salt=purpose).sign(payload)
 
 
-def read_onboarding_state(state: str) -> dict:
-    """Verify and unpack a return state, or refuse it."""
+def read_onboarding_state(state: str, *, purpose: str) -> dict:
+    """Verify and unpack a state signed for `purpose`, or refuse it."""
 
-    ttl = int(getattr(settings, "STRIPE_CONNECT_STATE_TTL_SECONDS", 3600))
+    ttl = state_ttl(purpose)
     try:
-        raw = TimestampSigner(salt=_STATE_SALT).unsign(state, max_age=ttl)
+        raw = TimestampSigner(salt=purpose).unsign(state, max_age=ttl)
         payload = json.loads(raw)
     except (SignatureExpired, BadSignature, ValueError, TypeError):
         raise ValidationError("This onboarding link is no longer valid.") from None
-    if not isinstance(payload, dict) or set(payload) != {"u", "m", "a", "p", "d"}:
+    if not isinstance(payload, dict) or set(payload) != {"u", "m", "a", "p", "d", "n"}:
         raise ValidationError("This onboarding link is no longer valid.")
     # Shape-check even though the payload is signed. A state that reached here
     # is authentic, not necessarily well-formed, and the fields below go
     # straight into a typed query.
     if type(payload["u"]) is not int or any(
         not isinstance(payload[key], str) or not payload[key]
-        for key in ("m", "a", "p", "d")
+        for key in ("m", "a", "p", "d", "n")
     ):
         raise ValidationError("This onboarding link is no longer valid.")
     return payload
 
 
-def resolve_state_account(payload: dict) -> StripePayoutAccount:
-    """Load the account a signed state names, checking every binding again.
+def resolve_state_account(payload: dict):
+    """The method and account a signed state names, checking every binding again.
 
-    Signature validity is not authority on its own. The account must still
-    belong to the named user, still sit under the configured platform, and still
-    be in the expected mode; any of those can have changed since the link was
-    minted.
+    Signature validity is not authority on its own. The Traveler must still be
+    allowed to set up payouts, and the account must still be the one their
+    euros go to, under the configured platform and mode, in an open country; any
+    of those can have changed since the link was minted. Every refusal reads the same, so a dead
+    link says nothing about why.
     """
 
+    user = User.objects.filter(pk=payload["u"]).first()
     try:
-        account = StripePayoutAccount.objects.filter(
-            public_reference=payload["a"],
-            traveler_id=payload["u"],
-            platform_id=payload["p"],
-            provider_mode=payload["d"],
-        ).first()
-    except (ValueError, TypeError, ValidationError):
-        raise ValidationError("This onboarding link is no longer valid.") from None
-    if not account:
+        method, account = destination_account(_traveler(user)) if user else (None, None)
+    except (ValidationError, PermissionDenied):
+        method = account = None
+    if (
+        account is None
+        or not method.enabled
+        or account_country(account) not in allowed_countries()
+        or (payload["m"], payload["a"], payload["p"], payload["d"])
+        != (
+            str(method.public_reference),
+            str(account.public_reference),
+            account.platform_id,
+            account.provider_mode,
+        )
+    ):
         raise ValidationError("This onboarding link is no longer valid.")
-    platform = str(getattr(settings, "STRIPE_CONNECT_PLATFORM_ACCOUNT_ID", "") or "")
-    if platform and account.platform_id != platform:
-        raise ValidationError("This onboarding link is no longer valid.")
-    if account.provider_mode != expected_mode():
-        raise ValidationError("This onboarding link is no longer valid.")
-    method = _method_for(account.traveler)
-    if not method or str(method.public_reference) != payload["m"]:
-        raise ValidationError("This onboarding link is no longer valid.")
-    return account
+    return method, account
+
+
+def _setup_page_base() -> str:
+    base = str(getattr(settings, "PAYMENTS_PUBLIC_BASE_URL", "") or "").strip().rstrip("/")
+    if not base:
+        raise ConnectUnavailable("PAYMENTS_PUBLIC_BASE_URL is not configured.")
+    return base
+
+
+def _setup_page_url(base: str, state: str, language: str) -> str:
+    query = f"state={quote(state, safe='')}"
+    if language in ("en", "fr", "ar"):
+        query += f"&lang={language}"
+    return f"{base}{reverse('payout-stripe-setup')}?{query}"
 
 
 def start_onboarding(*, actor, country="", gateway=None) -> dict:
-    """Create/reuse the account and hand back one short-lived hosted URL.
+    """Create/reuse the account and hand back our short-lived setup page URL.
 
     The URL is returned to the authenticated owner and nowhere else: not to the
-    audit log, not to a notification, not to this process's own logs. It is
-    handed out only in a transaction that finds the Traveler still eligible
-    and the account still the destination of the version it was resolved on;
-    the method in the answer is read in that same transaction. A changed
-    version starts the call again, once.
+    audit log, not to a notification, not to this process's own logs. The state
+    is signed and the answer read inside a transaction that finds the Traveler
+    still eligible and the account still the destination of the version it was
+    resolved on. A changed version starts the call again, once.
     """
 
     _open_rail()
@@ -1320,48 +1355,77 @@ def _link_pass(actor, country, gateway) -> dict:
     from .payout_mobile import setup_gate
     from .payout_profile_api import method_projection
 
+    base = _setup_page_base()
+    if not str(getattr(settings, "STRIPE_PUBLISHABLE_KEY", "") or "").strip():
+        raise ConnectUnavailable("STRIPE_PUBLISHABLE_KEY is not configured.")
     account = _account_pass(actor, country, gateway)
     method = _method_for(actor)
+    if method is None:
+        raise PreferenceChanged("The payout preference changed while the link was issued.")
     served = method.current_version_id
-    state = sign_onboarding_state(user=actor, method=method, account=account)
-    return_url = _state_url(getattr(settings, "STRIPE_CONNECT_ONBOARDING_RETURN_URL", ""), state)
-    refresh_url = _state_url(getattr(settings, "STRIPE_CONNECT_ONBOARDING_REFRESH_URL", ""), state)
-    try:
-        link = gateway.create_account_link(
-            account_id=account.provider_account_id,
-            return_url=return_url,
-            refresh_url=refresh_url,
-        )
-    except ProviderError as exc:
-        # The account and its binding are committed by now; only the link
-        # is missing, and the next call reuses the account.
-        raise AccountKeptProviderError(
-            "Stripe did not return an onboarding link.", provider_code=exc.provider_code
-        ) from exc
     with transaction.atomic():
-        user = _traveler(User.objects.select_for_update(no_key=True).get(pk=actor.pk))
-        locked = TravelerPayoutMethod.objects.select_for_update(no_key=True).get(pk=method.pk)
-        if (
-            not locked.enabled
-            or locked.current_version_id != served
-            or not _destination_of(locked, account)
-        ):
-            raise PreferenceChanged("The payout preference changed while the link was issued.")
+        user, locked = _lock_served(actor.pk, method.pk, served, account)
+        state = sign_onboarding_state(
+            user=user, method=locked, account=account, purpose=STATE_OPEN
+        )
+        expires_at = int(time.time()) + state_ttl(STATE_OPEN)
         record_admin_action(
             actor=user,
             action="payout_account.onboarding_link_issued",
             target=account,
-            after={"expires_at": link.expires_at, "mode": account.provider_mode},
+            after={"expires_at": expires_at, "mode": account.provider_mode},
         )
         answer = method_projection(locked, setup_gate(user))
-    return {"method": answer, "url": link.url, "expires_at": link.expires_at}
+    return {
+        "method": answer,
+        "url": _setup_page_url(base, state, user.preferred_language),
+        "expires_at": expires_at,
+    }
 
 
-def _state_url(base: str, state: str) -> str:
-    if not base:
-        raise ConnectUnavailable("Connect onboarding return URLs are not configured.")
-    separator = "&" if "?" in base else "?"
-    return f"{base}{separator}state={state}"
+def _lock_served(traveler_id, method_id, version_id, account):
+    """Lock the Traveler, method and account, still eligible and still served by it."""
+
+    user = _traveler(User.objects.select_for_update(no_key=True).get(pk=traveler_id))
+    locked = TravelerPayoutMethod.objects.select_for_update(no_key=True).get(pk=method_id)
+    if (
+        not locked.enabled
+        or locked.current_version_id != version_id
+        or not _destination_of(locked, account)
+        or not StripePayoutAccount.objects.select_for_update(no_key=True)
+        .get(pk=account.pk)
+        .active
+    ):
+        raise PreferenceChanged("The payout preference changed while the link was issued.")
+    return user, locked
+
+
+def setup_form_secret(payload: dict, *, gateway=None) -> str:
+    """The one-use secret that opens Stripe's setup form on our page.
+
+    `payload` is a verified `STATE_PAGE` state. Every binding is checked again,
+    and the secret is handed out only while the Traveler is still eligible and
+    the account is still the one their euros go to. Stripe's form asks for a new
+    secret whenever its session runs out, so each issue is audited; the secret
+    itself is never stored or logged.
+    """
+
+    _open_rail()
+    gateway = gateway or get_connect_gateway()
+    # Refused before Stripe is asked, and again under the locks after it answers.
+    method, account = resolve_state_account(payload)
+    session = gateway.create_setup_form_session(account_id=account.provider_account_id)
+    with transaction.atomic():
+        user, _ = _lock_served(
+            account.traveler_id, method.pk, method.current_version_id, account
+        )
+        record_admin_action(
+            actor=user,
+            action="payout_account.setup_form_opened",
+            target=account,
+            after={"mode": account.provider_mode},
+        )
+    return session.client_secret
 
 
 def destination_account(actor):

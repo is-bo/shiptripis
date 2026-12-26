@@ -435,7 +435,10 @@ class TestExistingAccountsAreLeftAlone:
         fake = FakeGateway(create=snapshot())
         monkeypatch.setattr(accounts, "get_connect_gateway", lambda **kw: fake)
         with override_settings(**H2):
-            accounts.start_onboarding(actor=traveler, gateway=fake)
+            result = accounts.start_onboarding(actor=traveler, gateway=fake)
         names = [name for name, _ in fake.calls]
         assert "create_account" not in names
-        assert "create_account_link" in names
+        assert names == ["platform_identity"]
+        assert result["url"].startswith(
+            "https://api.shiptrip.test/payouts/stripe/setup?state="
+        )

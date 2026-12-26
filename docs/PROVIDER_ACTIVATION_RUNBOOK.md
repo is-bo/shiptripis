@@ -85,8 +85,6 @@ STRIPE_CONNECT_PLATFORM_ACCOUNT_ID=<the platform's own acct_ id>
 STRIPE_CONNECT_API_VERSION=2026-03-25.dahlia
 STRIPE_CONNECT_WEBHOOK_SECRET=<secret-manager reference, distinct from STRIPE_WEBHOOK_SECRET>
 STRIPE_CONNECT_ALLOWED_COUNTRIES=<empty, then each country once its test onboarding passed>
-STRIPE_CONNECT_ONBOARDING_RETURN_URL=https://<PUBLIC-API-ORIGIN>/payouts/stripe/return
-STRIPE_CONNECT_ONBOARDING_REFRESH_URL=https://<PUBLIC-API-ORIGIN>/payouts/stripe/refresh
 ```
 
 `STRIPE_CONNECT_NON_STRIPE_FUNDING_ENABLED` must stay false in every mode:
@@ -112,17 +110,18 @@ Activation sequence:
    marketplace model, platform pays Stripe fees, platform responsible for
    negative balances, Stripe-hosted requirement collection, Express Dashboard.
    An empty connected-account list does not prove this is done.
-3. Enable Stripe-hosted onboarding with Stripe's own bank-account collection.
+3. Setup runs in Stripe's own form on our page `/payouts/stripe/setup`, bank
+   account included.
    ShipTrip must never render an IBAN form.
 4. Deploy the route, then register the connected-accounts destination at the
    exact URL above with API version `2026-03-25.dahlia`, and store its own
    signing secret.
 5. Set the variables above with `STRIPE_CONNECT_ALLOWED_COUNTRIES` empty, and
-   confirm the service boots. A missing secret, a mode that disagrees with the
-   credential's prefix, or a return URL off the public origin is a boot refusal.
+   confirm the service boots. A missing secret or a mode that disagrees with the
+   credential's prefix is a boot refusal.
 6. Enable France only. Run one synthetic Traveler through account creation,
-   Account Link, hosted onboarding, return, readiness refresh, resume after an
-   expired link, and the Express Dashboard link.
+   the payout setup page, readiness refresh, resume after an expired link, and
+   the Express Dashboard link.
 7. Verify the retrieved account reports the expected controller hash,
    `capabilities.transfers`, `payouts_enabled`, an eligible EUR bank destination
    and `settings.payouts.schedule.interval=manual`.
@@ -132,7 +131,7 @@ Activation sequence:
 9. Confirm a Traveler declaring Algeria is refused with
    `payout_country_unsupported` and offered the DZD rail, and that no French
    account was created for them.
-10. Review logs and the audit trail: no Account Link, no login link, no bank
+10. Review logs and the audit trail: no setup link or client secret, no login link, no bank
     holder name, no last four, no routing number, no secret.
 
 Only after all ten may DE or ES be considered, one validated country at a time.

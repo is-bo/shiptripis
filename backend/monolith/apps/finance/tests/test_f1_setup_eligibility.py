@@ -4,7 +4,7 @@ One function answers "may this account write payout setup now": active, not
 banned, a traveler role, a confirmed email (`payout_profiles.member_refusal`).
 Every setup write asks it on the User row it has locked: the preference write
 in `_method`, onboarding in `_plan_onboarding`, and once more in the last
-transaction before a hosted link is handed out. A creation already committed
+transaction before a setup link is handed out. A creation already committed
 when a ban arrives is still recorded, so the account at Stripe is known here,
 but it is not bound and no link is handed out.
 
@@ -69,17 +69,29 @@ def links_issued(user):
 @pytest.mark.parametrize("change", ["ban", "role", "email"])
 def test_no_link_is_handed_out_after_eligibility_ends(monkeypatch, change):
     """Round-5 should-fix: eligibility is checked again at the link handoff."""
+    from apps.finance import payout_accounts
+
     user = make_user(f"f1link-{change}@f1.test", is_email_verified=True)
     client = client_for(user)
     assert preference(client, "eur_only").status_code == 200
-    gateway = connect_gateway(monkeypatch, HookedGateway(
-        during="create_account_link", hook=lambda: staff_change(user, change)))
+    connect_gateway(monkeypatch, FakeGateway(create=snapshot()))
+    real_account_pass = payout_accounts._account_pass
+    changed = []
+
+    def change_before_handoff(*args, **kwargs):
+        account = real_account_pass(*args, **kwargs)
+        if not changed:
+            changed.append(True)
+            staff_change(user, change)
+        return account
+
+    monkeypatch.setattr(payout_accounts, "_account_pass", change_before_handoff)
     refused = client.post(ONBOARDING, {}, format="json")
+    assert changed
     assert refused.status_code == 403, refused.data
     assert refused.data["code"] == ANSWER[change]
     assert "onboarding_url" not in refused.data
-    assert "connect.stripe.test" not in str(refused.data)
-    assert "create_account_link" in [name for name, _ in gateway.calls]
+    assert "/payouts/stripe/setup" not in str(refused.data)
     assert links_issued(user) == 0
     # The account was bound before the change; it stays known and bound.
     account = StripePayoutAccount.objects.get(traveler=user)
@@ -121,7 +133,10 @@ def test_a_creation_committed_before_the_change_is_recorded_and_left_unbound(
     operation = PayoutProviderOperation.objects.get(kind="account_create")
     assert operation.status == "accepted" and operation.provider_object_id == account.provider_account_id
     assert not PayoutMethodVersion.objects.filter(stripe_account=account).exists()
-    assert "create_account_link" not in [name for name, _ in gateway.calls]
+    assert "onboarding_url" not in refused.data
+    assert [name for name, _ in gateway.calls] == [
+        "platform_identity", "create_account", "platform_identity"
+    ]
     assert links_issued(user) == 0
 
 
